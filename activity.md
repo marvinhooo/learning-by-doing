@@ -1,6 +1,38 @@
 # Activity
 
-Iteration Counter: 17
+Iteration Counter: 18
+
+## v137 - 2026-10-08 - woher die μP-Tabelle kommt
+
+- Status: abgeschlossen. Branch `claude/deep-review-v137`, direkt auf dem Kettenkopf `781cdad`
+  (= `origin/main`, v136 plus Leseposition-Sync); der zugewiesene Worktree stand diesmal schon
+  dort. Ahnenpruefung ueber `refs/heads` und `refs/remotes`: kein Zweig ausserhalb des Kopfs.
+  Haupt-Checkout seit dem 5. Oktober unberuehrt (keine aktive Codex-Session).
+- **Folienabgleich Lecture 11 (55 Folien, Scaling Details).** Abgedeckt waren die Compute-Optima,
+  der Offset-Fit, WSD, die μP-Rollentabelle der Folie 44 (Karte `mup-transfer`) und die
+  Robustheitsbefunde der Folien 47-53 als Prosa. **Die Luecke lag auf den Folien 38-42: die
+  Herleitung von μP aus zwei Forderungen** (A1: Aktivierungen bei der Initialisierung Θ(1),
+  A2: ihre Aenderung nach einem Schritt Θ(1)). `Θ(1)` und Fan-in kamen im Markup null Mal vor;
+  die Tabelle stand da, ohne dass die App sagte, woher sie kommt - oder dass sie nur fuer Adam gilt.
+- Neue Formelkarte `mup-derivation` (DE/EN, Antwortschluessel, l11 direkt vor `mup-transfer`,
+  ans Ende von `scaling-practice`, neues l11-Lernziel): σ² = Θ(min(1, n_out/n_in)/n_in),
+  Adam η = Θ(1/n_in), SGD η = Θ(n_out/n_in). Bei r = 4 erzeugt sie alle drei Rollen (1, 1/4, 1/16
+  bzw. 1, 1/4, 1/4) und die Sonderzeilen 1/(HD) und 1/F der Folie 44. Die SGD-Regel erzeugt sie
+  nicht: Embedding und Hidden braeuchten das 4-Fache, nur der Readout faellt zusammen.
+  Falle der Karte: stures Einsetzen von V = 50257, M = 512 in das min kippt genau die beiden
+  Rollen mit fester Dimension (Readout 1/4 statt 1/16, Embedding 4 statt 1) - Θ ist eine
+  Wachstumsaussage. SP-Gegenprobe: Aktivierungsaenderung je Schritt waechst um r.
+- **Guard `card mup derivation`** (Suite 94 -> 95, 214 Pruefungen, 6 Fixtures): Modell in
+  Exponenten von M reproduziert alle 8 Θ-Zeilen der Folie 44, die SGD-Regel darf es nicht; die
+  Falle, die SP-Rechnung und die Selbsttest-Antworten werden nachgerechnet; Karte beider Sprachen
+  in Reihenfolge; Kuratierung (Herleitung vor Tabelle, Konzeptliste am Ende).
+- **Mutationstest** (Schlankfassung, 0,3 s je Lauf): 38 Mutationen, **0 entkommen, 0 inert**
+  (eine zunaechst inerte war ein falscher Suchstring des Tests), zwei Kontrollen und die
+  Kontrolle vor und nach gruen.
+- **Kein Browsertest** (geplanter Lauf). Die volle Suite rendert die Karte in `accordion route`
+  und prueft sie in `formula field fallthrough`, `card numerals`, `card comma lists`; alle gruen.
+- Cache-Bump auf **v115** (sw.js zweimal, index.html, README; README-Zaehler 90 Formeln).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## Merge - 2026-10-07 - Leseposition-Sync in die Lernkette uebernommen
 

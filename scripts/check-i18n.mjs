@@ -19439,3 +19439,146 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   erChecks += erCaught.length;
   console.log(`card estimation rate OK: ${erChecks} checks -- lecture 9 slides 16-20 explain WHY a scaling law is a straight line, and the app carried the line without the reason. Mean estimation gives sigma^2/n = ${erFmt("en", mse(N1), 2)} -> ${erFmt("en", mse(N2), 2)} at four times the data, slope exactly -1 for every sigma (sigma moves only the intercept); nonparametric learning at d = ${D} needs ${halving(informal(D))}x data per halving; the measured LM slope 0.095 of slide 15 needs ${Math.round(halving(A_LM))}x. The slide's own example is blind: 1/d and the bias-variance exponent 2/(d+2) coincide at d = 2 and nowhere else in 1..64, so the card computes at d = ${D}, where they read ${halving(informal(D))}x against ${halving(balanced(D))}x, and one slope alpha = 0.2 is shown to mean d = 5 or d = 8 -- the computed form of slide 20's warning that intrinsic dimension estimates are sketchy`);
 }
+
+// ---- card mup derivation: where the muP table comes from (v137) ----------------------------
+// Lecture 11 asks on slide 38 what muP is and derives it on slides 39-41 from two requirements:
+// A1, activations are Theta(1) at init, and A2, their change after one step is Theta(1). Slide 42
+// condenses that into sigma^2 = Theta(min(1, n_out/n_in)/n_in) and eta = n_out/n_in (Adam:
+// 1/n_in); only then does slide 44 print the role table. The app carried the table (mup-transfer)
+// without its origin: "Θ(1)", "fan-in" and the A1/A2 conditions appeared nowhere.
+//
+// The model works in exponents of the width M (V fixed), because Theta is a statement about
+// growth. It must reproduce all eight Theta rows of slide 44 from the two rules, and a wrong rule
+// (SGD's in place of Adam's) must NOT reproduce them -- otherwise the table could not tell the
+// rules apart and the card's claim that it is an Adam table would be unprovable. The card's trap
+// is computed too: plugging V = 50257 and M = 512 into the min flips exactly the two roles that
+// carry a fixed dimension (Readout 1/4 instead of 1/16, Embedding 4 instead of 1).
+{
+  const mdFail = message => { throw new Error(`card mup derivation: ${message}`); };
+  let mdChecks = 0;
+  const near = (x, y) => Math.abs(x - y) <= 1e-12 * Math.max(1, Math.abs(x), Math.abs(y));
+  const M0 = 128, M1 = 512, R = M1 / M0, V = 50257;
+  // [e_in, e_out]: exponents of M in fan-in and fan-out.
+  const rules = {
+    variance: ([i, o]) => -i + Math.min(0, o - i),
+    adam: ([i]) => -i,
+    sgd: ([i, o]) => o - i
+  };
+  const roles = { emb: [0, 1], hid: [1, 1], ro: [1, 0] };
+  const factor = e => R ** e;
+  const md = {};
+  for (const [name, fan] of Object.entries(roles)) md[name] = { var: factor(rules.variance(fan)), adam: factor(rules.adam(fan)), sgd: factor(rules.sgd(fan)) };
+  const want = { emb: [1, 1, 4], hid: [1 / 4, 1 / 4, 1], ro: [1 / 16, 1 / 4, 1 / 4] };
+  for (const [name, [v, a, s]] of Object.entries(want)) if (!near(md[name].var, v) || !near(md[name].adam, a) || !near(md[name].sgd, s)) mdFail(`${name} no longer gives var/Adam/SGD = ${v}/${a}/${s}`);
+  // The embedding reads a one-hot vector of norm 1: its column needs norm sqrt(M), so sigma = Theta(1).
+  if (rules.variance(roles.emb) !== 0) mdFail("the min rule and the one-hot argument disagree on the embedding");
+  // Slide 44, Theta columns (Lingle): eight rows, every width-like dimension (H*D, F) grows like M.
+  const lingle = [["W^E", [0, 1], 0, 0], ["W^AQ", [1, 1], -1, -1], ["W^AK", [1, 1], -1, -1], ["W^AV", [1, 1], -1, -1],
+    ["W^AO", [1, 1], -1, -1], ["W^FI", [1, 1], -1, -1], ["W^FO", [1, 1], -1, -1], ["W^U", [1, 0], -2, -1]];
+  if (lingle.length !== 8) mdFail("slide 44 has eight rows");
+  for (const [row, fan, v, a] of lingle) if (rules.variance(fan) !== v || rules.adam(fan) !== a) mdFail(`the two rules no longer reproduce slide 44's row ${row}`);
+  if (lingle.every(([, fan, , a]) => rules.sgd(fan) === a)) mdFail("the SGD rule also reproduces slide 44's learning-rate column, so the table could not be called an Adam table");
+  // The trap: the min evaluated on numbers instead of growth.
+  const literalVar = (nIn, nOut) => Math.min(1, nOut / nIn) / nIn;
+  const literalRo = literalVar(M1, V) / literalVar(M0, V), literalEmb = literalVar(V, M1) / literalVar(V, M0);
+  if (!near(literalRo, 1 / 4) || !near(literalEmb, 4)) mdFail("literal plugging no longer gives 1/4 and 4");
+  if (near(literalRo, md.ro.var) || near(literalEmb, md.emb.var)) mdFail("literal plugging now agrees with the growth reading, so the pitfall shows nothing");
+  if (Math.min(1, V / M1) !== 1) mdFail(`min(1, ${V}/${M1}) is not 1`);
+  // Standard parametrization: eta = Theta(1), so the per-step activation change eta*n_in grows like n_in.
+  const spGrowth = factor(0 + roles.hid[0]), mupGrowth = factor(rules.adam(roles.hid) + roles.hid[0]);
+  if (spGrowth !== 4 || mupGrowth !== 1) mdFail("SP's per-step change no longer grows 4x while muP's stays");
+  const spRo = factor(-roles.ro[0]);
+  if (!near(spRo, 1 / 4)) mdFail("SP's readout variance factor is not 1/4");
+  // Self-check: W^FO maps F = 4M to M; SGD versus the table.
+  if (!near(1 / 4, M1 / (4 * M1)) || !near(0.25 / M1, 1 / (4 * M1))) mdFail("W^FO's 1/(4M) = 0.25/M no longer holds");
+  const sgdOff = { emb: md.emb.sgd / md.emb.adam, hid: md.hid.sgd / md.hid.adam, ro: md.ro.sgd / md.ro.adam };
+  if (sgdOff.emb !== 4 || sgdOff.hid !== 4 || sgdOff.ro !== 1) mdFail("SGD against the Adam table is no longer 4x / 4x / 1x");
+  mdChecks += 16;
+
+  const frac = x => x >= 1 ? String(x) : `1/${Math.round(1 / x)}`;
+  const mdHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") mdFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      const at = text.indexOf(token, cursor + 1);
+      if (at < 0) mdFail(`${locale}: ${where} is missing "${token}" or has it out of order`);
+      cursor = at + token.length - 1;
+    }
+    return tokens.length;
+  };
+  const mdExample = locale => {
+    const de = locale === "de", F = de ? "Faktor" : "factor", and = de ? "und" : "and";
+    const row = k => [md.emb, md.hid, md.ro].map(x => frac(x[k])).join(", ");
+    return [`M₀ = ${M0}`, `M = ${M1}`, `r = ${R};`,
+      "(1)", "n_in = n_out = M:", "min(1, M/M) = 1,", "σ² = Θ(1/M)", `${F} ${frac(md.hid.var)}, std ${frac(Math.sqrt(md.hid.var))}.`,
+      `Adam: η = 1/n_in, ${F} ${frac(md.hid.adam)}.`, `SGD: η = n_out/n_in = 1, ${F} ${frac(md.hid.sgd)}.`,
+      "(2) Readout, n_in = M", "n_out = V:", "n_out/n_in = V/M", "σ² = Θ(1/M · V/M) = Θ(V/M²)", `${F} ${frac(md.ro.var)}, std ${frac(Math.sqrt(md.ro.var))}.`,
+      `Adam: η = 1/M, ${F} ${frac(md.ro.adam)}.`, `SGD: η = V/M, ${F} ${frac(md.ro.sgd)}.`,
+      "(3) Embedding, n_in = V", "n_out = M", de ? "Norm 1:" : "norm 1:", de ? "Norm √M" : "norm √M", `σ² = Θ(1) ${and}`, `${F} ${frac(md.emb.var)}.`,
+      `Adam: η = 1/V, ${F} ${frac(md.emb.adam)}.`, `SGD: η = M/V, ${F} ${frac(md.emb.sgd)}.`,
+      de ? "Folie 44" : "slide 44", `${row("var")} ${and}`, `${row("adam")}.`,
+      "W^AO", "n_in = H·D", "1/(HD)", "W^FO", "n_in = F", "1/F.",
+      "(4)", de ? "Folie 42" : "slide 42", "σ² = 1/n_in", "η = Θ(1):", `${frac(spRo)} ${de ? "statt" : "instead of"} ${frac(md.ro.var)}`,
+      de ? "Folie 50" : "slide 50", "η·n_in", de ? `${spGrowth}-mal so groß` : `${spGrowth} times as large`];
+  };
+  const mdPitfall = locale => {
+    const de = locale === "de", F = de ? "Faktor" : "factor", inst = de ? "statt" : "instead of";
+    return [`V = ${V}`, `M = ${M1}`, `min(1, ${V}/${M1}) = 1`, "σ² ∝ 1/M", `${M0} ${de ? "auf" : "to"} ${M1}`,
+      `${F} ${frac(literalRo)} ${inst} ${frac(md.ro.var)}.`, "min(1, M/V) = M/V", "σ² ∝ M", `${F} ${frac(literalEmb)} ${inst} ${frac(md.emb.var)}.`,
+      de ? "V bleibt, M wächst" : "V stays, M grows", de ? "Norm 1" : "norm 1", "√V", de ? "Norm √M" : "norm √M", "σ² = Θ(1).",
+      de ? "Folie 49" : "slide 49", de ? "Folie 51" : "slide 51", de ? "Folie 52" : "slide 52", de ? "Folie 53" : "slide 53"];
+  };
+  const mdAnswer = locale => {
+    const de = locale === "de", F = de ? "Faktor" : "factor", small = de ? "-mal zu klein" : " times too small";
+    return ["n_out/n_in = M/(4M) = 1/4", "min(1, 1/4)", "σ² = Θ(1/n_in) = Θ(1/F)", "η = Θ(1/F).", `r = ${R}${de ? " " : ","}`,
+      de ? `beide Faktoren ${frac(md.hid.var)}.` : `both factors are ${frac(md.hid.var)}.`, "1/(4M)", de ? "0,25/M." : "0.25/M",
+      "Embedding:", `${F} ${frac(md.emb.adam)},`, "M/V", `${F} ${frac(md.emb.sgd)}`, `${sgdOff.emb}${small}`,
+      "Hidden:", `${F} ${frac(md.hid.adam)},`, "n_out/n_in = 1", `${F} ${frac(md.hid.sgd)}`, `${sgdOff.hid}${small}`,
+      "Readout:", `${F} ${frac(md.ro.adam)},`, "V/M", frac(md.ro.sgd), de ? "Adam-Tabelle" : "Adam table"];
+  };
+  const mdPurpose = locale => {
+    const de = locale === "de";
+    return [de ? "Folie 38" : "slide 38", "A1", "Θ(1)", "A2", de ? "Folien 39 bis 41" : "Slides 39 to 41", de ? "Folie 42" : "slide 42",
+      de ? "Folie 44" : "slide 44", de ? `${lingle.length === 8 ? "acht" : "?"} Zeilen` : `${lingle.length === 8 ? "eight" : "?"} rows`];
+  };
+
+  const mdCard = base.formulas.find(f => f.id === "mup-derivation");
+  const mdEnglish = pack.formulas["mup-derivation"];
+  if (!mdCard || !mdEnglish) mdFail("the card is missing in one of the two languages");
+  const mdTexts = locale => locale === "de"
+    ? { expr: mdCard.expr, example: mdCard.example, pitfall: mdCard.pitfall, answer: formulaAnswers["mup-derivation"], purpose: mdCard.purpose }
+    : { expr: mdEnglish.expr, example: mdEnglish.example, pitfall: mdEnglish.pitfall, answer: mdEnglish.answer, purpose: mdEnglish.purpose };
+  for (const locale of ["de", "en"]) {
+    const t = mdTexts(locale);
+    mdChecks += mdHold("the expression", locale, t.expr, ["σ² = Θ(min(1, n_out/n_in)/n_in)", "Adam: η = Θ(1/n_in)", "SGD: η = Θ(n_out/n_in)"]);
+    mdChecks += mdHold("the example", locale, t.example, mdExample(locale));
+    mdChecks += mdHold("the pitfall", locale, t.pitfall, mdPitfall(locale));
+    mdChecks += mdHold("the answer key", locale, t.answer, mdAnswer(locale));
+    mdChecks += mdHold("the purpose", locale, t.purpose, mdPurpose(locale));
+  }
+  if (JSON.stringify(mdCard.sources) !== JSON.stringify(["l11"])) mdFail(`the card cites ${JSON.stringify(mdCard.sources)} instead of lecture 11 alone`);
+  const mdL11 = base.lectureGuides.l11.formulas || [];
+  if (mdL11.indexOf("mup-derivation") < 0 || mdL11.indexOf("mup-derivation") + 1 !== mdL11.indexOf("mup-transfer")) mdFail("lecture 11 must curate the derivation directly before the role table -- slides 39-42 come before slide 44");
+  const mdConcept = base.concepts.find(c => c.id === "scaling-practice");
+  if (!mdConcept || mdConcept.formulas[mdConcept.formulas.length - 1] !== "mup-derivation") mdFail("the card is not last in scaling-practice's ordered formula list -- a new card belongs at the end");
+  if (mdConcept.formulas[0] !== "scaling-law") mdFail("scaling-practice's first formula moved, so lectures that curate none of its cards print a different one");
+  mdChecks += 4;
+
+  const mdBust = (locale, key, tokens, from, to) => {
+    const text = mdTexts(locale)[key];
+    if (!text.includes(from)) mdFail(`${locale}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { mdHold("fixture", locale, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const mdCaught = [
+    mdBust("de", "example", mdExample("de"), "Faktor 1/16, std 1/4.", "Faktor 1/4, std 1/2."),   // the literal-plugging readout
+    mdBust("en", "example", mdExample("en"), "SGD: η = M/V, factor 4.", "SGD: η = M/V, factor 1."), // SGD copied from the Adam table
+    mdBust("en", "example", mdExample("en"), "1, 1/4, 1/16 and", "1, 1/16, 1/4 and"),             // two table cells swapped
+    mdBust("de", "pitfall", mdPitfall("de"), "Faktor 1/4 statt 1/16.", "Faktor 1/16 statt 1/4."),   // trap and truth swapped
+    mdBust("en", "answer", mdAnswer("en"), "4 times too small", "4 times too large"),
+    mdBust("de", "purpose", mdPurpose("de"), "Folie 44", "Folie 43")
+  ];
+  if (!mdCaught.every(Boolean)) mdFail(`fixture(s) ${mdCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  mdChecks += mdCaught.length;
+  console.log(`card mup derivation OK: ${mdChecks} checks -- lecture 11 slides 38-42 derive muP from two requirements (A1: activations Theta(1) at init, A2: their change after a step Theta(1)), and the app carried slide 44's table without that origin. Two rules in exponents of M -- sigma^2 = Theta(min(1, n_out/n_in)/n_in), Adam eta = Theta(1/n_in) -- reproduce all ${lingle.length} Theta rows of slide 44, and the SGD rule eta = n_out/n_in does not, so the table is provably an Adam table: at r = ${R} SGD needs ${sgdOff.emb}x the embedding and ${sgdOff.hid}x the hidden rate, and only the readout coincides. Plugging V = ${V}, M = ${M1} into the min flips exactly the two roles with a fixed dimension (readout ${frac(literalRo)} for ${frac(md.ro.var)}, embedding ${frac(literalEmb)} for ${frac(md.emb.var)}); under SP the per-step activation change grows ${spGrowth}x`);
+}

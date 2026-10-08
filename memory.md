@@ -562,3 +562,13 @@
   sein - 1/d und 2/(d+2) fallen genau bei d = 2 zusammen. Beispielwert so waehlen, dass die
   Lesarten sich trennen, und die Koinzidenz im Guard als einzig beweisen.
 - Abgeglichen: Lectures 3, 4, 5, 7, 9. Offen: 11, 15, 16.
+
+## Woher die μP-Tabelle kommt (v137)
+
+- Lecture 11 folienweise abgeglichen. Die Luecke war die Herleitung von μP (Folien 38-42), nicht
+  die Tabelle der Folie 44: Karte `mup-derivation`, Guard `card mup derivation`.
+- Lehre: Θ-Regeln mit min(·) sind Wachstumsaussagen. Wer feste Dimensionen (Vokabular) als Zahl
+  einsetzt, kippt genau die Rollen, an denen sie haengen. Im Guard in Exponenten der Breite rechnen.
+- Eine Tabelle, die zu einer bestimmten Annahme gehoert (hier Adam), belegt man, indem die
+  Alternativregel sie *nicht* reproduzieren darf.
+- Abgeglichen: Lectures 3, 4, 5, 7, 9, 11. Offen: 15, 16.
