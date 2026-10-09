@@ -19582,3 +19582,141 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   mdChecks += mdCaught.length;
   console.log(`card mup derivation OK: ${mdChecks} checks -- lecture 11 slides 38-42 derive muP from two requirements (A1: activations Theta(1) at init, A2: their change after a step Theta(1)), and the app carried slide 44's table without that origin. Two rules in exponents of M -- sigma^2 = Theta(min(1, n_out/n_in)/n_in), Adam eta = Theta(1/n_in) -- reproduce all ${lingle.length} Theta rows of slide 44, and the SGD rule eta = n_out/n_in does not, so the table is provably an Adam table: at r = ${R} SGD needs ${sgdOff.emb}x the embedding and ${sgdOff.hid}x the hidden rate, and only the readout coincides. Plugging V = ${V}, M = ${M1} into the min flips exactly the two roles with a fixed dimension (readout ${frac(literalRo)} for ${frac(md.ro.var)}, embedding ${frac(literalEmb)} for ${frac(md.emb.var)}); under SP the per-step activation change grows ${spGrowth}x`);
 }
+
+// ---- card dpo derivation: where DPO comes from (v138) ----------------------------------------
+// Lecture 15 derives DPO on slides 56-58 instead of stating it: slide 56 solves the KL-regularized
+// RLHF objective in closed form, pi* = pi_ref * exp(r/beta) / Z(x), and solves back for the implied
+// reward r = beta*log(pi*/pi_ref) + beta*log Z(x); slide 57 plugs that into Stiennon's Bradley-Terry
+// objective, where beta*log Z(x) cancels inside a pair; slide 58 reads the gradient as "positive
+// gradient on good, negative on bad, scaled by the prediction error" sigma(r_l - r_w). The app had
+// the loss (card dpo) and one sentence about the derivation in the concept page; "Z(x)" appeared
+// zero times in the markup.
+//
+// The model recomputes every number of the card from pi_ref, r and beta, and first proves that the
+// example can see what it claims: beta is not 1 (else the temperature is idle), the reference is not
+// uniform (else pi* would not show it), the chosen pair's reward gap is not beta (else sigma(dr) and
+// the classic slip sigma(dr/beta) could coincide), the two prompts' offsets differ (else the pitfall
+// shows nothing), and raising beta flips the most likely response (else the self-check has no point).
+{
+  const ddFail = message => { throw new Error(`card dpo derivation: ${message}`); };
+  let ddChecks = 0;
+  const sig = z => 1 / (1 + Math.exp(-z));
+  const REF = [0.5, 0.3, 0.2], REF2 = [0.2, 0.3, 0.5], RW = [0.5, 1, 0.25], BETA = 0.5, BETA2 = 1;
+  const solve = (ref, beta) => {
+    const w = ref.map((p, i) => p * Math.exp(RW[i] / beta));
+    const Z = w.reduce((a, b) => a + b, 0);
+    const pi = w.map(x => x / Z);
+    return { w, Z, pi, off: beta * Math.log(Z), impl: pi.map((p, i) => beta * Math.log(p / ref[i])) };
+  };
+  const dd = solve(REF, BETA), dd2 = solve(REF2, BETA), ddHot = solve(REF, BETA2);
+  const argmax = a => a.indexOf(Math.max(...a));
+  // The implied reward recovers r exactly once the per-prompt offset is added back.
+  dd.impl.forEach((v, i) => { if (Math.abs(v + dd.off - RW[i]) > 1e-12) ddFail(`implied reward ${i + 1} plus beta*log Z no longer gives r`); });
+  // Pair y2 > y3: the offset cancels, so the log ratios alone give the true Bradley-Terry gap.
+  const gap = RW[1] - RW[2], implGap = dd.impl[1] - dd.impl[2];
+  if (Math.abs(gap - implGap) > 1e-12) ddFail("the log-ratio gap no longer equals the reward gap");
+  // Non-idle conditions.
+  if (BETA === 1) ddFail("beta = 1 makes the temperature invisible");
+  if (new Set(REF).size !== REF.length) ddFail("a uniform reference would not show up in pi*");
+  if (Math.abs(gap - BETA) < 1e-9 || Math.abs(sig(gap) - sig(gap / BETA)) < 1e-4) ddFail("the pair's gap equals beta, so sigma(dr) and sigma(dr/beta) could not be told apart");
+  if (Math.abs(dd.Z - 1) < 1e-3) ddFail("Z(x) = 1 would make the normalizer idle");
+  if (RW.some(r => Math.abs(r - dd.off) < 1e-3)) ddFail("the offset coincides with a reward, so 'reward minus offset' is not visible");
+  if (Math.abs(dd.off - dd2.off) < 1e-3) ddFail("both prompts have the same offset, so the pitfall shows nothing");
+  const noRef = RW.map(r => Math.exp(r / BETA)), noRefZ = noRef.reduce((a, b) => a + b, 0);
+  if (Math.abs(noRef[1] / noRefZ - dd.pi[1]) < 1e-3) ddFail("dropping pi_ref gives the same pi*, so the reference is invisible");
+  // The self-check: the highest reward is not the most likely response once beta grows.
+  if (argmax(RW) !== 1 || argmax(dd.pi) !== 1 || argmax(ddHot.pi) !== 0) ddFail("raising beta to 1 no longer moves the mode from y2 to y1");
+  const refLead = REF[0] / REF[1], rewLead = Math.exp((RW[1] - RW[0]) / BETA2);
+  if (!(rewLead < refLead)) ddFail("exp(0.5/beta) no longer falls short of the reference lead");
+  // Slide 58: the weight is the prediction error 1 - sigma(h).
+  const H = 1.5, wStart = sig(-0), wWrong = sig(H), wRight = sig(-H), wDone = sig(-3);
+  if (Math.abs(wWrong / wRight - Math.exp(H)) > 1e-12) ddFail("the wrong/right weight ratio is no longer e^h");
+  if (Math.abs(wWrong + wRight - 1) > 1e-12 || wStart !== 0.5) ddFail("sigma(h) + sigma(-h) = 1 or sigma(0) = 1/2 failed");
+  const slow = wStart / wDone;
+  if (!(slow > 10.4 && slow < 10.6)) ddFail(`h = 3 shrinks the weight ${slow}x, not about 10.5x`);
+  ddChecks += 17;
+
+  const fmt = (locale, x, d) => { const s = x.toFixed(d); return locale === "de" ? s.replace(".", ",") : s; };
+  const num = (locale, x) => fmt(locale, x, Number.isInteger(x) ? 0 : (Math.round(x * 100) === x * 100 ? String(x).split(".")[1].length : 4));
+  const tup = (locale, xs, d) => `(${xs.map(x => d === undefined ? num(locale, x) : fmt(locale, x, d)).join(locale === "de" ? "; " : ", ")})`;
+  const ddHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") ddFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      const at = text.indexOf(token, cursor + 1);
+      if (at < 0) ddFail(`${locale}: ${where} is missing "${token}" or has it out of order`);
+      cursor = at + token.length - 1;
+    }
+    return tokens.length;
+  };
+  const neg = (locale, x) => `−${fmt(locale, -x, 4)}`;
+  const sgn = (locale, x) => x < 0 ? neg(locale, x) : fmt(locale, x, 4);
+  const ddExample = locale => {
+    const f = (x, d = 4) => fmt(locale, x, d);
+    return [`π_ref = ${tup(locale, REF)}`, `r = ${tup(locale, RW)}`, `β = ${num(locale, BETA)}`,
+      "(1)", `r/β = ${tup(locale, RW.map(r => r / BETA))}`, `π_ref·exp(r/β) = ${tup(locale, dd.w, 4)}`,
+      `Z(x) = ${f(dd.Z)}`, `π* = ${tup(locale, dd.pi, 4)}`, `${num(locale, REF[1])} ${locale === "de" ? "auf" : "to"} ${f(dd.pi[1])}`,
+      `${num(locale, REF[2])} ${locale === "de" ? "auf" : "to"} ${f(dd.pi[2])}`,
+      "(2)", `β·log Z(x) = ${f(dd.off)}`, `(${dd.impl.map(v => sgn(locale, v)).join(locale === "de" ? "; " : ", ")})`, f(dd.off), f(dd.off), tup(locale, RW),
+      "(3)", "y₂ ≻ y₃", `σ(1 − ${num(locale, RW[2])}) = σ(${num(locale, gap)}) = ${f(sig(gap))}`,
+      `${f(dd.impl[1])} − (${neg(locale, dd.impl[2])}) = ${num(locale, implGap)}`, "Z(x)",
+      "(4)", "σ(r̂⁻ − r̂⁺) = 1 − σ(h)", "h = 0", f(wStart, 1), `h = −${num(locale, H)}`, f(wWrong), `h = ${num(locale, H)}`, f(wRight),
+      `${f(wWrong / wRight, 2)}${locale === "de" ? "-mal" : " times"}`, `e^${num(locale, H)}`, locale === "de" ? "Folie 58" : "slide 58"];
+  };
+  const ddPitfall = locale => {
+    const f = x => fmt(locale, x, 4);
+    return ["β·log[π/π_ref]", "β·log Z(x)", `${locale === "de" ? "Reward" : "reward"} ${num(locale, RW[1])}`, f(dd.impl[1]), tup(locale, REF2), f(dd2.impl[1]), `${f(dd2.off)} ${locale === "de" ? "statt" : "instead of"} ${f(dd.off)}`,
+      locale === "de" ? "Folie 62" : "slide 62"];
+  };
+  const ddAnswer = locale => {
+    const f = x => fmt(locale, x, 4);
+    return ["(a)", `r/β = ${tup(locale, RW.map(r => r / BETA2))}`, `π_ref·exp(r/β) = ${tup(locale, ddHot.w, 4)}`, `Z(x) = ${f(ddHot.Z)}`,
+      `π* = ${tup(locale, ddHot.pi, 4)}`, "y₁", num(locale, RW[1] - RW[0]), `exp(0${locale === "de" ? "," : "."}5/β) = ${f(rewLead)}`,
+      `${num(locale, REF[0])} ${locale === "de" ? "gegen" : "against"} ${num(locale, REF[1])}`, f(refLead),
+      "(b)", `1 − σ(3) = σ(−3) = ${f(wDone)}`, fmt(locale, wStart, 1), `${fmt(locale, slow, 1)}${locale === "de" ? "-mal kleiner" : " times smaller"}`, "y⁺", "y⁻"];
+  };
+  const ddPurpose = locale => locale === "de"
+    ? ["Folien 56 bis 58", "Folie 56", "Folie 57", "Stiennon", "Folie 58", "Z(x)"]
+    : ["slides 56 to 58", "slide 56", "slide 57", "Stiennon", "slide 58", "Z(x)"];
+
+  const ddCard = base.formulas.find(f => f.id === "dpo-derivation");
+  const ddEnglish = pack.formulas["dpo-derivation"];
+  if (!ddCard || !ddEnglish) ddFail("the card is missing in one of the two languages");
+  const ddTexts = locale => locale === "de"
+    ? { expr: ddCard.expr, example: ddCard.example, pitfall: ddCard.pitfall, answer: formulaAnswers["dpo-derivation"], purpose: ddCard.purpose }
+    : { expr: ddEnglish.expr, example: ddEnglish.example, pitfall: ddEnglish.pitfall, answer: ddEnglish.answer, purpose: ddEnglish.purpose };
+  for (const locale of ["de", "en"]) {
+    const t = ddTexts(locale);
+    ddChecks += ddHold("the expression", locale, t.expr, ["π*(y|x) = π_ref(y|x)·exp(r(x,y)/β) / Z(x)", "r(x,y) = β·log[π*(y|x)/π_ref(y|x)] + β·log Z(x)", "∇L_DPO = −β·σ(r̂⁻ − r̂⁺)"]);
+    ddChecks += ddHold("the example", locale, t.example, ddExample(locale));
+    ddChecks += ddHold("the pitfall", locale, t.pitfall, ddPitfall(locale));
+    ddChecks += ddHold("the answer key", locale, t.answer, ddAnswer(locale));
+    ddChecks += ddHold("the purpose", locale, t.purpose, ddPurpose(locale));
+  }
+  if (JSON.stringify(ddCard.sources) !== JSON.stringify(["l15"])) ddFail(`the card cites ${JSON.stringify(ddCard.sources)} instead of lecture 15 alone`);
+  const ddL15 = base.lectureGuides.l15.formulas || [];
+  if (ddL15.indexOf("dpo-derivation") < 0 || ddL15.indexOf("dpo-derivation") + 1 !== ddL15.indexOf("dpo") || ddL15.indexOf("rlhf-objective") + 1 !== ddL15.indexOf("dpo-derivation"))
+    ddFail("lecture 15 must curate the derivation between the RLHF objective and the DPO loss -- it is the bridge of slides 56-57");
+  const ddConcept = base.concepts.find(c => c.id === "dpo");
+  if (!ddConcept || ddConcept.formulas[ddConcept.formulas.length - 1] !== "dpo-derivation") ddFail("the card is not last in dpo's ordered formula list -- a new card belongs at the end");
+  if (ddConcept.formulas[0] !== "dpo") ddFail("dpo's first formula moved, so lectures that curate none of its cards print a different one");
+  ddChecks += 4;
+
+  const ddBust = (locale, key, tokens, from, to) => {
+    const text = ddTexts(locale)[key];
+    if (!text.includes(from)) ddFail(`${locale}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { ddHold("fixture", locale, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const ddCaught = [
+    ddBust("de", "example", ddExample("de"), "π* = (0,3480; 0,5676; 0,0844)", "π* = (0,5676; 0,3480; 0,0844)"),   // two cells swapped
+    ddBust("en", "example", ddExample("en"), "σ(0.75) = 0.6792", "σ(1.5) = 0.8176"),                            // gap divided by beta
+    ddBust("en", "example", ddExample("en"), "it is 0.8176; at h = 1.5 only 0.1824", "it is 0.1824; at h = 1.5 only 0.8176"), // weights swapped
+    ddBust("de", "pitfall", ddPitfall("de"), "0,6383 statt 0,6812", "0,6812 statt 0,6383"),
+    ddBust("en", "answer", ddAnswer("en"), "Now y₁ is narrowly", "Now y₂ is narrowly"),
+    ddBust("de", "purpose", ddPurpose("de"), "Folien 56 bis 58", "Folien 55 bis 58")
+  ];
+  if (!ddCaught.every(Boolean)) ddFail(`fixture(s) ${ddCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  ddChecks += ddCaught.length;
+  console.log(`card dpo derivation OK: ${ddChecks} checks -- lecture 15 slides 56-58 derive DPO from the RLHF objective, and the app carried the loss without the derivation ("Z(x)" appeared nowhere). On one prompt with pi_ref = (${REF.join(", ")}), r = (${RW.join(", ")}), beta = ${BETA}: Z = ${dd.Z.toFixed(4)}, pi* = (${dd.pi.map(p => p.toFixed(4)).join(", ")}), and the log ratios are each reward minus beta*log Z = ${dd.off.toFixed(4)}, so the pair y2 > y3 reads the true gap ${implGap.toFixed(2)} without Z. Across prompts the offset does not cancel (${dd.off.toFixed(4)} against ${dd2.off.toFixed(4)}); at beta = ${BETA2} the mode moves from y2 to y1 although y2 keeps the highest reward; the gradient weight is the prediction error, ${wWrong.toFixed(4)} against ${wRight.toFixed(4)} at h = -/+${H} (ratio e^${H}), and a learned pair at h = 3 pulls ${slow.toFixed(1)}x less than at the start`);
+}

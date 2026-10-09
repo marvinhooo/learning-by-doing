@@ -1,6 +1,44 @@
 # Activity
 
-Iteration Counter: 18
+Iteration Counter: 19
+
+## v138 - 2026-10-09 - woher DPO kommt
+
+- Status: abgeschlossen. Der zugewiesene Worktree stand auf `781cdad` (v136 plus Merge), der
+  Kettenkopf war `claude/deep-review-v137` (`8e048f0`); per `git merge --ff-only` aufgeholt.
+  Ahnenpruefung ueber `refs/heads` und `refs/remotes`: kein Zweig ausserhalb des Kopfs; der
+  v137-Worktree ist sauber.
+- **Folienabgleich Lecture 15 (66 Folien, RLHF/Alignment).** Abgedeckt waren SFT-Loss,
+  Bradley-Terry, KL, das RLHF-Ziel, der DPO-Loss mit Lab `dpo-loss`, Laengeneffekte und
+  Overoptimization als Prosa. **Die Luecke lag auf den Folien 56-58: die Herleitung von DPO aus
+  dem RLHF-Ziel.** Die Konzeptseite `dpo` erwaehnte sie in einem Satz, gerechnet wurde sie
+  nirgends; `Z(x)` kam im Markup null Mal vor, und die Gewichtung des Gradienten mit dem
+  Vorhersagefehler (Folie 58) fehlte ganz.
+- Neue Formelkarte `dpo-derivation` (DE/EN, Antwortschluessel, l15 zwischen `rlhf-objective` und
+  `dpo`, ans Ende des Konzepts `dpo`, neues l15-Lernziel): π* = π_ref·exp(r/β)/Z(x),
+  r = β·log(π*/π_ref) + β·log Z(x), ∇L = −β·σ(r̂⁻ − r̂⁺)·[...]. Beispiel: π_ref = (0,5; 0,3; 0,2),
+  r = (0,5; 1; 0,25), β = 0,5 -> Z = 3,9056, π* = (0,3480; 0,5676; 0,0844), β·log Z = 0,6812;
+  das Paar y₂ ≻ y₃ liest aus den Logratios allein die echte Differenz 0,75 (σ = 0,6792).
+  Gradientgewicht 0,8176 gegen 0,1824 bei h = ∓1,5 (Faktor e^1,5).
+- **Pointen.** (1) Der implizite Reward ist nur bis auf β·log Z(x) je Prompt bestimmt: derselbe
+  Reward 1 liest sich bei zwei Prompts als 0,3188 und 0,3617 - Paare ueber Prompts hinweg messen
+  den Offset. (2) Selbstcheck: bei β = 1 ist nicht mehr y₂ (hoechster Reward) die wahrscheinlichste
+  Antwort, sondern y₁ (0,4346 gegen 0,4300), weil exp(0,5) = 1,6487 den Referenzvorsprung 5/3 nicht
+  mehr deckt. π* maximiert nicht den Reward. (3) Ein gelerntes Paar (h = 3) zieht 10,5-mal
+  schwaecher als beim Start - der Unterschied zu SFT auf y⁺.
+- **Guard `card dpo derivation`** (Suite 95 -> 96, 157 Pruefungen, 6 Fixtures). Vor dem Lesen
+  beweist das Modell, dass das Beispiel sehen kann: β ≠ 1, Referenz nicht uniform, Paardifferenz
+  ≠ β (σ(Δr) gegen σ(Δr/β)), Z ≠ 1, Offset ≠ jedem Reward, zwei Prompts mit verschiedenem Offset,
+  ohne π_ref ein anderes π*, Moduswechsel bei β = 1.
+- **Mutationstest** (Schlankfassung, 0,25 s je Lauf): 36 Mutationen, **0 entkommen, 0 inert**,
+  zwei Kontrollen und die Kontrolle vor und nach gruen. Im ersten Durchgang entkam
+  „10,5-mal kleiner -> groesser“: das Token pruefte die Zahl ohne ihre Richtung; behoben.
+  Zwei Reihenfolgefehler der englischen Fassung fand der Guard selbst (Satzstellung angeglichen).
+- **Kein Browsertest** (geplanter Lauf). Die volle Suite rendert die Karte in `accordion route`;
+  Zaehler im Quellkommentar jetzt 91/289/83/115/292. Alle 96 Bloecke gruen.
+- Cache-Bump auf **v116** (sw.js zweimal, index.html, README; README-Zaehler 91 Formeln).
+- Offen: Folienabgleich Lecture 16 (67 Folien, RLVR) - danach sind alle Folien-PDFs abgeglichen.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v137 - 2026-10-08 - woher die μP-Tabelle kommt
 

@@ -572,3 +572,14 @@
 - Eine Tabelle, die zu einer bestimmten Annahme gehoert (hier Adam), belegt man, indem die
   Alternativregel sie *nicht* reproduzieren darf.
 - Abgeglichen: Lectures 3, 4, 5, 7, 9, 11. Offen: 15, 16.
+
+## Woher DPO kommt (v138)
+
+- Lecture 15 folienweise abgeglichen. Die Luecke war die Herleitung von DPO aus dem RLHF-Ziel
+  (Folien 56-58: geschlossene Optimalpolicy, impliziter Reward, Z(x) faellt im Paar heraus,
+  Gradient gewichtet mit dem Vorhersagefehler): Karte `dpo-derivation`, Guard `card dpo derivation`.
+- Lehre: wenn eine Konzeptseite eine Herleitung nur in einem Satz erwaehnt, ist das dasselbe
+  Signal wie eine fehlende Zahl - qualitative Aussage ohne Rechnung.
+- Lehre fuer Guards: ein Token wie „10,5-mal“ ohne „kleiner/groesser“ prueft den Betrag, nicht die
+  Richtung; die Mutation „kleiner -> groesser“ entkam.
+- Abgeglichen: Lectures 3, 4, 5, 7, 9, 11, 15. Offen: 16.
