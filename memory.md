@@ -582,7 +582,7 @@
   Signal wie eine fehlende Zahl - qualitative Aussage ohne Rechnung.
 - Lehre fuer Guards: ein Token wie „10,5-mal“ ohne „kleiner/groesser“ prueft den Betrag, nicht die
   Richtung; die Mutation „kleiner -> groesser“ entkam.
-- Abgeglichen: Lectures 3, 4, 5, 7, 9, 11, 15. Offen: 16.
+- Abgeglichen: Lectures 3, 4, 5, 7, 9, 11, 15. Offen: 16 (seit v140 erledigt).
 
 ## Schnellpfad 80/20 (v139)
 
@@ -593,3 +593,13 @@
 - Bewusst nicht: Kalenderwochen, nanoGPT vor A1, Interview-Drill.
 - Invariante, die der Guard `quick path` haelt: jedes der 124 Handout-Probleme ist genau einmal
   Kern oder in `QUICK_PATH.later`; Abdeckungszahlen werden gerechnet, nie getippt.
+
+## Kimis Laengenreward (v140)
+
+- Lecture 16 folienweise abgeglichen; damit sind alle acht Folien-PDF-Lectures durch. Die Luecke
+  mit Rechnung war Folie 55 (Kimi K1.5, Laengenreward relativ zur Gruppe, falsche Antworten
+  min(0, lambda)): Karte `kimi-length-reward`, Guard `card kimi length`.
+- Ein Token, das auf eine Ziffer endet, muss auch die Zahl beenden: "= 0" ist Praefix von
+  "= 0.125". Zwei Fixtures waren ohne diese Grenze blind.
+- `card numerals` kennt jetzt eine Produktnamen-Klasse (Version direkt an einem Grossbuchstaben,
+  z. B. "K1.5"), bestaetigt nur, wenn der englische Zwilling denselben Namen schreibt.

@@ -16414,7 +16414,7 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   for (const kind of cnumPacks)
     if (!Array.isArray(cnumFields[kind])) cnumFail(`I18N_FIELDS has no field list for ${kind}, so that pack would go unswept`);
 
-  const cnumClasses = { grouping: 0, reference: 0, version: 0, dottedQuad: 0, codeLiteral: 0, shape: 0 };
+  const cnumClasses = { grouping: 0, reference: 0, version: 0, productName: 0, dottedQuad: 0, codeLiteral: 0, shape: 0 };
   const cnumLeaks = [], cnumUnconfirmed = [];
   let cnumStrings = 0, cnumTokens = 0, cnumConfirmed = 0, cnumRuns = 0;
 
@@ -16466,6 +16466,10 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
             // 70B" -- rather than by a list of product names. "Precision 1.000000" was exactly a
             // capitalised word followed by digits, so the word before decides nothing here.
             if (/^\s*\d+[BM]\b/u.test(after)) { cnumClasses.version++; continue; }
+            // A version glued to a one-letter model name -- "Kimi K1.5" (v140). The letter in front
+            // is the structure, and the English twin must spell the identical name, so a German
+            // decimal that happens to follow a capital letter still has to be confirmed there.
+            if (/(?:^|[\s(])[A-Z]$/u.test(before) && typeof english === "string" && english.includes(before.slice(-1) + token)) { cnumClasses.productName++; continue; }
             // Grouped thousands: groups of exactly three, never a leading zero. v120 proved that
             // clause load-bearing on the panels, and it carries more weight here -- a card writes
             // "0,849" and "1.048.576" in the same paragraph. This test runs BEFORE the dotted
@@ -19896,4 +19900,115 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   if (!qpCaught.every(Boolean)) qpFail(`fixture(s) ${qpCaught.map((c, i) => (c ? "" : i + 1)).filter(Boolean).join(", ")} not caught, so the audit cannot see`);
   qpChecks += qpCaught.length;
   console.log(`quick path OK: ${qpChecks} checks -- ${QP.stations.length} stations partition all ${Object.keys(HP).length} handout problems with nothing placed twice or dropped; without the optional supplement the quick path keeps ${qpSum("corePoints")} of ${qpSum("points")} points (${qpPct(qpSum("corePoints"), qpSum("points"))} %) for ${qpSum("coreGpu")} of ${qpSum("gpu")} GPU hours, per assignment ${qpMain.map(row => `${row.label} ${qpPct(row.corePoints, row.points)} %`).join(", ")}; the page prints these figures in both languages, a stored attempt renders right as right and wrong as wrong, and the next unmarked station is the one that opens`);
+}
+
+// ---- card kimi length: the length reward of slide 55 (v140) ----------------------------------
+// Lecture 16 shows Kimi K1.5's length control on slide 55 and asks "How should I interpret
+// this?": lambda = 0.5 - (len - min_len)/(max_len - min_len) inside one group, kept by a correct
+// response and cut to min(0, lambda) for an incorrect one. The app named Kimi only as a confounded
+// case study; min_len, max_len and the formula appeared zero times in the markup.
+//
+// The model recomputes every number from four lengths and two correctness bits, and first proves
+// the example can see what it claims: the min is active for one incorrect response and idle for
+// the other (else the case split shows only one side), no length sits on the middle (else lambda
+// = 0 hides the sign), the correct long response ranks below the incorrect long one (the pitfall),
+// and both self-check parts move a reward although the response itself did not change.
+{
+  const klFail = message => { throw new Error(`card kimi length: ${message}`); };
+  let klChecks = 0;
+  const LEN = [200, 500, 700, 1000], OK = [1, 0, 0, 1];
+  const r6 = x => +x.toFixed(6);
+  const lambdas = lens => { const lo = Math.min(...lens), hi = Math.max(...lens); return lens.map(l => r6(0.5 - (l - lo) / (hi - lo))); };
+  const reward = (lam, ok) => ok ? lam : Math.min(0, lam);
+  const lam = lambdas(LEN), rew = lam.map((l, i) => r6(reward(l, OK[i])));
+  const lo = Math.min(...LEN), hi = Math.max(...LEN), mid = (lo + hi) / 2;
+  if (lam[0] !== 0.5 || lam[3] !== -0.5) klFail("the shortest and longest response no longer sit at +/-0.5");
+  if (LEN.includes(mid)) klFail("a length sits on the middle, so lambda = 0 hides the sign");
+  if (new Set(lam).size !== lam.length) klFail("two lambdas coincide");
+  const wrong = [1, 2];
+  if (!wrong.some(i => rew[i] !== lam[i]) || !wrong.some(i => rew[i] === lam[i])) klFail("the min must be active for one incorrect response and idle for the other");
+  if (!(rew[3] < rew[2])) klFail("the correct long response no longer ranks below the incorrect long one, so the pitfall shows nothing");
+  if (OK.every(o => o === OK[0])) klFail("all responses share one correctness, so the case split is idle");
+  const other = lambdas([700, 1100, 1500]);   // y3 as the shortest response of another group
+  if (other[0] !== 0.5) klFail("y3 is not the shortest response of the other group");
+  const fifth = r6(0.5 - (300 - lo) / (hi - lo)), fifthRew = reward(fifth, 0);
+  if (!(fifth > 0) || fifthRew !== 0) klFail("the self-check's short incorrect response must have positive lambda and zero reward");
+  const noY4 = lambdas(LEN.slice(0, 3)), noY4Rew = noY4.map((l, i) => r6(reward(l, OK[i])));
+  const mid2 = (lo + LEN[2]) / 2;
+  if (noY4Rew[1] === rew[1] || noY4Rew[2] === rew[2]) klFail("removing y4 must move both y2 and y3");
+  if (!(LEN[1] > mid2 && LEN[1] < mid)) klFail("y2 must cross the middle when y4 goes");
+  klChecks += 12;
+
+  const fmt = (locale, x) => { const s = String(Math.abs(x)); return (x < 0 ? "−" : "") + (locale === "de" ? s.replace(".", ",") : s); };
+  const tup = (locale, xs) => `(${xs.map(x => fmt(locale, x)).join(locale === "de" ? "; " : ", ")})`;
+  const mn = (locale, x) => `min(0${locale === "de" ? "; " : ", "}${fmt(locale, x)})`;
+  const klHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") klFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      // A token ending in a digit must end the number too: "= 0" is a prefix of "= 0.125".
+      let at = text.indexOf(token, cursor + 1);
+      while (at >= 0 && /\d$/u.test(token) && /^(?:\d|[.,]\d)/u.test(text.slice(at + token.length))) at = text.indexOf(token, at + 1);
+      if (at < 0) klFail(`${locale}: ${where} is missing "${token}" or has it out of order`);
+      cursor = at + token.length - 1;
+    }
+    return tokens.length;
+  };
+  const de = locale => locale === "de";
+  const klExpr = locale => ["len_reward(i) = λ", "r(x, yᵢ, y*) = 1", `min(0${de(locale) ? ";" : ","} λ)`, "r(x, yᵢ, y*) = 0",
+    `λ = ${fmt(locale, 0.5)} − (len(i) − min_len) / (max_len − min_len)`];
+  const klExample = locale => [tup(locale, LEN), "y₁", "y₄", "y₂", "y₃",
+    "(1)", `min_len = ${lo}`, `max_len = ${hi}`, `max_len − min_len = ${hi - lo}`, String(mid),
+    "(2)", `λ = ${fmt(locale, 0.5)} − (len − ${lo})/${hi - lo} = ${tup(locale, lam)}`,
+    "(3)", `y₁ ${de(locale) ? "also" : "gets"} ${fmt(locale, lam[0])}`, `y₄ ${fmt(locale, lam[3])}`,
+    "y₂", `${mn(locale, lam[1])} = ${fmt(locale, rew[1])}`, "y₃", `${mn(locale, lam[2])} = ${fmt(locale, rew[2])}`, String(mid),
+    `len_reward = ${tup(locale, rew)}`,
+    "(4)", "y₃", `${LEN[2]} ${de(locale) ? "Tokens" : "tokens"}`, `${LEN[2]} ${de(locale) ? "bis" : "to"} 1500`,
+    `λ = ${fmt(locale, other[0])} ${de(locale) ? "statt" : "instead of"} ${fmt(locale, lam[2])}`];
+  const klPitfall = locale => ["y₄", fmt(locale, rew[3]), "y₃", fmt(locale, rew[2]), "max_len − min_len = 0"];
+  const klAnswer = locale => ["(a)", `λ = ${fmt(locale, 0.5)} − (300 − ${lo})/${hi - lo} = ${fmt(locale, fifth)}`, `${mn(locale, fifth)} = ${fifthRew}`,
+    "(b)", `max_len = ${LEN[2]}`, String(LEN[2] - lo), `${de(locale) ? "von" : "from"} ${mid} ${de(locale) ? "auf" : "to"} ${mid2}`,
+    `λ = ${tup(locale, noY4)}`, `y₂ ${de(locale) ? "fällt von" : "falls from"} ${fmt(locale, rew[1])} ${de(locale) ? "auf" : "to"} ${fmt(locale, noY4Rew[1])}`,
+    `y₃ ${de(locale) ? "fällt von" : "falls from"} ${fmt(locale, rew[2])} ${de(locale) ? "auf" : "to"} ${fmt(locale, noY4Rew[2])}`];
+  const klPurpose = locale => de(locale) ? ["Folie 55", "How should I interpret this?", "min_len", "max_len"] : ["slide 55", "How should I interpret this?", "min_len", "max_len"];
+
+  const klCard = base.formulas.find(f => f.id === "kimi-length-reward");
+  const klEnglish = pack.formulas["kimi-length-reward"];
+  if (!klCard || !klEnglish) klFail("the card is missing in one of the two languages");
+  const klTexts = locale => de(locale)
+    ? { expr: klCard.expr, example: klCard.example, pitfall: klCard.pitfall, answer: formulaAnswers["kimi-length-reward"], purpose: klCard.purpose }
+    : { expr: klEnglish.expr, example: klEnglish.example, pitfall: klEnglish.pitfall, answer: klEnglish.answer, purpose: klEnglish.purpose };
+  for (const locale of ["de", "en"]) {
+    const t = klTexts(locale);
+    klChecks += klHold("the expression", locale, t.expr, klExpr(locale));
+    klChecks += klHold("the example", locale, t.example, klExample(locale));
+    klChecks += klHold("the pitfall", locale, t.pitfall, klPitfall(locale));
+    klChecks += klHold("the answer key", locale, t.answer, klAnswer(locale));
+    klChecks += klHold("the purpose", locale, t.purpose, klPurpose(locale));
+  }
+  if (JSON.stringify(klCard.sources) !== JSON.stringify(["l16"])) klFail(`the card cites ${JSON.stringify(klCard.sources)} instead of lecture 16 alone`);
+  const klL16 = base.lectureGuides.l16.formulas || [];
+  if (klL16[klL16.length - 1] !== "kimi-length-reward") klFail("lecture 16 must curate the card, after the GRPO and PPO cards it builds on");
+  const klConcept = base.concepts.find(c => c.id === "grpo-variants");
+  if (!klConcept || klConcept.formulas[klConcept.formulas.length - 1] !== "kimi-length-reward") klFail("the card is not last in grpo-variants' ordered formula list -- a new card belongs at the end");
+  if (klConcept.formulas[0] !== "grpo-variants") klFail("grpo-variants' first formula moved, so lectures that curate none of its cards print a different one");
+  klChecks += 4;
+
+  const klBust = (locale, key, tokens, from, to) => {
+    const text = klTexts(locale)[key];
+    if (!text.includes(from)) klFail(`${locale}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { klHold("fixture", locale, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const klCaught = [
+    klBust("de", "example", klExample("de"), "(0,5; 0,125; −0,125; −0,5)", "(0,5; −0,125; 0,125; −0,5)"),   // two cells swapped
+    klBust("en", "example", klExample("en"), "min(0, 0.125) = 0", "min(0, 0.125) = 0.125"),                // min dropped
+    klBust("en", "example", klExample("en"), "len_reward = (0.5, 0, −0.125, −0.5)", "len_reward = (0, 0, −0.125, −0.5)"), // min applied to a correct one
+    klBust("de", "pitfall", klPitfall("de"), "−0,125", "−0,25"),
+    klBust("en", "answer", klAnswer("en"), "min(0, 0.375) = 0", "min(0, 0.375) = 0.375"),
+    klBust("de", "purpose", klPurpose("de"), "Folie 55", "Folie 54")
+  ];
+  if (!klCaught.every(Boolean)) klFail(`fixture(s) ${klCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  klChecks += klCaught.length;
+  console.log(`card kimi length OK: ${klChecks} checks -- lecture 16 slide 55 asks how to read Kimi K1.5's length reward, and the app carried none of it ("min_len" appeared nowhere). Four rollouts of lengths ${LEN.join("/")} with y1 and y4 correct give lambda = (${lam.join(", ")}) around the middle ${mid} and len_reward = (${rew.join(", ")}): the min cuts the short incorrect y2 to 0 and leaves the long incorrect y3 at ${rew[2]}, and on its own the term ranks the long correct y4 below y3. The reward is relative to the group -- the same 700 tokens read ${other[0]} as the shortest of another group, and removing y4 moves y2 to ${noY4Rew[1]} and y3 to ${noY4Rew[2]} although neither response changed`);
 }

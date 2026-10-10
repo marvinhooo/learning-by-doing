@@ -1,6 +1,33 @@
 # Activity
 
-Iteration Counter: 19
+Iteration Counter: 20
+
+## v140 - 2026-10-10 - Kimis Laengenreward (Folienabgleich Lecture 16)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 19 -> 20). Der zugewiesene Worktree stand auf
+  `781cdad`; Kettenkopf war v138 `29bf018` (ff). Im Worktree `charming-mccarthy-525697` lag die
+  fertige, aber **uncommittete** v139 (Schnellpfad, interaktive Session vom 09.10.) - per Diff
+  geborgen, volle Suite gruen, als `6ee9e8c` committet. Der Worktree selbst ist unberuehrt.
+- **Folienabgleich Lecture 16 (67 Folien):** abgedeckt waren DPO-Rest (v138), GRPO, Varianten,
+  Importance Ratio, Clipping, Overoptimization und Mode Collapse. Ohne jede Spur in der App:
+  Kimis Laengenreward (Folie 55, "How should I interpret this?"), Kimis Curriculum und
+  Schwierigkeitsfilter (Folien 53, 56), R1-Distillation 800k, gescheiterte PRM/MCTS (Folie 50),
+  Expert-Iteration-Vergleich (Folie 60), Qwen 3 mit 3995 Beispielen und Thinking-Mode-Fusion
+  (Folien 63-64). Die einzige davon mit einer Rechnung ist Folie 55.
+- **Neue Formelkarte `kimi-length-reward`** (DE/EN, Antwortschluessel, letzte Karte von l16 und
+  von Konzept `grpo-variants`, neues l16-Lernziel): Gruppe 200/500/700/1000 Tokens, y1 und y4
+  richtig; lambda = (0,5; 0,125; -0,125; -0,5), len_reward = (0,5; 0; -0,125; -0,5). Das min ist
+  fuer y2 aktiv und fuer y3 Leerlauf; keine Laenge liegt auf der Mitte 600. Falle: fuer sich
+  genommen steht die lange richtige y4 unter der falschen y3. Selbstcheck: kurze falsche Antwort
+  bekommt 0 trotz lambda 0,375; ohne y4 fallen y2 und y3, obwohl sie sich nicht aendern.
+- **Guard `card kimi length`** (97 -> 98 Bloecke, 122 Pruefungen, 6 Fixtures). Zwei Fixtures waren
+  zuerst blind ("= 0" ist Praefix von "= 0.125") - Zahlgrenze im Token-Matcher ergaenzt.
+- **`card numerals`:** neue Klasse `productName` fuer "Kimi K1.5" (Grossbuchstabe direkt vor der
+  Version, englischer Zwilling muss denselben Namen tragen); als sehend belegt mit "K-1.5".
+- Folgeanpassungen: README 92 Formeln, Akkordeon-Kommentar 92/292/295.
+- **Mutationstest** (Schlankfassung): 30 Mutationen, 0 entkommen, 0 inert, drei Kontrollen gruen.
+- Kein Browsertest (geplanter Lauf, preview gesperrt); Karte durch `copy latex`, `expr markup
+  safety`, `card numerals` und `content numerals` mitgeprueft. Cache-Bump auf **v118**.
 
 ## v139 - 2026-10-09 - Schnellpfad 80/20 durch die Assignments
 
