@@ -583,3 +583,13 @@
 - Lehre fuer Guards: ein Token wie „10,5-mal“ ohne „kleiner/groesser“ prueft den Betrag, nicht die
   Richtung; die Mutation „kleiner -> groesser“ entkam.
 - Abgeglichen: Lectures 3, 4, 5, 7, 9, 11, 15. Offen: 16.
+
+## Schnellpfad 80/20 (v139)
+
+- Produktentscheidung des Nutzers: neben dem Kursweg ein Assignment-Pfad nach Pareto 80/20.
+  Langwierige Details (GPU-Laeufe, Leaderboards, Messreihen, Laeufe ueber grosse Korpora,
+  Erkundung) fallen weg, stehen aber offen mit Grund da. Kurzcheck vor jeder Station; ob eine
+  Station "kann ich" ist, entscheidet der Nutzer selbst - kein Score, keine Freischaltung.
+- Bewusst nicht: Kalenderwochen, nanoGPT vor A1, Interview-Drill.
+- Invariante, die der Guard `quick path` haelt: jedes der 124 Handout-Probleme ist genau einmal
+  Kern oder in `QUICK_PATH.later`; Abdeckungszahlen werden gerechnet, nie getippt.

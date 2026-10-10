@@ -2,6 +2,7 @@ window.CS336_EN = Object.freeze({
   "nav": {
     "dashboard": "Overview",
     "path": "Lectures",
+    "quick": "Quick path",
     "labs": "Labs",
     "formulas": "Formulas & Symbols",
     "assignments": "Assignments",
@@ -11763,6 +11764,7 @@ window.CS336_EN = Object.freeze({
     "Konzepte": "Concepts",
     "Formeln & Symbole": "Formulas & Symbols",
     "Abruftraining": "Retrieval Practice",
+    "Schnellpfad": "Quick path",
     "Glossar": "Glossary",
     "Notizen": "Notes",
     "Neu": "New",

@@ -19720,3 +19720,180 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   ddChecks += ddCaught.length;
   console.log(`card dpo derivation OK: ${ddChecks} checks -- lecture 15 slides 56-58 derive DPO from the RLHF objective, and the app carried the loss without the derivation ("Z(x)" appeared nowhere). On one prompt with pi_ref = (${REF.join(", ")}), r = (${RW.join(", ")}), beta = ${BETA}: Z = ${dd.Z.toFixed(4)}, pi* = (${dd.pi.map(p => p.toFixed(4)).join(", ")}), and the log ratios are each reward minus beta*log Z = ${dd.off.toFixed(4)}, so the pair y2 > y3 reads the true gap ${implGap.toFixed(2)} without Z. Across prompts the offset does not cancel (${dd.off.toFixed(4)} against ${dd2.off.toFixed(4)}); at beta = ${BETA2} the mode moves from y2 to y1 although y2 keeps the highest reward; the gradient weight is the prediction error, ${wWrong.toFixed(4)} against ${wRight.toFixed(4)} at h = -/+${H} (ratio e^${H}), and a learned pair at h = 3 pulls ${slow.toFixed(1)}x less than at the start`);
 }
+
+// ---- quick path: the 80/20 route through the assignments (v139) -----------------------------
+// The quick path promises two things a reader cannot check by looking. First, that nothing drops
+// out unannounced: every handout problem is core in exactly one station or listed in `later` with
+// a reason. Second, that the coverage figures are true: they are computed from HANDOUT_PROBLEMS,
+// and this block recomputes them by its own route and reads them back out of the rendered page in
+// both languages. The checks themselves are answer keys, so the block holds their shape (three
+// options, one valid key that is not always in the same place) and renders a stored attempt to see
+// that a right answer is called right and a wrong one wrong.
+{
+  const qpFail = message => { throw new Error(`quick path: ${message}`); };
+  let qpChecks = 0;
+  const QP = readConstant("QUICK_PATH"), HP = readConstant("HANDOUT_PROBLEMS");
+  const supplementMission = base.assignments.find(a => a.id === "a5").missions.find(m => m.id === "supplement");
+  if (!supplementMission) qpFail("the A5 supplement mission is gone, so the supplement can no longer be counted apart");
+  const qpSupplement = new Set(supplementMission.scope.split("·").map(part => `a5:${part.trim()}`));
+
+  // --- the partition, checked against an independent count ------------------------------------
+  const qpAudit = path => {
+    const seen = new Map(), add = key => seen.set(key, (seen.get(key) || 0) + 1);
+    const ids = new Set();
+    for (const station of path.stations) {
+      if (ids.has(station.id)) return `station id ${station.id} appears twice`;
+      ids.add(station.id);
+      for (const id of station.core) {
+        const key = `${station.a}:${id}`;
+        if (!HP[key]) return `${station.id} names ${key}, which is not a handout problem`;
+        if (qpSupplement.has(key) !== Boolean(station.optional)) return `${station.id} mixes the optional supplement with the main assignment (${key})`;
+        add(key);
+      }
+      if (station.checks.length < 2 || station.checks.length > 3) return `${station.id} has ${station.checks.length} check questions instead of two or three`;
+      for (const [i, check] of station.checks.entries()) {
+        if (check.opts.length !== 3) return `${station.id} question ${i + 1} has ${check.opts.length} options instead of three`;
+        if (!Number.isInteger(check.a) || check.a < 0 || check.a >= check.opts.length) return `${station.id} question ${i + 1} has no valid answer key`;
+        for (const locale of ["de", "en"]) {
+          if (![check.q, check.why, ...check.opts].every(text => typeof text?.[locale] === "string" && text[locale].trim())) return `${station.id} question ${i + 1} is missing ${locale} text`;
+          if (new Set(check.opts.map(o => o[locale])).size !== 3) return `${station.id} question ${i + 1} repeats an option in ${locale}`;
+        }
+        if (check.q.de === check.q.en || check.why.de === check.why.en) return `${station.id} question ${i + 1} is untranslated`;
+      }
+    }
+    for (const [key, reason] of Object.entries(path.later)) {
+      if (!HP[key]) return `later names ${key}, which is not a handout problem`;
+      if (!path.reasons[reason]) return `later gives ${key} the unknown reason ${reason}`;
+      if ((reason === "supplement") !== qpSupplement.has(key)) return `${key} has reason ${reason}, but the supplement reason belongs to exactly the supplement problems`;
+      add(key);
+    }
+    for (const key of Object.keys(HP)) if (seen.get(key) !== 1) return `${key} is placed ${seen.get(key) || 0} times instead of exactly once`;
+    return "";
+  };
+  const qpVerdict = qpAudit(QP);
+  if (qpVerdict) qpFail(qpVerdict);
+  qpChecks += Object.keys(HP).length;
+  // Links point at things the app has.
+  const known = { lectures: new Set(Object.keys(base.lectureGuides)), concepts: new Set(base.concepts.map(c => c.id)), formulas: new Set(base.formulas.map(f => f.id)), labs: new Set(base.labs.map(l => l.id)) };
+  for (const station of QP.stations) {
+    for (const kind of Object.keys(known)) {
+      if (!station[kind].length) qpFail(`${station.id} links no ${kind}`);
+      for (const id of station[kind]) if (!known[kind].has(id)) qpFail(`${station.id} links the unknown ${kind.slice(0, -1)} ${id}`);
+      qpChecks += station[kind].length;
+    }
+  }
+  const qpKeys = QP.stations.flatMap(station => station.checks.map(check => check.a));
+  if (new Set(qpKeys).size < 3) qpFail("the answer key sits in fewer than three positions, so a reader could learn the position instead of the answer");
+  qpChecks += 2;
+
+  // --- coverage, recomputed --------------------------------------------------------------------
+  const qpCore = new Set(QP.stations.flatMap(station => station.core.map(id => `${station.a}:${id}`)));
+  const qpRows = [];
+  for (const assignment of base.assignments) for (const optional of [false, true]) {
+    const keys = Object.keys(HP).filter(key => key.split(":")[0] === assignment.id && qpSupplement.has(key) === optional);
+    if (!keys.length) continue;
+    const inCore = keys.filter(key => qpCore.has(key));
+    let points = 0, corePoints = 0, gpu = 0, coreGpu = 0;
+    for (const key of keys) { points += HP[key][0]; gpu += HP[key][2]; if (qpCore.has(key)) { corePoints += HP[key][0]; coreGpu += HP[key][2]; } }
+    qpRows.push({ label: assignment.label, optional, count: keys.length, coreCount: inCore.length, points, corePoints, gpu, coreGpu });
+  }
+  const qpMain = qpRows.filter(row => !row.optional), qpSum = key => qpMain.reduce((total, row) => total + row[key], 0);
+  // The promise in the name: most of the points, a sliver of the GPU time.
+  for (const row of qpMain) if (row.corePoints / row.points < 0.5) qpFail(`${row.label} keeps only ${row.corePoints} of ${row.points} points, which is not the larger part`);
+  if (qpSum("coreGpu") > 0.1 * qpSum("gpu")) qpFail(`the quick path needs ${qpSum("coreGpu")} of ${qpSum("gpu")} GPU hours, more than a tenth`);
+  qpChecks += qpMain.length + 1;
+
+  // --- the page, through the real app, in both languages -----------------------------------------
+  const qpScript = source.slice(source.indexOf("<script>") + 8, source.lastIndexOf("</script>")).replace(/\n\s*init\(\);\s*$/u, "\n");
+  const qpSandbox = language => {
+    const make = id => ({ id, value: "", innerHTML: "", textContent: "", hidden: false, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      addEventListener() {}, removeEventListener() {}, setAttribute() {}, getAttribute: () => null, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, focus() {}, scrollIntoView() {} });
+    const registry = new Map(), store = new Map();
+    const doc = { documentElement: make("html"), body: make("body"), head: make("head"), visibilityState: "visible", title: "", getElementById(id) { if (!registry.has(id)) registry.set(id, make(id)); return registry.get(id); },
+      querySelector: () => make("q"), querySelectorAll: () => [], createElement: tag => make(tag), createTreeWalker: () => ({ nextNode: () => null }), addEventListener() {}, removeEventListener() {} };
+    const storage = { getItem: key => (store.has(key) ? store.get(key) : null), setItem: (key, value) => store.set(key, String(value)), removeItem: key => store.delete(key), clear: () => store.clear(), key: () => null, get length() { return store.size; } };
+    const win = { document: doc, localStorage: storage, sessionStorage: storage, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }),
+      location: { href: "http://localhost/", hash: "", search: "", pathname: "/", origin: "http://localhost", replace() {}, assign() {} }, history: { pushState() {}, replaceState() {}, state: null },
+      navigator: { onLine: true, serviceWorker: { register: () => Promise.resolve() }, clipboard: { writeText: () => Promise.resolve() }, language },
+      requestAnimationFrame: () => 0, cancelAnimationFrame() {}, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+      fetch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({}), text: () => Promise.resolve("") }),
+      MutationObserver: class { observe() {} disconnect() {} }, IntersectionObserver: class { observe() {} disconnect() {} unobserve() {} },
+      Node: { ELEMENT_NODE: 1, TEXT_NODE: 3 }, NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4 }, crypto: { randomUUID: () => "00000000-0000-4000-8000-000000000000", getRandomValues: array => array } };
+    const box = { ...win, window: win, console, TextEncoder, TextDecoder };
+    box.globalThis = box;
+    runInNewContext(englishSource, box, { filename: "i18n-en.js" });
+    runInNewContext(`${qpScript}\nglobalThis.__QP={markup:quickPathMarkup,setLanguage:l=>{currentLanguage=l;refreshLanguageResources();},setState:v=>{user.quickPath=v;quickOpenStations.clear();quickOpenInitialized=false;}};`, box, { filename: "index.html script" });
+    box.__QP.setLanguage(language);
+    return box.__QP;
+  };
+  const qpPct = (part, whole) => Math.round(100 * part / whole);
+  const qpNum = (value, locale) => Number.isInteger(value) ? String(value) : value.toFixed(1).replace(".", locale === "de" ? "," : ".");
+  const first = QP.stations[0], wrongKey = (first.checks[1].a + 1) % 3;
+  const stored = { [first.id]: { answers: first.checks.map((check, i) => (i === 1 ? wrongKey : check.a)), status: "known", lastAt: "2026-10-09T00:00:00.000Z" } };
+  for (const locale of ["de", "en"]) {
+    const other = locale === "de" ? "en" : "de", app = qpSandbox(locale);
+    app.setState({});
+    const blank = app.markup();
+    const stations = blank.match(/data-quick-station="/g) || [];
+    if (stations.length !== QP.stations.length) qpFail(`${locale}: ${stations.length} stations rendered instead of ${QP.stations.length}`);
+    for (const station of QP.stations) {
+      for (const field of ["title", "gain", "task", "cut"]) {
+        const own = station[field][locale].replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        if (!blank.includes(own)) qpFail(`${locale}: ${station.id}'s ${field} is not on the page`);
+        if (station[field][other] !== station[field][locale] && blank.includes(station[field][other].replace(/&/g, "&amp;").replace(/"/g, "&quot;"))) qpFail(`${locale}: ${station.id}'s ${field} appears in the other language`);
+      }
+      for (const [i] of station.checks.entries()) {
+        const values = [...blank.matchAll(new RegExp(`name="qp-${station.id}-${i}" value="(\\d)"`, "g"))].map(hit => Number(hit[1])).sort();
+        if (values.join() !== "0,1,2") qpFail(`${locale}: ${station.id} question ${i + 1} does not render each option exactly once`);
+      }
+      for (const id of station.core) if (!blank.includes(`<code data-no-i18n>${id}</code>`)) qpFail(`${locale}: ${station.id} does not list its core problem ${id}`);
+      qpChecks += 5 + station.checks.length + station.core.length;
+    }
+    // The coverage table, read back.
+    for (const row of qpRows) {
+      const of = locale === "de" ? "von" : "of";
+      const cell = `${qpNum(row.corePoints, locale)} ${of} ${qpNum(row.points, locale)} (${qpPct(row.corePoints, row.points)} %)`;
+      if (!blank.includes(`${row.label}${row.optional ? (locale === "de" ? " Supplement" : " supplement") : ""}</th><td>${cell}</td><td>${row.coreCount} ${of} ${row.count}</td>`)) qpFail(`${locale}: the table row for ${row.label}${row.optional ? " supplement" : ""} does not read ${cell}`);
+      qpChecks++;
+    }
+    const total = locale === "de"
+      ? `trägt der Schnellpfad ${qpSum("corePoints")} von ${qpSum("points")} Punkten (${qpPct(qpSum("corePoints"), qpSum("points"))} %) und braucht ${qpSum("coreGpu")} der ${qpSum("gpu")} GPU-Stunden`
+      : `the quick path carries ${qpSum("corePoints")} of ${qpSum("points")} points (${qpPct(qpSum("corePoints"), qpSum("points"))} %) and needs ${qpSum("coreGpu")} of the ${qpSum("gpu")} GPU hours`;
+    if (!blank.includes(total)) qpFail(`${locale}: the summary under the table does not read "${total}"`);
+    // Every deferred problem is listed under its assignment, and half GPU hours print in the locale.
+    for (const key of Object.keys(QP.later)) if (!blank.includes(`<code data-no-i18n>${key.split(":")[1]}</code>`)) qpFail(`${locale}: the deferred problem ${key} is not listed`);
+    const half = locale === "de" ? "0,5 GPU-Std." : "0.5 GPU h", wrongHalf = locale === "de" ? "0.5 GPU" : "0,5 GPU";
+    if (!blank.includes(half) || blank.includes(wrongHalf)) qpFail(`${locale}: half GPU hours do not print as ${half}`);
+    if (!blank.includes(locale === "de" ? "0 von 17 Stationen" : "0 of 17 stations")) qpFail(`${locale}: an empty state does not count zero stations`);
+    qpChecks += Object.keys(QP.later).length + 3;
+    // A stored attempt: right is called right, wrong is called wrong, and the reader's own verdict shows.
+    app.setState(stored);
+    const tried = app.markup();
+    const firstBlock = tried.slice(tried.indexOf(`data-quick-station="${first.id}"`), tried.indexOf(`data-quick-station="${QP.stations[1].id}"`));
+    const verdicts = [...firstBlock.matchAll(/<div class="feedback (good|bad)">/g)].map(hit => hit[1]);
+    const expected = first.checks.map((_, i) => (i === 1 ? "bad" : "good"));
+    if (verdicts.join() !== expected.join()) qpFail(`${locale}: a stored attempt renders ${verdicts.join()} instead of ${expected.join()}`);
+    const score = locale === "de" ? `${first.checks.length - 1} von ${first.checks.length} richtig` : `${first.checks.length - 1} of ${first.checks.length} correct`;
+    if (!firstBlock.includes(score)) qpFail(`${locale}: the score line does not read "${score}"`);
+    if (!firstBlock.includes(`data-status-value="known" aria-pressed="true"`) || !firstBlock.includes(`data-status-value="learn" aria-pressed="false"`)) qpFail(`${locale}: the reader's verdict is not shown as pressed`);
+    if (!tried.includes(locale === "de" ? "1 von 17 Stationen" : "1 of 17 stations")) qpFail(`${locale}: one station marked known is not counted`);
+    // The next unmarked station opens, the marked one stays closed.
+    if (!tried.includes(`data-quick-station="${QP.stations[1].id}" open`) || tried.includes(`data-quick-station="${first.id}" open`)) qpFail(`${locale}: the open station is not the first one the reader has not marked`);
+    qpChecks += 5;
+  }
+
+  // --- fixtures: the audit must see the defects it exists for -----------------------------------
+  const qpClone = () => JSON.parse(JSON.stringify(QP));
+  const qpBust = mutate => { const copy = qpClone(); mutate(copy); return qpAudit(copy) !== ""; };
+  const qpCaught = [
+    qpBust(p => { delete p.later["a1:leaderboard"]; }),                                   // a problem drops out silently
+    qpBust(p => { p.stations[0].core.push("leaderboard"); }),                              // placed twice
+    qpBust(p => { p.later["a5:dpo_loss"] = "supplement"; p.stations.at(-1).core = p.stations.at(-1).core.filter(id => id !== "dpo_loss"); p.stations[0].core.push("x"); }), // unknown problem
+    qpBust(p => { p.stations.find(s => s.id === "a5-pg").core.push("sft"); delete p.later["a5:sft"]; }), // supplement in the main path
+    qpBust(p => { p.stations[2].checks[0].a = 3; }),                                       // answer key out of range
+    qpBust(p => { p.stations[3].checks[1].why.en = p.stations[3].checks[1].why.de; })      // untranslated explanation
+  ];
+  if (!qpCaught.every(Boolean)) qpFail(`fixture(s) ${qpCaught.map((c, i) => (c ? "" : i + 1)).filter(Boolean).join(", ")} not caught, so the audit cannot see`);
+  qpChecks += qpCaught.length;
+  console.log(`quick path OK: ${qpChecks} checks -- ${QP.stations.length} stations partition all ${Object.keys(HP).length} handout problems with nothing placed twice or dropped; without the optional supplement the quick path keeps ${qpSum("corePoints")} of ${qpSum("points")} points (${qpPct(qpSum("corePoints"), qpSum("points"))} %) for ${qpSum("coreGpu")} of ${qpSum("gpu")} GPU hours, per assignment ${qpMain.map(row => `${row.label} ${qpPct(row.corePoints, row.points)} %`).join(", ")}; the page prints these figures in both languages, a stored attempt renders right as right and wrong as wrong, and the next unmarked station is the one that opens`);
+}

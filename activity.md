@@ -2,6 +2,36 @@
 
 Iteration Counter: 19
 
+## v139 - 2026-10-09 - Schnellpfad 80/20 durch die Assignments
+
+- Status: abgeschlossen, interaktiv auf Nutzerwunsch (kein Zaehler-Inkrement). Gebaut auf v138.
+- **Ausgangsfrage des Nutzers:** ein Quick Path wie ein eingefuegter 4-Wochen-Plan (Systems/Interview),
+  der deutlich schneller ist und immer wieder auf Lectures und Labs verlinkt. Entscheidungen des
+  Nutzers: **Assignment-Pfad nach Pareto 80/20** (langwierige Details fallen weg) und **Kurzcheck vor
+  jeder Station, das Urteil "kann ich" trifft der Nutzer selbst**. Nicht uebernommen: Wochen-Takt
+  (keine Termin-Mechanik), nanoGPT vor A1 (Doppelarbeit), Interview-Drill (anderes Ziel).
+- **Neue Ansicht `#quick` "Schnellpfad"** (Nav-Eintrag, Knopf auf der Uebersicht): 17 Stationen
+  entlang A1-A5 plus eine optionale Supplement-Station; je Station 2-3 Kurzcheck-Fragen mit
+  Erklaerung (41 Fragen, DE/EN, gegen die Handouts geprueft), Entscheidung "Kann ich - weiter" /
+  "Lerne ich jetzt", Aufgabe, Links (Lecture, Konzepte, Formeln, Labs) und die Kernprobleme ueber
+  `problemMapMarkup` mit Adapter und Testbefehl; darunter je Assignment die bewusst weggelassenen
+  Probleme mit Grund (GPU-Lauf, Leaderboard, Messung, grosser Korpus, Erkundung, Supplement).
+- **Pareto-Bilanz (von der Seite aus HANDOUT_PROBLEMS gerechnet):** ohne Supplement 325 von 462
+  Punkten (70 %) bei 2 von 43 GPU-Stunden; A1 74 %, A2 64 %, A3 100 %, A4 66 %, A5 60 %.
+- **Lernstand:** neues Feld `quickPath` (je Station Antworten, Status, lastAt) in defaultUser,
+  normalizeUser, SYNC_FIELDS, meaningfulLearningState und mergeConcurrentLearning (neuerer
+  Eintrag gewinnt, dieselbe Regel wie die Abrufkarten). Keine Datenbankmigration.
+- **Guard `quick path`** (96 -> 97 Bloecke, 806 Pruefungen, 6 Fixtures): Partition aller 124
+  Probleme, Supplement getrennt, Links existieren, Antwortschluessel in drei Positionen,
+  Pareto-Versprechen (je Assignment mindestens die Haelfte der Punkte, hoechstens ein Zehntel der
+  GPU-Stunden), Rendern ueber die echte App in DE und EN inklusive Tabelle, Dezimalkomma,
+  gespeichertem Versuch und naechster offener Station.
+- **Mutationstest** (Schlankfassung): 23 Mutationen, 0 entkommen, 0 inert, zwei Kontrollen gruen.
+- **Browsertest** (lokaler Server, Preview): DE und EN, Kurzcheck auswerten und speichern,
+  "kann ich" oeffnet die naechste Station, Handy-Breite 375 px ohne horizontalen Seitenscroll,
+  keine Konsolenfehler. Test-Lernstand danach zurueckgesetzt.
+- Cache-Bump auf **v117**; README-Abschnitt "Schnellpfad (80/20)".
+
 ## v138 - 2026-10-09 - woher DPO kommt
 
 - Status: abgeschlossen. Der zugewiesene Worktree stand auf `781cdad` (v136 plus Merge), der
