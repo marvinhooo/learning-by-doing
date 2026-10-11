@@ -1,6 +1,74 @@
 # Activity
 
-Iteration Counter: 20
+Iteration Counter: 21
+
+## v141 - 2026-10-11 - die Reihenfolge der Tiles, nicht ihre Zahl (Trace-Abgleich Lecture 6)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 20 -> 21). Branch `claude/deep-review-v141`,
+  gebaut auf dem Kettenkopf v140 (`aa13170`) per `git switch -c`. Der zugewiesene Worktree stand
+  auf `781cdad` (= `origin/main`, v136); der Kettenkopf lag auf `claude/nice-bhaskara-0cc517`,
+  gefunden ueber die Ahnenpruefung aller Branch-Spitzen. Haupt-Checkout dirty, aber mtimes vom
+  5./6. Oktober - keine aktive Codex-Session, unberuehrt gelassen.
+- **Neuer Hebel (Hebel 0 aus v140): Trace-Lectures ueber den `main()`-Index.** Die neun
+  Trace-PDFs per `pdftotext -layout` eingelesen, Zeilennummern am Dreierabstand getrennt,
+  dedupliziert und ab `def main():` gesammelt: **86 Abschnitte**, genau die Zahl, die
+  [[cs336-lecture-toc-from-traces]] unabhaengig festhaelt. **Befund zur Methode:** die Ausdrucke
+  enthalten nur die ersten ~3 Abschnittskoerper je Lecture (maximale Zeilennummer 419-988), das
+  `main()` aber vollstaendig. Der Index taugt also zur Abdeckungspruefung, die Lueckensuche mit
+  Rechnung geht nur in den gedruckten Koerpern - und genau dort lag der Fund.
+- **Geprueft und abgedeckt** (keine Luecke): L17s Baseline-Beispiel (Rewards 11/9/0/2, Streuung
+  5,323 -> 1,155) ist in `baseline-variance` bereits tiefer behandelt als in der Lecture - die App
+  kennt den varianzoptimalen Baseline b = 1−p und die Score-Quadrat-Gewichtung, die Lecture nennt
+  ihn nur als "schwer zu berechnen". L10s Accelerator Intensity (989e12/3,35e12 = 295) steht in
+  `roofline`. Qualitativ offen gelassen: L17s k3-Schaetzer fuer die KL
+  (E_p[q/p − log(q/p) − 1]); A5 verlangt nirgends eine KL, also Lecture-Stoff ohne Assignment-Bezug.
+- **Die Luecke: Lecture 6, "Leveraging L2 cache" (Zeilen 806-813).** Die Folie zeigt zwei Wege,
+  dieselben 9 Ausgabe-Tiles zu berechnen, und druckt nur die Ergebnisse - "Loads 9 + 81 = 90
+  blocks" gegen "Loads 27 + 27 = 54 blocks" - plus "Process the blocks in an order that minimizes
+  the reads". Keine Herleitung, keine Begruendung, welche Reihenfolge die richtige ist. Die App
+  trug die Tile-*Zahl* (`tile-wave-quantization`) und den DRAM-Verkehr je Lesezugriff
+  (`global-memory-traffic`), aber nichts zur *Reihenfolge*: `9 + 81`, `27 + 27` und
+  `GROUP_SIZE_M` kamen im Markup **null** Mal vor.
+- **Neue Formelkarte `tile-group-order`** (DE/EN, Antwortschluessel, letzte Karte von l06 und von
+  Konzept `fusion-tiling`): g = G_M · G_N, L = (G_M + G_N) · K_t, L/g. Bei K_t = 9 liefert
+  zeilenweise (1 × 9) 9 + 81 = 90 und gruppiert (3 × 3) 27 + 27 = 54 - die Zahlen der Folie,
+  jetzt hergeleitet. Je Ausgabe-Tile 10 gegen 6, Faktor 1,667 = (1 + g)/(2·√g), bei identischer
+  Arithmetik (81 Tile-Matmuls auf beiden Wegen).
+- **Lehre fuers Fach: Ladungen sind ein Umfang, Ergebnisse eine Flaeche.** L haengt an
+  G_M + G_N, g an G_M · G_N - bei fester Flaeche minimiert das Quadrat den Umfang, und zeilenweise
+  ist das duennste Rechteck, das es gibt (1 × g). Der Vorteil waechst deshalb mit der Gruppe: bei
+  g = 64 stehen 585 gegen 144, Faktor 4,063 - der gerechnete Grund fuer Tritons
+  `GROUP_SIZE_M = 8`.
+- **Die Folie versteckt eine Koinzidenz.** Ihr Gitter ist quadratisch, also ist K_t = g = 9 - wer
+  K_t fuer die Gruppengroesse haelt, rechnet (3+3)·9 = 54 und landet auf derselben Zahl. Die Karte
+  traegt daher eine zweite Konfiguration bei K_t = 4 (40 gegen 24, gleiches Verhaeltnis), und der
+  Guard verlangt, dass die Fehllesung die Folienzahl noch reproduziert - sonst waecht die
+  Verteidigung ueber einer leeren Menge.
+- **Und das Quadrat ist nicht immer die Antwort.** Deckelt das Gitter eine Seite - eine
+  Ausgabematrix, die nur 2 Tiles breit ist -, waechst stattdessen die andere: 1 × 2 zahlt 1,5 · K_t,
+  2 × 2 zahlt 1 · K_t, 32 × 2 zahlt 34/64 = 0,53125 · K_t, Untergrenze K_t/2. Das ist der
+  Selbstcheck, und der Guard rechnet die Monotonie ueber alle 32 Schritte nach.
+- **Guard `card tile group order`** (98 -> 99 Bloecke, 198 Pruefungen, 7 Fixtures). Das Modell wird
+  **zweiwegig** geprueft: geschlossene Form gegen eine Aufzaehlung der tatsaechlich beruehrten
+  Tiles in Mengen - keine zweite Eintipperei. Dazu: Leerlaufpruefung (K_t ≠ 1, g ≠ 1, die beiden
+  Summanden der Zeile ungleich), das Quadrat als *eindeutiges* Minimum ueber alle drei
+  Faktorisierungen, die Richtung der Ungleichung, die Gleichheit der Tile-Matmuls, und die
+  **Grenze des Modells in beide Richtungen**: L ist symmetrisch in G_M und G_N (2 × 4 = 4 × 2) -
+  die Karte sagt das, der Guard beweist es und faellt aus, wenn jemand sie in eine Asymmetrie
+  umschreibt, waehrend die Aufteilung je Matrix sich sehr wohl bewegen muss. Die L2-Schranke ist
+  **gemessen statt behauptet**: 32 KiB je Tile, 1280 Streifen in 40 MiB, Quadrat bis 640 × 640 -
+  und beide Seiten des Vergleichs "das Gitter bindet vor dem Cache" werden gerechnet.
+- **Mutationstest** (Schlankfassung, 0,65 s je Lauf): **42 Mutationen, 0 entkommen, 0 inert**,
+  zwei gruene Kontrollen, Kontrolle vor und nach gruen. Eine Mutation (`sources` auf `l05`) fing
+  ein **aelterer** Guard zuerst; die eigene Pruefung wurde darum separat an `["l06","l05"]`
+  belegt, das jener Guard durchlaesst - 43. gefangene Mutation.
+- Folgeanpassungen: README 93 Formeln, Akkordeon-Kommentar fortgeschrieben.
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz: die
+  Karte in beiden Sprachen headless durch die Renderer der App selbst, dazu `accordion route`,
+  `formula field fallthrough`, `card numerals`, `card comma lists`, `copy latex` und
+  `expr markup safety` der vollen Suite.
+- Cache-Bump auf **v119** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v140 - 2026-10-10 - Kimis Laengenreward (Folienabgleich Lecture 16)
 

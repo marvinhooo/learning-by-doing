@@ -3961,6 +3961,47 @@ window.CS336_EN = Object.freeze({
       "answer": "(a) The transpose removes α only. The lanes read contiguous addresses again, n_burst drops from 32 to ⌈128/32⌉ = 4 and α from 8 to 1; the tiled kernel fetches 128 MiB instead of 1 GiB. It does not touch the read count: how often an element is fetched from global memory at all is decided by T alone, and q = 1024/64 = 16 stands exactly as it did – the factor of 64 stays, the factor of 8 goes. That is precisely why these are two factors and not one: slide 37 names both advantages, slide 38 quantifies only the first. (b) From a stride of one burst length onwards every lane touches its own burst, so α = 32 · B/(32 · b) = B/b – the number of elements per burst, not the number of lanes. At B = 32 bytes and b = 4 bytes that is 8. Only at B = 128 bytes is B/b = 32, the same number as the warp width and for an entirely different reason; that coincidence is what keeps the rule of thumb \"an uncoalesced access costs 32x\" alive. For A2 this means: a kernel that does not get faster after tiling is often not under-tiled, it is still reading its tiles across the memory layout.",
       "aliases": "coalescing memory coalescing burst dram sector global memory tiling shared memory reads traffic row-major column stride warp lane transpose arithmetic intensity"
     },
+    "tile-group-order": {
+      "cat": "GPU",
+      "title": "Tile order: the same blocks, less traffic",
+      "expr": "g = G_M · G_N   ·   L = (G_M + G_N) · K_t   ·   L/g = (G_M + G_N)/(G_M · G_N) · K_t",
+      "latex": "g=G_M G_N,\\quad L=\\underbrace{(G_M+G_N)}_{\\text{perimeter}}\\,K_t,\\quad \\frac{L}{g}=\\frac{G_M+G_N}{G_M G_N}\\,K_t",
+      "read": "Count how many tile rows of A and how many tile columns of B a jointly scheduled group of output tiles touches, add those two numbers – do not multiply them – and multiply the sum by the number of tiles along K. Divided by the number of output tiles in the group, that is what a single result tile costs in loads.",
+      "purpose": "Under “Leveraging L2 cache” lecture 6 shows two ways of computing the same 9 output tiles and writes down only the two results – 90 loaded blocks against 54 – plus the instruction to process the blocks in an order that minimizes the reads. Where do those numbers come from, and which order is the right one? This formula is the missing derivation. It describes the one lever in the whole tiling chapter that costs nothing: the tiles, the arithmetic and the result stay identical, only the order in which the thread blocks are scheduled changes – and with it how much of each load the L2 cache can still serve.",
+      "dims": "G_M, G_N, g, K_t and L count tiles, L/g is a number of loaded tiles per output tile. L counts the loads from global memory into the L2 cache for both input matrices together; the output is written once and is not included. The model assumes that a group's tiles stay in L2 together while the group runs.",
+      "vars": [
+        [
+          "G_M × G_N",
+          "the shape of the group of output tiles the GPU works through together: G_M tile rows by G_N tile columns of C. Row-major means G_M = 1."
+        ],
+        [
+          "g = G_M · G_N",
+          "how many output tiles the group finishes."
+        ],
+        [
+          "K_t",
+          "tiles along the contracted dimension K. Every output tile needs the whole K-strip of A and of B, which is why K_t multiplies every load."
+        ],
+        [
+          "L",
+          "the group's tile loads. A contributes G_M · K_t – one strip per tile row – and B contributes G_N · K_t."
+        ],
+        [
+          "L/g",
+          "the figure that actually matters: loads per finished output tile. Only this one is comparable across groups of different sizes."
+        ],
+        [
+          "L2 cache",
+          "the cache shared by all streaming multiprocessors (SMs; the GPU's independent compute units), 40 MB on an A100. It is what makes the reuse inside a group effective at all; without it every tile would come from HBM again."
+        ],
+      ],
+      "intuition": "Loads are a perimeter, results are an area. A group of g output tiles reads one strip per tile row and one per tile column – that is G_M + G_N strips, the rectangle's perimeter – and produces G_M · G_N tiles, its area. Whoever wants much area per perimeter picks a square. Row-major is the thinnest rectangle there is, 1 × g, and therefore the worst possible shape – not because it reads more tiles, but because it spreads the same reads over fewer results.",
+      "pitfall": "Three traps. First, “the square is optimal” only holds while both sides are free: the square minimizes G_M + G_N at a fixed product, but when the tile grid caps one side – an output matrix only 2 tiles wide – the other one grows instead, and the cost per tile falls towards K_t/2. Second, the formula is symmetric in G_M and G_N and therefore cannot tell a 2 × 4 group from a 4 × 2 one. That is correct in this model, because both matrices share the same K_t and the same tile size; it is not a claim about real kernels, where the tile counts in M and N differ and often only one of the two shapes fits the grid. Third, the gain holds only as long as the G_M + G_N strips the group needs per K-step sit in L2 together. At 128 × 128 tiles in BFloat16 (BF16) a tile is 32 KiB, so an A100's 40 MiB hold 1280 strips at once – a square group of up to 640 × 640. Far beyond that, grouping would merely move the misses around. Real kernels stop long before, at Triton's default GROUP_SIZE_M = 8, because the grid and the load balance across the SMs bind first, not the cache.",
+      "example": "Lecture 6's two ways at the slide's own numbers. All three matrices are 9 × 9 tiles, so K_t = 9, and both ways compute the same g = 9 output tiles. (1) Row-major puts those 9 tiles in one row: G_M = 1, G_N = 9. A contributes G_M · K_t = 1 · 9 = 9 tiles, B contributes G_N · K_t = 9 · 9 = 81 tiles, together L = 90 – exactly the slide's number. (2) Grouped, the same 9 tiles form a square: G_M = G_N = 3. A contributes 3 · 9 = 27 tiles, B another 27, together L = 54. (3) Per output tile that is 90/9 = 10 against 54/9 = 6 loaded tiles, a factor of 90/54 ≈ 1.667 – at identical arithmetic and an identical result, because both ways run the same tile matmuls. (4) The factor does not depend on K_t, only on the group's shape: at K_t = 4 the row-major way reads 1 · 4 = 4 tiles of A and 9 · 4 = 36 of B, together 40, the grouped way 12 and 12, together 24 – the same ratio again, which can be written as (1 + g)/(2·√g) = 10/6 ≈ 1.667. (5) That the square is the optimum can be enumerated at g = 9: of the factorizations 1 × 9, 3 × 3 and 9 × 1, only 3 × 3 has the sum 6, the other two have 10. And the advantage grows with the group – at g = 64, Triton's 8 × 8, it is 585 loads against 144, a factor of 4.063 instead of 1.667.",
+      "check": "(a) Your output matrix is only 2 tiles wide but 32 tiles tall. Which group shape then loads the least per output tile – the 2 × 2 square or something else – and where is the lower bound? (b) Why does the memory traffic drop from reordering at all, when neither the number of tile matmuls nor the result changes?",
+      "answer": "(a) Not the square. G_N is capped at 2, so the perimeter-to-area ratio only improves by growing G_M: per output tile a G_M × 2 group costs (G_M + 2)/(2 · G_M) · K_t = (1/2 + 1/G_M) · K_t, and that expression falls monotonically. The row 1 × 2 pays 1.5 · K_t, the square 2 × 2 pays 1 · K_t, the full column 32 × 2 pays 34/64 = 0.53125 · K_t, and the lower bound is K_t/2 – from 1.5 to 0.53125 is a factor of 2.824. The square is optimal only while both sides are free; once one is capped the only remaining lever is the other, and the real bound becomes the L2 cache, which the G_M + 2 strips must fit into together. (b) Reordering changes nothing about the arithmetic: both orders run the same g · K_t tile matmuls and write the same result. What changes is how many distinct strips are needed at the same time – and therefore whether the second use of a tile still finds it in the cache. The row-major order touches all G_N column strips of B before it comes back to A's second tile row; the grouped order keeps G_M + G_N strips live and reuses each of them g/G_M or g/G_N times respectively. Memory traffic is a property of the schedule, not of the computation.",
+      "aliases": "l2 cache tile order ordering scheduling grouped ordering row-major group_size_m triton matmul data reuse perimeter area square strip tile group cache locality"
+    },
     "memory-state": {
       "cat": "Systems",
       "title": "Training State per Parameter",

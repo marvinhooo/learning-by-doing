@@ -603,3 +603,39 @@
   "= 0.125". Zwei Fixtures waren ohne diese Grenze blind.
 - `card numerals` kennt jetzt eine Produktnamen-Klasse (Version direkt an einem Grossbuchstaben,
   z. B. "K1.5"), bestaetigt nur, wenn der englische Zwilling denselben Namen schreibt.
+
+## Die Reihenfolge der Tiles, nicht ihre Zahl (v141)
+
+- **Trace-Lectures als Abgleichsquelle: der `main()`-Index traegt, die Koerper nicht.** Die neun
+  Trace-PDFs liefern vollstaendig ihre 86 Abschnittsnamen, aber nur die ersten rund drei
+  Abschnittskoerper je Lecture sind ausgedruckt (hoechste Zeilennummer 419-988). Der Index taugt
+  darum zur Abdeckungspruefung, die Suche nach einer fehlenden *Rechnung* nur in den gedruckten
+  Koerpern. Dort ist die Trefferquote hoch, weil die gedruckten Abschnitte die zahlendichten sind.
+- **Lecture 6, "Leveraging L2 cache": Ladungen sind ein Umfang, Ergebnisse eine Flaeche.** Eine
+  Gruppe von G_M × G_N Ausgabe-Tiles laedt (G_M + G_N) · K_t Tiles und stellt G_M · G_N her. Bei
+  fester Flaeche minimiert das Quadrat den Umfang, und zeilenweise ist das duennste Rechteck (1 × g)
+  — daher 9 + 81 = 90 gegen 27 + 27 = 54 bei K_t = 9, Faktor (1 + g)/(2·√g). Karte
+  `tile-group-order`, Guard `card tile group order`. **Das ist eine dritte, unabhaengige Achse**
+  neben `tile-wave-quantization` (wie viele Tiles) und `global-memory-traffic` (wie viele Bytes je
+  Lesezugriff): *in welcher Reihenfolge* dieselben Tiles laufen. Die Arithmetik aendert sich nicht.
+- **Lehre fuers Fach: das Optimum einer Formel ist nur so frei wie ihre Variablen.** Das Quadrat
+  gewinnt nur, solange beide Seiten frei sind. Deckelt das Gitter eine Seite — eine Ausgabematrix,
+  die 2 Tiles breit ist —, dann *verliert* das Quadrat 2 × 2 gegen die hohe Gruppe 32 × 2
+  (1 · K_t gegen 0,53125 · K_t, Untergrenze K_t/2). Wer bei einer Extremalaussage den
+  Zulaessigkeitsbereich nicht mitschreibt, lehrt die Regel und nicht ihre Grenze.
+- **Blindstelle der Quelle, neue Prueffrage: traegt das Beispiel der Folie eine Koinzidenz, die
+  eine Fehllesung bestaetigt?** Lecture 6s Gitter ist quadratisch, also K_t = g = 9. Wer K_t fuer
+  die Gruppengroesse haelt, rechnet (3+3)·9 = 54 — die Zahl der Folie. Eine Karte, die nur dieses
+  Beispiel rechnet, zertifiziert den Irrtum. Abhilfe ist eine zweite Konfiguration, die die beiden
+  Groessen trennt (K_t = 4: 40 gegen 24), **und** ein Guard, der verlangt, dass die Fehllesung die
+  Folienzahl noch reproduziert — sonst wacht die Verteidigung ueber einer leeren Menge.
+  Siehe [[cs336-mutation-test-blind-spots]].
+- **Eine Symmetrie des Modells gehoert in beide Richtungen in den Guard.** L ist symmetrisch in
+  G_M und G_N, kann also 2 × 4 nicht von 4 × 2 unterscheiden. Das ist korrekt und steht als Grenze
+  in der Karte; der Guard beweist die Gleichheit von L *und* verlangt, dass die Aufteilung je
+  Matrix sich beim Transponieren sehr wohl bewegt — sonst waere die Grenze breiter als behauptet.
+- **Abgeglichen und abgedeckt befunden** (kein Handlungsbedarf): L17s Baseline-Beispiel
+  (11/9/0/2, Streuung 5,323 → 1,155) ist in `baseline-variance` tiefer behandelt als in der
+  Lecture; L10s Accelerator Intensity 989e12/3,35e12 = 295 steht in `roofline`. Bewusst
+  qualitativ gelassen: L17s k3-Schaetzer E_p[q/p − log(q/p) − 1] fuer die KL — A5 verlangt
+  nirgends eine KL, also Lecture-Stoff ohne Assignment-Bezug.

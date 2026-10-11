@@ -20012,3 +20012,219 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   klChecks += klCaught.length;
   console.log(`card kimi length OK: ${klChecks} checks -- lecture 16 slide 55 asks how to read Kimi K1.5's length reward, and the app carried none of it ("min_len" appeared nowhere). Four rollouts of lengths ${LEN.join("/")} with y1 and y4 correct give lambda = (${lam.join(", ")}) around the middle ${mid} and len_reward = (${rew.join(", ")}): the min cuts the short incorrect y2 to 0 and leaves the long incorrect y3 at ${rew[2]}, and on its own the term ranks the long correct y4 below y3. The reward is relative to the group -- the same 700 tokens read ${other[0]} as the shortest of another group, and removing y4 moves y2 to ${noY4Rew[1]} and y3 to ${noY4Rew[2]} although neither response changed`);
 }
+
+// ---- card tile group order: the order of the tiles, not their number (v141) -------------------
+// Lecture 6's "Leveraging L2 cache" shows two ways of computing the same 9 output tiles and prints
+// only the two totals -- "Loads 9 + 81 = 90 blocks" against "Loads 27 + 27 = 54 blocks" -- plus
+// the instruction to process the blocks in an order that minimizes the reads. It never says where
+// the numbers come from or which order is the right one. The app carried the tile COUNT
+// (tile-wave-quantization) and the DRAM traffic per read (global-memory-traffic) but nothing about
+// the ORDER: "9 + 81" and "27 + 27" appeared zero times, and so did GROUP_SIZE_M.
+//
+// L = (G_M + G_N)*K_t is a perimeter and g = G_M*G_N is an area, so the model lives or dies on
+// three things this block proves rather than restates: that the closed form really counts the
+// distinct tiles a group touches (recomputed by enumerating them into sets, not by retyping the
+// formula), that the square is the minimum (enumerated over every factorization of g), and that
+// the two numbers of the slide are not an accident of its square grid -- in the slide K_t = g = 9,
+// so misreading K_t as the group size reproduces 54 exactly, which is why the card carries a
+// second configuration at K_t = 4 and the block requires the ratio to be the same there.
+{
+  const tgFail = message => { throw new Error(`card tile group order: ${message}`); };
+  let tgChecks = 0;
+
+  // --- the model, twice: closed form against an enumeration of the tiles actually touched ------
+  const loadsClosed = (gm, gn, kt) => (gm + gn) * kt;
+  const loadsCounted = (gm, gn, kt) => {
+    const a = new Set(), b = new Set();
+    for (let i = 0; i < gm; i++) for (let j = 0; j < gn; j++) for (let k = 0; k < kt; k++) { a.add(`${i},${k}`); b.add(`${k},${j}`); }
+    return { a: a.size, b: b.size, total: a.size + b.size };
+  };
+  const loads = (gm, gn, kt) => {
+    const counted = loadsCounted(gm, gn, kt), closed = loadsClosed(gm, gn, kt);
+    if (counted.total !== closed) tgFail(`the closed form gives ${closed} loads for a ${gm}x${gn} group at K_t = ${kt} while enumerating the distinct tiles gives ${counted.total}`);
+    return counted;
+  };
+  const perTile = (gm, gn, kt) => loads(gm, gn, kt).total / (gm * gn);
+
+  const KT = 9, GM = 1, GN = 9, G = GM * GN, SQ = 3, KT2 = 4, GBIG = 8;
+  const row = loads(GM, GN, KT), sq = loads(SQ, SQ, KT);
+  const row2 = loads(GM, GN, KT2), sq2 = loads(SQ, SQ, KT2);
+  const rowBig = loads(1, GBIG * GBIG, KT), sqBig = loads(GBIG, GBIG, KT);
+  const ratio = row.total / sq.total, ratioBig = rowBig.total / sqBig.total;
+  const r3 = x => +x.toFixed(3);
+
+  // The slide's own numbers have to come out, or the card is not about lecture 6 any more.
+  if (row.a !== 9 || row.b !== 81 || row.total !== 90) tgFail(`row-major reads ${row.a} + ${row.b} = ${row.total}, not the slide's 9 + 81 = 90`);
+  if (sq.a !== 27 || sq.b !== 27 || sq.total !== 54) tgFail(`grouped reads ${sq.a} + ${sq.b} = ${sq.total}, not the slide's 27 + 27 = 54`);
+  // Both ways must produce the SAME output tiles, or the comparison is between different work.
+  if (GM * GN !== SQ * SQ) tgFail("the two orders no longer finish the same number of output tiles, so the comparison is not about order");
+  tgChecks += 3;
+
+  // --- the operators have to be live ------------------------------------------------------------
+  if (KT === 1) tgFail("K_t = 1, so the factor K_t drops out of L and the example cannot show it");
+  if (G === 1) tgFail("the group holds one output tile, so L/g = L and the division is idle");
+  if (row.a === row.b) tgFail("row-major's two summands are equal, so the split 9 + 81 could be swapped unseen");
+  if (ratio === 1) tgFail("both orders read the same, so the card demonstrates nothing");
+  if (!(sq.total < row.total)) tgFail(`grouping does not read less (${sq.total} against ${row.total}) -- the direction of the claim is wrong`);
+  tgChecks += 5;
+
+  // --- the coincidence of the slide, named and broken -------------------------------------------
+  // In the slide the grid is square: K_t = 9 = g. So (G_M + G_N)*g gives 6*9 = 54 too, and a
+  // reader who mistakes K_t for the group size still lands on the slide's number. The second
+  // configuration separates them, and the RATIO has to survive it unchanged.
+  if (KT !== G) tgFail("the slide's K_t = g coincidence is gone, so the second configuration guards nothing -- check the card still needs it");
+  if (KT2 === G) tgFail("the second configuration repeats the coincidence it exists to break");
+  if (loadsClosed(SQ, SQ, G) !== sq.total) tgFail("the misreading this card defends against no longer reproduces the slide's number, so the defence is untested");
+  if (row2.total !== 40 || sq2.total !== 24) tgFail(`the second configuration reads ${row2.total} against ${sq2.total}, not 40 against 24`);
+  if (r3(row2.total / sq2.total) !== r3(ratio)) tgFail(`the ratio moves with K_t (${r3(ratio)} against ${r3(row2.total / sq2.total)}), so K_t is not the pure multiplier the card claims`);
+  // ... and the per-matrix split has to move with K_t, or step (4) adds no information.
+  if (row2.b === row.b || sq2.a === sq.a) tgFail("the second configuration repeats a load count of the first, so it cannot show K_t moving");
+  tgChecks += 6;
+
+  // --- the closed ratio (1+g)/(2*sqrt(g)), and that it is the perimeter doing the work ----------
+  const ratioClosed = g => (1 + g) / (2 * Math.sqrt(g));
+  if (r3(ratioClosed(G)) !== r3(ratio)) tgFail(`(1+g)/(2*sqrt(g)) = ${r3(ratioClosed(G))} does not match the counted ratio ${r3(ratio)}`);
+  if (r3(ratioClosed(GBIG * GBIG)) !== r3(ratioBig)) tgFail(`the closed ratio fails at g = ${GBIG * GBIG}`);
+  if (!(ratioBig > ratio)) tgFail("the advantage must grow with the group, or Triton's GROUP_SIZE_M = 8 has no reason");
+  if (rowBig.total !== 585 || sqBig.total !== 144) tgFail(`g = 64 reads ${rowBig.total} against ${sqBig.total}, not 585 against 144`);
+  tgChecks += 4;
+
+  // --- the square is the minimum: enumerated, strict, and unique up to the transpose ------------
+  const shapes = [];
+  for (let gm = 1; gm <= G; gm++) if (G % gm === 0) shapes.push([gm, G / gm, loadsClosed(gm, G / gm, KT)]);
+  const best = Math.min(...shapes.map(s => s[2]));
+  const winners = shapes.filter(s => s[2] === best);
+  if (shapes.length !== 3) tgFail(`g = ${G} has ${shapes.length} factorizations, but the card enumerates three (1 x 9, 3 x 3, 9 x 1)`);
+  if (winners.length !== 1 || winners[0][0] !== SQ || winners[0][1] !== SQ) tgFail(`the minimum is not the unique square: ${JSON.stringify(winners)}`);
+  if (best !== sq.total) tgFail("the enumerated minimum is not the number the card prints");
+  if (shapes.filter(s => s[2] === row.total).length !== 2) tgFail("the card says the other two factorizations both cost 10 per tile -- they do not");
+  tgChecks += 4;
+
+  // --- the model's own limit, in both directions ------------------------------------------------
+  // The card states that L cannot tell a 2x4 group from a 4x2 one. That is a property of the
+  // model, so it is checked here rather than trusted -- and it must FAIL if someone edits the
+  // card into claiming an asymmetry the formula does not have.
+  if (loadsClosed(2, 4, KT) !== loadsClosed(4, 2, KT)) tgFail("L is no longer symmetric in G_M and G_N, so the card's stated limit is wrong");
+  if (loadsCounted(2, 4, KT).a === loadsCounted(4, 2, KT).a) tgFail("the transpose must move the per-matrix split even though it leaves L alone -- otherwise the limit is broader than the card says");
+  // Same arithmetic both ways: g*K_t tile matmuls, whatever the shape.
+  const matmuls = (gm, gn, kt) => gm * gn * kt;
+  if (matmuls(GM, GN, KT) !== matmuls(SQ, SQ, KT)) tgFail("the two orders no longer run the same number of tile matmuls, so the card's 'identical arithmetic' is false");
+  tgChecks += 3;
+
+  // --- the L2 ceiling: measured, not asserted ---------------------------------------------------
+  const T = 128, BYTES = 2, L2 = 40 * 1024 * 1024, tileBytes = T * T * BYTES;
+  const maxStrips = Math.floor(L2 / tileBytes), maxSquare = Math.floor(maxStrips / 2);
+  if (tileBytes !== 32 * 1024) tgFail(`a ${T} x ${T} BF16 tile is ${tileBytes} bytes, not the 32 KiB the card names`);
+  if (maxStrips !== 1280) tgFail(`the A100's L2 holds ${maxStrips} strips, not the 1280 the card names`);
+  if (maxSquare !== 640) tgFail(`the largest square group is ${maxSquare} x ${maxSquare}, not 640 x 640`);
+  // The card claims the cache is NOT what binds at the sizes real kernels use. That is a
+  // comparison, so both sides of it are computed here.
+  if (!((SQ + SQ) * tileBytes < L2 / 100)) tgFail("the slide's group is not far inside L2, so the card's claim that the cache does not bind is wrong");
+  if (!((GBIG + GBIG) * tileBytes < L2 / 50)) tgFail("Triton's 8 x 8 group is not far inside L2 either -- recheck the claim that the grid binds first");
+  if (!(GBIG * GBIG < maxSquare * maxSquare)) tgFail("GROUP_SIZE_M = 8 is not below the cache ceiling, so the card's ordering of the two limits is wrong");
+  tgChecks += 6;
+
+  // --- the self-check: a capped grid, where the square is NOT the answer ------------------------
+  // This is the part a reader is most likely to get wrong, so the answer's whole claim -- that the
+  // 2 x 2 square loses to the tallest group -- is recomputed here, including its monotonicity.
+  const WIDE = 2, TALL = 32;
+  const capped = gm => perTile(gm, WIDE, 1);
+  const rowCapped = capped(1), sqCapped = capped(WIDE), tallCapped = capped(TALL);
+  if (rowCapped !== 1.5 || sqCapped !== 1 || tallCapped !== 0.53125) tgFail(`the capped grid reads ${rowCapped} / ${sqCapped} / ${tallCapped} per tile, not 1.5 / 1 / 0.53125`);
+  if (!(tallCapped < sqCapped)) tgFail("the square still wins on the capped grid, so the self-check's point is gone");
+  for (let gm = 1; gm < TALL; gm++) if (!(capped(gm + 1) < capped(gm))) tgFail(`the per-tile cost is not monotone in G_M at G_M = ${gm}, so the answer's "falls monotonically" is wrong`);
+  if (!(tallCapped > 0.5) || capped(1e6) <= 0.5) tgFail("the floor of the capped grid is not K_t/2 from above");
+  if (r3(rowCapped / tallCapped) !== 2.824) tgFail(`the capped grid improves by ${r3(rowCapped / tallCapped)}x, not the 2.824x the answer names`);
+  // A narrower group (G_N = 1) must be worse, or "grow the other side" is not the whole rule.
+  if (!(perTile(TALL, 1, 1) > tallCapped)) tgFail("dropping to G_N = 1 does not cost anything, so the capped-grid rule is incomplete");
+  tgChecks += 6;
+
+  // --- what the two cards actually print, in both languages -------------------------------------
+  const tgHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") tgFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      let at = text.indexOf(token, cursor + 1);
+      while (at >= 0 && /\d$/u.test(token) && /^(?:\d|[.,]\d)/u.test(text.slice(at + token.length))) at = text.indexOf(token, at + 1);
+      if (at < 0) tgFail(`${locale}: ${where} is missing "${token}" or has it out of order`);
+      cursor = at + token.length - 1;
+    }
+    return tokens.length;
+  };
+  const de = locale => locale === "de";
+  const dec = (locale, x) => de(locale) ? String(x).replace(".", ",") : String(x);
+
+  const tgExpr = () => ["g = G_M · G_N", "L = (G_M + G_N) · K_t", "L/g = (G_M + G_N)/(G_M · G_N) · K_t"];
+  const tgExample = locale => [
+    `9 × 9`, `K_t = ${KT}`, `g = ${G}`,
+    "(1)", `G_M = ${GM}`, `G_N = ${GN}`, `G_M · K_t = ${GM} · ${KT} = ${row.a}`, `G_N · K_t = ${GN} · ${KT} = ${row.b}`, `L = ${row.total}`,
+    "(2)", `G_M = G_N = ${SQ}`, `${SQ} · ${KT} = ${sq.a}`, String(sq.b), `L = ${sq.total}`,
+    "(3)", `${row.total}/${G} = ${row.total / G}`, `${sq.total}/${G} = ${sq.total / G}`, `${row.total}/${sq.total} ≈ ${dec(locale, r3(ratio))}`,
+    "(4)", `K_t = ${KT2}`, `${GM} · ${KT2} = ${row2.a}`, `${GN} · ${KT2} = ${row2.b}`, String(row2.total), `${sq2.a} ${de(locale) ? "und" : "and"} ${sq2.b}`, String(sq2.total),
+    `(1 + g)/(2·√g) = ${row.total / G}/${sq.total / G} ≈ ${dec(locale, r3(ratio))}`,
+    "(5)", `g = ${G}`, "1 × 9", "3 × 3", "9 × 1", `${de(locale) ? "die Summe" : "the sum"} ${sq.total / G}`, String(row.total / G),
+    `g = ${GBIG * GBIG}`, `${GBIG} × ${GBIG}`, String(rowBig.total), String(sqBig.total), dec(locale, r3(ratioBig)), dec(locale, r3(ratio))
+  ];
+  const tgPitfall = locale => [
+    de(locale) ? "beide Seiten frei" : "both sides are free", `${WIDE} Tiles`.replace("Tiles", de(locale) ? "Tiles" : "tiles"), "K_t/2",
+    "2 × 4", "4 × 2", `${T} × ${T}`, "32 KiB", String(maxStrips), `${maxSquare} × ${maxSquare}`, "GROUP_SIZE_M = 8"
+  ];
+  const tgAnswer = locale => [
+    "(a)", `(G_M + 2)/(2 · G_M) · K_t = (1/2 + 1/G_M) · K_t`,
+    `1 × ${WIDE}`, `${dec(locale, rowCapped)} · K_t`, `${WIDE} × ${WIDE}`, `${sqCapped} · K_t`,
+    `${TALL} × ${WIDE}`, `34/64 = ${dec(locale, tallCapped)} · K_t`, "K_t/2", dec(locale, r3(rowCapped / tallCapped)),
+    "(b)", `g · K_t`, "g/G_M", "g/G_N"
+  ];
+  const tgPurpose = locale => de(locale)
+    ? ["Leveraging L2 cache", "9", String(row.total), String(sq.total)]
+    : ["Leveraging L2 cache", "9", String(row.total), String(sq.total)];
+  const tgIntuition = locale => de(locale)
+    ? ["Umfang", "Fläche", "G_M + G_N", "G_M · G_N", "1 × g"]
+    : ["perimeter", "area", "G_M + G_N", "G_M · G_N", "1 × g"];
+
+  const tgCard = base.formulas.find(f => f.id === "tile-group-order");
+  const tgEnglish = pack.formulas["tile-group-order"];
+  if (!tgCard || !tgEnglish) tgFail("the card is missing in one of the two languages");
+  const tgTexts = locale => de(locale)
+    ? { expr: tgCard.expr, example: tgCard.example, pitfall: tgCard.pitfall, answer: formulaAnswers["tile-group-order"], purpose: tgCard.purpose, intuition: tgCard.intuition }
+    : { expr: tgEnglish.expr, example: tgEnglish.example, pitfall: tgEnglish.pitfall, answer: tgEnglish.answer, purpose: tgEnglish.purpose, intuition: tgEnglish.intuition };
+  for (const locale of ["de", "en"]) {
+    const t = tgTexts(locale);
+    tgChecks += tgHold("the expression", locale, t.expr, tgExpr(locale));
+    tgChecks += tgHold("the example", locale, t.example, tgExample(locale));
+    tgChecks += tgHold("the pitfall", locale, t.pitfall, tgPitfall(locale));
+    tgChecks += tgHold("the answer key", locale, t.answer, tgAnswer(locale));
+    tgChecks += tgHold("the purpose", locale, t.purpose, tgPurpose(locale));
+    tgChecks += tgHold("the intuition", locale, t.intuition, tgIntuition(locale));
+  }
+
+  // --- the wiring, where a new card goes silently missing ---------------------------------------
+  if (JSON.stringify(tgCard.sources) !== JSON.stringify(["l06"])) tgFail(`the card cites ${JSON.stringify(tgCard.sources)} instead of lecture 6 alone`);
+  const tgL06 = base.lectureGuides.l06.formulas || [];
+  if (tgL06[tgL06.length - 1] !== "tile-group-order") tgFail("lecture 6 must curate the card, after the Triton cards it builds on");
+  const tgConcept = base.concepts.find(c => c.id === "fusion-tiling");
+  if (!tgConcept || tgConcept.formulas[tgConcept.formulas.length - 1] !== "tile-group-order") tgFail("the card is not last in fusion-tiling's ordered formula list -- a new card belongs at the end");
+  if (tgConcept.formulas[0] !== "arithmetic-intensity") tgFail("fusion-tiling's first formula moved, so lectures that curate none of its cards print a different one");
+  tgChecks += 4;
+
+  // --- fixtures: this block has to be shown seeing, every run -----------------------------------
+  const tgBust = (locale, key, tokens, from, to) => {
+    const text = tgTexts(locale)[key];
+    if (!text.includes(from)) tgFail(`${locale}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { tgHold("fixture", locale, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const tgCaught = [
+    tgBust("de", "example", tgExample("de"), "9 · 9 = 81", "9 · 9 = 72"),                       // B's load count
+    tgBust("en", "example", tgExample("en"), "L = 54", "L = 45"),                               // the slide's own total
+    tgBust("de", "example", tgExample("de"), "90/54 ≈ 1,667", "90/54 ≈ 1,5"),                   // the factor
+    tgBust("en", "example", tgExample("en"), "585", "558"),                                     // the g = 64 case
+    tgBust("de", "pitfall", tgPitfall("de"), "1280", "128"),                                    // the L2 ceiling
+    tgBust("en", "answer", tgAnswer("en"), "34/64 = 0.53125", "34/64 = 0.5"),                   // the capped grid
+    tgBust("de", "intuition", tgIntuition("de"), "Umfang", "Volumen")                           // the perimeter reading
+  ];
+  if (!tgCaught.every(Boolean)) tgFail(`fixture(s) ${tgCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  tgChecks += tgCaught.length;
+
+  console.log(`card tile group order OK: ${tgChecks} checks -- lecture 6's "Leveraging L2 cache" prints 9 + 81 = 90 against 27 + 27 = 54 and never derives either, and the app had neither number nor GROUP_SIZE_M. L = (G_M + G_N)*K_t is confirmed against an enumeration of the tiles a group touches, so the slide's totals come out of the model rather than being copied: the same g = ${G} output tiles cost ${row.total / G} loads each row-major and ${sq.total / G} grouped, a factor ${r3(ratio)} = (1+g)/(2*sqrt(g)) at identical arithmetic (${matmuls(GM, GN, KT)} tile matmuls either way). The slide's grid hides a coincidence -- K_t = g = ${G}, so reading K_t as the group size also yields ${sq.total} -- which the second configuration at K_t = ${KT2} breaks (${row2.total} against ${sq2.total}, same ratio). The square is the unique minimum over all ${shapes.length} factorizations of ${G}, the advantage grows to ${r3(ratioBig)} at g = ${GBIG * GBIG} (Triton's ${GBIG} x ${GBIG}), and the model's blindness is proved rather than claimed: a ${2} x ${4} group and a ${4} x ${2} one read the same L while their per-matrix split differs. The L2 ceiling is measured -- ${tileBytes / 1024} KiB per tile, ${maxStrips} strips in 40 MiB, a ${maxSquare} x ${maxSquare} square -- so the card's claim that the grid binds before the cache is a comparison and not an assertion. On a grid capped at ${WIDE} tiles wide the square LOSES: ${rowCapped} / ${sqCapped} / ${tallCapped} loads per tile at 1 x ${WIDE}, ${WIDE} x ${WIDE} and ${TALL} x ${WIDE}, monotone in G_M down to a floor of K_t/2`);
+}
