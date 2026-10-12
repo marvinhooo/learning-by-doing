@@ -639,3 +639,36 @@
   Lecture; L10s Accelerator Intensity 989e12/3,35e12 = 295 steht in `roofline`. Bewusst
   qualitativ gelassen: L17s k3-Schaetzer E_p[q/p − log(q/p) − 1] fuer die KL — A5 verlangt
   nirgends eine KL, also Lecture-Stoff ohne Assignment-Bezug.
+
+## Die Herleitung, die A1 auf A3 verschiebt (v142)
+
+- **Eine Quelle kann eine Begruendung ankuendigen und nie liefern.** A1 §3.3.1 schreibt
+  σ² = 2/(d_in+d_out) vor, nennt „vanishing or exploding gradients" als Grund und sagt: „we will
+  save the details for assignment 3" - A3 enthaelt dazu nichts. Lecture 2 rechnet die eine Haelfte
+  (std = 1 bei 16384 Eingaengen, Ausgabe „scales as sqrt(input_dim)") und nennt die Korrektur
+  selbst „Xavier initialization"; „Xavier" kam im Markup null Mal vor. **Neue Prueffrage fuer den
+  Abgleich: verschiebt das Handout eine Begruendung auf ein spaeteres Assignment?** Dort steht sie
+  dann meist nicht, und die Luecke ist belegt, nicht vermutet.
+- **Eine Schraube, zwei Enden.** f = d_in·σ² vorwaerts, b = d_out·σ² rueckwaerts; σ verschiebt
+  beide immer gemeinsam, denn f/b = d_in/d_out steht durch die Form der Tabelle fest. A1s Regel ist
+  genau das σ mit f + b = 2 - **kein Varianzerhalt, sondern eine Mittelung**, und sie gibt vorwaerts
+  genau den Faktor her, den sie rueckwaerts gewinnt (bei 16384 → 32: 1,4128345 in beide Richtungen).
+  Karte `init-variance`, Guard `card init variance`. Das Lab `init-scale` rechnete den
+  Vorwaertsfaktor schon; der **Rueckweg** fehlte, und damit die Antwort auf die Frage, die das Lab
+  selbst aufwirft.
+- **Die Koinzidenz saß in der naheliegenden Beispielwahl:** auf einer quadratischen Tabelle gibt die
+  Regel f = b = 1, und dort sind „erhaelt die Varianz" und „f + b = 2" derselbe Satz. Ein Beispiel
+  mit d_in = d_out haette das Gegenteil seiner eigenen Pointe gelehrt. Siehe
+  [[cs336-mutation-test-blind-spots]].
+- **Ein Guard-Token aus einem Literal prueft den Text, nicht das Modell.** Die erste Fassung tippte
+  die Zahlen der Karte in die Pruefliste; drei Mutationen *am Modell des Guards* gingen dadurch
+  durch. Alle Zahlen kommen jetzt aus dem gerechneten Modell (`+f.toFixed(7)`), die einzigen
+  Literale sind die zwei, die die Lecture selbst druckt.
+- **Eine Mutation gehoert in die Datei, die der Lauf liest.** Drei Mutationen galten als entkommen,
+  weil sie in `scripts/check-i18n.mjs` standen, waehrend die Schlankfassung `scripts/_slim.mjs`
+  lief. Vgl. [[cs336-guard-suite-slim-harness]].
+- **Der Primer-Fallback ist eine Schwelle, nicht eine Konstante.** Solange eine Lecture **keine**
+  Formel eines Konzepts kuratiert, erreicht `c.formulas[0]` die erste Karte; mit der **ersten**
+  kuratierten Karte faellt der Fallback weg und alle uebrigen Karten des Konzepts verlassen den
+  Lernpfad. Eine neue Karte auf einer Lecture zu kuratieren heisst darum, die vorhandenen
+  mitzukuratieren - die Umkehrung der v123-Lehre.

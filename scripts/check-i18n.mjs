@@ -20228,3 +20228,313 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
 
   console.log(`card tile group order OK: ${tgChecks} checks -- lecture 6's "Leveraging L2 cache" prints 9 + 81 = 90 against 27 + 27 = 54 and never derives either, and the app had neither number nor GROUP_SIZE_M. L = (G_M + G_N)*K_t is confirmed against an enumeration of the tiles a group touches, so the slide's totals come out of the model rather than being copied: the same g = ${G} output tiles cost ${row.total / G} loads each row-major and ${sq.total / G} grouped, a factor ${r3(ratio)} = (1+g)/(2*sqrt(g)) at identical arithmetic (${matmuls(GM, GN, KT)} tile matmuls either way). The slide's grid hides a coincidence -- K_t = g = ${G}, so reading K_t as the group size also yields ${sq.total} -- which the second configuration at K_t = ${KT2} breaks (${row2.total} against ${sq2.total}, same ratio). The square is the unique minimum over all ${shapes.length} factorizations of ${G}, the advantage grows to ${r3(ratioBig)} at g = ${GBIG * GBIG} (Triton's ${GBIG} x ${GBIG}), and the model's blindness is proved rather than claimed: a ${2} x ${4} group and a ${4} x ${2} one read the same L while their per-matrix split differs. The L2 ceiling is measured -- ${tileBytes / 1024} KiB per tile, ${maxStrips} strips in 40 MiB, a ${maxSquare} x ${maxSquare} square -- so the card's claim that the grid binds before the cache is a comparison and not an assertion. On a grid capped at ${WIDE} tiles wide the square LOSES: ${rowCapped} / ${sqCapped} / ${tallCapped} loads per tile at 1 x ${WIDE}, ${WIDE} x ${WIDE} and ${TALL} x ${WIDE}, monotone in G_M down to a floor of K_t/2`);
 }
+
+// ---- card init variance: the derivation A1 defers and never delivers (v142) -------------------
+// A1 §3.3.1 prescribes sigma^2 = 2/(d_in+d_out), names "vanishing or exploding gradients" as the
+// reason, and says in the same paragraph that it will "save the details for assignment 3" -- where
+// they never arrive. Lecture 2 works out one half of them in its own section "Parameter
+// initialization": a 16384 -> 32 layer at std = 1 produces outputs that "scales as sqrt(input_dim)",
+// the correction is 1/sqrt(input_dim), and the trace itself says "up to a constant, this is Xavier
+// initialization". The app carried the rule (parameter-init) and the lab about TESTING the rule
+// (init-scale, which already computes the forward factor d_in*sigma^2 for all five tables), but not
+// the derivation: "Xavier" appeared zero times in the markup and "d_out*sigma" -- the backward
+// factor, which is the whole reason the rule has two widths in it -- not at all.
+//
+// So the lab left a reader with "the rule preserves variance only on the square table" and no reason
+// why anyone would choose it. The missing half is that sigma is ONE screw and the layer has TWO
+// ends: f = d_in*sigma^2 forward and b = d_out*sigma^2 backward, with f/b = d_in/d_out fixed by the
+// shape before sigma is chosen at all. A1's rule is exactly the sigma for which f + b = 2.
+//
+// What this block proves rather than restates: the two factors on two independent routes (an
+// enumeration of the sums they are, and a seeded draw of real weights pushed through a real matmul
+// -- the step the identity assumes); the equivalence in BOTH directions, including that no other
+// sigma satisfies it; that sigma cannot move the ratio, swept over six decades; the model's own
+// symmetry (W1 and W2 share sigma) together with the asymmetry it must NOT hide (f and b swap);
+// and the coincidence that would certify the misreading -- on a square table f = b = 1 AND f + b = 2
+// are the same statement, so a card that rounded its example to a square layer would teach the
+// opposite of its own point. The five A1 tables are read out of the init-scale lab's own constants
+// rather than retyped, and the three claims that lab already prints in prose are recomputed here.
+{
+  const ivFail = message => { throw new Error(`card init variance: ${message}`); };
+  let ivChecks = 0;
+
+  // --- the model, route one: the sums the two factors actually are -------------------------------
+  // f and b are not definitions to retype but variances of sums: y_j = sum_i x_i W_ij has variance
+  // sigma^2 * sum_i x_i^2, and dx_i = sum_j W_ij g_j has variance sigma^2 * sum_j g_j^2. With unit
+  // inputs those sums ARE d_in and d_out, which is where the two widths come from -- so they are
+  // added up here, term by term, instead of multiplied in closed form.
+  const ivSumSquares = n => { let s = 0; for (let i = 0; i < n; i++) s += (i % 2 ? -1 : 1) ** 2; return s; };
+  const ivForward = (din, s2) => s2 * ivSumSquares(din);
+  const ivBackward = (dout, s2) => s2 * ivSumSquares(dout);
+  const ivSigma2 = (din, dout) => 2 / (din + dout);
+  const ivClose = (a, b, tol = 1e-12) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(a), Math.abs(b));
+
+  const DIN = 16384, DOUT = 32;
+  const ivS2 = ivSigma2(DIN, DOUT);
+  const f = ivForward(DIN, ivS2), b = ivBackward(DOUT, ivS2);
+  if (!ivClose(f, DIN * ivS2)) ivFail(`the enumerated forward sum gives ${f} where d_in*sigma^2 is ${DIN * ivS2}`);
+  if (!ivClose(b, DOUT * ivS2)) ivFail(`the enumerated backward sum gives ${b} where d_out*sigma^2 is ${DOUT * ivS2}`);
+  ivChecks += 2;
+
+  // --- the model, route two: real weights, a real matmul, a measured variance --------------------
+  // The identity above assumes that a sum of d_in independent weighted terms has d_in times the
+  // variance of one. That assumption is the step a reader is asked to believe, so it is measured:
+  // one seeded draw of W [n_in x n_out] gives n_out forward samples and n_in backward samples.
+  const ivRandom = (() => { let state = 20260412 >>> 0; return () => { state = (state * 1664525 + 1013904223) >>> 0; return (state + 0.5) / 4294967296; }; })();
+  const ivNormal = (() => { let spare = null; return () => { if (spare !== null) { const v = spare; spare = null; return v; } let u = 0, v = 0, s = 0; do { u = 2 * ivRandom() - 1; v = 2 * ivRandom() - 1; s = u * u + v * v; } while (s === 0 || s >= 1); const m = Math.sqrt(-2 * Math.log(s) / s); spare = v * m; return u * m; }; })();
+  const ivVariance = values => { const mean = values.reduce((a, c) => a + c, 0) / values.length; return values.reduce((a, c) => a + (c - mean) ** 2, 0) / (values.length - 1); };
+  const ivMeasure = (nin, nout, sigma) => {
+    const W = new Float64Array(nin * nout);
+    for (let i = 0; i < W.length; i++) W[i] = sigma * ivNormal();
+    const x = new Float64Array(nin), g = new Float64Array(nout);
+    for (let i = 0; i < nin; i++) x[i] = i % 2 ? -1 : 1;            // unit variance, exactly
+    for (let j = 0; j < nout; j++) g[j] = j % 2 ? -1 : 1;
+    const y = new Array(nout).fill(0), dx = new Array(nin).fill(0);
+    for (let i = 0; i < nin; i++) { const base = i * nout, xi = x[i]; for (let j = 0; j < nout; j++) { y[j] += xi * W[base + j]; dx[i] += W[base + j] * g[j]; } }
+    return { f: ivVariance(y), b: ivVariance(dx) };
+  };
+  const MIN = 512, MOUT = 4096, ivMS2 = ivSigma2(MIN, MOUT), ivMSigma = Math.sqrt(ivMS2);
+  const ivSeen = ivMeasure(MIN, MOUT, ivMSigma);
+  const ivPredF = ivForward(MIN, ivMS2), ivPredB = ivBackward(MOUT, ivMS2);
+  const ivRel = (seen, want) => Math.abs(seen - want) / want;
+  if (ivRel(ivSeen.f, ivPredF) > 0.08) ivFail(`the measured forward variance ${ivSeen.f} is more than 8 % away from the predicted ${ivPredF} -- the model does not describe a real matmul`);
+  if (ivRel(ivSeen.b, ivPredB) > 0.20) ivFail(`the measured backward variance ${ivSeen.b} is more than 20 % away from the predicted ${ivPredB}`);
+  if (ivRel(ivSeen.f / ivSeen.b, MIN / MOUT) > 0.25) ivFail(`the measured ratio ${ivSeen.f / ivSeen.b} is not the shape's ${MIN / MOUT}`);
+  // ... and the measurement has to be able to see a wrong sigma, or it vouches for nothing.
+  const ivOff = ivMeasure(MIN, MOUT, ivMSigma * 1.2);
+  if (ivRel(ivOff.f, ivPredF) <= 0.08) ivFail("a sigma 20 % too large still passes the forward measurement, so the tolerance is wider than the defect");
+  if (ivRel(ivOff.b, ivPredB) <= 0.20) ivFail("a sigma 20 % too large still passes the backward measurement");
+  ivChecks += 5;
+
+  // --- the operators have to be live, and the degenerate shape named ----------------------------
+  // On a square table A1's rule gives f = b = 1, and there "f + b = 2" and "the rule preserves the
+  // variance" are the same sentence. A card whose example were square would therefore teach the
+  // opposite of its own point, which is why the primary example is as far from square as the
+  // lecture's own layer: d_in/d_out = 512.
+  if (DIN === DOUT) ivFail("the example is square, so f = b and the whole conflict the card is about does not exist in it");
+  if (ivClose(f, 1) || ivClose(b, 1)) ivFail("A1's rule happens to preserve the variance in this example, so the card cannot show that it does not");
+  if (ivClose(f, b)) ivFail("the two factors are equal in this example, so nothing distinguishes forward from backward");
+  if (ivClose(ivS2, Math.sqrt(ivS2))) ivFail("sigma^2 equals sigma here, so the card's first pitfall is invisible in its own example");
+  const ivSquare = ivSigma2(512, 512);
+  if (!ivClose(ivForward(512, ivSquare), 1) || !ivClose(ivBackward(512, ivSquare), 1)) ivFail("a square table no longer gives f = b = 1, so the coincidence this example avoids is not the one the card names");
+  // The misreading that drops the square root has to be visible at this shape.
+  if (ivClose(ivForward(DIN, ivS2 * ivS2), f)) ivFail("reading 2/(d_in+d_out) as sigma instead of sigma^2 reproduces the card's own forward factor, so the pitfall is untested");
+  ivChecks += 6;
+
+  // --- the lecture's own two numbers ------------------------------------------------------------
+  if (ivForward(DIN, 1) !== 16384 || Math.sqrt(ivForward(DIN, 1)) !== 128) ivFail(`at std = 1 the layer gives f = ${ivForward(DIN, 1)} and spread ${Math.sqrt(ivForward(DIN, 1))}, not the lecture's 16384 and 128`);
+  if (!ivClose(ivForward(DIN, 1 / DIN), 1)) ivFail("the lecture's correction 1/sqrt(input_dim) no longer gives f = 1");
+  if (!ivClose(ivBackward(DOUT, 1 / DIN), 1 / 512)) ivFail("the price of the lecture's correction is no longer b = 1/512");
+  if (!ivClose(Math.sqrt(ivBackward(DOUT, 1 / DIN)), 1 / Math.sqrt(512))) ivFail("the gradient shrink factor is not 1/sqrt(512)");
+  ivChecks += 4;
+
+  // --- f + b = 2 in BOTH directions, and nowhere else -------------------------------------------
+  // Forward: A1's rule implies the sum. Backward: the sum implies A1's rule -- and because
+  // f + b = (d_in+d_out)*sigma^2 is strictly increasing in sigma^2, no second sigma can satisfy it.
+  const ivShapes = [[16384, 32], [512, 512], [512, 1344], [1344, 512], [512, 10000], [1, 7], [7, 1], [64, 1000], [4096, 11008]];
+  for (const [din, dout] of ivShapes) {
+    const s2 = ivSigma2(din, dout);
+    if (!ivClose(ivForward(din, s2) + ivBackward(dout, s2), 2)) ivFail(`A1's rule does not give f + b = 2 at ${din} -> ${dout}`);
+    const solved = 2 / (ivSumSquares(din) + ivSumSquares(dout));
+    if (!ivClose(solved, s2)) ivFail(`solving f + b = 2 at ${din} -> ${dout} gives sigma^2 = ${solved} instead of A1's ${s2}`);
+    for (const k of [0.5, 0.9, 1.1, 2]) {
+      const sum = ivForward(din, s2 * k) + ivBackward(dout, s2 * k);
+      if (ivClose(sum, 2)) ivFail(`sigma^2 scaled by ${k} also satisfies f + b = 2 at ${din} -> ${dout}, so the rule is not the unique solution`);
+      if (k > 1 !== sum > 2) ivFail(`f + b is not monotone in sigma^2 at ${din} -> ${dout}, so uniqueness cannot be argued from it`);
+    }
+    // sigma cannot move the ratio: that is the claim the whole card rests on, swept over six decades.
+    for (const k of [1e-3, 1e-1, 1, 10, 1e3]) {
+      const ratio = ivForward(din, s2 * k) / ivBackward(dout, s2 * k);
+      if (!ivClose(ratio, din / dout, 1e-9)) ivFail(`at ${din} -> ${dout} a sigma scaled by ${k} moves f/b to ${ratio} instead of ${din / dout}`);
+    }
+    ivChecks += 2;
+  }
+
+  // --- the model's symmetry, and the asymmetry it must not hide ----------------------------------
+  // sigma depends on the SUM, so W1 and W2 share it -- the init-scale lab says exactly that. The
+  // card states it as the model's limit, so the guard proves the equality AND proves that f and b
+  // really do swap: otherwise the limit would be broader than the card claims.
+  for (const [din, dout] of [[512, 1344], [16384, 32], [64, 1000]]) {
+    if (!ivClose(ivSigma2(din, dout), ivSigma2(dout, din))) ivFail(`sigma is no longer symmetric in the two widths at ${din} -> ${dout}, so the card's stated limit is wrong`);
+    const s2 = ivSigma2(din, dout);
+    if (!ivClose(ivForward(din, s2), ivBackward(din, s2))) ivFail("the forward factor of a table and the backward factor of its transpose must be the same number");
+    if (ivClose(ivForward(din, s2), ivForward(dout, s2))) ivFail(`transposing ${din} -> ${dout} leaves the forward factor alone, so the swap the card promises does not happen`);
+    ivChecks += 2;
+  }
+
+  // --- A1's five tables, read out of the init-scale lab's own constants -------------------------
+  // Not retyped: the widths come from the declarations the lab itself renders with, so a change to
+  // the lab's configuration moves this check instead of leaving the card behind.
+  const ivConst = name => { const hit = source.match(new RegExp(`const ${name} = (\\d+);`, "u")); if (!hit) ivFail(`the init-scale lab no longer declares ${name}, so the card's A1 table numbers have no source`); return Number(hit[1]); };
+  const V = ivConst("IS_VOCAB"), D = ivConst("IS_DMODEL"), F = ivConst("IS_DFF");
+  if (V !== 10000 || D !== 512 || F !== 1344) ivFail(`A1's TinyStories configuration is now V = ${V}, D = ${D}, F = ${F} -- the card still names 10000, 512 and 1344`);
+  const ivTables = [["attn", D, D], ["ffnup", D, F], ["ffndown", F, D], ["head", D, V]];
+  const ivFactors = new Map(ivTables.map(([key, din, dout]) => { const s2 = ivSigma2(din, dout); return [key, { din, dout, s2, f: ivForward(din, s2), b: ivBackward(dout, s2) }]; }));
+  const ivSq = [...ivFactors.values()].filter(t => t.din === t.dout);
+  const ivPreserving = [...ivFactors.values()].filter(t => ivClose(t.f, 1) && ivClose(t.b, 1));
+  if (ivSq.length !== 1) ivFail(`A1's model has ${ivSq.length} square linear tables, but the card names exactly one`);
+  if (ivPreserving.length !== 1 || ivPreserving[0] !== ivSq[0]) ivFail("the only variance-preserving table is no longer the only square one, which is the lab's own claim as well as the card's");
+  const head = ivFactors.get("head"), up = ivFactors.get("ffnup"), down = ivFactors.get("ffndown");
+  if (!(head.f < 0.1)) ivFail(`the LM head's forward factor is ${head.f}, so the lab's "unter ein Zehntel" and the card's 0,0974125 disagree`);
+  if (Number(head.f.toFixed(7)) !== 0.0974125 || Number(head.b.toFixed(7)) !== 1.9025875) ivFail(`the LM head reads f = ${head.f} and b = ${head.b}, not the card's 0,0974125 and 1,9025875`);
+  if (Number(up.f.toFixed(7)) !== 0.5517241 || Number(up.b.toFixed(7)) !== 1.4482759) ivFail(`W1 reads f = ${up.f} and b = ${up.b}, not the card's 0,5517241 and 1,4482759`);
+  if (!ivClose(up.f, down.b) || !ivClose(up.b, down.f)) ivFail("W1 and W2 no longer mirror each other, although they share a sigma");
+  if (!ivClose(down.f / up.f, F / D) || Number((F / D).toFixed(6)) !== 2.625) ivFail(`the W1/W2 separation is ${down.f / up.f}, not the F/D = ${F / D} the lab calls "mehr als das Zweieinhalbfache"`);
+  if (!ivClose(Number((D / F).toFixed(7)), 0.3809524)) ivFail("the reciprocal the answer names is not D/F");
+  if (Number(Math.sqrt(ivSigma2(D, F)).toFixed(8)) !== 0.03282661) ivFail(`W1 and W2 share sigma = ${Math.sqrt(ivSigma2(D, F))}, not the answer's 0,03282661`);
+  ivChecks += 7;
+
+  // --- the compounding figure, and the truncation the card hands to the lab ----------------------
+  if (Number(Math.sqrt(f).toFixed(7)) !== 1.4128345) ivFail(`sqrt(f) is ${Math.sqrt(f)}, not the card's 1,4128345`);
+  if (Number(Math.sqrt(b).toFixed(7)) !== 0.0624391) ivFail(`sqrt(b) is ${Math.sqrt(b)}, not the card's 0,0624391`);
+  if (Number(Math.pow(Math.sqrt(f), 10).toFixed(4)) !== 31.6893) ivFail(`ten layers at sqrt(f) give ${Math.pow(Math.sqrt(f), 10)}, not the card's 31,6893`);
+  // The trade the answer claims: exactly the factor given up forward is won back backward.
+  const ivTrade = Math.sqrt(b) / Math.sqrt(ivBackward(DOUT, 1 / DIN));
+  if (!ivClose(ivTrade, Math.sqrt(f), 1e-9)) ivFail(`the backward gain ${ivTrade} is not the forward loss ${Math.sqrt(f)}, so the answer's symmetry claim is false`);
+  if (!ivClose(ivTrade, Math.sqrt(2 * DIN / (DIN + DOUT)), 1e-9)) ivFail("the trade is not sqrt(2*d_in/(d_in+d_out)) as the answer writes it");
+  // The truncation number is the lab's, not a second typing of it: it is read back out of the lab
+  // and recomputed from the truncated normal's second moment.
+  const ivPdf = x => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI);
+  const ivMassIntegral = (() => {   // Simpson over the truncation interval: no erf approximation involved
+    const n = 200000, a = -3, bEnd = 3, h = (bEnd - a) / n;
+    let total = ivPdf(a) + ivPdf(bEnd);
+    for (let k = 1; k < n; k++) total += (k % 2 ? 4 : 2) * ivPdf(a + k * h);
+    return total * h / 3;
+  })();
+  const ivMass = ivMassIntegral, ivM2 = 1 - 2 * 3 * ivPdf(3) / ivMass;
+  const ivLoss = (1 - Math.sqrt(ivM2)) * 100;
+  if (Number(ivLoss.toFixed(6)) !== 1.342161) ivFail(`the truncation at +/-3 sigma costs ${ivLoss} %, not the 1,342161 % the card and the lab both name`);
+  const ivLab = base.labs.find(lab => lab.id === "init-scale");
+  if (!ivLab) ivFail("the init-scale lab is gone, so the card points at an experiment that does not exist");
+  if (!JSON.stringify(ivLab).includes("1,342161")) ivFail("the init-scale lab no longer prints 1,342161 %, so the card's hand-off names a number its lab does not carry");
+  if (!JSON.stringify(ivLab).includes("d_in·σ²")) ivFail("the init-scale lab no longer computes the forward factor d_in*sigma^2, which is the half of the derivation the card builds on");
+  ivChecks += 8;
+
+  // --- what the two cards actually print, in both languages --------------------------------------
+  const ivHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") ivFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      let at = text.indexOf(token, cursor + 1);
+      while (at >= 0 && /\d$/u.test(token) && /^(?:\d|[.,]\d)/u.test(text.slice(at + token.length))) at = text.indexOf(token, at + 1);
+      if (at < 0) ivFail(`${locale}: ${where} is missing "${token}" or has it out of order`);
+      cursor = at + token.length - 1;
+    }
+    return tokens.length;
+  };
+  const ivDe = locale => locale === "de";
+  const num = (locale, value) => ivDe(locale) ? String(value).replace(".", ",") : String(value);
+  // Every figure below is READ OUT of the model above, never retyped beside it: a token list of
+  // literals keeps demanding yesterday's number after the model moved, which is the one mutation
+  // a text sweep cannot see. The only literals left are the two the lecture itself prints
+  // (16384 and 128) and the widths, which come out of the init-scale lab's own constants.
+  const fig = (value, digits) => +value.toFixed(digits);
+  const IVS2 = fig(ivS2, 9), IVSIGMA = fig(Math.sqrt(ivS2), 8);
+  const IVF = fig(f, 7), IVB = fig(b, 7), IVRF = fig(Math.sqrt(f), 7), IVRB = fig(Math.sqrt(b), 7);
+  const IVBNAIVE = ivBackward(DOUT, 1 / DIN), IVRBNAIVE = fig(Math.sqrt(IVBNAIVE), 8);
+  const IVSIGMANAIVE = 1 / Math.sqrt(DIN), IVRATIO = DIN / DOUT;
+  const IVTEN = fig(Math.pow(Math.sqrt(f), 10), 4), IVTRUNC = fig(ivLoss, 6);
+  const IVHEADF = fig(head.f, 7), IVHEADB = fig(head.b, 7), IVUPF = fig(up.f, 7), IVUPB = fig(up.b, 7);
+  const IVFFSIGMA = fig(Math.sqrt(ivSigma2(D, F)), 8), IVSEP = fig(F / D, 6), IVSEPINV = fig(D / F, 7);
+
+  const ivExprTokens = () => ["f = d_in·σ²", "b = d_out·σ²", "f/b = d_in/d_out", "σ² = 2/(d_in+d_out) ⟺ f + b = 2"];
+  const ivPurposeTokens = locale => ["A1 §3.3.1", "vanishing or exploding gradients", ivDe(locale) ? "Assignment 3" : "assignment 3", "16384", "std = 1", "scales as sqrt(input_dim)", "Xavier initialization", ivDe(locale) ? "null Mal" : "zero times"];
+  const ivIntuitionTokens = locale => ivDe(locale)
+    ? ["Eine Schraube, zwei Enden", "d_in Produkte", "d_out Produkte", "f/b = d_in/d_out", "quadratischen Tabelle", "2/(d_in+d_out)"]
+    : ["One screw, two ends", "d_in products", "d_out products", "f/b = d_in/d_out", "square table", "2/(d_in+d_out)"];
+  const ivExampleTokens = locale => [
+    `d_in = ${DIN}`, `d_out = ${DOUT}`,
+    "(1)", "std = 1", `f = d_in·σ² = ${DIN}·1 = ${DIN}`, `√${DIN} = 128`, "scales as sqrt(input_dim)",
+    "(2)", "σ = 1/√d_in", `f = ${DIN}·(1/${DIN}) = 1`,
+    `b = d_out·σ² = ${DOUT}/${DIN} = ${num(locale, IVBNAIVE)}`, `√${num(locale, IVBNAIVE)} = ${num(locale, IVRBNAIVE)}`,
+    "(3)", `σ² = 2/(${DIN}+${DOUT}) = 2/${DIN + DOUT} = ${num(locale, IVS2)}`, `σ = ${num(locale, IVSIGMA)}`,
+    `f = ${DIN}·${num(locale, IVS2)} = ${num(locale, IVF)}`, `b = ${DOUT}·${num(locale, IVS2)} = ${num(locale, IVB)}`, "f + b = 2",
+    "(4)", `√f = ${num(locale, IVRF)}`, `√b = ${num(locale, IVRB)}`, `${num(locale, IVRB)}/${num(locale, IVRBNAIVE)} = ${num(locale, IVRF)}`,
+    "(5)", `f/b = d_in/d_out = ${DIN}/${DOUT} = ${IVRATIO}`,
+    ivDe(locale) ? `f = 1 erzwingt b = 1/${IVRATIO}` : `f = 1 forces b = 1/${IVRATIO}`,
+    ivDe(locale) ? `b = 1 erzwingt f = ${IVRATIO}` : `b = 1 forces f = ${IVRATIO}`
+  ];
+  const ivPitfallTokens = locale => [
+    "(1)", ivDe(locale) ? "2/(d_in+d_out) ist σ², nicht σ" : "2/(d_in+d_out) is σ², not σ", "trunc_normal_",
+    "(2)", ivDe(locale) ? "zählt keine zwei Durchläufe" : "counts no two passes", ivDe(locale) ? "Mittelwert der beiden Breiten" : "mean of the two widths",
+    "(3)", `V = ${V}`, `D = ${D}`, `F = ${F}`, `${D} → ${D}`, "f = b = 1", `${D} → ${V}`,
+    `f = ${num(locale, IVHEADF)}`, `b = ${num(locale, IVHEADB)}`, `√f = ${num(locale, IVRF)}`, num(locale, IVTEN),
+    ivDe(locale) ? "Pre-Norm" : "pre-norm",
+    "(4)", "±3σ", `${num(locale, IVTRUNC)} %`
+  ];
+  const ivAnswerTokens = locale => [
+    "(a)", `σ = 1/√${DIN} = 1/128 = ${num(locale, IVSIGMANAIVE)}`, "f = 1",
+    `b = ${DOUT}/${DIN} = ${num(locale, IVBNAIVE)}`, `√${num(locale, IVBNAIVE)} = ${num(locale, IVRBNAIVE)}`,
+    "vanishing gradient", "A1 §3.3.1", `σ = √(2/${DIN + DOUT}) = ${num(locale, IVSIGMA)}`,
+    `f = ${num(locale, IVF)}`, num(locale, IVRF), `b = ${num(locale, IVB)}`, num(locale, IVRB),
+    `√(2·${DIN}/${DIN + DOUT})`,
+    "(b)", `σ = ${num(locale, IVFFSIGMA)}`, "±3σ", "d_in+d_out",
+    ivDe(locale) ? `W1 hat f = ${num(locale, IVUPF)} und b = ${num(locale, IVUPB)}` : `W1 has f = ${num(locale, IVUPF)} and b = ${num(locale, IVUPB)}`,
+    `F/D = ${F}/${D} = ${num(locale, IVSEP)}`, num(locale, IVSEPINV), "f/b = d_in/d_out",
+    ivDe(locale) ? "quadratische Tabelle hat f/b = 1" : "square table has f/b = 1", "f = b = 1", `${D} → ${D}`
+  ];
+
+  const ivCard = base.formulas.find(formula => formula.id === "init-variance");
+  const ivEnglish = pack.formulas["init-variance"];
+  if (!ivCard || !ivEnglish) ivFail("the card is missing in one of the two languages");
+  const ivTexts = locale => ivDe(locale)
+    ? { expr: ivCard.expr, purpose: ivCard.purpose, intuition: ivCard.intuition, example: ivCard.example, pitfall: ivCard.pitfall, answer: formulaAnswers["init-variance"] }
+    : { expr: ivEnglish.expr, purpose: ivEnglish.purpose, intuition: ivEnglish.intuition, example: ivEnglish.example, pitfall: ivEnglish.pitfall, answer: ivEnglish.answer };
+  for (const locale of ["de", "en"]) {
+    const t = ivTexts(locale);
+    ivChecks += ivHold("the expression", locale, t.expr, ivExprTokens(locale));
+    ivChecks += ivHold("the purpose", locale, t.purpose, ivPurposeTokens(locale));
+    ivChecks += ivHold("the intuition", locale, t.intuition, ivIntuitionTokens(locale));
+    ivChecks += ivHold("the example", locale, t.example, ivExampleTokens(locale));
+    ivChecks += ivHold("the pitfall", locale, t.pitfall, ivPitfallTokens(locale));
+    ivChecks += ivHold("the answer key", locale, t.answer, ivAnswerTokens(locale));
+  }
+
+  // --- the wiring, where a new card goes silently missing ---------------------------------------
+  // The guard's own sigma^2 is A1's rule, so it is held against the app's own statement of that
+  // rule rather than only against the handout read once: parameter-init prints it in its expr.
+  const ivRule = base.formulas.find(formula => formula.id === "parameter-init");
+  if (!ivRule?.expr?.includes("2/(d_in+d_out)")) ivFail("parameter-init no longer prints 2/(d_in+d_out), so nothing in the app states the rule this block recomputes");
+  if (JSON.stringify(ivCard.sources) !== JSON.stringify(["l02", "a1"])) ivFail(`the card cites ${JSON.stringify(ivCard.sources)} instead of lecture 2 and A1`);
+  const ivConcept = base.concepts.find(concept => concept.id === "parameter-initialization");
+  if (!ivConcept) ivFail("the concept parameter-initialization is gone");
+  if (ivConcept.formulas[ivConcept.formulas.length - 1] !== "init-variance") ivFail("the card is not last in parameter-initialization's ordered formula list -- a new card belongs at the end");
+  if (ivConcept.formulas[0] !== "parameter-init") ivFail("the rule is no longer the concept's first formula, so the derivation would become the worked example of every page that curates none of its cards");
+  const ivL02 = base.lectureGuides.l02.formulas || [];
+  if (!ivL02.includes("init-variance")) ivFail("lecture 2 does not curate the card, although its own trace derives it");
+  if (ivL02.indexOf("parameter-init") >= ivL02.indexOf("init-variance")) ivFail("lecture 2 must print the rule before its derivation");
+  // The reason the rule had to be curated too: once lecture 2 curates ANY formula of this concept,
+  // the primer's fallback to the concept's first card stops firing, and parameter-init would have
+  // dropped off the path entirely. That is the v123 lesson in the other direction.
+  if (!ivL02.includes("parameter-init")) ivFail("lecture 2 curates the derivation but not the rule, so the primer fallback no longer reaches parameter-init and it leaves the path");
+  // An older guard also rejects a curated card that does not cite its lecture and fires before
+  // this one, so the predicate is shown sighted on its own rather than through that guard.
+  const ivCites = sources => Array.isArray(sources) && sources.includes("l02");
+  if (!ivCites(ivRule?.sources)) ivFail("parameter-init is curated on lecture 2 without citing it");
+  if (ivCites(["a1"])) ivFail("the citation check accepts a card that never names lecture 2, so it guards nothing");
+  ivChecks += 10;
+
+  // --- fixtures: this block has to be shown seeing, every run -----------------------------------
+  const ivBust = (locale, key, tokens, from, to) => {
+    const text = ivTexts(locale)[key];
+    if (!text.includes(from)) ivFail(`${locale}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { ivHold("fixture", locale, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const ivCaught = [
+    ivBust("de", "example", ivExampleTokens("de"), "= 1,9961014", "= 1,9961041"),                     // the forward factor
+    ivBust("en", "example", ivExampleTokens("en"), "b = 32·0.000121832 = 0.0038986", "b = 32·0.000121832 = 0.038986"),  // the backward factor, off by ten
+    ivBust("de", "example", ivExampleTokens("de"), "√16384 = 128", "√16384 = 127"),          // the lecture's own number
+    ivBust("en", "example", ivExampleTokens("en"), "16384/32 = 512", "16384/32 = 521"),                // the ratio the card rests on
+    ivBust("de", "pitfall", ivPitfallTokens("de"), "f = 0,0974125", "f = 0,9741250"),                  // the LM head
+    ivBust("en", "pitfall", ivPitfallTokens("en"), "1.342161 %", "1.34216 %"),                         // the lab's hand-off
+    ivBust("de", "answer", ivAnswerTokens("de"), "b = 1,4482759", "b = 1,4482795"),                    // W1's backward factor
+    ivBust("en", "intuition", ivIntuitionTokens("en"), "square table", "rectangular table")            // the degenerate shape
+  ];
+  if (!ivCaught.every(Boolean)) ivFail(`fixture(s) ${ivCaught.map((caught, index) => caught ? "" : index + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  // ... and a control that must stay green through the same code, or the table above measures nothing.
+  ivHold("control", "de", ivTexts("de").example, ivExampleTokens("de"));
+  ivChecks += ivCaught.length + 1;
+
+  console.log(`card init variance OK: ${ivChecks} checks -- A1 §3.3.1 prescribes sigma^2 = 2/(d_in+d_out), names vanishing or exploding gradients as the reason and defers the details to assignment 3, where they never arrive; lecture 2 derives one half ("scales as sqrt(input_dim)", and the trace itself says Xavier) and the app carried neither: "Xavier" zero times, the backward factor d_out*sigma^2 not at all, while the init-scale lab already computed the forward one. Both factors are confirmed on two independent routes -- the sums they are, enumerated, and a seeded draw of ${MIN * MOUT} real weights pushed through a real matmul (measured f ${ivSeen.f.toExponential(3)} against predicted ${ivPredF.toExponential(3)}, b ${ivSeen.b.toExponential(3)} against ${ivPredB.toExponential(3)}, and a sigma 20 % off is caught). At lecture 2's own ${DIN} -> ${DOUT} layer std = 1 gives f = ${ivForward(DIN, 1)} and spread 128, the lecture's 1/sqrt(d_in) buys f = 1 at b = 1/512, and A1's rule lands on f = ${f.toFixed(7)} and b = ${b.toFixed(7)} -- the equivalence sigma^2 = 2/(d_in+d_out) <=> f + b = 2 holds in both directions over ${ivShapes.length} shapes, for no other sigma (monotone in sigma^2), and f/b = d_in/d_out survives sigma scaled over six decades. The degenerate shape is named rather than used: a square table gives f = b = 1, where "preserves the variance" and "f + b = 2" are the same sentence, so an example rounded to a square layer would teach the opposite of its own point. A1's five tables come out of the init-scale lab's own IS_VOCAB/IS_DMODEL/IS_DFF (${V}/${D}/${F}), which reproduces all three claims that lab prints in prose -- exactly one square and exactly one variance-preserving table, the LM head under a tenth (${head.f.toFixed(7)}), and W1 against W2 separated by F/D = ${(F / D).toFixed(3)} at an identical sigma -- and the truncation figure the card hands back to the lab is recomputed from the truncated normal's second moment (${ivLoss.toFixed(6)} %) and required to still stand in the lab itself`);
+}

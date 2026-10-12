@@ -1,6 +1,86 @@
 # Activity
 
-Iteration Counter: 21
+Iteration Counter: 22
+
+## v142 - 2026-10-12 - die Herleitung, die A1 auf A3 verschiebt (Trace-Abgleich Lecture 2)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 21 -> 22). Branch `claude/deep-review-v142`, gebaut
+  auf dem Kettenkopf v141 (`ee553c7`) per `git switch -c`. Der zugewiesene Worktree stand auf
+  `781cdad` (= `origin/main`, v136); der Kettenkopf lag auf `claude/deep-review-v141`, gefunden
+  ueber die Ahnenpruefung aller Branch-Spitzen - kein Zweig liegt ausserhalb. Haupt-Checkout dirty,
+  aber mtimes vom 5./6. Oktober: keine aktive Codex-Session, unberuehrt gelassen.
+- **Hebel aus v141 fortgesetzt: die Trace-Lectures, Suche in den gedruckten Abschnittskoerpern.**
+  Lecture 2 ist die eine Trace-Lecture, deren Ausdruck praktisch vollstaendig ist (988 Zeilen,
+  19 Seiten), und sie ist die zahlendichteste. Abgeglichen und abgedeckt befunden: das
+  Speicher-Accounting (16 Byte je Parameter steht in `memory-state`), 6ND (`training-flops`),
+  MFU, die Linear-Zaehlung (`linear-params`), das Ledger. **Die Luecke stand im Abschnitt
+  `module_parameters()`, Zeilen 579-605.**
+- **Die Quelle verschiebt die Begruendung und liefert sie nie.** A1 §3.3.1 schreibt
+  σ² = 2/(d_in+d_out) vor, nennt als Grund „vanishing or exploding gradients" und sagt
+  ausdruecklich: „we will save the details for assignment 3". A3 enthaelt dazu nichts - das
+  Handout ist die Scaling-Laws-API. Lecture 2 rechnet die eine Haelfte vor (16384 Eingaenge,
+  std = 1, Ausgabe „scales as sqrt(input_dim)", Korrektur 1/√input_dim) und nennt sie selbst
+  „up to a constant, this is Xavier initialization". **Im Markup kam „Xavier" null Mal vor**, und
+  der Rueckweg (d_out·σ²) gar nicht - obwohl das Lab `init-scale` den Vorwaertsfaktor d_in·σ² fuer
+  alle fuenf A1-Tabellen schon rechnet. Das Lab liess damit den Satz stehen, die Regel erhalte die
+  Varianz nur auf der quadratischen Tabelle, ohne zu sagen, warum jemand sie trotzdem waehlt.
+- **Neue Formelkarte `init-variance`** (DE/EN, Antwortschluessel, hinter `parameter-init` im
+  Tafelwerk, ans Ende des Konzepts `parameter-initialization`, neu von l02 kuratiert, neues
+  l02-Lernziel): f = d_in·σ² vorwaerts, b = d_out·σ² rueckwaerts, f/b = d_in/d_out, und
+  σ² = 2/(d_in+d_out) ⟺ f + b = 2. **Eine Schraube, zwei Enden:** σ verschiebt f und b immer
+  gemeinsam, ihr Verhaeltnis steht schon durch die Form der Tabelle fest. A1s Regel ist genau das
+  σ, bei dem die beiden Faktoren im Mittel eins sind - kein Varianzerhalt, sondern eine Mittelung.
+- **Das Beispiel ist Lecture 2s eigener Layer 16384 → 32.** std = 1 gibt f = 16384, Streuung
+  √16384 = 128 (die Zahl der Folie); 1/√d_in gibt f = 1, bezahlt mit b = 1/512 und einem
+  Gradientenfaktor 0,04419417 je Layer - genau das vanishing gradient, das A1 nennt. A1s Regel
+  landet auf f = 1,9961014 und b = 0,0038986, Summe exakt 2, Streuungsfaktoren 1,4128345 und
+  0,0624391: **sie gibt vorwaerts genau den Faktor her, den sie rueckwaerts gewinnt**
+  (0,0624391/0,04419417 = 1,4128345 = √(2·16384/16416)).
+- **Die Koinzidenz, die eine Fehllesung zertifiziert haette** (Prueffrage aus v141): auf einer
+  **quadratischen** Tabelle gibt A1s Regel f = b = 1, und dort sind „erhaelt die Varianz" und
+  „f + b = 2" derselbe Satz. Ein Beispiel mit d_in = d_out haette also das Gegenteil seiner
+  eigenen Pointe gelehrt. Darum das Verhaeltnis 512 im Beispiel - und der Guard verlangt
+  d_in ≠ d_out, f ≠ 1, b ≠ 1 und f ≠ b, bevor er die Karte ueberhaupt liest.
+- **Folgefund, der v123s Lehre umdreht.** `init-variance` auf l02 zu kuratieren liess
+  `lecture formulas` sofort rot laufen - und zwar fuer die *alte* Karte: solange l02 **keine**
+  Formel des Konzepts kuratierte, erreichte der Primer-Fallback `c.formulas[0]` noch
+  `parameter-init`; mit der ersten kuratierten Karte faellt der Fallback weg und die Regel
+  verliess den Lernpfad. Darum kuratiert l02 jetzt beide, Regel vor Herleitung, und
+  `parameter-init` nennt l02 in `sources` und im Quellenverweis (L2 S. 12) - Lecture 2 hat einen
+  Abschnitt „Parameter initialization" und schreibt `trunc_normal_` mit a = -3, b = 3 selbst hin.
+- **Guard `card init variance`** (99 -> 100 Bloecke, 251 Pruefungen, 8 Fixtures plus Kontrolle).
+  Das Modell laeuft **zweiwegig**: die Summen, die f und b sind, werden Term fuer Term aufaddiert
+  (nicht in geschlossener Form getippt), und zusaetzlich **gemessen** - ein gesaeter Zug von
+  2097152 echten Gewichten durch eine echte Matmul, vorwaerts und rueckwaerts, inklusive Nachweis,
+  dass ein um 20 % falsches σ dabei auffliegt. Die Aequivalenz wird in **beiden Richtungen** ueber
+  neun Formen geprueft, samt Eindeutigkeit (f + b ist streng monoton in σ²), und f/b = d_in/d_out
+  ueber sechs Dekaden von σ. Die Symmetrie des Modells (W1 und W2 teilen σ) wird bewiesen *und*
+  die Asymmetrie verlangt, die sie nicht verdecken darf (f und b tauschen). A1s fuenf Tabellen
+  kommen **aus den Konstanten des Labs** (`IS_VOCAB`/`IS_DMODEL`/`IS_DFF`) statt aus der Tastatur
+  und reproduzieren alle drei Aussagen, die das Lab in Prosa druckt: genau eine quadratische und
+  genau eine varianzerhaltende Tabelle, LM-Head unter einem Zehntel (0,0974125), W1 gegen W2 um
+  F/D = 2,625 getrennt. Die Abschneide-Zahl des Labs (1,342161 %) wird aus dem zweiten Moment der
+  abgeschnittenen Normalverteilung per Simpson nachgerechnet und muss im Lab noch stehen.
+- **Lehre fuer die Guards: ein Tokenliste aus Literalen prueft den Text, nicht das Modell.** Die
+  erste Fassung tippte die 17 Zahlen der Karte in die Pruefliste - der Mutationstest zeigte, dass
+  drei Mutationen *am Modell des Guards selbst* dadurch durchgingen. Alle Zahlen werden jetzt aus
+  dem gerechneten Modell gelesen (`+f.toFixed(7)` usw.); die einzigen Literale sind die zwei, die
+  die Lecture selbst druckt (16384 und 128). Und das σ² des Guards haengt an der Aussage der App:
+  `parameter-init` muss „2/(d_in+d_out)" in `expr` fuehren.
+- **Mutationstest** (Schlankfassung, 0,25 s je Lauf): **50 Mutationen, 0 entkommen, 0 inert**,
+  zwei gruene Kontrollen, Kontrolle vor und nach dem Lauf gruen. Eine Mutation
+  (`parameter-init` verliert l02 in `sources`) fing ein **aelterer** Guard zuerst; das eigene
+  Praedikat ist darum separat als sehend belegt. Zweiter Methodenfund: die erste Runde mutierte
+  `scripts/check-i18n.mjs`, waehrend die Schlankfassung lief - **drei Mutationen galten als
+  entkommen, weil sie in einer Datei standen, die niemand ausfuehrte**. Eine Mutation gehoert in
+  die Datei, die der Lauf liest.
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz: die
+  Karte in beiden Sprachen headless durch die Renderer der App, dazu `accordion route`,
+  `formula field fallthrough`, `card numerals`, `card comma lists`, `card arithmetic`,
+  `copy latex` und `expr markup safety` der vollen Suite.
+- Folgeanpassungen: README 94 Formeln, Akkordeon-Kommentar fortgeschrieben.
+- Cache-Bump auf **v120** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v141 - 2026-10-11 - die Reihenfolge der Tiles, nicht ihre Zahl (Trace-Abgleich Lecture 6)
 

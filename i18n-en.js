@@ -3055,6 +3055,59 @@ window.CS336_EN = Object.freeze({
       "check": "Which three initialization rules does A1 require, which arguments are passed to trunc_normal_, and why is an exact empirical-variance comparison not a valid test?",
       "answer": "Linear: σ=sqrt(2/(d_in+d_out)); trunc_normal_ receives mean=0, std=σ, a=−3σ, and b=3σ. Embedding: mean=0, std=1, a=−3, and b=3. RMSNorm: the Gain starts entirely at one. A1's test adapter loads the provided weights and therefore tests the forward pass, not the initialization; a self-written test does not require the empirical variance to equal σ² exactly, because of truncation and finite sampling, and has to check spread and bounds separately."
     },
+    "init-variance": {
+      "cat": "Transformer",
+      "title": "Where σ² = 2/(d_in+d_out) comes from: forward and backward variance",
+      "expr": "f = d_in·σ²   ·   b = d_out·σ²   ·   f/b = d_in/d_out   ·   σ² = 2/(d_in+d_out) ⟺ f + b = 2",
+      "latex": "f=d_{in}\\sigma^2,\\quad b=d_{out}\\sigma^2,\\quad \\frac{f}{b}=\\frac{d_{in}}{d_{out}},\\quad \\sigma^2=\\frac{2}{d_{in}+d_{out}}\\iff f+b=2",
+      "read": "Multiply the starting variance of a single weight by the input width: that gives the factor f by which this Layer grows the variance of the activations. Multiply it by the output width: that gives the same factor b for the gradients on the way back. Both hang on the same single screw σ, but their ratio is already fixed by the table's shape — and A1's rule is exactly the σ for which f + b = 2.",
+      "purpose": "A1 §3.3.1 prescribes σ² = 2/(d_in+d_out), names “vanishing or exploding gradients” as the reason, and explicitly defers the derivation to assignment 3 — where it never arrives. Lecture 2 works out one half itself: a Layer with 16384 inputs and std = 1 produces outputs that “scales as sqrt(input_dim)”, and the lecture itself calls the correction 1/√input_dim “up to a constant, Xavier initialization”. The app carried the rule and the lab about testing it, but this calculation nowhere: “Xavier” appeared zero times in the markup and the backward direction not at all. This card is the omitted justification — and with it the answer to the question the lab raises: how a rule can be right that on almost every table of the model does not preserve variance at all.",
+      "dims": "σ² is the variance of a single weight entry; d_in and d_out are widths, that is counts. f and b are dimensionless variance factors: f = Var(output)/Var(input) of this Layer, b = Var(gradient at the input)/Var(gradient at the output). The same factors for standard deviations are √f and √b.",
+      "vars": [
+        [
+          "σ²",
+          "Variance of a single starting weight; A1 writes down this value, not σ"
+        ],
+        [
+          "d_in",
+          "The table's input width (fan-in): that many products one output adds up"
+        ],
+        [
+          "d_out",
+          "The table's output width (fan-out): that many products one input gradient adds up"
+        ],
+        [
+          "f = d_in·σ²",
+          "Forward factor: variance of the activations after the Layer divided by the one before it"
+        ],
+        [
+          "b = d_out·σ²",
+          "Backward factor: the same thing for the gradients the Layer passes back"
+        ],
+        [
+          "f/b",
+          "Ratio of the two factors; it equals d_in/d_out and is therefore settled by the table's shape alone"
+        ],
+        [
+          "⟺",
+          "if and only if: A1's rule and the requirement f + b = 2 are the same statement"
+        ],
+        [
+          "f + b = 2",
+          "what A1's rule achieves: averaged over the two directions the variance is preserved"
+        ],
+        [
+          "√f, √b",
+          "the same factors for standard deviations; a variance factor of 4 means twice the spread"
+        ]
+      ],
+      "intuition": "One screw, two ends. σ is the only free number, but the Layer has two directions: forward one output adds d_in products, backward one input gradient adds d_out products. σ therefore always moves the factors f and b together, and their ratio f/b = d_in/d_out is settled before σ is chosen at all. Setting both to one is possible only for a square table. For every other one you have to pick a side — and A1 picks the middle: 2/(d_in+d_out) is exactly the σ² at which f and b average to one.",
+      "pitfall": "Four places where the rule gets misread. (1) 2/(d_in+d_out) is σ², not σ; trunc_normal_ wants std, so take the square root. (2) The 2 in the numerator counts no two passes: 2/(d_in+d_out) is one divided by the mean of the two widths, and the same factor would come out if there were only one direction. (3) The rule does not preserve the variance, it averages it. In A1's own TinyStories configuration (A1 §7.2.1: V = 10000, D = 512, F = 1344) the Q/K/V/O projection 512 → 512 is the only square table and the only one with f = b = 1; the LM head 512 → 10000 has f = 0.0974125 and b = 1.9025875. Ten Layers at √f = 1.4128345 would give the factor 31.6893 — that none of this shows up in training is down to pre-norm, which rescales to RMS one before every sublayer, and that is exactly why A1 calls pre-norm transformers “unusually robust to initializations”. (4) f and b describe the Layer at initialization, for uncorrelated inputs with mean zero and without a nonlinearity; and they are nominal values before the truncation — the prescribed limits ±3σ lower the realized spread by a further 1.342161 %, which the lab The initialization no test sees computes separately.",
+      "example": "Lecture 2's own Layer: d_in = 16384 inputs, d_out = 32 outputs, inputs with variance 1. (1) std = 1, the lecture's first attempt: f = d_in·σ² = 16384·1 = 16384, so the outputs spread by √16384 = 128 — exactly the slide's “scales as sqrt(input_dim)”. (2) The lecture's correction, σ = 1/√d_in: f = 16384·(1/16384) = 1, the output is back at spread 1. The way back pays for it: b = d_out·σ² = 32/16384 = 0.001953125, so the gradients shrink per Layer by √0.001953125 = 0.04419417. (3) A1's rule: σ² = 2/(16384+32) = 2/16416 = 0.000121832, so σ = 0.01103777. That gives f = 16384·0.000121832 = 1.9961014 and b = 32·0.000121832 = 0.0038986 — and the sum is f + b = 2, exactly. (4) As spread factors: √f = 1.4128345 forward and √b = 0.0624391 backward. A1 gives up the factor 1.4128345 forward and wins back exactly the same one: 0.0624391/0.04419417 = 1.4128345. (5) Why both is impossible: f/b = d_in/d_out = 16384/32 = 512, and no σ changes that ratio. f = 1 forces b = 1/512, b = 1 forces f = 512.",
+      "check": "(a) Which σ makes the forward factor exactly one for lecture 2's Layer 16384 → 32, and what does that do to the gradients of the same Layer? (b) A1's SwiGLU matrices W1 with 512 → 1344 and W2 with 1344 → 512 get the same σ. What does that leave equal, what does it swap — and why can no σ set f and b to one at the same time for either of them?",
+      "answer": "(a) σ = 1/√16384 = 1/128 = 0.0078125 gives f = 1. The price sits on the way back: b = 32/16384 = 0.001953125, so the gradients lose the factor √0.001953125 = 0.04419417 per Layer — the vanishing gradient A1 §3.3.1 names by name. A1's rule σ = √(2/16416) = 0.01103777 moves both: f = 1.9961014, so the activations grow by 1.4128345, and b = 0.0038986, so the gradients shrink by 0.0624391. It gives up the factor 1.4128345 forward and takes exactly the same factor 1.4128345 back; for this shape that is √(2·16384/16416) in both directions. (b) What stays equal is σ = 0.03282661 and the limits ±3σ, because σ depends only on the sum d_in+d_out and that is unchanged by the swap. What gets swapped is f and b: W1 has f = 0.5517241 and b = 1.4482759, W2 has it the other way round, and the ratio is F/D = 1344/512 = 2.625 either way, or its reciprocal 0.3809524. Neither can have both at one, because f/b = d_in/d_out and σ only scales both factors together — only a square table has f/b = 1, and there A1's rule then gives exactly f = b = 1, as for the Q/K/V/O projection 512 → 512.",
+      "aliases": "xavier glorot fan in fan out forward backward variance propagation initialization vanishing exploding gradients variance preserving square table harmonic mean"
+    },
     "rmsnorm": {
       "cat": "Transformer",
       "title": "RMSNorm",
@@ -5225,7 +5278,8 @@ window.CS336_EN = Object.freeze({
   },
   "formulaRefs": {
     "matmul": "A1 p. 17–18",
-    "parameter_init": "A1 p. 17 (§3.3.1)",
+    "parameter_init": "L2 p. 12 · A1 p. 17 (§3.3.1)",
+    "init_variance": "L2 p. 12 · A1 p. 17 (§3.3.1)",
     "rmsnorm": "A1 p. 19–20 · L3 p. 14",
     "swiglu": "A1 p. 21–22 · L3 p. 18, 21–23",
     "rope": "A1 p. 22–23 · L3 p. 30–34",
