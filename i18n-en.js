@@ -4363,6 +4363,55 @@ window.CS336_EN = Object.freeze({
       "check": "Why doesn't it grow linearly with W?",
       "answer": "The tensor is split into W chunks, and each rank moves only W−1 chunks of size M/W in each of the two ring phases. The total volume 2(W−1)M/W therefore approaches the constant value 2M for large W, rather than growing linearly with W."
     },
+    "collective-busbw": {
+      "cat": "Parallelism",
+      "title": "Measured bandwidth of a collective: which bytes count",
+      "expr": "busbw = bytes one rank sends / T   ·   All-Reduce: 2(d−1)/d · S/T   ·   Reduce-Scatter: (d−1)/d · S_in/T   ·   S_in = d·S_out",
+      "latex": "\\mathrm{busbw}=\\frac{V_{rank}}{T},\\quad \\text{AR}: 2\\frac{d-1}{d}\\frac{S}{T},\\quad \\text{RS}: \\frac{d-1}{d}\\frac{S_{in}}{T},\\quad S_{in}=d\\,S_{out}",
+      "read": "Count how many bytes a single rank actually sends in the ring and divide by the measured time. For an All-Reduce that is two ring phases over the whole tensor, for a Reduce-Scatter one phase over the whole input – not over the small piece that comes out at the end.",
+      "purpose": "Lecture 8 measures two collectives in benchmarking() and prints a bandwidth for both. The All-Reduce line computes sent_bytes = size_bytes * 2 * (world_size - 1) and divides by world_size * duration – which is exactly the bus bandwidth from the lab “All-Reduce: what it costs and when it happens”. The Reduce-Scatter line says “no 2x here” and uses the size of the output for data_bytes. Worked through A2 §8.1's own ring model, the first line returns the link speed β, the second β/d: a quarter at the lecture's four ranks, on the same link. Anyone who extends A2's benchmark (distributed_communication_single_node) with a Reduce-Scatter, or later measures FSDP, otherwise inherits a factor d that looks like a slow collective.",
+      "dims": "S, S_in, S_out and the bytes sent are byte counts per rank; T is the measured duration of one call in seconds; d counts ranks; busbw and β are bytes per second. Lecture 8 divides by 1024³ when printing, so its “GB/s” are GiB/s.",
+      "vars": [
+        [
+          "busbw",
+          "Bus bandwidth: bytes one rank sends in the ring, divided by the time. In a bandwidth-bound ring it is the link speed β – the same for every d and every collective"
+        ],
+        [
+          "S",
+          "Size of the tensor in an All-Reduce, per rank, in bytes"
+        ],
+        [
+          "S_in",
+          "Input of a Reduce-Scatter per rank: the full, not yet reduced tensor"
+        ],
+        [
+          "S_out",
+          "Output of a Reduce-Scatter per rank: one shard, i.e. S_in/d"
+        ],
+        [
+          "d",
+          "Number of ranks in the process group (world_size)"
+        ],
+        [
+          "2(d−1)/d",
+          "Fraction of S one rank sends in an All-Reduce: Reduce-Scatter plus All-Gather"
+        ],
+        [
+          "(d−1)/d",
+          "Fraction of the full tensor one rank sends in a single ring phase"
+        ],
+        [
+          "β",
+          "Egress bandwidth of one rank in A2 §8.1's ring model"
+        ]
+      ],
+      "intuition": "A Reduce-Scatter is the first half of an All-Reduce and counts the same bytes as that half: d−1 chunks of the full tensor. The result is only a shard, but on the way every rank has passed on (d−1)/d of its whole input. Measure at the output and you divide the volume by d, and the link looks d times slower than it is.",
+      "pitfall": "Four traps. (1) “no 2x here” is right, but the factor that is then missing is d, not 2: the base of a Reduce-Scatter is S_in = d·S_out. (2) total_duration = world_size * duration divides by rank-seconds; that is only right if sent_bytes is the sum over all ranks. The All-Reduce line is, since d · 2(d−1)/d · S = 2(d−1)·S. The Reduce-Scatter line, with (d−1)·S_out, counts only what a single rank sends. (3) The lecture's two measurements are not the same size: num_elements is the whole tensor for the All-Reduce but only the output for the Reduce-Scatter. Per rank the Reduce-Scatter therefore sends 1200 MiB against 600 MiB and takes twice as long, although it has only one ring phase; at equal input it takes half. (4) The model has no startup latency. For small tensors every bus bandwidth falls, the correctly counted one too – that is what the lab distributed-runtime is for.",
+      "example": "Lecture 8's own setup: d = 4 ranks, num_elements = 100·1024² float32, plus a link with β = 450 GB/s egress per rank (the in-node value from distributed-runtime) and A2 §8.1's ring model without startup latency. (1) All-Reduce: S = 4·104,857,600 = 419,430,400 bytes (400 MiB). T = 2(d−1)/d · S/β = 1.5·419,430,400/450·10⁹ s = 1.3981013 ms. The lecture's line: sent_bytes = 419,430,400·2·3 = 2,516,582,400, total_duration = 4·1.3981013 = 5.5924053 ms, so 2,516,582,400/5.5924053 ms = 450 GB/s = β. (2) Reduce-Scatter: output has num_elements, so S_out = 419,430,400 bytes; input is world_size × num_elements, so S_in = 4·419,430,400 = 1,677,721,600 bytes. T = (d−1)/d · S_in/β = 0.75·1,677,721,600/450·10⁹ s = 2.7962027 ms. The lecture's line: sent_bytes = 419,430,400·3 = 1,258,291,200, total_duration = 4·2.7962027 = 11.1848107 ms, so 112.5 GB/s = β/4. (3) With data_bytes taken from input instead of output: 1,677,721,600·3 = 5,033,164,800, divided by 11.1848107 ms = 450 GB/s – the same link. (4) The print divides by 1024³ and rounds: 419 for the All-Reduce, 105 for the Reduce-Scatter.",
+      "check": "(a) On four ranks lecture 8 prints 419 for its All-Reduce and 105 GB/s for its Reduce-Scatter. Is Reduce-Scatter four times slower on this link, and what would the line print at two and at six ranks? (b) An All-Gather receives one shard per rank and delivers the full tensor. Over which size does its bus bandwidth count?",
+      "aliases": "bus bandwidth busbw algbw reduce scatter all reduce all gather benchmark nccl bandwidth measurement world size lecture 8 benchmarking",
+      "answer": "(a) No. In A2 §8.1's ring model every rank sends (d−1)/d · S_in = 0.75·1600 MiB = 1200 MiB in the Reduce-Scatter, in T = 2.7962027 ms; the link therefore runs at 450 GB/s, as in the All-Reduce. The 105 comes from the one line data_bytes = output.element_size() * output.numel(): that is S_out = S_in/d, and what gets printed is β/d = 450/4 = 112.5 GB/s, divided by 1024³ 104.77 → 105. Because the error is d, it grows with the rank count: at two ranks the line would read 225 GB/s, at six 75 GB/s – on the same link, a table that says “Reduce-Scatter scales badly”. With input instead of output all three rank counts give 450 GB/s. (b) Over the full tensor, so for an All-Gather over the output: busbw = (d−1)/d · S_out/T with S_out = d · input per rank. The rule is the same for all three collectives – count the full tensor, not the shard. For a Reduce-Scatter that is the input, for an All-Gather the output, for an All-Reduce the tensor itself, twice."
+    },
     "distributed-critical-path": {
       "cat": "Parallelism",
       "title": "Distributed Critical Path",
@@ -5300,6 +5349,7 @@ window.CS336_EN = Object.freeze({
     "roofline": "L5 p. 20 · L6 p. 3",
     "mfu": "L2 p. 10",
     "ring_allreduce": "A2 p. 40",
+    "collective_busbw": "L8 p. 5–6 · A2 p. 32, 40",
     "distributed_critical_path": "L8 p. 4–11 · A2 p. 40–44",
     "kv_cache": "L10 p. 6–7 · L3 p. 55–58",
     "inference_params_gqa": "L10 p. 6–7",

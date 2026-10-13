@@ -20538,3 +20538,223 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
 
   console.log(`card init variance OK: ${ivChecks} checks -- A1 §3.3.1 prescribes sigma^2 = 2/(d_in+d_out), names vanishing or exploding gradients as the reason and defers the details to assignment 3, where they never arrive; lecture 2 derives one half ("scales as sqrt(input_dim)", and the trace itself says Xavier) and the app carried neither: "Xavier" zero times, the backward factor d_out*sigma^2 not at all, while the init-scale lab already computed the forward one. Both factors are confirmed on two independent routes -- the sums they are, enumerated, and a seeded draw of ${MIN * MOUT} real weights pushed through a real matmul (measured f ${ivSeen.f.toExponential(3)} against predicted ${ivPredF.toExponential(3)}, b ${ivSeen.b.toExponential(3)} against ${ivPredB.toExponential(3)}, and a sigma 20 % off is caught). At lecture 2's own ${DIN} -> ${DOUT} layer std = 1 gives f = ${ivForward(DIN, 1)} and spread 128, the lecture's 1/sqrt(d_in) buys f = 1 at b = 1/512, and A1's rule lands on f = ${f.toFixed(7)} and b = ${b.toFixed(7)} -- the equivalence sigma^2 = 2/(d_in+d_out) <=> f + b = 2 holds in both directions over ${ivShapes.length} shapes, for no other sigma (monotone in sigma^2), and f/b = d_in/d_out survives sigma scaled over six decades. The degenerate shape is named rather than used: a square table gives f = b = 1, where "preserves the variance" and "f + b = 2" are the same sentence, so an example rounded to a square layer would teach the opposite of its own point. A1's five tables come out of the init-scale lab's own IS_VOCAB/IS_DMODEL/IS_DFF (${V}/${D}/${F}), which reproduces all three claims that lab prints in prose -- exactly one square and exactly one variance-preserving table, the LM head under a tenth (${head.f.toFixed(7)}), and W1 against W2 separated by F/D = ${(F / D).toFixed(3)} at an identical sigma -- and the truncation figure the card hands back to the lab is recomputed from the truncated normal's second moment (${ivLoss.toFixed(6)} %) and required to still stand in the lab itself`);
 }
+// ---- card collective busbw: which bytes a bandwidth line counts (v143) -------------------------
+// Lecture 8 is the one trace lecture printed in full (419 lines, every section body). Its
+// benchmarking() measures two collectives and prints a bandwidth for each. The All-Reduce line
+// counts sent_bytes = size_bytes * 2 * (world_size - 1) and divides by world_size * duration, which
+// is exactly the bus bandwidth the distributed-runtime lab already teaches. The Reduce-Scatter line
+// says "no 2x here" and counts data_bytes from the OUTPUT -- one shard, S_in/d. Pushed through A2
+// §8.1's own ring model the first line returns the link speed beta, the second beta/d: a quarter on
+// the lecture's four ranks, on the same link, and a factor that grows with d, so a table built from
+// it says "Reduce-Scatter scales badly". The app carried the All-Reduce half (busbw, algbw, the lab)
+// but never the Reduce-Scatter accounting, and "reduce_scatter" appeared nowhere in the markup.
+//
+// What this block proves rather than restates: the ring is SIMULATED, chunk by chunk, following
+// A2 §8.1's step rule -- the reduction it produces is checked against the lecture's own collective
+// example ([0,1,2,3] + rank gives 6, 10, 14, 18), and the bytes each rank sends are counted from
+// the simulation instead of typed as (d-1)/d. The lecture's two print formulas are transcribed and
+// evaluated on the simulated time; the corrected line (input instead of output) must return beta
+// at every rank count A2 asks for. The coincidence that would certify the misreading is named: at
+// d = 2 the lecture's error is beta/2, indistinguishable from the "missing 2x" its comment talks
+// about, so the example must not sit at two ranks.
+{
+  const cbFail = message => { throw new Error(`card collective busbw: ${message}`); };
+  let cbChecks = 0;
+
+  // --- the model: A2 §8.1's ring, simulated -----------------------------------------------------
+  // Each device holds d chunks; per step every device sends exactly one chunk to its right
+  // neighbour. Reduce-scatter adds what it receives, all-gather overwrites. The simulation returns
+  // the reduced data AND the elements each rank sent, so the volume is counted, not asserted.
+  const cbRingReduceScatter = inputs => {
+    const d = inputs.length, n = inputs[0].length / d;
+    const y = inputs.map(x => Array.from({ length: d }, (_, c) => x.slice(c * n, (c + 1) * n)));
+    const sent = new Array(d).fill(0);
+    for (let t = 1; t <= d - 1; t++) {
+      const msgs = y.map((chunks, i) => ({ to: (i + 1) % d, idx: ((i - t) % d + d) % d, data: chunks[((i - t) % d + d) % d].slice() }));
+      for (const [i, m] of msgs.entries()) {
+        sent[i] += m.data.length;
+        const target = y[m.to][m.idx];
+        for (let k = 0; k < n; k++) target[k] += m.data[k];
+      }
+    }
+    // after d-1 steps device i owns the full sum of chunk i -- A2's y_i. The owner map is returned
+    // with the data, so the all-gather below can be checked against it rather than trusting it.
+    const owned = y.map((chunks, i) => ({ idx: i, data: chunks[i] }));
+    return { owned, sent };
+  };
+  const cbRingAllGather = shards => {
+    const d = shards.length, n = shards[0].data.length;
+    const full = shards.map(s => { const c = Array.from({ length: d }, () => null); c[s.idx] = s.data.slice(); return c; });
+    const sent = new Array(d).fill(0);
+    for (let t = 0; t < d - 1; t++) {
+      const msgs = full.map((chunks, i) => { const idx = ((shards[i].idx - t) % d + d) % d; return { to: (i + 1) % d, idx, data: chunks[idx].slice() }; });
+      for (const [i, m] of msgs.entries()) { sent[i] += m.data.length; full[m.to][m.idx] = m.data; }
+    }
+    return { full: full.map(chunks => { if (chunks.some(c => c === null)) cbFail("the all-gather left a hole"); return chunks.flat(); }), sent };
+  };
+  const cbAllReduce = inputs => { const rs = cbRingReduceScatter(inputs); const ag = cbRingAllGather(rs.owned); return { rs, ag, out: ag.full, sent: rs.sent.map((v, i) => v + ag.sent[i]) }; };
+
+  // --- the simulation reduces correctly: the lecture's own collective example --------------------
+  // collective_operations_main: tensor = [0, 1, 2, 3] + rank on four ranks. All-reduce gives
+  // 6, 10, 14, 18 everywhere; reduce-scatter of arange(4) + rank hands rank r the value 4r + 6;
+  // all-gather of those returns the all-reduce.
+  {
+    const d = 4, inputs = Array.from({ length: d }, (_, r) => [0, 1, 2, 3].map(v => v + r));
+    const ar = cbAllReduce(inputs);
+    for (const out of ar.out) if (JSON.stringify(out) !== JSON.stringify([6, 10, 14, 18])) cbFail(`the simulated all-reduce gives ${JSON.stringify(out)}, not lecture 8's 6, 10, 14, 18`);
+    for (const [rank, o] of ar.rs.owned.entries()) if (o.idx !== rank || o.data[0] !== 4 * rank + 6) cbFail(`after the reduce-scatter rank ${rank} holds chunk ${o.idx} = ${o.data[0]}, not lecture 8's 4*${rank}+6`);
+    if (new Set(ar.rs.owned.map(o => o.idx)).size !== d) cbFail("two ranks own the same reduced chunk, so the reduce-scatter scattered nothing");
+    cbChecks += 3;
+  }
+
+  // --- the volume, counted from the simulation, at every rank count A2 asks for ------------------
+  const cbVolume = (d, elems) => {
+    const inputs = Array.from({ length: d }, (_, r) => Array.from({ length: elems }, (_, k) => r + k));
+    const ar = cbAllReduce(inputs);
+    const rsSent = ar.rs.sent, agSent = ar.ag.sent, arSent = ar.sent;
+    if (new Set(rsSent).size !== 1 || new Set(agSent).size !== 1) cbFail(`at d = ${d} the ranks send different volumes, so "bytes one rank sends" is not one number`);
+    return { rs: rsSent[0] / elems, ag: agSent[0] / elems, ar: arSent[0] / elems };
+  };
+  for (const d of [2, 4, 6]) {
+    const v = cbVolume(d, d * 5);
+    if (Math.abs(v.rs - (d - 1) / d) > 1e-12) cbFail(`a simulated reduce-scatter sends ${v.rs} of its input per rank at d = ${d}, not (d-1)/d`);
+    if (Math.abs(v.ag - (d - 1) / d) > 1e-12) cbFail(`a simulated all-gather sends ${v.ag} of the full tensor per rank at d = ${d}, not (d-1)/d`);
+    if (Math.abs(v.ar - 2 * (d - 1) / d) > 1e-12) cbFail(`a simulated all-reduce sends ${v.ar} per rank at d = ${d}, not 2(d-1)/d`);
+    cbChecks += 3;
+  }
+
+  // --- the link, read out of the lab rather than typed ---------------------------------------------
+  const cbBetaHit = source.match(/\{key:"node",label:"[^"]*",alpha:[^,]+,beta:([0-9.e]+)\}/u);
+  if (!cbBetaHit) cbFail("the distributed-runtime lab no longer declares its in-node link, so the card's 450 GB/s has no source");
+  const BETA = Number(cbBetaHit[1]);
+  if (BETA !== 450e9) cbFail(`the lab's in-node link is ${BETA} B/s, but the card names 450 GB/s`);
+  cbChecks += 1;
+
+  // --- lecture 8's two print lines, transcribed, on the simulated time ---------------------------
+  // all_reduce:      sent_bytes = size_bytes * 2 * (world_size - 1); total = world_size * duration
+  // reduce_scatter:  data_bytes = output bytes; sent_bytes = data_bytes * (world_size - 1); same total
+  const cbArLine = (sizeBytes, d, T) => sizeBytes * 2 * (d - 1) / (d * T);
+  const cbRsLine = (dataBytes, d, T) => dataBytes * (d - 1) / (d * T);
+  const cbTime = (fraction, fullBytes) => fraction * fullBytes / BETA;   // bandwidth-bound ring
+  const NUM = 100 * 1024 ** 2, ELEM = 4, D = 4;
+  const S = NUM * ELEM, SOUT = NUM * ELEM, SIN = D * SOUT;
+  const vol4 = cbVolume(D, D * 3);
+  const TAR = cbTime(vol4.ar, S), TRS = cbTime(vol4.rs, SIN);
+  const bwAr = cbArLine(S, D, TAR), bwRs = cbRsLine(SOUT, D, TRS), bwFix = cbRsLine(SIN, D, TRS);
+  const cbClose = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+  if (!cbClose(bwAr, BETA)) cbFail(`lecture 8's all-reduce line returns ${bwAr} on the ring model, not the link speed ${BETA}`);
+  if (!cbClose(bwRs, BETA / D)) cbFail(`lecture 8's reduce-scatter line returns ${bwRs}, not beta/d = ${BETA / D}`);
+  if (!cbClose(bwFix, BETA)) cbFail(`counting the input instead of the output returns ${bwFix}, not the link speed`);
+  for (const d of [2, 4, 6]) {
+    const v = cbVolume(d, d * 2), sin = d * SOUT;
+    const tr = cbTime(v.rs, sin), ta = cbTime(v.ar, S);
+    if (!cbClose(cbRsLine(SOUT, d, tr) * d, BETA)) cbFail(`at d = ${d} the lecture's reduce-scatter line is not off by exactly d`);
+    if (!cbClose(cbRsLine(sin, d, tr), BETA) || !cbClose(cbArLine(S, d, ta), BETA)) cbFail(`at d = ${d} a correctly counted line does not return the link speed`);
+    cbChecks += 2;
+  }
+  // The two measurements are not the same size: per rank the reduce-scatter sends twice the bytes.
+  if (!cbClose(TRS / TAR, 2)) cbFail(`the lecture's reduce-scatter takes ${TRS / TAR} times the all-reduce, not twice`);
+  if (!cbClose(cbTime(vol4.rs, S) / TAR, 0.5)) cbFail("at equal input a reduce-scatter no longer takes half an all-reduce");
+  if ((vol4.rs * SIN) / 2 ** 20 !== 1200 || (vol4.ar * S) / 2 ** 20 !== 600) cbFail("the per-rank volumes are no longer 1200 MiB against 600 MiB");
+  // The coincidence the example must avoid: at two ranks beta/d is beta/2, the "missing 2x".
+  // The predicate is shown sighted on the rank count where the coincidence really happens.
+  const cbCoincides = d => cbClose(cbRsLine(SOUT, d, cbTime((d - 1) / d, d * SOUT)), BETA / 2);
+  if (!cbCoincides(2)) cbFail("the coincidence check does not fire at d = 2, where the lecture's error is exactly the missing 2x -- it guards nothing");
+  if (cbCoincides(D)) cbFail("the example sits where the lecture's error d equals the 2 its comment is about, so the two readings coincide");
+  cbChecks += 6;
+
+  // --- what the card prints, in both languages ---------------------------------------------------
+  const cbDe = locale => locale === "de";
+  const cbInt = (locale, n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/gu, cbDe(locale) ? "." : ",");
+  const cbNum = (locale, value, digits) => { const s = (+value.toFixed(digits)).toString(); return cbDe(locale) ? s.replace(".", ",") : s; };
+  const cbHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") cbFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      let at = text.indexOf(token, cursor + 1);
+      while (at >= 0 && /\d$/u.test(token) && /^(?:\d|[.,]\d)/u.test(text.slice(at + token.length))) at = text.indexOf(token, at + 1);
+      if (at < 0) cbFail(`${locale}: ${where} is missing "${token}" or has it out of order`);
+      cursor = at + token.length - 1;
+    }
+    return tokens.length;
+  };
+  const ms = t => t * 1e3;
+  const GB = BETA / 1e9;
+  const cbExampleTokens = locale => [
+    `d = ${D}`, "num_elements = 100·1024²", `β = ${GB} GB/s`, "A2 §8.1",
+    "(1)", `S = ${ELEM}·${cbInt(locale, NUM)} = ${cbInt(locale, S)}`, "400 MiB",
+    `${cbNum(locale, vol4.ar, 1)}·${cbInt(locale, S)}/${GB}·10⁹ s = ${cbNum(locale, ms(TAR), 7)} ms`,
+    `sent_bytes = ${cbInt(locale, S)}·2·3 = ${cbInt(locale, S * 2 * (D - 1))}`,
+    `total_duration = ${D}·${cbNum(locale, ms(TAR), 7)} = ${cbNum(locale, ms(D * TAR), 7)} ms`,
+    `${GB} GB/s = β`,
+    "(2)", `S_out = ${cbInt(locale, SOUT)}`, `S_in = ${D}·${cbInt(locale, SOUT)} = ${cbInt(locale, SIN)}`,
+    `${cbNum(locale, vol4.rs, 2)}·${cbInt(locale, SIN)}/${GB}·10⁹ s = ${cbNum(locale, ms(TRS), 7)} ms`,
+    `sent_bytes = ${cbInt(locale, SOUT)}·3 = ${cbInt(locale, SOUT * (D - 1))}`,
+    `total_duration = ${D}·${cbNum(locale, ms(TRS), 7)} = ${cbNum(locale, ms(D * TRS), 7)} ms`,
+    `${cbNum(locale, bwRs / 1e9, 1)} GB/s = β/${D}`,
+    "(3)", `${cbInt(locale, SIN)}·3 = ${cbInt(locale, SIN * (D - 1))}`, `${cbNum(locale, ms(D * TRS), 7)} ms = ${cbNum(locale, bwFix / 1e9, 1)} GB/s`,
+    "(4)", "1024³", `${Math.round(bwAr / 2 ** 30)}`, `${Math.round(bwRs / 2 ** 30)}`
+  ];
+  const cbPitfallTokens = locale => [
+    "(1)", "no 2x here", cbDe(locale) ? "ist d und nicht 2" : "is d, not 2", "S_in = d·S_out",
+    "(2)", "total_duration = world_size * duration", "d · 2(d−1)/d · S = 2(d−1)·S", "(d−1)·S_out",
+    "(3)", "1200 MiB", "600 MiB", "(4)"
+  ];
+  const cbAnswerTokens = locale => [
+    "(a)", `(d−1)/d · S_in = ${cbNum(locale, vol4.rs, 2)}·1600 MiB = 1200 MiB`, `T = ${cbNum(locale, ms(TRS), 7)} ms`, `${GB} GB/s`,
+    "data_bytes = output.element_size() * output.numel()", "S_out = S_in/d",
+    `β/d = ${GB}/${D} = ${cbNum(locale, BETA / D / 1e9, 1)} GB/s`, `${cbNum(locale, bwRs / 2 ** 30, 2)} → ${Math.round(bwRs / 2 ** 30)}`,
+    `${cbNum(locale, BETA / 2 / 1e9, 0)} GB/s`, `${cbNum(locale, BETA / 6 / 1e9, 0)} GB/s`, `${GB} GB/s`,
+    "(b)", "busbw = (d−1)/d · S_out/T"
+  ];
+  const cbExprTokens = locale => [cbDe(locale) ? "busbw = Bytes, die ein Rank sendet / T" : "busbw = bytes one rank sends / T", "All-Reduce: 2(d−1)/d · S/T", "Reduce-Scatter: (d−1)/d · S_in/T", "S_in = d·S_out"];
+  const cbPurposeTokens = () => ["benchmarking()", "sent_bytes = size_bytes * 2 * (world_size - 1)", "world_size * duration", "no 2x here", "data_bytes", "A2 §8.1", "β/d", "distributed_communication_single_node"];
+
+  const cbCard = base.formulas.find(formula => formula.id === "collective-busbw");
+  const cbEnglish = pack.formulas["collective-busbw"];
+  if (!cbCard || !cbEnglish) cbFail("the card is missing in one of the two languages");
+  const cbTexts = locale => cbDe(locale)
+    ? { expr: cbCard.expr, purpose: cbCard.purpose, example: cbCard.example, pitfall: cbCard.pitfall, answer: formulaAnswers["collective-busbw"] }
+    : { expr: cbEnglish.expr, purpose: cbEnglish.purpose, example: cbEnglish.example, pitfall: cbEnglish.pitfall, answer: cbEnglish.answer };
+  for (const locale of ["de", "en"]) {
+    const t = cbTexts(locale);
+    cbChecks += cbHold("the expression", locale, t.expr, cbExprTokens(locale));
+    cbChecks += cbHold("the purpose", locale, t.purpose, cbPurposeTokens(locale));
+    cbChecks += cbHold("the example", locale, t.example, cbExampleTokens(locale));
+    cbChecks += cbHold("the pitfall", locale, t.pitfall, cbPitfallTokens(locale));
+    cbChecks += cbHold("the answer key", locale, t.answer, cbAnswerTokens(locale));
+  }
+
+  // --- the wiring --------------------------------------------------------------------------------
+  if (JSON.stringify(cbCard.sources) !== JSON.stringify(["l08", "a2"])) cbFail(`the card cites ${JSON.stringify(cbCard.sources)} instead of lecture 8 and A2`);
+  const cbConcept = base.concepts.find(concept => concept.id === "collectives");
+  if (!cbConcept) cbFail("the concept collectives is gone");
+  if (cbConcept.formulas[cbConcept.formulas.length - 1] !== "collective-busbw") cbFail("the card is not last in collectives' ordered formula list -- a new card belongs at the end");
+  if (cbConcept.formulas[0] !== "ring-allreduce") cbFail("ring-allreduce is no longer the concept's first formula");
+  const cbL08 = base.lectureGuides.l08.formulas || [];
+  if (!cbL08.includes("collective-busbw")) cbFail("lecture 8 does not curate the card, although its own benchmarking() is the source");
+  if (cbL08.indexOf("ring-allreduce") < 0 || cbL08.indexOf("ring-allreduce") > cbL08.indexOf("collective-busbw")) cbFail("lecture 8 must print the ring volume before the bandwidth that is built on it");
+  const cbLab = base.labs.find(lab => lab.id === "distributed-runtime");
+  if (!cbLab || !JSON.stringify(cbLab).includes("busbw = algbw · 2(d−1)/d")) cbFail("the distributed-runtime lab no longer states busbw = algbw · 2(d−1)/d, which the card says the lecture's all-reduce line equals");
+  cbChecks += 6;
+
+  // --- fixtures, and a control that must stay green ----------------------------------------------
+  const cbBust = (locale, key, tokens, from, to) => {
+    const text = cbTexts(locale)[key];
+    if (!text.includes(from)) cbFail(`${locale}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { cbHold("fixture", locale, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const cbCaught = [
+    cbBust("de", "example", cbExampleTokens("de"), "112,5 GB/s = β/4", "112,5 GB/s = β/2"),                 // the misreading
+    cbBust("en", "example", cbExampleTokens("en"), "= 1,677,721,600 bytes", "= 1,677,721,60 bytes"),       // S_in
+    cbBust("de", "example", cbExampleTokens("de"), "= 2,7962027 ms", "= 2,7962072 ms"),                    // the RS time
+    cbBust("en", "answer", cbAnswerTokens("en"), "225 GB/s", "450 GB/s"),                                  // the d = 2 row
+    cbBust("de", "pitfall", cbPitfallTokens("de"), "1200 MiB", "1600 MiB")                                 // per-rank volume
+  ];
+  if (!cbCaught.every(Boolean)) cbFail(`fixture(s) ${cbCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  cbHold("control", "en", cbTexts("en").example, cbExampleTokens("en"));
+  cbChecks += cbCaught.length + 1;
+
+  console.log(`card collective busbw OK: ${cbChecks} checks -- lecture 8's benchmarking() prints two bandwidths: its all-reduce line (sent = size*2*(d-1), / (d*duration)) is the bus bandwidth and returns the link speed ${GB} GB/s on A2 §8.1's ring, its reduce-scatter line counts the output shard and returns ${bwRs / 1e9} GB/s = beta/${D} on the same link -- printed ${Math.round(bwAr / 2 ** 30)} against ${Math.round(bwRs / 2 ** 30)}, off by exactly d at d = 2, 4, 6. The ring is simulated chunk by chunk (the lecture's [0,1,2,3]+rank example reduces to 6, 10, 14, 18 and each rank owns 4r+6), the per-rank volumes (d-1)/d and 2(d-1)/d are counted from it rather than typed, beta is read out of the distributed-runtime lab, and the d = 2 coincidence (beta/d = beta/2, the "missing 2x") is excluded from the example`);
+}

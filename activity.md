@@ -1,6 +1,44 @@
 # Activity
 
-Iteration Counter: 22
+Iteration Counter: 23
+
+## v143 - 2026-10-13 - welche Bytes eine Bandbreitenzeile zaehlt (Trace-Abgleich Lecture 8)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 22 -> 23). Branch `claude/deep-review-v143`,
+  gebaut auf dem Kettenkopf v142 (`c892318`) per `git switch -c`. Der zugewiesene Worktree stand
+  auf `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes`
+  fand keinen Zweig ausserhalb. `git status` der Worktrees: nur bekannte Altstaende
+  (`frosty-swirles-966e50` = v76, `xenodochial-jones-725f8d` = v126, `charming-mccarthy-525697`
+  = v139, alle laengst in der Kette). Haupt-Checkout dirty, mtimes vom 5./6. Oktober - unberuehrt.
+- **Hebel aus v142 fortgesetzt: Trace-Lecture 8.** Sie ist vollstaendig gedruckt (419 Zeilen,
+  jeder Abschnittskoerper). Abgedeckt waren Ring-Volumen (`ring-allreduce`), algbw/busbw und die
+  A2-Tabelle (Lab `distributed-runtime`), DP/TP/PP-Konzepte.
+- **Die Luecke stand im Messcode `benchmarking()`, Zeilen 178-244.** Die All-Reduce-Zeile zaehlt
+  sent_bytes = size_bytes·2·(world_size−1) und teilt durch world_size·duration - das ist genau die
+  Busbandbreite. Die Reduce-Scatter-Zeile schreibt „no 2x here" und zaehlt data_bytes aus der
+  **Ausgabe** (ein Shard, S_in/d). Durch A2 §8.1s eigenes Ringmodell gerechnet liefert die erste
+  Zeile β, die zweite **β/d**: bei β = 450 GB/s und d = 4 gedruckt 419 gegen 105, auf derselben
+  Leitung; bei d = 2/4/6 stuenden 225/112,5/75 GB/s da - eine Tabelle, die „Reduce-Scatter
+  skaliert schlecht" sagt. `reduce_scatter` kam im Markup null Mal vor.
+- **Neue Formelkarte `collective-busbw`** (DE/EN, Antwortschluessel, hinter `ring-allreduce` im
+  Tafelwerk, ans Ende des Konzepts `collectives`, von l08 hinter `ring-allreduce` kuratiert, neues
+  l08-Lernziel). Beispiel ist Lecture 8s eigener Aufbau (d = 4, num_elements = 100·1024²).
+- **Folgefund: die l08-Einordnung beschrieb eine andere Lecture.** Sie versprach DDP-Buckets,
+  Overlap, ZeRO und FSDP; die Trace enthaelt davon nichts (Overlap nennt sie ausdruecklich als
+  fehlend, FSDP als „not used in this course"). Neu geschrieben nach dem, was die Lecture tut:
+  Collectives samt Rechenbeispiel, Hardware-Hierarchie, NCCL-Messung, DP/TP/PP als nackter Code.
+- **Guard `card collective busbw`** (100 -> 101 Bloecke, 161 Pruefungen): A2 §8.1s Ring Chunk fuer
+  Chunk simuliert (Lecture 8s Beispiel [0,1,2,3]+rank -> 6, 10, 14, 18 und 4r+6 je Rank), Volumina
+  aus der Simulation gezaehlt, β aus dem Lab gelesen, beide Lecture-Zeilen transkribiert (Fehler
+  genau d bei d = 2, 4, 6), Koinzidenz d = 2 sehend belegt, Kartenzahlen DE/EN aus dem Modell.
+- **Mutationstest** (Schlankfassung): 40 Mutationen (25 Inhalt, 15 Guard-Modell), 0 entkommen,
+  0 inert. Eine redundante Negativpruefung (`D === 2`) ueberlebte ihre Mutation und flog raus; die
+  verbleibende Koinzidenzpruefung erst, nachdem sie bei d = 2 sehend gezeigt war.
+- Kein Browsertest (geplanter Lauf); volle Suite 101 Bloecke gruen. Report:
+  `tmp/deep-review-2026-10-13-claude.md`.
+- Folgeanpassungen: README 95 Formeln, Akkordeon-Kommentar (95 / 301 / 304).
+- Cache-Bump auf **v121** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v142 - 2026-10-12 - die Herleitung, die A1 auf A3 verschiebt (Trace-Abgleich Lecture 2)
 

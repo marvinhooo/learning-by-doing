@@ -672,3 +672,21 @@
   kuratierten Karte faellt der Fallback weg und alle uebrigen Karten des Konzepts verlassen den
   Lernpfad. Eine neue Karte auf einer Lecture zu kuratieren heisst darum, die vorhandenen
   mitzukuratieren - die Umkehrung der v123-Lehre.
+
+## Welche Bytes eine Bandbreitenzeile zaehlt (v143)
+
+- **Eine Lecture kann sich in zwei Nachbarzeilen selbst widersprechen.** Lecture 8s
+  `benchmarking()` zaehlt beim All-Reduce sent_bytes = size·2·(d−1) und teilt durch d·duration -
+  das ist exakt die Busbandbreite. Die Reduce-Scatter-Zeile („no 2x here") zaehlt dagegen die
+  **Ausgabe** (ein Shard, S_in/d) und druckt damit β/d: bei d = 4 und β = 450 GB/s 105 statt 419.
+  **Prueffrage fuer Messcode: zaehlen zwei Zeilen, die dieselbe Groesse drucken, dieselbe Art von
+  Bytes?** Die eine korrekte Zeile ist dann der Massstab fuer die andere. Karte `collective-busbw`,
+  Guard `card collective busbw` mit einem echten Ring-Simulator nach A2 §8.1.
+- **Bei d = 2 faellt der Fehler mit seiner Fehldeutung zusammen:** β/d = β/2 ist genau das
+  „fehlende 2x", von dem der Kommentar spricht. Das Beispiel muss darum bei d ≥ 3 sitzen; der Guard
+  zeigt das Koinzidenz-Praedikat bei d = 2 sehend, statt es nur bei d = 4 schweigen zu lassen (eine
+  Negativpruefung ohne Sehnachweis ueberlebte ihre eigene Mutation).
+- **Eine Lecture-Einordnung kann aus dem Assignment statt aus der Lecture geschrieben sein.** Die
+  l08-`plain` versprach DDP-Buckets, Overlap, ZeRO und FSDP; die vollstaendig gedruckte Trace
+  enthaelt nichts davon (Overlap nennt sie als fehlend, FSDP „not used in this course"). Beim
+  Trace-Abgleich daher auch die Einordnung gegen die Abschnittsliste halten, nicht nur die Formeln.
