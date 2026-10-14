@@ -690,3 +690,20 @@
   l08-`plain` versprach DDP-Buckets, Overlap, ZeRO und FSDP; die vollstaendig gedruckte Trace
   enthaelt nichts davon (Overlap nennt sie als fehlend, FSDP „not used in this course"). Beim
   Trace-Abgleich daher auch die Einordnung gegen die Abschnittsliste halten, nicht nur die Formeln.
+
+## Welches Paar gewinnt (v144)
+
+- **Ein Beispiel kann in jeder Runde einen Gleichstand haben und trotzdem blind fuer die
+  Tie-Regel sein.** Lecture 1s „the cat in the hat" hat drei Gleichstaende (4, 3, 2 Paare), aber
+  das zuerst gezaehlte Maximum ist jedes Mal auch das groesste. **Prueffrage: waehlt die falsche
+  Regel hier zufaellig dasselbe?** Erst A1s `bpe_example` trennt sie (e+s gegen s+t in Runde 1).
+- **Tupelordnung ist nicht die Ordnung der Verkettung.** `first+second` vergleicht „li" gegen
+  „led" und laesst (l,i) vor (le,d) gewinnen; als Tupel entscheidet le gegen l, und das Praefix ist
+  kleiner. A1s Illustration (B,ZZ)/(BA,A) existiert genau dafuer. Der App-Trainer `crTrainBpe` und
+  die Guard-Referenz trugen denselben Fehler - eine zweite Eintipperei ist keine Referenz. Die
+  Referenz in `card bpe merge rule` vergleicht Bytecodes selbst und ist an zwei von A1 gedruckten
+  Ausgaben verankert (Regex-Zerlegung, zwoelf Merges).
+- **Ein Fehler, der keine angezeigte Zahl bewegt, faellt keinem Wert-Guard auf.** Die Tokenzahlen
+  des Labs blieben bei falscher Merge-Reihenfolge gleich; gesehen hat es erst der Vergleich der
+  Merge-*Listen* gegen eine unabhaengige Referenz.
+

@@ -2740,6 +2740,51 @@ window.CS336_EN = Object.freeze({
       "check": "A tokenizer reaches r = 4.1 on English text and r = 1.9 on Chinese text of the same content. Whose property is this difference — and what follows from it for two training runs with the same token budget?",
       "answer": "The difference belongs to neither of them alone but to the pair: the same tokenizer meets text whose characters cost different numbers of bytes in UTF-8, and whose frequent byte sequences it has learned to different degrees. A Chinese character occupies three bytes; if the tokenizer has learned no merges for those sequences, it falls apart into several tokens and r drops. For two training runs with the same token budget it follows that they have not seen the same amount of text. At r = 4.1 there are 410 MB of text behind 100 million tokens, at r = 1.9 only 190 MB — that is 53.66 % less. A loss measured per token then counts in different units, and comparing the two numbers is valid only once it has been converted through each run's compression ratio."
     },
+    "bpe-merge-rule": {
+      "cat": "Tokenization",
+      "title": "BPE merge rule: which pair wins",
+      "expr": "(A,B)* = argmax count(A,B), counted only inside one pre-token   ·   tie: the greatest pair as a tuple – compare A first, B only when A is equal   ·   V = 256 + number of merges",
+      "latex": "(A,B)^{*}=\\arg\\max_{(A,B)\\,\\subset\\,\\text{pre-token}}\\mathrm{count}(A,B),\\quad \\text{tie: }\\max\\{(A,B)\\}\\ \\text{as a tuple},\\quad V=256+i",
+      "read": "Count every adjacent token pair, but only inside one pre-token, and merge the most frequent one. If several pairs share the highest count, the greatest one wins in the sense of Python's tuple comparison: compare the first tokens bytewise, and the second tokens only when the first ones are equal.",
+      "purpose": "Lecture 1 trains BPE in train_bpe on “the cat in the hat” with num_merges = 3 and picks the pair with max(counts, key=counts.get). That is not A1's contract, in two respects. The lecture counts over the whole string, so across spaces too, and on a tie the pair that was counted first wins – Python's max returns the first maximum, and a dict keeps insertion order. A1 §2.4 counts only inside the pre-tokens of the GPT-2 regex and breaks ties toward the lexicographically greater pair. Anyone who copies train_bpe from the lecture passes its example and learns the wrong pair on A1's own bpe_example in the very first merge.",
+      "dims": "count is a number of occurrences; with pre-tokenization it is the sum of pre-token frequencies. A and B are byte sequences (bytes), not characters, and the comparison is bytewise. V counts vocabulary entries without special tokens; i is the merge index from 0, and lecture 1 gives the new token the ID 256 + i.",
+      "vars": [
+        [
+          "count(A,B)",
+          "How often A stands directly before B, summed over all pre-tokens. A pair that spans a pre-token boundary is never counted"
+        ],
+        [
+          "A, B",
+          "Two adjacent tokens, each a byte sequence: a single byte at first, later also an already merged token such as th"
+        ],
+        [
+          "pre-token",
+          "A piece of the text under the GPT-2 regex from A1 §2.4. A space attaches to the front of the following word there: “␣cat”, not “cat␣”"
+        ],
+        [
+          "tuple comparison",
+          "Python's order on (A,B): A decides, B only when A is equal; if A is a prefix of another first token, it is smaller. This is what A1's max([...]) computes"
+        ],
+        [
+          "max(counts, key=counts.get)",
+          "Lecture 1's choice: on a tie, the pair entered into counts first, i.e. the earliest one in the text"
+        ],
+        [
+          "i",
+          "Merge index from 0; lecture 1 assigns the ID 256 + i"
+        ],
+        [
+          "V",
+          "Vocabulary size: 256 byte values plus one entry per merge"
+        ]
+      ],
+      "intuition": "On small corpora a tie is the rule, not the exception: in lecture 1's example every one of the three rounds is one. The tie rule is therefore no corner case; it decides which vocabulary comes out. The pre-token boundary decides before that which pairs exist at all: because the GPT-2 regex attaches the space to the front of the next word, A1's tokenizer can learn “␣the” but never “the␣”.",
+      "pitfall": "Three traps. (1) A probe that cannot see the rule. In lecture 1's example the first counted maximum happens to be the greatest one in every round: (t,h) stands at the start of the string, and t is the greatest of the four starting bytes t, h, e, a. Test on it and a wrong tie-break goes unnoticed. (2) Forgetting the pre-token boundary. Then tokens such as “the␣” appear that A1's tokenizer cannot learn, and every merge list diverges from the first such round on. (3) Deciding the tie on the concatenation instead of the tuple. A1's own example puts (B,ZZ) next to (BA,A): concatenated, “BZZ” beats “BAA”; as a tuple (BA,A) wins, because B is a prefix of BA. On real text this happens all the time – (l,i) against (le,d) is “li” against “led” concatenated, and as a tuple (le,d) wins.",
+      "example": "Lecture 1's own call train_bpe(“the cat in the hat”, num_merges = 3), 18 bytes. (1) Without pre-tokenization, as in the lecture. Round 1: four pairs share the highest count 2 – (t,h), (h,e), (e,␣), (a,t). The lecture takes the one counted first, A1's rule the greatest; both choose (t,h). Round 2: (th,e), (e,␣), (a,t) with 2 each, both choose (th,e). Round 3: (the,␣) and (a,t) with 2 each, both choose (the,␣) – the token “the␣” with ID 258. (2) With A1's pre-tokenization: the regex splits into “the”, “␣cat”, “␣in”, “␣the”, “␣hat”. Round 1 has only three candidates with 2 – (t,h), (h,e), (a,t), since (e,␣) spans a boundary – and picks (t,h); round 2 (th,e). In round 3 (a,t) leads alone with 2, (␣,the) counts only 1: A1 learns “at” instead of “the␣”. Both tokenizers split their training string into 12 tokens, but “the quick brown fox” (19 bytes) into 16 against 17. (3) A1's own bpe_example (low ×5, lower ×2, widest ×3, newest ×6) under the lecture's rule: (e,s) and (s,t) both count 9, and (e,s) is counted first, in “widest”. The lecture therefore learns e+s instead of A1's s+t; after six merges it holds es, est, lo, low, ne, new instead of st, est, ow, low, west, ne, and newest becomes [new, est] instead of A1's [ne, west].",
+      "check": "(a) Every round in lecture 1's example is a tie. Why can it still not expose a wrong tie-break, and what does a corpus need that can? (b) A train_bpe breaks ties with min instead of max. Which pair does it merge in round 1 of “the cat in the hat” with A1's pre-tokenization? And which of A1's four pairs (A,B), (A,C), (B,ZZ), (BA,A) does a trainer choose that compares the concatenation A+B?",
+      "aliases": "bpe merge rule tie break tie-breaking lexicographically greater pair max counts key counts get pretokenization pre-token boundary train_bpe bpe_example lecture 1 the cat in the hat",
+      "answer": "(a) Because in every round the first counted maximum is also the greatest: in round 1 the string starts with t, and t is the greatest of the starting bytes t, h, e, a; in round 2 the new token th stands in front, and th is greater than e and a; in round 3 the beats a. Two rules that choose the same thing every time cannot be told apart on this example. A corpus that can needs a tie in which the first counted pair is not the greatest. A1's bpe_example has one in round 1 already: (e,s) is counted before (s,t) in “widest”, so the lecture's rule learns e+s instead of s+t. (b) With min it is (a,t), the smallest of the three candidates (a,t), (h,e), (t,h). With the concatenation, “BZZ” is the greatest of the four strings AB, AC, BZZ, BAA, so (B,ZZ) wins instead of A1's (BA,A). As a tuple, B against BA decides first, and the shorter prefix is smaller."
+    },
     "autoregressive": {
       "cat": "Language Model",
       "title": "Autoregressive Factorization",
@@ -5326,6 +5371,7 @@ window.CS336_EN = Object.freeze({
     }
   },
   "formulaRefs": {
+    "bpe_merge_rule": "L1 p. 16–17 · A1 p. 5–7",
     "matmul": "A1 p. 17–18",
     "parameter_init": "L2 p. 12 · A1 p. 17 (§3.3.1)",
     "init_variance": "L2 p. 12 · A1 p. 17 (§3.3.1)",

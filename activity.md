@@ -1,6 +1,49 @@
 # Activity
 
-Iteration Counter: 23
+Iteration Counter: 24
+
+## v144 - 2026-10-14 - welches Paar gewinnt, und warum Lecture 1s Beispiel es nicht sieht (Trace-Abgleich Lecture 1)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 23 -> 24). Branch `claude/deep-review-v144`,
+  gebaut auf dem Kettenkopf v143 (`791f1ee`) per `git switch -c`. Der zugewiesene Worktree stand
+  auf `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes`
+  fand keinen Zweig ausserhalb. Haupt-Checkout dirty mit mtimes vom 5. Oktober - unberuehrt.
+- **Hebel aus v143 fortgesetzt: Trace-Lecture 1.** Sie ist vollstaendig gedruckt (748 Zeilen).
+  Abgedeckt waren Kompressionsrate (Karte und Lab mit Lecture 1s eigenen Strings), die vier
+  Tokenizer-Entwuerfe, das BPE-Lab und das Encode-Lab.
+- **Die Luecke stand in `train_bpe` (Trace S. 17).** Die Lecture zaehlt Paare ueber den ganzen
+  String und waehlt `max(counts, key=counts.get)` - bei Gleichstand das zuerst gezaehlte Paar. A1
+  §2.4 zaehlt nur innerhalb der GPT-2-Pretokens und bricht zum lexikographisch groesseren Paar.
+  Auf „the cat in the hat" ist **jede der drei Runden ein Gleichstand** (4, 3, 2 Paare bei 2), und
+  trotzdem ist das Beispiel **blind fuer die Tie-Regel**: das zuerst gezaehlte Maximum ist jedes
+  Mal zugleich das groesste. Sichtbar wird nur die Pretoken-Grenze (Runde 3: the+␣ gegen a+t). Auf
+  A1s eigenem `bpe_example` trennen sich die Regeln schon in Runde 1 (e+s gegen s+t; newest wird
+  [new, est] statt [ne, west]).
+- **Neue Formelkarte `bpe-merge-rule`** (DE/EN, Antwortschluessel, hinter `compression-ratio` im
+  Tafelwerk, ans Ende des Konzepts `bpe`, von l01 hinter `compression-ratio` kuratiert, neues
+  l01-Lernziel, Seitenverweis L1 S. 16-17 · A1 S. 5-7). Es ist die zweite Tokenisierungskarte.
+- **Nebenbefund, behoben: der Trainer des Labs „Bytes pro Token" (`crTrainBpe`) brach Gleichstaende
+  ueber die Verkettung `first+second` statt ueber das Tupel.** Das ist nicht A1s Ordnung - A1s
+  eigene Illustration stellt (B,ZZ) neben (BA,A) genau dafuer. Auf allen 9 Lab-Korpora wich die
+  Merge-Reihenfolge ab (Demo-Korpus ab Runde 23: (l,i) statt (le,d)). Die angezeigten Tokenzahlen
+  blieben zufaellig gleich, deshalb sah es kein Guard - und die „unabhaengige" Referenz im Guard
+  `compression-ratio` war mit demselben Vergleich getippt. Beide auf Tupelvergleich korrigiert.
+  Das BPE-Lab (`bpePairs`, Schluessel mit `¦`) und die gespeicherten Merges des Encode-Labs sind
+  korrekt und jetzt festgehalten.
+- **Guard `card bpe merge rule`** (101 -> 102 Bloecke, 191 Pruefungen): eigene BPE-Referenz mit
+  Bytevergleich und waehlbarer Tie-Regel (first/tuple/min/concat), verankert in zwei Dingen, die
+  A1 selbst druckt (Regex-Zerlegung von "some text that i'll pre-tokenize" und die zwoelf Merges
+  von `bpe_example`); Blindheit des Lecture-Beispiels je Runde belegt; `crTrainBpe` gegen die
+  Referenz auf allen Lab-Korpora, mit Sehnachweis (ein Trainer mit Verkettung wird gefangen);
+  `bpePairs` rankt A1s (BA,A) in beiden Modi zuerst; Kartentexte DE/EN aus dem Modell.
+- **Mutationstest** (Schlankfassung): 38 Inhalts-/Verdrahtungs-/App-Mutationen und 7 am
+  Guard-Modell, 0 entkommen, 0 inert (zwei zunaechst inerte waren mehrdeutige Suchstrings des
+  Tests). Kontrolle vor und nach gruen.
+- Kein Browsertest (geplanter Lauf); volle Suite 102 Bloecke gruen. Report:
+  `tmp/deep-review-2026-10-14-claude.md`.
+- Folgeanpassungen: README 96 Formeln, Akkordeon-Kommentar (96 / 304 / 307).
+- Cache-Bump auf **v122** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v143 - 2026-10-13 - welche Bytes eine Bandbreitenzeile zaehlt (Trace-Abgleich Lecture 8)
 

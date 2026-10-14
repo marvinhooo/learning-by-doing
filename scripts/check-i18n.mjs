@@ -3517,7 +3517,7 @@ const crRefTrain = (corpus, requested) => {
     }
     let best = null;
     for (const entry of counts.values()) {
-      if (!best || entry.count > best.count || (entry.count === best.count && entry.first + entry.second > best.first + best.second)) best = entry;
+      if (!best || entry.count > best.count || (entry.count === best.count && (entry.first > best.first || (entry.first === best.first && entry.second > best.second)))) best = entry;
     }
     if (!best || best.count < 2) break;
     merges.push([best.first, best.second]);
@@ -20757,4 +20757,253 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   cbChecks += cbCaught.length + 1;
 
   console.log(`card collective busbw OK: ${cbChecks} checks -- lecture 8's benchmarking() prints two bandwidths: its all-reduce line (sent = size*2*(d-1), / (d*duration)) is the bus bandwidth and returns the link speed ${GB} GB/s on A2 §8.1's ring, its reduce-scatter line counts the output shard and returns ${bwRs / 1e9} GB/s = beta/${D} on the same link -- printed ${Math.round(bwAr / 2 ** 30)} against ${Math.round(bwRs / 2 ** 30)}, off by exactly d at d = 2, 4, 6. The ring is simulated chunk by chunk (the lecture's [0,1,2,3]+rank example reduces to 6, 10, 14, 18 and each rank owns 4r+6), the per-rank volumes (d-1)/d and 2(d-1)/d are counted from it rather than typed, beta is read out of the distributed-runtime lab, and the d = 2 coincidence (beta/d = beta/2, the "missing 2x") is excluded from the example`);
+}
+
+// ---- card bpe merge rule: which pair wins, and why lecture 1's example cannot tell (v144) -----
+// Lecture 1 is printed in full (748 lines). Its train_bpe(string, num_merges) counts adjacent pairs
+// over the WHOLE string and picks max(counts, key=counts.get): on a tie, the pair entered into the
+// dict first wins. A1 §2.4 counts only inside the GPT-2 regex's pre-tokens and breaks ties toward
+// the lexicographically greater pair, i.e. Python's tuple order. The lecture's own example
+// ("the cat in the hat", three merges) is a tie in every round and still blind to the difference:
+// the first counted maximum is the greatest one each time. Only the pre-token boundary shows, in
+// round 3 (the+space against a+t). The app taught the tie-break in prose and in its labs but never
+// set the lecture's code against A1's contract.
+//
+// Found on the way: the compression-ratio lab's trainer, crTrainBpe, decided ties on the
+// CONCATENATION first+second, and the guard's "independent" reference above had been typed with
+// the same comparison. Concatenation is not tuple order -- A1's own illustration puts ("B","ZZ")
+// next to ("BA","A") for exactly this reason -- and on the lab's demo corpus the two orders part at
+// round 23, (l,i) against (le,d). The displayed token counts happened not to move, which is why no
+// guard saw it. This block holds the app's trainer against a reference whose comparator is written
+// over byte codes, and anchors that reference in two strings the handout prints itself: the regex
+// split of "some text that i'll pre-tokenize" and the twelve merges of bpe_example.
+{
+  const bmFail = message => { throw new Error(`card bpe merge rule: ${message}`); };
+  let bmChecks = 0;
+
+  // --- the model ---------------------------------------------------------------------------------
+  // Tokens are Latin-1 strings over byte values. The comparator walks the byte codes itself, so it
+  // does not inherit whatever JS string comparison or concatenation the app relies on.
+  const bmBytes = text => [...new TextEncoder().encode(text)].map(value => String.fromCharCode(value));
+  const bmCmpBytes = (x, y) => {
+    for (let k = 0; k < Math.min(x.length, y.length); k++) if (x.charCodeAt(k) !== y.charCodeAt(k)) return x.charCodeAt(k) - y.charCodeAt(k);
+    return x.length - y.length;   // a proper prefix is the smaller one
+  };
+  const bmCmpTuple = (p, q) => bmCmpBytes(p[0], q[0]) || bmCmpBytes(p[1], q[1]);
+  const bmPick = {
+    first: candidates => candidates[0],                                          // Python's max over a dict in insertion order
+    tuple: candidates => candidates.reduce((best, p) => bmCmpTuple(p, best) > 0 ? p : best),
+    min: candidates => candidates.reduce((best, p) => bmCmpTuple(p, best) < 0 ? p : best),
+    concat: candidates => candidates.reduce((best, p) => bmCmpBytes(p[0] + p[1], best[0] + best[1]) > 0 ? p : best)
+  };
+  const bmApply = (word, pair) => {
+    const out = [];
+    for (let k = 0; k < word.length; k++) {
+      if (k < word.length - 1 && word[k] === pair[0] && word[k + 1] === pair[1]) { out.push(pair[0] + pair[1]); k++; }
+      else out.push(word[k]);
+    }
+    return out;
+  };
+  const bmTrain = (pieces, merges, rule, minCount = 1) => {
+    let words = pieces.map(bmBytes);
+    const rounds = [];
+    for (let i = 0; i < merges; i++) {
+      const counts = new Map();   // insertion order = first occurrence, as in a Python dict
+      for (const word of words) for (let k = 0; k < word.length - 1; k++) {
+        const key = JSON.stringify([word[k], word[k + 1]]);
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
+      if (!counts.size) break;
+      const top = Math.max(...counts.values());
+      if (top < minCount) break;
+      const candidates = [...counts].filter(([, c]) => c === top).map(([key]) => JSON.parse(key));
+      const pair = bmPick[rule](candidates);
+      rounds.push({ pair, top, candidates, counts });
+      words = words.map(word => bmApply(word, pair));
+    }
+    return { rounds, merges: rounds.map(r => r.pair), words };
+  };
+  const bmEncode = (pieces, merges) => pieces.map(piece => merges.reduce((tokens, pair) => bmApply(tokens, pair), bmBytes(piece)));
+  const bmCount = encoded => encoded.reduce((sum, w) => sum + w.length, 0);
+  const bmPat = /'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu;
+  const bmPretok = text => text.match(bmPat) || [];
+  const bmSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  // --- anchored in what A1 prints, not in what this file believes ---------------------------------
+  if (!bmSame(bmPretok("some text that i'll pre-tokenize"), ["some", " text", " that", " i", "'ll", " pre", "-", "tokenize"])) bmFail("the GPT-2 regex no longer splits A1's own sample the way A1 prints it");
+  const bmAppPat = sliceDeclaration(source, "bpePretokens").match(/pattern=(\/.*?\/gu)/u);
+  if (!bmAppPat || bmAppPat[1] !== bmPat.toString()) bmFail("the BPE lab's pre-tokenizer is not A1's GPT-2 regex, so the lab and this card split text differently");
+  const bmA1Words = "low low low low low lower lower widest widest widest newest newest newest newest newest newest".split(" ");
+  const bmA1 = bmTrain(bmA1Words, 12, "tuple");
+  const bmA1Printed = ["s t", "e st", "o w", "l ow", "w est", "n e", "ne west", "w i", "wi d", "wid est", "low e", "lowe r"];
+  if (!bmSame(bmA1.merges.map(p => p.join(" ")), bmA1Printed)) bmFail(`the tuple rule gives ${bmA1.merges.map(p => p.join(" "))} on A1's bpe_example, not the twelve merges A1 prints`);
+  if (!bmSame(bmEncode(["newest"], bmA1.merges.slice(0, 6))[0], ["ne", "west"])) bmFail("six A1 merges no longer tokenize newest as [ne, west], as A1 prints");
+  const bmIllustration = [["A", "B"], ["A", "C"], ["B", "ZZ"], ["BA", "A"]];
+  if (!bmSame(bmPick.tuple(bmIllustration), ["BA", "A"])) bmFail("the tuple comparator does not return A1's max(...) = ('BA', 'A')");
+  bmChecks += 5;
+
+  // --- lecture 1's example: a tie in every round, and blind to the tie rule ----------------------
+  const bmString = "the cat in the hat", bmFox = "the quick brown fox";
+  const bmLecture = bmTrain([bmString], 3, "first");
+  const bmLectureTuple = bmTrain([bmString], 3, "tuple");
+  const bmPieces = bmPretok(bmString);
+  const bmA1Run = bmTrain(bmPieces, 3, "tuple");
+  if (!bmSame(bmPieces, ["the", " cat", " in", " the", " hat"])) bmFail(`the regex splits lecture 1's string into ${JSON.stringify(bmPieces)}`);
+  if (!bmSame(bmLecture.rounds.map(r => r.candidates.length), [4, 3, 2]) || bmLecture.rounds.some(r => r.top !== 2)) bmFail("lecture 1's three rounds are no longer ties of 4, 3 and 2 pairs at count 2");
+  if (!bmSame(bmLecture.merges, bmLectureTuple.merges)) bmFail("on lecture 1's example the first-counted and the tuple rule now differ, so the card's 'blind' claim is false");
+  for (const [i, r] of bmLecture.rounds.entries()) if (!bmSame(bmPick.first(r.candidates), bmPick.tuple(r.candidates))) bmFail(`round ${i + 1}: the first counted maximum is not the greatest`);
+  // the blindness is a property of this example, not of the two rules: on A1's corpus they part at once
+  const bmA1First = bmTrain(bmA1Words, 6, "first");
+  if (bmSame(bmA1First.merges[0], bmA1.merges[0])) bmFail("the two tie rules agree on A1's first merge too, so nothing distinguishes them");
+  if (!bmSame(bmA1First.merges.map(p => p.join("")), ["es", "est", "lo", "low", "ne", "new"])) bmFail(`the lecture's rule learns ${bmA1First.merges.map(p => p.join(""))} on bpe_example`);
+  if (!bmSame(bmEncode(["newest"], bmA1First.merges)[0], ["new", "est"])) bmFail("the lecture's six merges no longer tokenize newest as [new, est]");
+  const bmR1 = bmA1First.rounds[0];
+  if (bmR1.top !== 9 || !bmSame(bmR1.candidates, [["e", "s"], ["s", "t"]])) bmFail("bpe_example's round 1 is no longer a tie of (e,s) before (s,t) at 9");
+  // the pre-token boundary shows in round 3
+  if (!bmSame(bmLecture.merges, [["t", "h"], ["th", "e"], ["the", " "]])) bmFail(`the lecture learns ${JSON.stringify(bmLecture.merges)}`);
+  if (!bmSame(bmA1Run.merges, [["t", "h"], ["th", "e"], ["a", "t"]])) bmFail(`A1's contract learns ${JSON.stringify(bmA1Run.merges)}`);
+  if (!bmSame(bmA1Run.rounds.map(r => r.candidates.length), [3, 2, 1])) bmFail("with pre-tokens the three rounds are no longer ties of 3, 2 and 1");
+  if (bmA1Run.rounds[2].counts.get(JSON.stringify([" ", "the"])) !== 1) bmFail("(space, the) no longer counts 1 in A1's round 3");
+  const bmEnc = {
+    lectureTrain: bmCount(bmEncode([bmString], bmLecture.merges)), a1Train: bmCount(bmEncode(bmPieces, bmA1Run.merges)),
+    lectureFox: bmCount(bmEncode([bmFox], bmLecture.merges)), a1Fox: bmCount(bmEncode(bmPretok(bmFox), bmA1Run.merges))
+  };
+  if (bmEnc.lectureTrain !== bmEnc.a1Train) bmFail("the two tokenizers no longer split their training string into the same number of tokens");
+  if (bmEnc.lectureFox === bmEnc.a1Fox) bmFail("the two tokenizers split the fox sentence equally, so the example shows no consequence");
+  const bmMin = bmPick.min(bmA1Run.rounds[0].candidates), bmConcat = bmPick.concat(bmIllustration);
+  if (!bmSame(bmMin, ["a", "t"]) || !bmSame(bmConcat, ["B", "ZZ"])) bmFail("min or the concatenation no longer picks what the answer key says");
+  if (bmPick.concat([["l", "i"], ["le", "d"]])[0] !== "l" || bmPick.tuple([["l", "i"], ["le", "d"]])[0] !== "le") bmFail("(l,i) against (le,d) no longer separates the concatenation from the tuple");
+  bmChecks += 17;
+
+  // --- the app's trainers, held against the reference ---------------------------------------------
+  // crTrainBpe stops at a count below 2; the reference is run with the same stop.
+  const bmCrNames = ["crBytes", "crPretokens", "crByteTokens", "crApplyMerge", "crTrainBpe", "CR_DEMO_CORPUS", "CR_DEMO_MERGES", "CR_CORPORA", "CR_MERGE_STEPS"];
+  const bmCrLoad = text => runInNewContext(`${bmCrNames.map(name => sliceDeclaration(text, name)).join("\n")}; ({${bmCrNames.join(",")}})`, { TextEncoder });
+  const bmCr = bmCrLoad(source);
+  const bmCrCases = [[bmCr.CR_DEMO_CORPUS, bmCr.CR_DEMO_MERGES], ...bmCr.CR_CORPORA.flatMap(c => bmCr.CR_MERGE_STEPS.map(s => [c.train, s.merges]))];
+  const bmCrDiverge = api => bmCrCases.filter(([text, merges]) => !bmSame(api.crTrainBpe(text, merges), bmTrain(api.crPretokens(text), merges, "tuple", 2).merges)).length;
+  if (bmCrDiverge(bmCr)) bmFail(`crTrainBpe departs from A1's tuple order on ${bmCrDiverge(bmCr)} of ${bmCrCases.length} lab corpora`);
+  // seeing: the concatenation rule must actually differ on the demo corpus, and an app trainer
+  // written with it must be caught by the very check above
+  const bmDemoPieces = bmCr.crPretokens(bmCr.CR_DEMO_CORPUS);
+  const bmDemoTuple = bmTrain(bmDemoPieces, bmCr.CR_DEMO_MERGES, "tuple", 2), bmDemoConcat = bmTrain(bmDemoPieces, bmCr.CR_DEMO_MERGES, "concat", 2);
+  const bmPart = bmDemoTuple.merges.findIndex((p, i) => !bmSame(p, bmDemoConcat.merges[i]));
+  if (bmPart !== 22 || !bmSame(bmDemoConcat.merges[bmPart], ["l", "i"]) || !bmSame(bmDemoTuple.merges[bmPart], ["le", "d"])) bmFail(`the demo corpus no longer parts the two orders at round 23 with (l,i) against (le,d) (round ${bmPart + 1})`);
+  const bmTupleLine = "(entry.first>best.first||(entry.first===best.first&&entry.second>best.second))";
+  if (!source.includes(bmTupleLine)) bmFail("crTrainBpe no longer carries the tuple comparison this fixture swaps out");
+  const bmOldApp = bmCrLoad(source.replace(bmTupleLine, "entry.first+entry.second>best.first+best.second"));
+  if (!bmCrDiverge(bmOldApp)) bmFail("a crTrainBpe that compares the concatenation passes the check, so the check cannot see");
+  bmChecks += 4;
+
+  // the BPE lab sorts pairs on a joined key; it must still rank A1's illustration as A1 does, in both modes
+  const bmPairsFn = sliceDeclaration(source, "bpePairs");
+  const bmLabTop = (mode, words) => runInNewContext(`${bmPairsFn}; bpePairs()[0][0]`, { bpeLabState: { mode, words: words.map(tokens => ({ special: false, tokens })) } });
+  const bmHex = token => [...token].map(ch => ch.charCodeAt(0).toString(16).padStart(2, "0")).join("·");
+  const bmChars = token => [...token].join("·");
+  for (const [mode, enc] of [["bytes", bmHex], ["chars", bmChars]]) {
+    const top = bmLabTop(mode, bmIllustration.map(([a, b]) => [enc(a), enc(b)]));
+    if (top !== `${enc("BA")}¦${enc("A")}`) bmFail(`the BPE lab (${mode}) ranks ${top} first among A1's four pairs, not (BA, A)`);
+    const lecture = bmLabTop(mode, bmPieces.map(piece => [...piece].map(enc)));
+    if (lecture !== `${enc("t")}¦${enc("h")}`) bmFail(`the BPE lab (${mode}) opens lecture 1's string with ${lecture}, not (t, h)`);
+    bmChecks += 2;
+  }
+  const bmEncodeLab = runInNewContext(`${sliceDeclaration(source, "BPE_ENCODE_CORPUS")}${sliceDeclaration(source, "BPE_ENCODE_MERGES")}; ({BPE_ENCODE_CORPUS, BPE_ENCODE_MERGES})`);
+  if (!bmSame(bmEncodeLab.BPE_ENCODE_MERGES, bmTrain(bmPretok(bmEncodeLab.BPE_ENCODE_CORPUS), 5, "tuple").merges)) bmFail("the encode lab's five stored merges are not what A1's rule learns on its corpus");
+  bmChecks += 1;
+
+  // --- what the card prints, in both languages ---------------------------------------------------
+  const bmDe = locale => locale === "de";
+  const bmQ = (locale, s) => bmDe(locale) ? `„${s}“` : `“${s}”`;
+  const bmVis = s => s.replaceAll(" ", "␣");
+  const bmP = p => `(${bmVis(p[0])},${bmVis(p[1])})`;
+  const bmList = (locale, pairs) => pairs.length === 2 ? `${bmP(pairs[0])} ${bmDe(locale) ? "und" : "and"} ${bmP(pairs[1])}` : pairs.map(bmP).join(", ");
+  const bmHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") bmFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      let at = text.indexOf(token, cursor + 1);
+      while (at >= 0 && /\d$/u.test(token) && /^(?:\d|[.,]\d)/u.test(text.slice(at + token.length))) at = text.indexOf(token, at + 1);
+      if (at < 0) bmFail(`${locale}: ${where} is missing "${token}" or has it out of order`);
+      cursor = at + token.length - 1;
+    }
+    return tokens.length;
+  };
+  const L = bmLecture.rounds, A = bmA1Run.rounds;
+  const bmBoth = locale => bmDe(locale) ? "beide wählen" : "both choose";
+  const bmExampleTokens = locale => [
+    "train_bpe", bmQ(locale, bmString), "num_merges = 3", `${bmBytes(bmString).length} ${bmDe(locale) ? "Bytes" : "bytes"}`,
+    "(1)", `${bmDe(locale) ? "Höchstzahl" : "highest count"} ${L[0].top}`, bmList(locale, L[0].candidates), `${bmBoth(locale)} ${bmP(L[0].pair)}`,
+    bmList(locale, L[1].candidates), `${bmBoth(locale)} ${bmP(L[1].pair)}`,
+    bmList(locale, L[2].candidates), `${bmBoth(locale)} ${bmP(L[2].pair)}`, bmQ(locale, bmVis(L[2].pair.join(""))), `ID ${256 + 2}`,
+    "(2)", bmPieces.map(p => bmQ(locale, bmVis(p))).join(", "), bmList(locale, A[0].candidates), "(e,␣)", bmP(A[0].pair), bmP(A[1].pair),
+    `${bmP(A[2].pair)} ${bmDe(locale) ? "mit" : "leads alone with"} ${A[2].top}`, "(␣,the)", bmQ(locale, A[2].pair.join("")), bmQ(locale, bmVis(L[2].pair.join(""))),
+    `${bmEnc.a1Train} Tokens`.replace("Tokens", bmDe(locale) ? "Tokens" : "tokens"), bmQ(locale, bmFox), `${bmBytes(bmFox).length} ${bmDe(locale) ? "Bytes" : "bytes"}`,
+    `${bmEnc.lectureFox} ${bmDe(locale) ? "gegen" : "against"} ${bmEnc.a1Fox}`,
+    "(3)", "bpe_example", `${bmList(locale, bmR1.candidates)} ${bmDe(locale) ? "zählen beide" : "both count"} ${bmR1.top}`, bmQ(locale, "widest"),
+    `${bmA1First.merges[0].join("+")} ${bmDe(locale) ? "statt A1s" : "instead of A1's"} ${bmA1.merges[0].join("+")}`,
+    `${bmA1First.merges.map(p => p.join("")).join(", ")} ${bmDe(locale) ? "statt" : "instead of"} ${bmA1.merges.slice(0, 6).map(p => p.join("")).join(", ")}`,
+    `[${bmEncode(["newest"], bmA1First.merges)[0].join(", ")}]`, `[${bmEncode(["newest"], bmA1.merges.slice(0, 6))[0].join(", ")}]`
+  ];
+  const bmPitfallTokens = locale => [
+    "(1)", bmP(L[0].pair), L[0].candidates.map(p => p[0]).join(", "),
+    "(2)", bmQ(locale, bmVis(L[2].pair.join(""))),
+    "(3)", "(B,ZZ)", "(BA,A)", `${bmQ(locale, "BZZ")} ${bmDe(locale) ? "gegen" : "beats"} ${bmQ(locale, "BAA")}`, `(BA,A) ${bmDe(locale) ? "" : "wins"}`.trim(),
+    `(l,i) ${bmDe(locale) ? "gegen" : "against"} (le,d)`, `${bmQ(locale, "li")} ${bmDe(locale) ? "gegen" : "against"} ${bmQ(locale, "led")}`, "(le,d)"
+  ];
+  const bmAnswerTokens = locale => [
+    "(a)", L[0].candidates.map(p => p[0]).join(", "), "th", "the", "bpe_example", bmQ(locale, "widest"),
+    `${bmA1First.merges[0].join("+")} ${bmDe(locale) ? "statt" : "instead of"} ${bmA1.merges[0].join("+")}`,
+    "(b)", bmP(bmMin), [...A[0].candidates].sort(bmCmpTuple).map(bmP).join(", "),
+    bmIllustration.map(p => p.join("")).join(", "), bmP(bmConcat), bmP(bmPick.tuple(bmIllustration))
+  ];
+  const bmPurposeTokens = locale => ["train_bpe", bmQ(locale, bmString), "num_merges = 3", "max(counts, key=counts.get)", "A1 §2.4", "GPT-2", "bpe_example"];
+  const bmExprTokens = locale => bmDe(locale)
+    ? ["(A,B)* = argmax count(A,B)", "innerhalb eines Pretokens", "Gleichstand", "Tupel", "V = 256 + Zahl der Merges"]
+    : ["(A,B)* = argmax count(A,B)", "inside one pre-token", "tie", "tuple", "V = 256 + number of merges"];
+
+  const bmCard = base.formulas.find(formula => formula.id === "bpe-merge-rule");
+  const bmEnglish = pack.formulas["bpe-merge-rule"];
+  if (!bmCard || !bmEnglish) bmFail("the card is missing in one of the two languages");
+  const bmTexts = locale => bmDe(locale)
+    ? { expr: bmCard.expr, purpose: bmCard.purpose, example: bmCard.example, pitfall: bmCard.pitfall, answer: formulaAnswers["bpe-merge-rule"] }
+    : { expr: bmEnglish.expr, purpose: bmEnglish.purpose, example: bmEnglish.example, pitfall: bmEnglish.pitfall, answer: bmEnglish.answer };
+  for (const locale of ["de", "en"]) {
+    const t = bmTexts(locale);
+    bmChecks += bmHold("the expression", locale, t.expr, bmExprTokens(locale));
+    bmChecks += bmHold("the purpose", locale, t.purpose, bmPurposeTokens(locale));
+    bmChecks += bmHold("the example", locale, t.example, bmExampleTokens(locale));
+    bmChecks += bmHold("the pitfall", locale, t.pitfall, bmPitfallTokens(locale));
+    bmChecks += bmHold("the answer key", locale, t.answer, bmAnswerTokens(locale));
+  }
+
+  // --- the wiring --------------------------------------------------------------------------------
+  if (!bmSame(bmCard.sources, ["l01", "a1"])) bmFail(`the card cites ${JSON.stringify(bmCard.sources)} instead of lecture 1 and A1`);
+  const bmConcept = base.concepts.find(concept => concept.id === "bpe");
+  if (!bmConcept || bmConcept.formulas[bmConcept.formulas.length - 1] !== "bpe-merge-rule") bmFail("the card is not last in the bpe concept's ordered formula list -- a new card belongs at the end");
+  if (bmConcept.formulas[0] !== "compression-ratio") bmFail("compression-ratio is no longer the bpe concept's first formula");
+  const bmL01 = base.lectureGuides.l01.formulas || [];
+  if (!bmSame(bmL01, ["compression-ratio", "bpe-merge-rule"])) bmFail(`lecture 1 curates ${JSON.stringify(bmL01)}; with its first curated card the fallback is gone, so both must be listed`);
+  if (!base.lectureGuides.l01.outcomes.some(o => o.de.includes("train_bpe") && o.en.includes("train_bpe"))) bmFail("lecture 1 has no outcome that names its train_bpe");
+  if (base.formulaRefs.bpe_merge_rule !== "L1 S. 16–17 · A1 S. 5–7" || !englishSource.includes(`"bpe_merge_rule": "L1 p. 16–17 · A1 p. 5–7"`)) bmFail("the page references are missing in one language");
+  bmChecks += 6;
+
+  // --- fixtures, and a control that must stay green ----------------------------------------------
+  const bmBust = (locale, key, tokens, from, to) => {
+    const text = bmTexts(locale)[key];
+    if (!text.includes(from)) bmFail(`${locale}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { bmHold("fixture", locale, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const bmCaught = [
+    bmBust("de", "example", bmExampleTokens("de"), "16 gegen 17", "17 gegen 16"),                         // the consequence, swapped
+    bmBust("en", "example", bmExampleTokens("en"), "(t,h), (h,e), (e,␣), (a,t)", "(a,t), (e,␣), (h,e), (t,h)"),   // counted order
+    bmBust("de", "example", bmExampleTokens("de"), "[new, est]", "[ne, west]"),                           // the lecture's newest
+    bmBust("en", "answer", bmAnswerTokens("en"), "(B,ZZ) wins", "(BA,A) wins"),                           // the concatenation
+    bmBust("de", "pitfall", bmPitfallTokens("de"), "t, h, e, a", "a, e, h, t")                            // the starting bytes
+  ];
+  if (!bmCaught.every(Boolean)) bmFail(`fixture(s) ${bmCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  bmHold("control", "en", bmTexts("en").example, bmExampleTokens("en"));
+  bmChecks += bmCaught.length + 1;
+
+  console.log(`card bpe merge rule OK: ${bmChecks} checks -- lecture 1's train_bpe picks max(counts, key=counts.get) over the whole string; on "${bmString}" every round is a tie (${L.map(r => r.candidates.length).join(", ")} pairs at count 2) and the first counted maximum is the greatest each time, so the example cannot see the tie rule -- on A1's bpe_example the two part in round 1 (${bmA1First.merges[0].join("+")} against ${bmA1.merges[0].join("+")}, newest -> [${bmEncode(["newest"], bmA1First.merges)[0]}] against [${bmEncode(["newest"], bmA1.merges.slice(0, 6))[0]}]). A1's pre-tokens change round 3 (a+t instead of "the "), the fox sentence encodes to ${bmEnc.lectureFox} against ${bmEnc.a1Fox}. The reference is anchored in A1's printed regex split and its twelve printed merges; crTrainBpe now agrees with it on all ${bmCrCases.length} lab corpora (the concatenation order it used parts at round ${bmPart + 1}, (l,i) against (le,d)), the BPE lab ranks A1's (BA,A) first in both modes, and the encode lab's stored merges are A1's`);
 }
