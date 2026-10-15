@@ -21007,3 +21007,191 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
 
   console.log(`card bpe merge rule OK: ${bmChecks} checks -- lecture 1's train_bpe picks max(counts, key=counts.get) over the whole string; on "${bmString}" every round is a tie (${L.map(r => r.candidates.length).join(", ")} pairs at count 2) and the first counted maximum is the greatest each time, so the example cannot see the tie rule -- on A1's bpe_example the two part in round 1 (${bmA1First.merges[0].join("+")} against ${bmA1.merges[0].join("+")}, newest -> [${bmEncode(["newest"], bmA1First.merges)[0]}] against [${bmEncode(["newest"], bmA1.merges.slice(0, 6))[0]}]). A1's pre-tokens change round 3 (a+t instead of "the "), the fox sentence encodes to ${bmEnc.lectureFox} against ${bmEnc.a1Fox}. The reference is anchored in A1's printed regex split and its twelve printed merges; crTrainBpe now agrees with it on all ${bmCrCases.length} lab corpora (the concatenation order it used parts at round ${bmPart + 1}, (l,i) against (le,d)), the BPE lab ranks A1's (BA,A) first in both modes, and the encode lab's stored merges are A1's`);
 }
+
+// ---- card fasttext bottleneck: when the hidden layer saves, and why K = 2 is linear (v145) ----
+// Lecture 14 is printed in full (656 lines). Its fasttext_main() argues for fastText's design with a
+// parameter count -- the bag-of-words baseline W = Embedding(V, K) costs V*K, fastText's
+// Embedding(V, H) + Linear(H, K) only H*(V + K), at L = 32, V = 8192, K = 64, H = 16 -- and then
+// says, without a number, that for quality filtering (K = 2) "fastText is just a linear classifier
+// (H = K = 2)". The app had the fastText card (shapes, hashing, softmax) but neither statement;
+// "H·(V+K)" appeared nowhere. A4's quality_classifier is exactly the K = 2 case.
+//
+// What this block proves rather than restates: the counts are read off the shapes of real
+// matrices, the break-even is FOUND by search instead of typed as VK/(V+K), and the claim
+// "K = 2 is a logistic regression with one number per bucket, whatever H is" is checked by
+// running the two-class fastText forward pass against σ(mean w[j] + c) on random models and
+// documents, and by rebuilding each model at H = 1 with identical outputs. The block is shown
+// sighted on the case where the collapse does NOT hold: at K = 3 an H = 1 model forces all logit
+// differences onto one line, which a random H = 16 model violates.
+{
+  const fbFail = message => { throw new Error(`card fasttext bottleneck: ${message}`); };
+  let fbChecks = 0;
+
+  // --- the model ---------------------------------------------------------------------------------
+  const fbShapes = (V, K, H) => ({ direct: [[V, K]], fasttext: [[V, H], [K, H]] });
+  const fbCount = shapes => shapes.reduce((sum, [r, c]) => sum + r * c, 0);
+  const fbDirect = (V, K) => fbCount(fbShapes(V, K, 1).direct);
+  const fbFast = (V, K, H) => fbCount(fbShapes(V, K, H).fasttext);
+  const fbBreakEven = (V, K) => { let H = 1; while (fbFast(V, K, H) <= fbDirect(V, K)) H++; return H; };   // first H that costs more
+
+  // Lecture 14's printed constants (fasttext_main, p. 3-4; language_identification, p. 9).
+  const LV = 8192, LK = 64, LH = 16, LL = 32, PRACTICE_BINS = 10_000_000, LID_K = 176;
+  const fbHstar = (V, K) => V * K / (V + K);
+  for (const [V, K] of [[LV, LK], [LV, 2], [PRACTICE_BINS, 2], [PRACTICE_BINS, LID_K], [8, 64], [1000, 3], [8, 8]]) {
+    const first = fbBreakEven(V, K);
+    if (!(first - 1 <= fbHstar(V, K) && fbHstar(V, K) < first)) fbFail(`the searched break-even ${first} at V=${V}, K=${K} disagrees with VK/(V+K) = ${fbHstar(V, K)}`);
+    if (!(fbHstar(V, K) < K)) fbFail(`H* = ${fbHstar(V, K)} is not below K = ${K} at V = ${V}`);
+    fbChecks += 2;
+  }
+  if (fbBreakEven(LV, LK) !== 64 || fbBreakEven(LV, 2) !== 2) fbFail("the break-evens the card prints (64 for the baseline, only H = 1 saves at K = 2) are not what the search finds");
+  if (fbFast(LV, 2, 2) - fbDirect(LV, 2) !== 4) fbFail("the lecture's H = K = 2 should cost the four parameters more that the pitfall spells out in words");
+  fbChecks += 2;
+
+  // --- K = 2 collapses to one number per bucket, for every H ------------------------------------
+  let seed = 145;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 * 2 - 1; };
+  const fbModel = (V, K, H) => ({
+    E: Array.from({ length: V }, () => Array.from({ length: H }, rnd)),
+    U: Array.from({ length: K }, () => Array.from({ length: H }, rnd)),
+    b: Array.from({ length: K }, rnd)
+  });
+  const fbLogits = (m, doc) => {
+    const H = m.E[0].length;
+    const h = Array.from({ length: H }, (_, k) => doc.reduce((s, j) => s + m.E[j][k], 0) / doc.length);
+    return m.U.map((u, c) => u.reduce((s, x, k) => s + x * h[k], 0) + m.b[c]);
+  };
+  const fbSoftmax = z => { const top = Math.max(...z); const e = z.map(v => Math.exp(v - top)); const s = e.reduce((a, v) => a + v, 0); return e.map(v => v / s); };
+  const sigma = z => 1 / (1 + Math.exp(-z));
+  const fbDocs = V => Array.from({ length: 12 }, (_, i) => Array.from({ length: 1 + (i % 5) * 3 }, () => Math.floor((rnd() + 1) / 2 * V) % V));
+  let fbWorst = 0, fbWrong = Infinity;
+  for (const H of [1, 2, 16, 64]) {
+    const V = 50, m = fbModel(V, 2, H);
+    const w = m.E.map(row => row.reduce((s, x, k) => s + x * (m.U[1][k] - m.U[0][k]), 0));   // class 1 is "good"
+    const c = m.b[1] - m.b[0];
+    const one = { E: w.map(x => [x]), U: [[0], [1]], b: [0, c] };                            // the same model at H = 1
+    for (const doc of fbDocs(V)) {
+      const p = fbSoftmax(fbLogits(m, doc))[1];
+      const logistic = sigma(doc.reduce((s, j) => s + w[j], 0) / doc.length + c);
+      const rebuilt = fbSoftmax(fbLogits(one, doc))[1];
+      fbWorst = Math.max(fbWorst, Math.abs(p - logistic), Math.abs(p - rebuilt));
+      // the misreading that drops the 1/L: only one-n-gram documents survive it
+      if (doc.length > 1) fbWrong = Math.min(fbWrong, Math.abs(p - sigma(doc.reduce((s, j) => s + w[j], 0) + c)));
+      fbChecks += 2;
+    }
+  }
+  const fbTol = 1e-12;
+  const fbCollapse = (worst, what) => { if (worst > fbTol) fbFail(`${what} differs from σ(mean w[j] + c) by ${worst} -- the collapse the card states does not hold`); return 1; };
+  let fbSighted = false;
+  try { fbCollapse(fbWrong, "the fixture σ(sum w[j] + c), without the 1/L,"); } catch { fbSighted = true; }
+  if (!fbSighted) fbFail(`the collapse check cannot see: σ(sum w[j] + c), without the 1/L, also passes (closest ${fbWrong})`);
+  fbChecks += fbCollapse(fbWorst, "a two-class fastText");
+  // Sighted: at K = 3 an H = 1 model puts every document's centred logit differences on one line,
+  // so the 2x2 determinant over two documents vanishes; a random H = 16 model does not.
+  const fbDet = (m, x, y) => {
+    const d = doc => { const z = fbLogits(m, doc); return [z[1] - z[0] - (m.b[1] - m.b[0]), z[2] - z[0] - (m.b[2] - m.b[0])]; };
+    const [a, b] = d(x), [p, q] = d(y);
+    return a * q - b * p;
+  };
+  const [dx, dy] = [[0, 1, 2], [3, 4]];
+  if (Math.abs(fbDet(fbModel(10, 3, 1), dx, dy)) > 1e-12) fbFail("an H = 1 model at K = 3 should be rank one");
+  if (Math.abs(fbDet(fbModel(10, 3, 16), dx, dy)) < 1e-6) fbFail("the K = 3 control does not separate, so the K = 2 collapse is not shown to be a property of two classes");
+  fbChecks += 2;
+
+  // --- the other card's example, through the w path ----------------------------------------------
+  const ftCard = base.formulas.find(formula => formula.id === "fasttext-filter");
+  if (!ftCard || !ftCard.example.includes("E[0]=[2; 0] und E[2]=[0; 2]") || !ftCard.example.includes("U=[[1; 0]; [0; 2]]") || !ftCard.example.includes("[0,269; 0,731]")) fbFail("the fastText card's example changed, and this card computes its 0,731 a second way");
+  const ex = { E: [[2, 0], [0, 0], [0, 2]], U: [[1, 0], [0, 2]], b: [0, 0] };
+  const exW = ex.E.map(row => row.reduce((s, x, k) => s + x * (ex.U[1][k] - ex.U[0][k]), 0));
+  const exMean = (exW[0] + exW[2]) / 2;
+  if (exW[0] !== -2 || exW[2] !== 4 || exMean !== 1) fbFail(`the w path of the example gives ${exW} and mean ${exMean}`);
+  if (Math.abs(sigma(exMean) - fbSoftmax(fbLogits(ex, [0, 2]))[1]) > 1e-15) fbFail("the two paths through the example disagree");
+  fbChecks += 3;
+
+  // --- what the card prints, in both languages ---------------------------------------------------
+  const fbDe = locale => locale === "de";
+  const fbInt = (locale, n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/gu, fbDe(locale) ? "." : ",");
+  const fbNum = (locale, value, digits) => { const s = (+value.toFixed(digits)).toString(); return fbDe(locale) ? s.replace(".", ",") : s; };
+  const fbHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") fbFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      let at = text.indexOf(token, cursor + 1);
+      while (at >= 0 && /\d$/u.test(token) && /^(?:\d|[.,]\d)/u.test(text.slice(at + token.length))) at = text.indexOf(token, at + 1);
+      if (at < 0) fbFail(`${locale}: ${where} is missing "${token}" or has it out of order`);
+      cursor = at + token.length - 1;
+    }
+    return tokens.length;
+  };
+  const I = fbInt, N = fbNum;
+  const fbExprTokens = () => ["V·K", "H·(V+K)", "H &lt; H* = V·K/(V+K) &lt; K", "K = 2", "σ((1/L)Σᵢ w[jᵢ] + c)", "w = E·(u_"];
+  const fbPurposeTokens = l => ["V·K", "H·(V+K)", `L = ${LL}`, `V = ${LV}`, `K = ${LK}`, `H = ${LH}`, "K = 2", "H = K = 2", "quality_classifier"];
+  const fbExampleTokens = l => [
+    `V = ${LV}, K = ${LK}, H = ${LH}`, `= ${I(l, fbDirect(LV, LK))}`, `${LH}·(${LV}+${LK}) = ${LH}·${LV + LK} = ${I(l, fbFast(LV, LK, LH))}`,
+    `${N(l, fbDirect(LV, LK) / fbFast(LV, LK, LH), 3)}`,
+    `H* = ${I(l, fbDirect(LV, LK))}/${LV + LK} ≈ ${N(l, fbHstar(LV, LK), 3)}`,
+    `H = ${fbBreakEven(LV, LK) - 1}`, `${I(l, fbFast(LV, LK, fbBreakEven(LV, LK) - 1))}`, `H = ${fbBreakEven(LV, LK)}`, `${I(l, fbFast(LV, LK, fbBreakEven(LV, LK)))}`,
+    `${LID_K}`, `${I(l, fbDirect(PRACTICE_BINS, LID_K))}`, `${LH}·${I(l, PRACTICE_BINS + LID_K)} = ${I(l, fbFast(PRACTICE_BINS, LID_K, LH))}`,
+    `${Math.round(fbDirect(PRACTICE_BINS, LID_K) / fbFast(PRACTICE_BINS, LID_K, LH))}`,
+    "K = 2", `V = ${LV}`, `${I(l, fbDirect(LV, 2))}`, `${LH}·${LV + 2} = ${I(l, fbFast(LV, 2, LH))}`, `${N(l, fbFast(LV, 2, LH) / fbDirect(LV, 2), 3)}`,
+    "w[0] = 2·(−1) + 0·2 = −2", "w[2] = 0·(−1) + 2·2 = 4", "(−2 + 4)/2 = 1", `σ(1) ≈ ${N(l, sigma(1), 3)}`
+  ];
+  const fbPitfallTokens = l => [
+    "H = K = 2", `2·(${LV}+2) = ${I(l, fbFast(LV, 2, 2))}`, `${LV}·2 = ${I(l, fbDirect(LV, 2))}`, fbDe(l) ? "vier Parameter mehr" : "four parameters more",
+    `H* ≈ ${N(l, fbHstar(LV, 2), 4)}`, "H = 1", "H ≥ 1",
+    `${LH}·(${I(l, PRACTICE_BINS)}+2) = ${I(l, fbFast(PRACTICE_BINS, 2, LH))}`, `${I(l, fbDirect(PRACTICE_BINS, 2))}`
+  ];
+  const fbAnswerTokens = l => [
+    `H = ${fbBreakEven(LV, LK)}`, `${I(l, fbDirect(LV, LK))}/${LV + LK} ≈ ${N(l, fbHstar(LV, LK), 3)}`,
+    `H = ${fbBreakEven(LV, LK) - 1}`, `${I(l, fbFast(LV, LK, fbBreakEven(LV, LK) - 1))}`, `${I(l, fbFast(LV, LK, fbBreakEven(LV, LK)))}`, `${I(l, fbDirect(LV, LK))}`,
+    "H = 1",
+    `${LH}·${I(l, PRACTICE_BINS + 2)} = ${I(l, fbFast(PRACTICE_BINS, 2, LH))}`, `64·${I(l, PRACTICE_BINS + 2)} = ${I(l, fbFast(PRACTICE_BINS, 2, 64))}`,
+    `${fbFast(PRACTICE_BINS, 2, 64) / fbDirect(PRACTICE_BINS, 2) | 0}`, `${I(l, fbDirect(PRACTICE_BINS, 2))}`, `${I(l, PRACTICE_BINS + 1)}`
+  ];
+  const fbCard = base.formulas.find(formula => formula.id === "fasttext-bottleneck");
+  const fbEnglish = pack.formulas["fasttext-bottleneck"];
+  if (!fbCard || !fbEnglish) fbFail("the card is missing in one of the two languages");
+  const fbTexts = locale => fbDe(locale)
+    ? { expr: fbCard.expr, purpose: fbCard.purpose, example: fbCard.example, pitfall: fbCard.pitfall, answer: formulaAnswers["fasttext-bottleneck"] }
+    : { expr: fbEnglish.expr, purpose: fbEnglish.purpose, example: fbEnglish.example, pitfall: fbEnglish.pitfall, answer: fbEnglish.answer };
+  for (const locale of ["de", "en"]) {
+    const t = fbTexts(locale);
+    fbChecks += fbHold("the expression", locale, t.expr, fbExprTokens(locale));
+    fbChecks += fbHold("the purpose", locale, t.purpose, fbPurposeTokens(locale));
+    fbChecks += fbHold("the example", locale, t.example, fbExampleTokens(locale));
+    fbChecks += fbHold("the pitfall", locale, t.pitfall, fbPitfallTokens(locale));
+    fbChecks += fbHold("the answer key", locale, t.answer, fbAnswerTokens(locale));
+  }
+
+  // --- the wiring --------------------------------------------------------------------------------
+  const fbSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  if (!fbSame(fbCard.sources, ["l14", "a4"])) fbFail(`the card cites ${JSON.stringify(fbCard.sources)} instead of lecture 14 and A4`);
+  const fbConcept = base.concepts.find(concept => concept.id === "filtering-mechanics");
+  if (!fbConcept || fbConcept.formulas[fbConcept.formulas.length - 1] !== "fasttext-bottleneck") fbFail("the card is not last in filtering-mechanics' ordered formula list -- a new card belongs at the end");
+  if (fbConcept.formulas[0] !== "ngram-filter") fbFail("ngram-filter is no longer filtering-mechanics' first formula");
+  const fbL14 = base.lectureGuides.l14.formulas || [];
+  if (fbL14.indexOf("fasttext-filter") < 0 || fbL14.indexOf("fasttext-bottleneck") !== fbL14.indexOf("fasttext-filter") + 1) fbFail("lecture 14 must print the bottleneck card right after the fastText card it builds on");
+  const fbFind = (node, id) => { if (!node || typeof node !== "object") return null; if (node.id === id) return node; for (const v of Object.values(node)) { const hit = fbFind(v, id); if (hit) return hit; } return null; };
+  const fbStep = fbFind(readConstant("QUICK_PATH"), "a4-quality");
+  if (!fbStep || !(fbStep.formulas || []).includes("fasttext-bottleneck") || !fbStep.core.includes("quality_classifier")) fbFail("the quick-path step for quality_classifier, the K = 2 case, does not carry the card");
+  if (base.formulaRefs.fasttext_bottleneck !== "L14 S. 3–4 · A4 S. 9" || !englishSource.includes(`"fasttext_bottleneck": "L14 p. 3–4 · A4 p. 9"`)) fbFail("the page references are missing in one language");
+  fbChecks += 6;
+
+  // --- fixtures, and a control that must stay green ----------------------------------------------
+  const fbBust = (locale, key, tokens, from, to) => {
+    const text = fbTexts(locale)[key];
+    if (!text.includes(from)) fbFail(`${locale}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { fbHold("fixture", locale, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const fbCaught = [
+    fbBust("de", "example", fbExampleTokens("de"), "= 132.096", "= 131.072"),            // V·H only, the head forgotten
+    fbBust("en", "answer", fbAnswerTokens("en"), "From H = 64", "From H = 63"),          // the break-even misread
+    fbBust("de", "pitfall", fbPitfallTokens("de"), "16.388", "16.384"),                  // "H = K = 2 is free"
+    fbBust("en", "example", fbExampleTokens("en"), "σ(1) ≈ 0.731", "σ(1) ≈ 0.269")       // the sign of u_good − u_bad
+  ];
+  if (!fbCaught.every(Boolean)) fbFail(`fixture(s) ${fbCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  fbHold("control", "de", fbTexts("de").example, fbExampleTokens("de"));
+  fbChecks += fbCaught.length + 1;
+
+  console.log(`card fasttext bottleneck OK: ${fbChecks} checks -- lecture 14's count V*K = ${fbDirect(LV, LK)} against H*(V+K) = ${fbFast(LV, LK, LH)} read off the matrix shapes, the break-even found by search (H = ${fbBreakEven(LV, LK)} at the lecture's V, K; only H = 1 at K = 2, where the lecture's H = K = 2 costs ${fbFast(LV, 2, 2) - fbDirect(LV, 2)} more) and always below K; a two-class fastText equals σ(mean w[j] + c) with w = E(u_good − u_bad) to ${fbWorst.toExponential(1)} at H = 1, 2, 16, 64 and is rebuilt exactly at H = 1, while the K = 3 control is not rank one; the fastText card's 0,731 recomputed through w; the card sits after fasttext-filter in lecture 14 and on the quick-path step for quality_classifier`);
+}

@@ -707,3 +707,20 @@
   des Labs blieben bei falscher Merge-Reihenfolge gleich; gesehen hat es erst der Vergleich der
   Merge-*Listen* gegen eine unabhaengige Referenz.
 
+## Wann der Engpass spart (v145)
+
+- **Ein Engpass ist eine Rangschranke, keine Sparmassnahme an sich.** fastText faktorisiert die
+  V×K-Tabelle in E [V,H] und U [K,H]; das spart nur fuer H < VK/(V+K), und diese Grenze liegt immer
+  unter K. Bei vielen Klassen (Spracherkennung, 176) lohnt es, beim Qualitaetsfilter (K = 2) nie.
+- **Bei zwei Klassen zaehlt nur die Logit-Differenz.** Weil der Mittelwert linear ist, faellt sie
+  auf w = E·(u_gut − u_schlecht), eine Zahl je Fach: jeder zweiklassige fastText ist fuer jedes
+  H ≥ 1 dieselbe logistische Regression. Fuer A4 `quality_classifier` ist die Dimension nicht der
+  Regler; Merkmale, Faecherzahl und Daten sind es. Lecture 14 sagt das als „just a linear
+  classifier (H = K = 2)" ohne Rechnung - und H = K = 2 kostet genau vier Parameter mehr.
+- **Eine Toleranzpruefung braucht ihren Sehnachweis durch dasselbe Praedikat.** Die
+  Kollaps-Pruefung in `card fasttext bottleneck` ueberlebte zuerst eine aufgeweichte Toleranz,
+  weil sie nie ein falsches Modell sah. Erst als die Fixture (Summe statt Mittelwert) durch
+  *dieselbe* Funktion lief, wurde jede Aenderung am Praedikat gefangen.
+- **Trace-Hebel abgeschlossen:** L12, L13, L14 sind vollstaendig gedruckt und jetzt abgeglichen;
+  mit L01, L02, L06, L08, L10, L17 sind alle neun Trace-Lectures durch.
+

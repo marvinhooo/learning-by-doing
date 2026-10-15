@@ -4805,6 +4805,75 @@ window.CS336_EN = Object.freeze({
       "check": "Why does memory remain bounded despite the enormous number of possible n-grams?",
       "answer": "The Hashing Trick maps every possible n-gram into one of a fixed number B of buckets, so the embedding table has only B rows. New n-grams reuse these rows rather than extending the vocabulary, at the cost of deliberate collisions and shared parameters."
     },
+    "fasttext-bottleneck": {
+      "cat": "Data",
+      "title": "fastText parameters: when the bottleneck H saves",
+      "expr": "P_direct = V·K   ·   P_fastText = H·(V+K)   ·   saves only for H &lt; H* = V·K/(V+K) &lt; K   ·   K = 2: p(good|x) = σ((1/L)Σᵢ w[jᵢ] + c) with w = E·(u_good − u_bad)",
+      "latex": "P_{\\text{direct}}=VK,\\quad P_{\\text{fastText}}=H(V+K),\\quad H<H^{*}=\\frac{VK}{V+K}<K,\\quad K=2:\\ p(\\text{good}\\mid x)=\\sigma\\Big(\\tfrac1L\\sum_i w_{j_i}+c\\Big),\\ w=E\\,(u_{\\text{good}}-u_{\\text{bad}})",
+      "read": "Count the parameters of both designs. The direct table gives each of the V buckets its own row of K class scores. fastText puts a narrow layer of width H in between: V rows of H numbers each and a head with H·K. That saves only if H is smaller than V·K/(V+K), and this bound always lies below K. With two classes only the difference of the two logits matters, and it collapses to one number per bucket.",
+      "purpose": "Lecture 14 justifies fastText's design on p. 3 with a parameter count: the bag-of-words baseline needs V·K parameters, fastText only H·(V+K), with L = 32, V = 8192, K = 64 and H = 16. On p. 4 it states without a calculation that for quality filtering with K = 2 fastText is “just a linear classifier” (H = K = 2). The app had the card “fastText Bag-of-n-Grams Classifier” with shapes and softmax, but neither statement; H·(V+K) appeared zero times in the markup. This card computes when the bottleneck saves, and why it never does for the quality classifier of A4 (quality_classifier, K = 2).",
+      "dims": "V, K, H and L are counts. P counts learned numbers without the K bias values, as the lecture does. E has shape [V,H], U shape [K,H], w shape [V]; p is a probability between 0 and 1.",
+      "vars": [
+        [
+          "V",
+          "Number of embedding rows: the vocabulary or, with the hashing trick, the number of buckets B (lecture 14: 8 in the example, 10M in practice)"
+        ],
+        [
+          "K",
+          "Number of classes: 176 languages for language identification, 2 for the quality filter"
+        ],
+        [
+          "H",
+          "Width of the hidden layer; the lecture sets H = 16"
+        ],
+        [
+          "L",
+          "Number of n-grams in the document; it enters the average, not the parameter count"
+        ],
+        [
+          "V·K",
+          "Parameters of the direct table, one row of K class scores per bucket"
+        ],
+        [
+          "H·(V+K)",
+          "Parameters of fastText: embedding E with V·H plus head U with K·H"
+        ],
+        [
+          "H*",
+          "Break-even V·K/(V+K); below it the bottleneck saves, above it it costs. Because V/(V+K) < 1, H* < K"
+        ],
+        [
+          "E·U",
+          "The product of both factors is again a V×K table, only with rank at most H: the bottleneck is a rank constraint"
+        ],
+        [
+          "u_good, u_bad",
+          "The two rows of the head U when K = 2"
+        ],
+        [
+          "w",
+          "w = E·(u_good − u_bad): one number per bucket, the weight of that n-gram for “good”"
+        ],
+        [
+          "jᵢ",
+          "Bucket of the i-th n-gram, i.e. hash(gᵢ) mod V"
+        ],
+        [
+          "c",
+          "Difference of the two bias values"
+        ],
+        [
+          "σ(·)",
+          "Sigmoid; with two classes the softmax is exactly σ of the logit difference"
+        ]
+      ],
+      "intuition": "The bottleneck is a bet that the V×K table needs only a few independent directions: an n-gram does not get 64 class scores but 16 features from which the head assembles all 64 classes. That pays off when there are many classes. With two classes there is nothing to share: the softmax depends only on z_good − z_bad, and because the average is linear, that difference can be written as the average of one number w[j] per bucket. Every fastText quality filter, whether H = 2 or H = 100, is therefore a logistic regression on the averaged n-gram buckets with V+1 effective parameters – exactly the lecture's sentence.",
+      "pitfall": "Three traps. (1) “H = K = 2” does not mean the bottleneck still saves anything for the quality filter: 2·(8192+2) = 16,388 against 8192·2 = 16,384, four parameters more. The break-even lies at H* ≈ 1.9995; only H = 1 can save. (2) A wider H does not make the quality classifier more expressive. The set of functions it can represent is the same for every H ≥ 1; more H costs memory and only changes the path by which training reaches the weights. Turning up the dimension in A4 in the hope of better separation turns the wrong knob – features such as word n-grams, the number of buckets and the data decide. (3) With the hashing trick, V is the number of buckets, not the vocabulary. At the 10M buckets of practice the bottleneck gets even more expensive for small K: 16·(10,000,000+2) = 160,000,032 against 20,000,000 direct, eight times as many.",
+      "example": "Lecture 14's own numbers. (1) Its baseline with V = 8192, K = 64, H = 16: direct V·K = 524,288, fastText 16·(8192+64) = 16·8256 = 132,096, about 3.969 times fewer. The break-even lies at H* = 524,288/8256 ≈ 63.504: H = 63 needs 520,128, H = 64 already 528,384 and thus more than the table. (2) Language identification with 176 languages and 10M buckets: direct 1,760,000,000, fastText 16·10,000,176 = 160,002,816, about 11 times fewer. Here the bottleneck earns its place. (3) Quality filter with K = 2 and V = 8192: direct 16,384, fastText 16·8194 = 131,104, about 8.002 times more. (4) Why K = 2 is linear, on the card “fastText Bag-of-n-Grams Classifier”: E[0] = [2, 0], E[2] = [0, 2], head rows u₁ = [1, 0] and u₂ = [0, 2], b = 0. With class 2 as “good”, u₂ − u₁ = [−1, 2], so w[0] = 2·(−1) + 0·2 = −2 and w[2] = 0·(−1) + 2·2 = 4. The document hits buckets 0 and 2, average (−2 + 4)/2 = 1, σ(1) ≈ 0.731 – the same 73.1 percent that card computes via h = [1, 1] and the softmax of [1, 2], now from one number per bucket.",
+      "check": "(a) With V = 8192 and K = 64: from which H on does fastText have more parameters than the direct table, and why does this bound always lie below K? (b) Your A4 quality classifier has K = 2 and 10M buckets. You raise H from 16 to 64. What changes about the functions it can represent, and what about the parameter count?",
+      "aliases": "fasttext parameter count bottleneck engpass hidden dimension rank low rank factorization linear classifier logistic regression quality classifier bag of words baseline lecture 14",
+      "answer": "(a) From H = 64 on. The break-even is H* = V·K/(V+K) = 524,288/8256 ≈ 63.504; H = 63 needs 520,128 parameters, H = 64 already 528,384 and thus more than 524,288. Because V/(V+K) is smaller than 1, H* = K·V/(V+K) < K: the bottleneck saves only if it is narrower than the number of classes it has to serve. (b) Nothing about the functions: with two classes the output depends only on w = E·(u_good − u_bad), one number per bucket, and every such w is already reachable with H = 1. The parameter count rises from 16·10,000,002 = 160,000,032 to 64·10,000,002 = 640,000,128, 32 times the 20,000,000 of a direct table, for the same logistic regression with 10,000,001 effective parameters."
+    },
     "importance-resampling": {
       "cat": "Data",
       "title": "DSIR Importance Resampling",
@@ -5417,6 +5486,7 @@ window.CS336_EN = Object.freeze({
     "mup_transfer": "L11 p. 42–45 · A3",
     "ngram_filter": "L14 p. 2–3",
     "fasttext_filter": "L14 p. 3–4",
+    "fasttext_bottleneck": "L14 p. 3–4 · A4 p. 9",
     "importance_resampling": "L14 p. 4–5",
     "bloom_filter": "L14 p. 10–11",
     "jaccard": "A4 p. 10–11 · L14 p. 12",

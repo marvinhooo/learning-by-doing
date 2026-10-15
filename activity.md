@@ -1,6 +1,47 @@
 # Activity
 
-Iteration Counter: 24
+Iteration Counter: 25
+
+## v145 - 2026-10-15 - wann der fastText-Engpass spart (Trace-Abgleich Lecture 12, 13, 14)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 24 -> 25). Branch `claude/deep-review-v145`,
+  gebaut auf dem Kettenkopf v144 (`f31446b`) per `git switch -c`. Der zugewiesene Worktree stand
+  auf `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes`
+  fand keinen Zweig ausserhalb (lokales `main` = `1461c41` ist Vorfahre). v144-Worktree sauber.
+- **Hebel aus v144 abgeschlossen: die letzten drei Trace-Lectures.** Alle drei sind vollstaendig
+  gedruckt (L12 379, L13 591, L14 656 Zeilen).
+  - **L12 (Evaluation):** qualitativ bis auf Perplexity und Elo/pass@k; alles abgedeckt
+    (Perplexity-Karte, Benchmark-Landschaft, Standardfehler, Konstruktvaliditaet).
+  - **L13 (Daten):** Datensatz-Chronik ohne Rechnung; Ausbeutezahlen (DCLM 240T -> 3,8T, Pile,
+    Nemotron-CC) und Lizenz/Fair Use stehen schon in der App.
+  - **L14 (Filterung, Dedup):** abgedeckt waren KenLM (inklusive der log10-Falle der Python-API),
+    fastText-Form, DSIR, Bloom-Filter mit k* = (m/n) ln 2, Jaccard, MinHash, LSH samt Schwelle
+    (1/b)^(1/r), GPT-3s Pareto-Keep im Lab. **Die Luecke war die Parameterrechnung von
+    `fasttext_main()` (S. 3-4):** V·K gegen H·(V+K) und der unbegruendete Satz, fuer
+    Qualitaetsfilter (K = 2) sei fastText „nur ein linearer Klassifikator". `H·(V+K)` kam null Mal vor.
+- **Neue Formelkarte `fasttext-bottleneck`** (DE/EN, Antwortschluessel, hinter `fasttext-filter`
+  im Tafelwerk und in l14, ans Ende des Konzepts `filtering-mechanics`, auf dem Schnellpfad-Schritt
+  `a4-quality` neben `fasttext-filter`, neues l14-Lernziel, Seitenverweis L14 S. 3-4 · A4 S. 9).
+  Inhalt: der Engpass ist eine Rangschranke und spart nur fuer H < H* = VK/(V+K) < K. Lecture-Zahlen:
+  524.288 gegen 132.096 (3,969x), Gleichstand H* ≈ 63,504 (ab H = 64 teurer); Spracherkennung mit
+  176 Klassen und 10 Mio. Faechern spart 11x; der Qualitaetsfilter mit K = 2 kostet 8,002x mehr,
+  und die Lecture-Wahl H = K = 2 genau vier Parameter mehr. Bei K = 2 ist jeder fastText fuer jedes
+  H ≥ 1 eine logistische Regression mit w = E·(u_gut − u_schlecht), einer Zahl je Fach: ein
+  breiteres H in A4 macht den Klassifikator nicht ausdrucksstaerker. Das Beispiel rechnet die
+  0,731 der fastText-Karte ueber w = (−2, 4) ein zweites Mal.
+- **Guard `card fasttext bottleneck`** (102 -> 103 Bloecke, 245 Pruefungen): Zaehlung aus
+  Matrixformen, Gleichstand per Suche statt getippt (auch fuer ganzzahliges H*, [8, 8]), Kollaps
+  numerisch gegen den echten Vorwaertspass bei H = 1, 2, 16, 64 und als exakter Nachbau bei H = 1;
+  Sehnachweise: σ(Summe statt Mittel) muss durch dasselbe Praedikat fallen, und bei K = 3 ist ein
+  H = 16-Modell nicht Rang 1. Kartentexte DE/EN aus dem Modell, Verdrahtung, vier Fixtures, Kontrolle.
+- **Mutationstest** (Schlankfassung): 42 Mutationen (30 Inhalt/Verdrahtung, 12 am Guard-Modell),
+  **0 entkommen, 0 inert**. Erster Lauf: eine inerte (Suchstring ohne Leerzeichen der
+  Quellenliste) und eine entkommene (Toleranz aufgeweicht) - die Kollaps-Pruefung hatte keinen
+  Sehnachweis; jetzt laufen Pruefung und Fixture durch dieselbe Funktion.
+- Kein Browsertest (geplanter Lauf); volle Suite gruen. Report: `tmp/deep-review-2026-10-15-claude.md`.
+- Folgeanpassungen: README 97 Formeln, Akkordeon-Kommentar (97 / 307 / 310).
+- Cache-Bump auf **v123** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v144 - 2026-10-14 - welches Paar gewinnt, und warum Lecture 1s Beispiel es nicht sieht (Trace-Abgleich Lecture 1)
 
