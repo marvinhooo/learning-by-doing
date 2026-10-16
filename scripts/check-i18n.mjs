@@ -21195,3 +21195,182 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
 
   console.log(`card fasttext bottleneck OK: ${fbChecks} checks -- lecture 14's count V*K = ${fbDirect(LV, LK)} against H*(V+K) = ${fbFast(LV, LK, LH)} read off the matrix shapes, the break-even found by search (H = ${fbBreakEven(LV, LK)} at the lecture's V, K; only H = 1 at K = 2, where the lecture's H = K = 2 costs ${fbFast(LV, 2, 2) - fbDirect(LV, 2)} more) and always below K; a two-class fastText equals σ(mean w[j] + c) with w = E(u_good − u_bad) to ${fbWorst.toExponential(1)} at H = 1, 2, 16, 64 and is rebuilt exactly at H = 1, while the K = 3 control is not rank one; the fastText card's 0,731 recomputed through w; the card sits after fasttext-filter in lecture 14 and on the quick-path step for quality_classifier`);
 }
+
+// ---- card sgd lr toy: A1's learning_rate_tuning as a prediction (v146) ----
+// A1 §4.2 (p. 30-31) ships an SGD class with the decaying rate lr/sqrt(t+1) and a toy loop --
+// weights = 5*randn(10, 10), loss = (weights**2).mean() -- and learning_rate_tuning asks what the
+// loss does at 1e1, 1e2 and 1e3 over 10 iterations. The app ran the threshold 2/lambda_max in the
+// stability-edge lab, which serves a different problem (learning_rate (b)) and has no schedule; no
+// surface computed this run, although the quick-path step a1-train lists the problem as core.
+//
+// What this block proves rather than restates: the toy is run as a real loop on random 10x10
+// weights with a gradient taken by central differences of the loss (not the 2W/n the card states),
+// and the card's closed form f_t = 1 - lr/(50 sqrt(t+1)) must reproduce every loss ratio for two
+// different seeds. The curvature behind "threshold 100, not 1" is measured by a second difference.
+// The isotropy check is shown sighted on a loss that weights the entries unequally, where the
+// ratios depend on the seed. The float32 claim for 1e2 is run with Math.fround in torch's op order.
+{
+  const sgFail = message => { throw new Error(`card sgd lr toy: ${message}`); };
+  let sgChecks = 0;
+
+  // --- the run ------------------------------------------------------------------------------------
+  const SG_N = 100, SG_RATES = [1, 10, 100, 1000];
+  let seed = 146;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+  const sgInit = s => { seed = s; return Array.from({ length: SG_N }, () => 5 * gauss()); };
+  const sgMean = w => w.reduce((a, x) => a + x * x, 0) / w.length;
+  const sgWeighted = w => w.reduce((a, x, i) => a + (1 + i % 7) * x * x, 0) / w.length;   // not isotropic
+  const sgGrad = (loss, w) => w.map((_, i) => {
+    const h = 1e-3 * Math.max(1, Math.abs(w[i])), up = w.slice(), dn = w.slice(); up[i] += h; dn[i] -= h;   // relative step: at lr = 1e3 the weights reach 1e8
+    return (loss(up) - loss(dn)) / (2 * h);
+  });
+  const sgRun = (loss, lr, s, iters) => {
+    let w = sgInit(s); const printed = [];
+    for (let t = 0; t < iters; t++) {
+      printed.push(loss(w));
+      const g = sgGrad(loss, w);
+      w = w.map((x, i) => x - lr / Math.sqrt(t + 1) * g[i]);
+    }
+    return printed;
+  };
+
+  // --- the card's closed form ---------------------------------------------------------------------
+  const f = (lr, t) => 1 - lr / (50 * Math.sqrt(t + 1));
+  const r = (lr, k) => { let p = 1; for (let t = 0; t < k; t++) p *= f(lr, t) ** 2; return p; };   // L_k / L_0
+
+  const sgRatios = (loss, lr, s) => { const L = sgRun(loss, lr, s, 10); return L.map(x => x / L[0]); };
+  const sgAgree = (a, b) => a.every((x, k) => (Math.abs(b[k]) < 1e-12 ? Math.abs(x) < 1e-12 : Math.abs(x / b[k] - 1) < 1e-6));
+  for (const lr of SG_RATES) {
+    const closed = Array.from({ length: 10 }, (_, k) => r(lr, k));
+    for (const s of [1, 2]) {
+      if (!sgAgree(sgRatios(sgMean, lr, s), closed)) sgFail(`lr = ${lr}, seed ${s}: the run's loss ratios disagree with the product of f_t²`);
+      sgChecks++;
+    }
+  }
+  // Sighted: with unequal weights the ratios depend on the initialization, and the same predicate sees it.
+  if (sgAgree(sgRatios(sgWeighted, 10, 1), sgRatios(sgWeighted, 10, 2))) sgFail("the isotropy check cannot see: a weighted loss also gives seed-independent ratios");
+  sgChecks++;
+
+  // --- curvature and the edges, found rather than typed --------------------------------------------
+  const sgCurv = loss => { const w = sgInit(3), h = 1e-2, up = w.slice(), dn = w.slice(); up[0] += h; dn[0] -= h; return (loss(up) - 2 * loss(w) + loss(dn)) / (h * h); };
+  const lambda = sgCurv(sgMean), lambdaSum = sgCurv(w => w.reduce((a, x) => a + x * x, 0));
+  const edge = Math.round(2 / lambda), edgeSum = Math.round(2 / lambdaSum);
+  if (edge !== 100 || edgeSum !== 1 || Math.abs(lambda - 1 / 50) > 1e-6) sgFail(`the measured curvature gives the edge ${edge} (sum: ${edgeSum}) instead of 100 (1)`);
+  const invLambda = Math.round(1 / lambda);
+  const firstT = pred => { let t = 0; while (!pred(t)) t++; return t; };
+  // tStable is the FIRST t with |f| <= 1, so every earlier step grows: "from every printed value to the next".
+  const tStable = firstT(t => Math.abs(f(1000, t)) <= 1 + 1e-12), tZero = firstT(t => f(1000, t) >= -1e-12);
+  if (f(100, 0) !== -1 || f(100, 3) !== 0) sgFail("at lr = 100 the first factor must be exactly −1 and the fourth exactly 0");
+  sgChecks += 2;
+
+  // --- float32 in torch's op order: L_4 at lr = 1e2 is rounding noise ------------------------------
+  const F = Math.fround;
+  const sgF32 = (lr, s) => {
+    let w = sgInit(s).map(F); const L = [];
+    for (let t = 0; t < 10; t++) {
+      L.push(F(w.reduce((a, x) => F(a + F(x * x)), 0) / SG_N));
+      const g = w.map(x => F(F(2 * x) * F(1 / SG_N)));
+      const step = F(lr / Math.sqrt(t + 1));
+      w = w.map((x, i) => F(x - F(step * g[i])));
+    }
+    return L;
+  };
+  const sgNoise = L => L[4] < 1e-10;
+  for (const s of [1, 2]) {
+    const L = sgF32(100, s);
+    if (!(sgNoise(L) && L[3] > 0.001 * L[0] && Math.abs(L[1] / L[0] - 1) < 1e-5)) sgFail(`float32, seed ${s}: L_1/L_0 = ${L[1] / L[0]}, L_3 = ${L[3]}, L_4 = ${L[4]} -- not the "unchanged, then rounding noise far below 1e-10" the card prints`);
+    sgChecks++;
+  }
+  // Sighted: one unit lower, f_3 = 0.01 instead of 0, and the noise clause alone must refuse it
+  // (the mirror clause would refuse lr = 99 too, and would then be what catches a softened bound).
+  if (sgNoise(sgF32(99, 1))) sgFail("the float32 check cannot see: lr = 99 also passes as rounding noise");
+  sgChecks++;
+
+  // --- what the card prints, in both languages -----------------------------------------------------
+  const de = l => l === "de";
+  const N = (l, v, d) => { const s = (+v.toFixed(d)).toString(); return de(l) ? s.replace(".", ",") : s; };
+  const S = (l, v, d) => (v < 0 ? "−" : "") + N(l, Math.abs(v), d);
+  const SUP = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+  const SCI = (l, v, d) => { const e = Math.floor(Math.log10(v)); return `${N(l, v / 10 ** e, d)}·10${String(e).replace(/\d/gu, c => SUP[c])}`; };
+  const sgHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") sgFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      let at = text.indexOf(token, cursor + 1);
+      while (at >= 0 && /\d$/u.test(token) && /^(?:\d|[.,]\d)/u.test(text.slice(at + token.length))) at = text.indexOf(token, at + 1);
+      if (at < 0) sgFail(`${locale}: ${where} is missing "${token}" or has it out of order`);
+      cursor = at + token.length - 1;
+    }
+    return tokens.length;
+  };
+  const exampleTokens = l => [
+    "f_t = 1 − α/(50·√(t+1))", "L_9/L_0",
+    "lr = 1:", `f_0 = ${N(l, f(1, 0), 2)}`, `L_1/L_0 = ${N(l, r(1, 1), 4)}`, `L_9/L_0 ≈ ${N(l, r(1, 9), 4)}`, `${N(l, r(1, 99), 3)}`,
+    "lr = 1e1:", `f_0 = ${N(l, f(10, 0), 1)}`, `f_1 ≈ ${N(l, f(10, 1), 4)}`, `L_1/L_0 = ${N(l, r(10, 1), 2)}`, `L_9/L_0 ≈ ${N(l, r(10, 9), 4)}`,
+    "lr = 1e2:", `f_0 = 1 − 2 = ${S(l, f(100, 0), 0)}`, "L_1 = L_0", `f_1 = 1 − 2/√2 ≈ ${S(l, f(100, 1), 4)}`, `f_2 ≈ ${S(l, f(100, 2), 4)}`, `f_3 = 1 − 2/2 = ${f(100, 3)}`,
+    `L_2/L_0 ≈ ${N(l, r(100, 2), 4)}`, `L_3/L_0 ≈ ${N(l, r(100, 3), 4)}`, `L_4 = ${r(100, 4)}`, "10⁻¹⁰",
+    "lr = 1e3:", `f_0 = ${S(l, f(1000, 0), 0)}`, `L_1 = ${r(1000, 1)}·L_0`, `f_1 ≈ ${S(l, f(1000, 1), 3)}`, `L_9/L_0 ≈ ${SCI(l, r(1000, 9), 2)}`, "25"
+  ];
+  const pitfallTokens = l => [
+    "Σ W²", "2W", `α = ${edgeSum}`, `lr = ${edgeSum}`, `n = ${SG_N}`, `${edge}`,
+    `f_0 = ${S(l, f(100, 0), 0)}`, `t = ${tStable}`, `√(t+1) = ${Math.sqrt(tStable + 1)}`, de(l) ? "100 Iterationen" : "100 iterations"
+  ];
+  const answerTokens = l => [
+    `α = ${edge}`, `(2/n)·W = W/${invLambda}`, `λ = 1/${invLambda}`, `2/λ = ${edge}`, de(l) ? `bei ${edgeSum}` : `at ${edgeSum}`,
+    `f_0 = 1 − 100/50 = ${S(l, f(100, 0), 0)}`, `f_1 ≈ ${S(l, f(100, 1), 4)}`, `f_2 ≈ ${S(l, f(100, 2), 4)}`,
+    `${N(l, 100 * r(100, 2), 2)} %`, `${N(l, 100 * r(100, 3), 2)} %`, `f_3 = ${f(100, 3)}`,
+    `t = ${tStable}`, `√(t+1) = ${Math.sqrt(tStable + 1)}`, `f_${tStable} = ${S(l, f(1000, tStable), 0)}`, `t = ${tZero}`, de(l) ? "100 Iterationen" : "100 iterations"
+  ];
+  const exprTokens = () => ["(1/n)·Σ W²", "(2/n)·W", "f_t = 1 − 2α/(n·√(t+1))", "L_{t+1} = f_t²·L_t", `n = ${SG_N}`, "f_t = 1 − α/(50·√(t+1))", `α &lt; ${edge}·√(t+1)`];
+  const purposeTokens = () => ["A1 §4.2", "α/√(t+1)", "5·randn(10, 10)", "(weights**2).mean()", "lr = 1", "learning_rate_tuning", "1e1", "1e2", "1e3", "10"];
+  const card = base.formulas.find(x => x.id === "sgd-lr-toy");
+  const english = pack.formulas["sgd-lr-toy"];
+  if (!card || !english) sgFail("the card is missing in one of the two languages");
+  const texts = l => de(l)
+    ? { expr: card.expr, purpose: card.purpose, example: card.example, pitfall: card.pitfall, answer: formulaAnswers["sgd-lr-toy"] }
+    : { expr: english.expr, purpose: english.purpose, example: english.example, pitfall: english.pitfall, answer: english.answer };
+  for (const l of ["de", "en"]) {
+    const t = texts(l);
+    sgChecks += sgHold("the expression", l, t.expr, exprTokens());
+    sgChecks += sgHold("the purpose", l, t.purpose, purposeTokens());
+    sgChecks += sgHold("the example", l, t.example, exampleTokens(l));
+    sgChecks += sgHold("the pitfall", l, t.pitfall, pitfallTokens(l));
+    sgChecks += sgHold("the answer key", l, t.answer, answerTokens(l));
+  }
+
+  // --- the wiring ----------------------------------------------------------------------------------
+  if (JSON.stringify(card.sources) !== JSON.stringify(["a1", "l02"])) sgFail(`the card cites ${JSON.stringify(card.sources)} instead of A1 and lecture 2`);
+  const concept = base.concepts.find(c => c.id === "adamw");
+  if (!concept || concept.formulas[concept.formulas.length - 1] !== "sgd-lr-toy" || concept.formulas[0] !== "adamw") sgFail("the card must sit last in the adamw concept's ordered formula list, after adamw");
+  const l02 = base.lectureGuides.l02.formulas || [];
+  if (l02.indexOf("sgd-lr-toy") !== l02.indexOf("adamw") + 1 || l02.indexOf("adamw") < 0) sgFail("lecture 2 must print the card right after adamw");
+  if (!(base.lectureGuides.l02.outcomes || []).some(g => g.de.includes("learning_rate_tuning") && g.en.includes("learning_rate_tuning"))) sgFail("lecture 2 has no learning goal naming learning_rate_tuning in both languages");
+  const find = (node, id) => { if (!node || typeof node !== "object") return null; if (node.id === id) return node; for (const v of Object.values(node)) { const hit = find(v, id); if (hit) return hit; } return null; };
+  const step = find(readConstant("QUICK_PATH"), "a1-train");
+  if (!step || !(step.formulas || []).includes("sgd-lr-toy") || !step.core.includes("learning_rate_tuning")) sgFail("the quick-path step that carries learning_rate_tuning as core does not carry the card");
+  if (base.formulaRefs.sgd_lr_toy !== "A1 S. 30–31 · L2 S. 15" || !englishSource.includes(`"sgd_lr_toy": "A1 p. 30–31 · L2 p. 15"`)) sgFail("the page references are missing in one language");
+  sgChecks += 6;
+
+  // --- fixtures, and a control that must stay green ------------------------------------------------
+  const bust = (l, key, tokens, from, to) => {
+    const text = texts(l)[key];
+    if (!text.includes(from)) sgFail(`${l}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { sgHold("fixture", l, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const caught = [
+    bust("de", "example", exampleTokens("de"), "L_1 = 361·L_0", "L_1 = 19·L_0"),       // the factor not squared
+    bust("en", "answer", answerTokens("en"), "At α = 100", "At α = 1"),                 // the sum's curvature
+    bust("de", "example", exampleTokens("de"), "L_2/L_0 ≈ 0,1716", "L_2/L_0 ≈ 0,4142"), // f_1 instead of f_1²
+    bust("en", "pitfall", pitfallTokens("en"), "t = 99", "t = 100"),                    // the edge one step late
+    bust("en", "example", exampleTokens("en"), "9.27·10¹⁶", "9.27·10¹⁵"),               // one step's factor dropped
+    bust("de", "example", exampleTokens("de"), "f_0 = −19", "f_0 = −20"),               // 1000/50 without the 1 −
+    bust("de", "answer", answerTokens("de"), "f_99 = −1", "f_99 = 1")                   // the edge read as "no step"
+  ];
+  if (!caught.every(Boolean)) sgFail(`fixture(s) ${caught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  sgHold("control", "de", texts("de").example, exampleTokens("de"));
+  sgChecks += caught.length + 1;
+
+  console.log(`card sgd lr toy OK: ${sgChecks} checks -- A1's toy loop run on random 10x10 weights with a finite-difference gradient reproduces f_t = 1 − lr/(50 sqrt(t+1)) at lr = 1, 10, 100, 1000 for two seeds, while a weighted loss makes the ratios seed-dependent; the measured curvature 1/50 puts the edge at ${edge} (the sum's at ${edgeSum}); lr = 1000 grows until t = ${tStable} and reaches zero at t = ${tZero}; at lr = 100 the first factor is exactly −1, the fourth exactly 0, and float32 in torch's op order leaves L_4 below 1e-10; the card's numbers are rebuilt in both languages, and it sits after adamw in lecture 2, last in the adamw concept and on the quick-path step a1-train`);
+}

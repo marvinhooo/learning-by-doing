@@ -724,3 +724,21 @@
 - **Trace-Hebel abgeschlossen:** L12, L13, L14 sind vollstaendig gedruckt und jetzt abgeglichen;
   mit L01, L02, L06, L08, L10, L17 sind alle neun Trace-Lectures durch.
 
+
+## Das SGD-Spielzeug als Vorhersage (v146)
+
+- **Ein Experiment mit isotropem Loss ist eine Rechnung.** A1s `learning_rate_tuning` laeuft auf
+  `(weights**2).mean()`: jeder SGD-Schritt multipliziert alle Gewichte mit derselben Zahl
+  f_t = 1 − α/(50·√(t+1)), der Loss mit f_t², und die zufaellige Initialisierung kuerzt sich.
+  Karte `sgd-lr-toy`. Die Kante liegt bei 100, nicht bei 1 - der Mittelwert teilt die Kruemmung
+  durch n = 100. Bei 1e2 bleibt der zweite Wert exakt gleich (f_0 = −1, Spiegelschritt) und L_4 = 0;
+  wer nur die ersten Werte sieht, liest Stillstand statt der schnellsten Rate.
+- **Handout-Hebel begonnen:** Kernprobleme der Schnellpfad-Stationen gegen Karten und Labs.
+  Bewaehrt: nach den Bezeichnern der Rechnung greppen (`√(t+1)` null Treffer), nicht nach dem
+  Themenwort (die Divergenzschwelle stand schon in `stability-edge`, fuer ein anderes Problem).
+  Offene Kandidaten: A2 `alternate_ring_all_reduce`, A1 `unicode1`.
+- **Mutationstest: ein Mutant, der eine Rechnung durch ihr Ergebnis ersetzt, ist aequivalent.**
+  `tStable = 99` statt der Suche, oder `<=` gegen `<` genau am Gleichstand |f| = 1, kann kein Guard
+  fangen; solche Mutanten aussondern und benennen, nicht als Luecke zaehlen. Eine Assertion, die
+  nur bestaetigt, was ein aus dem Modell abgeleitetes Token schon verlangt, ist redundant - ihr
+  Mutant entkommt zu Recht; streichen statt Fixture bauen.

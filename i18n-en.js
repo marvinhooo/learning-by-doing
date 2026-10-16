@@ -3650,6 +3650,55 @@ window.CS336_EN = Object.freeze({
       "check": "Why is AdamW decay not the same term as L2 in Adam?",
       "answer": "An L2 term is added to the gradient in Adam and then scaled together with it by the adaptive moment estimators. In contrast, AdamW applies weight decay as a separate, direct shrinkage step on the parameters, so that the decay effect does not depend on the coordinate-wise Adam scaling."
     },
+    "sgd-lr-toy": {
+      "cat": "Optimization",
+      "title": "A1's SGD toy: which learning rate diverges",
+      "expr": "L = (1/n)·Σ W²   ·   ∇L = (2/n)·W   ·   W ← f_t·W with f_t = 1 − 2α/(n·√(t+1))   ·   L_{t+1} = f_t²·L_t   ·   n = 100: f_t = 1 − α/(50·√(t+1)), descent only for α &lt; 100·√(t+1)",
+      "latex": "L=\\tfrac1n\\sum_{ij}W_{ij}^2,\\quad \\nabla L=\\tfrac2n W,\\quad W\\leftarrow f_tW,\\ f_t=1-\\frac{2\\alpha}{n\\sqrt{t+1}},\\quad L_{t+1}=f_t^2L_t,\\quad n=100:\\ |f_t|<1\\iff\\alpha<100\\sqrt{t+1}",
+      "read": "The loss is the mean of the squared weights. Its gradient therefore points at every weight itself, shrunk by 2/n. One SGD step multiplies all 100 weights by the same number f_t, and the loss is multiplied by f_t². The random initialization cancels: how two printed loss values relate to each other is fixed before the run.",
+      "purpose": "A1 §4.2 (p. 30–31) shows an SGD class with a decaying learning rate α/√(t+1) and a tiny loop: weights = 5·randn(10, 10), loss = (weights**2).mean(), lr = 1. Problem learning_rate_tuning asks you to run the same loop with 1e1, 1e2 and 1e3 for 10 iterations and to say in one or two sentences whether the loss decays faster, decays slower or diverges. Lecture 2 writes the same SGD class with a fixed learning rate (p. 15). The app had the divergence threshold 2/λ_max in the lab “The edge of stability”, but for a different problem and without a schedule; no surface computed this run. The card turns the experiment into a prediction that you then compare with your run.",
+      "dims": "W has shape [10, 10], so n = 100 entries. L is a scalar ≥ 0, α and f_t are plain numbers. t counts optimizer steps from 0, like the counter t in the handout code. The loss is printed before each step; ten iterations therefore show L_0 to L_9, with nine steps in between.",
+      "vars": [
+        [
+          "L = (1/n)·Σ W²",
+          "The toy's loss, in code (weights**2).mean()"
+        ],
+        [
+          "n",
+          "Number of entries, here 10·10 = 100; the mean divides by it"
+        ],
+        [
+          "∇L = (2/n)·W",
+          "The gradient: every weight points at itself, at n = 100 that is W/50"
+        ],
+        [
+          "α",
+          "The initial learning rate lr: 1 in the handout example, 1e1, 1e2 and 1e3 in the problem"
+        ],
+        [
+          "α/√(t+1)",
+          "The effective step size in step t; t starts at 0"
+        ],
+        [
+          "f_t",
+          "The common factor of all weights in step t: 1 − α/(50·√(t+1)) at n = 100"
+        ],
+        [
+          "f_t²",
+          "The factor of the loss: the next printed value is f_t² times the current one"
+        ],
+        [
+          "λ = 2/n",
+          "The curvature of every direction, here 1/50; the threshold 2/λ of a fixed learning rate is therefore 100"
+        ]
+      ],
+      "intuition": "A weight w receives the step α/√(t+1) · w/50 in step t. If that step is smaller than w, w moves towards zero (0 < f_t < 1). If it is exactly w, w lands on zero (f_t = 0). Between w and 2w, w jumps across zero but gets closer to it (−1 < f_t < 0). From 2w on, w lands further out than before (f_t < −1), and the loss grows. The edge therefore lies at α/√(t+1) = 100, twice the step size 50 that lands on zero in one move – exactly η = 2/λ from the stability lab with curvature λ = 2/n = 1/50. The schedule pushes this edge outwards over time: what diverges in step 0 becomes stable as soon as √(t+1) > α/100.",
+      "pitfall": "Three traps. (1) Computing the curvature with the sum instead of the mean: for Σ W² the gradient would be 2W and the threshold α = 1, so the handout example with lr = 1 would sit exactly on the edge. The mean divides by n = 100 and moves the threshold to 100. (2) Reading the first two printed values at 1e2 as a stall or the start of divergence: f_0 = −1 mirrors every weight through zero, the loss stays exactly the same, and afterwards it falls faster than at any other of the four learning rates. (3) Hoping the schedule rescues 1e3: it does so only at t = 99, where √(t+1) = 10. In the handout loop with 100 iterations the loss therefore grows from every printed value to the next.",
+      "example": "The factors f_t = 1 − α/(50·√(t+1)) and the ratio L_9/L_0 over the nine steps between the ten printed values. (1) lr = 1: f_0 = 0.98, so L_1/L_0 = 0.9604; L_9/L_0 ≈ 0.8275, and even the last of the 100 values of the handout loop is still at 0.476 of the start. (2) lr = 1e1: f_0 = 0.8 and f_1 ≈ 0.8586, so L_1/L_0 = 0.64 and L_9/L_0 ≈ 0.1344 – faster. (3) lr = 1e2: f_0 = 1 − 2 = −1, so L_1 = L_0 exactly; f_1 = 1 − 2/√2 ≈ −0.4142, f_2 ≈ −0.1547 and f_3 = 1 − 2/2 = 0. Hence L_2/L_0 ≈ 0.1716, L_3/L_0 ≈ 0.0041 and L_4 = 0; in float32 only rounding noise far below 10⁻¹⁰ remains. Despite the stall in the first step the fastest of the four. (4) lr = 1e3: f_0 = −19, so L_1 = 361·L_0; f_1 ≈ −13.142, and L_9/L_0 ≈ 9.27·10¹⁶ – diverges. With 5·randn, L_0 starts at 25 in expectation; the ratios hold for every initialization.",
+      "check": "(a) Where would the divergence threshold of a fixed learning rate lie for this toy, and why not at 1? (b) Predict without a run what the ten printed values do at lr = 1e2, and why the second equals the first. (c) From which step on does the loss stop growing at lr = 1e3?",
+      "aliases": "sgd learning rate tuning divergence toy example schedule 1/sqrt(t+1) stability edge curvature mean squared weights learning_rate_tuning a1 lernrate divergenz",
+      "answer": "(a) At α = 100. The gradient of the mean is (2/n)·W = W/50, so the curvature of every direction is λ = 1/50 and the threshold 2/λ = 100. With the sum instead of the mean it would lie at 1, and the handout example itself would sit on the edge. (b) f_0 = 1 − 100/50 = −1 mirrors every weight through zero, the loss stays exactly the same. Then f_1 ≈ −0.4142 and f_2 ≈ −0.1547, i.e. 17.16 % and 0.41 % of the starting value, and f_3 = 0 sets all weights to zero: from the fifth value on the loss sits at rounding noise. (c) At t = 99: there √(t+1) = 10 and f_99 = −1, the loss stays the same for one step; afterwards |f_t| < 1, and at t = 399 f_t = 0. In the 100 iterations of the handout loop it therefore grows from every printed value to the next."
+    },
     "cosine-lr": {
       "cat": "Optimization",
       "title": "Warmup + Cosine Decay",
@@ -5455,6 +5504,7 @@ window.CS336_EN = Object.freeze({
     "perplexity": "L12 p. 6 · L14 p. 2–3",
     "next_token_batch": "A1 p. 34–35 (§5.1)",
     "adamw": "A1 p. 31–32",
+    "sgd_lr_toy": "A1 p. 30–31 · L2 p. 15",
     "cosine_lr": "A1 p. 33–34",
     "gradient_clip": "A1 p. 33–34",
     "training_flops": "L2 p. 2, 9–11 · A3 p. 2",

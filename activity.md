@@ -1,6 +1,47 @@
 # Activity
 
-Iteration Counter: 25
+Iteration Counter: 26
+
+## v146 - 2026-10-16 - das SGD-Spielzeug als Vorhersage (Handout-Abgleich A1 learning_rate_tuning)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 25 -> 26). Branch `claude/deep-review-v146`,
+  gebaut auf dem Kettenkopf v145 (`366676b`) per `git switch -c`. Der zugewiesene Worktree stand
+  auf `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes`
+  fand keinen Zweig ausserhalb. Uncommittete Staende in alten Worktrees (frosty-swirles 17.08.,
+  xenodochial-jones 28.09., Haupt-Checkout nur Doku) sind bekannt und unberuehrt.
+- **Neuer Hebel angefangen: Handout-Probleme gegen die Schnellpfad-Stationen.** Je Kernproblem
+  gefragt, welche Rechnung das Handout verlangt, die keine Karte und kein Lab vorrechnet.
+  Erster Fund: **A1 `learning_rate_tuning`** (Kern der Station `a1-train`). A1 §4.2 (S. 30-31)
+  gibt eine SGD-Klasse mit α/√(t+1) und die Schleife `weights = 5*randn(10,10)`,
+  `loss = (weights**2).mean()`; das Problem verlangt das Verhalten bei 1e1, 1e2, 1e3 ueber 10
+  Iterationen. `√(t+1)` kam null Mal vor; das Lab `stability-edge` rechnet 2/λ_max, aber fuer
+  `learning_rate` (b), ohne Schedule und nicht auf dem Schnellpfad.
+- **Neue Formelkarte `sgd-lr-toy`** (DE/EN, Antwortschluessel, hinter `adamw` im Tafelwerk und in
+  l02, ans Ende des Konzepts `adamw`, Schnellpfad `a1-train`, neues l02-Lernziel, Seitenverweis
+  A1 S. 30-31 · L2 S. 15). Inhalt: der Loss ist isotrop, jeder Schritt multipliziert alle Gewichte
+  mit f_t = 1 − α/(50·√(t+1)), der Loss mit f_t² - die Initialisierung kuerzt sich, der Lauf ist
+  vorhersagbar. lr = 1: L_9/L_0 ≈ 0,8275; 1e1: 0,1344; **1e2: f_0 = −1 (Loss exakt gleich, ein
+  Spiegelschritt), dann f_3 = 0 und L_4 = 0** - die schnellste trotz scheinbarem Stillstand;
+  1e3: f_0 = −19, ×361, L_9/L_0 ≈ 9,27·10¹⁶, stabil erst ab t = 99. Die Kante liegt bei 100,
+  nicht bei 1, weil der Mittelwert durch n = 100 teilt (Krümmung 1/50).
+- **Guard `card sgd lr toy`** (103 -> 104 Bloecke, 170 Pruefungen): echte Schleife auf zufaelligen
+  10×10-Gewichten mit Finite-Differenzen-Gradient gegen die geschlossene Form, zwei Seeds, vier
+  Lernraten; Isotropie mit Sehnachweis (gewichteter Loss ist seedabhaengig); Kruemmung per zweiter
+  Differenz (Mittel 1/50 -> Kante 100, Summe -> 1); Kanten per Suche; float32 mit `Math.fround`
+  in torch-Reihenfolge, Sehnachweis lr = 99. Kartentexte DE/EN aus dem Modell, Verdrahtung,
+  sieben Fixtures, Kontrolle.
+- **Mutationstest** (Schlankfassung): 42 Mutationen (29 Inhalt/Verdrahtung, 13 am Guard-Modell),
+  **0 entkommen, 0 inert**. Erster Lauf 3 entkommen, 1 inert: der float32-Sehnachweis fiel ueber
+  die Spiegel-Klausel statt die Rausch-Klausel (getrennt), eine redundante Schleife (gestrichen,
+  folgt aus der Suche), zwei Tokens ohne Fixture; zwei aequivalente Mutanten (Suche durch ihren
+  Wert ersetzt, `<=` gegen `<` genau an |f| = 1) ausgesondert und benannt.
+- Folgeanpassungen: README 98 Formeln, Akkordeon-Kommentar (98 / 310 / 313).
+- Kein Browsertest (geplanter Lauf); volle Suite gruen. Report: `tmp/deep-review-2026-10-16-claude.md`.
+- Kandidaten fuer die naechsten Laeufe aus derselben Vorpruefung: A2 `alternate_ring_all_reduce`
+  (Kern in `a2-calcs`, die Zeit (N−1)·S/W gegen 2(N−1)S/(NW) rechnet keine Flaeche) und A1
+  `unicode1` (`chr(0)`: „NUL"/`\x00` null Treffer).
+- Cache-Bump auf **v124** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v145 - 2026-10-15 - wann der fastText-Engpass spart (Trace-Abgleich Lecture 12, 13, 14)
 
