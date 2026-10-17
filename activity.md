@@ -1,6 +1,62 @@
 # Activity
 
-Iteration Counter: 27
+Iteration Counter: 28
+
+## v148 - 2026-10-17 - wie viele Bytes ein Zeichen kostet (Handout-Abgleich A1 unicode1 + unicode2)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 27 -> 28). Branch `claude/deep-review-v148`,
+  gebaut auf dem Kettenkopf v147 (`ad949db`) per `git worktree add -b` im Scratchpad. Der
+  zugewiesene Worktree stand auf `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber
+  `refs/heads` und `refs/remotes` fand keinen Zweig ausserhalb. Keine aktive Codex-Session.
+- **Handout-Abgleich fortgesetzt: A1 `unicode1` und `unicode2`** - zwei der vier Kernprobleme der
+  Station `a1-bpe`, zusammen 4 Punkte. Quellseitig null Treffer im ganzen Markup fuer `UTF-16`,
+  `UTF-32`, `chr(0)`, `NUL`, `\x00`, `__repr__`, das UTF-8-Bitmuster, `selbstsynchron`, `BOM`.
+  unicode2 (a) fragt ausdruecklich nach dem Vergleich der drei Kodierungen; die Station trug nur
+  `compression-ratio`, die UTF-8-Bytes bereits voraussetzt.
+- **Neue Formelkarte `utf8-byte-width`** (DE/EN, Antwortschluessel, Kategorie Tokenisierung):
+  len_8 = n1 + 2n2 + 3n3 + 4n4, len_16 = 2(n1+n2+n3) + 4n4, len_32 = 4*Summe. Kern ist, dass sich
+  die Differenzen kuerzen: **len_16 - len_8 = n1 - n3** (die 2- und die 4-Byte-Gruppe kosten in
+  beiden Kodierungen dasselbe und fallen exakt weg) und len_32 - len_8 = 3n1 + 2n2 + n3. UTF-8 ist
+  also genau dann kuerzer, wenn n3 <= n1, und auf reinem Kana gewinnt **UTF-16** (15 gegen 10
+  Bytes) - die Groesse ist das schwaechste der drei Argumente. Verankert an A1s eigenem Teststring
+  (13 Codepunkte, 23 Bytes gedruckt; 26 und 52 gerechnet). Der Antwortschluessel traegt die drei
+  Gruende, die in jedem Mischungsverhaeltnis gleich entscheiden: dichtes Bytealphabet (0 statt
+  50 % / 75 % Nullbytes), Selbstsynchronisation (179 Leads gegen 64 Fortsetzungsbytes, disjunkt,
+  hoechstens 3 Bytes zurueck - genau was A1s Chunk-Schnitt braucht), keine BOM.
+- **Konzept `unicode` vervollstaendigt**: zwei neue Checks mit Antworten fuer unicode1 (chr(0):
+  Laenge 21 statt 20, repr `'\x00'` gegen unsichtbares Druckbild, das einzige Zeichen mit
+  UTF-8-Byte 0) und unicode2 (b)/(c) (`b"\x80\x80"`, die Ueberlangform `b"\xc0\x80"`, die 13
+  Bytewerte C0, C1, F5-FF, und das Kriterium fuer byteweises Dekodieren).
+- **Guard `card utf8 byte width`** (105 -> 106 Bloecke, 3010 Pruefungen): Encoder und Decoder aus
+  dem Bitmuster, gegen Nodes eigene Encoder gekreuzt; beide Identitaeten ueber 400 Zufallsstrings
+  aller vier Breitenklassen mit Untergrenze fuer das gleichzeitige Auftreten; Sieger und Kante
+  gesucht statt behauptet; die 13 unmoeglichen Bytewerte und die 64 Fortsetzungswerte abgeleitet,
+  je mit Sehnachweis (Ueberlangform frei genau C0/C1; 5-Bit-Nutzfeld gibt 32); Partition
+  179 + 64 + 13 = 256; Kartentexte DE/EN inklusive dims, vars und intuition aus dem Modell; acht
+  Fixtures und eine Kontrolle.
+- **Mutationstest** (Schlankfassung, 0,25 s): **92 Mutationen, 0 entkommen, 0 inert.** Erster Lauf
+  22 entkommen; die Lehren stehen in `memory.md`. Zwei Mutanten als aequivalent ausgesondert
+  (totes `& 0xff`, nachgemessen 0 Unterschiede - entfernt; Vertauschen von ASCII und CJK in der
+  Mischungsfunktion, symmetrisch ueber die gesweepte Menge), drei verworfen, weil sie nur eine
+  Assertion abschalten, ohne einen Defekt einzufuehren.
+- Folgeanpassungen: der Guard `card bpe merge rule` pinnte l01s kuratierte Liste auf genau zwei
+  Karten - wie in v147 gelockert auf die Aussage, die sie wirklich trifft (jede Karte des Konzepts
+  `bpe` muss dort stehen, in der Konzeptordnung; Karten anderer Konzepte duerfen dazukommen, aber
+  namentlich). README 100 Formeln, Akkordeon-Kommentar (100 / 316 / 319).
+- **Abweichung von der Konvention, mit Grund:** `utf8-byte-width` steht im Konzept `unicode` und in
+  l01 **vorn** statt am Ende, vor `compression-ratio` - so ordnet es das Handout (A1 §2.1-2.2 vor
+  §2.4) und so ist es sachlich, weil `compression-ratio` schon in UTF-8-Bytes zaehlt. Die Karte
+  wird damit auch der Primer des Konzepts. Der Guard prueft genau diese Position.
+- Kein Browsertest (geplanter Lauf); Ersatz: der Akkordeon-Block rendert jede Karte in beiden
+  Sprachen, zusaetzlich die Detailseite einmalig headless gerendert (4495 Zeichen DE, 4586 EN,
+  alle 9 Kennzahlen zurueckgelesen). Volle Suite gruen (106 Bloecke, 88 s),
+  `check-term-examples.py` gruen. `check-reading-sync.mjs` laeuft hier nicht (kein `playwright`
+  installiert) - vorbestehend und unberuehrt.
+- Report: `tmp/deep-review-2026-10-17b-claude.md`.
+- Naechster Kandidat: A1 `transformer_accounting` gegen `transformer-ledger` pruefen - traegt die
+  Karte die vom Handout verlangte Aufschluesselung je Komponente oder nur die Summe?
+- Cache-Bump auf **v126** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v147 - 2026-10-17 - der alternative Ring als Zaehlung (Handout-Abgleich A2 alternate_ring_all_reduce)
 

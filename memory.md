@@ -756,3 +756,51 @@
 - **Eine "letzte Karte"-Zusicherung eines aelteren Guards bricht mit jeder neuen Karte im selben
   Konzept.** Statt sie zu loeschen: auf "nur spaetere, namentlich genannte Karten duerfen folgen"
   lockern - dann bleibt die Reihenfolgeaussage pruefbar.
+
+
+## Wie viele Bytes ein Zeichen kostet (v148)
+
+- **Eine Differenz kann sich kuerzen, wo die Summen unvergleichbar aussehen.** Gegen UTF-16 kosten
+  die 2-Byte- und die 4-Byte-Gruppe in UTF-8 dasselbe und fallen exakt weg:
+  **len_16 - len_8 = n1 - n3**, len_32 - len_8 = 3n1 + 2n2 + n3. UTF-8 ist darum genau dann
+  kuerzer, wenn ein Text nicht mehr 3-Byte-Zeichen als ASCII-Zeichen hat - auf reinem Kana gewinnt
+  UTF-16 (15 gegen 10). Karte `utf8-byte-width`. **Die Groesse ist das schwaechste Argument fuer
+  UTF-8, weil es das einzige ist, das vom Text abhaengt**; es traegt dichtes Bytealphabet
+  (0 statt 50 % / 75 % Nullbytes), Selbstsynchronisation und das Fehlen einer BOM.
+- **Eine Antwort auf „warum X und nicht Y" ist erst geprueft, wenn der Fall gerechnet ist, in dem
+  X verliert.** A1s unicode2 (a) empfiehlt den Vergleich selbst; wer nur die Dateigroesse anfuehrt,
+  hat die Frage fuer CJK-Text falsch beantwortet.
+- **Null Treffer fuer die Gegenstuecke einer Vergleichsfrage sind der haerteste Lueckenbeleg.**
+  `UTF-16` und `UTF-32` kamen im ganzen Markup null Mal vor, obwohl ein 3-Punkte-Problem genau
+  diesen Vergleich verlangt. Prueffrage fuer den Handout-Abgleich: **nennt das Problem Alternativen,
+  und kommen die ueberhaupt vor?**
+- **Eine Konstante, die zweimal dasteht, ist gegen Mutation blind.** Die Obergrenze U+10FFFF stand
+  in der Klassentabelle und in jeder Sweep-Schranke; eine falsche Tabelle rutschte durch, weil die
+  Sweeps ihre eigene Zahl trugen. Eine Schranke gehoert aus der Tabelle gelesen, mit einer externen
+  Quelle als Zeugen (hier: `String.fromCodePoint` muss fuer das Maximum gehen und fuer Maximum + 1
+  werfen). Vgl. [[cs336-corpus-derived-checks]].
+- **Eine zweite Tabelle, die dasselbe sagt, ist auch dann ein Fehler, wenn sie stimmt.** Die
+  Bytebreite stand im Decoder als eigene Hex-Kette neben der Klassentabelle. Der Mutant entkam, und
+  **sein Grund war messbar**: beide Decoder weichen auf 155.904 von 327.680 Folgen ab, aber nur im
+  *Fehlergrund*, nie im Urteil - ueber ein Urteil, das keine App-Aussage betrifft. Richtig ist, die
+  Breite aus der Prefixregel der einen Tabelle abzuleiten, nicht einen Guard um den Fehlergrund zu
+  bauen. Vgl. [[cs336-mutation-test-blind-spots]].
+- **Ein Guard, der `includes` je Token prueft, ist blind fuer Vertauschungen.** „21" und „20"
+  einzeln vorhanden heisst nicht „21 statt 20"; eine Reihenfolgeaussage braucht ein geordnetes
+  Praedikat oder die ganze Phrase im Token. Ebenso: **eine nackte Zahl prueft nichts, wenn der Satz
+  sie noch anderswo traegt** - „Zusammen 13 Codepunkte" ueberlebte, weil spaeter „13·2 = 26" steht,
+  und „genau 50 % zu 50 %" ueberlebte die Mutation seiner ersten Haelfte.
+- **`dims`, `vars` und `intuition` sind leicht ungeprueft.** Drei Inhaltsmutationen gingen durch,
+  weil der Guard nur expr, example, pitfall und Antwortschluessel las. Beim Tokenisieren einer neuen
+  Karte alle Felder durchgehen, die eine Zahl oder eine Mengenangabe tragen - und die Gelegenheit
+  nutzen: aus „welche Klassen kuerzen" und „welche muessen leer sein" wurden zwei neue Ableitungen,
+  die die Karte vorher nur behauptete.
+- **Ein Mutant, der nur eine Assertion abschaltet, ohne einen Defekt einzufuehren, ist bei
+  korrekten Daten per Konstruktion nicht fangbar** - solche verwerfen, nicht als Luecke zaehlen.
+  Mutiert wird das *Modell* des Guards, nicht seine Zusicherungen. Ein toter Ausdruck faellt dabei
+  auf (`& 0xff` auf Werten unter 256, nachgemessen 0 Unterschiede): streichen statt pruefen.
+- **Eine neue Karte gehoert nicht immer ans Ende.** `utf8-byte-width` steht im Konzept `unicode`
+  und in l01 vorn, weil das Handout so ordnet (A1 §2.1-2.2 vor §2.4) und weil `compression-ratio`
+  schon in UTF-8-Bytes zaehlt; damit wird sie auch der Primer des Konzepts. Die Konvention aus
+  [[cs336-audit-status]] ist eine Voreinstellung, keine Regel - aber die Abweichung gehoert in den
+  Guard geschrieben, sonst liest der naechste Lauf sie als Fehler.

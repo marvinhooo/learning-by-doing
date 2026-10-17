@@ -20984,10 +20984,20 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   if (!bmConcept || bmConcept.formulas[bmConcept.formulas.length - 1] !== "bpe-merge-rule") bmFail("the card is not last in the bpe concept's ordered formula list -- a new card belongs at the end");
   if (bmConcept.formulas[0] !== "compression-ratio") bmFail("compression-ratio is no longer the bpe concept's first formula");
   const bmL01 = base.lectureGuides.l01.formulas || [];
-  if (!bmSame(bmL01, ["compression-ratio", "bpe-merge-rule"])) bmFail(`lecture 1 curates ${JSON.stringify(bmL01)}; with its first curated card the fallback is gone, so both must be listed`);
+  // v148 loosened this from an exact list. The claim being checked is the one the primer fallback
+  // creates: because lecture 1 curates at least one card of the bpe concept, the fallback is off,
+  // so EVERY card of that concept must be curated here or it leaves the learning path -- and their
+  // order must still be the concept's. Cards of other concepts may join the list (utf8-byte-width
+  // joined for the unicode concept in v148); a card of the bpe concept may not go missing.
+  if (!bmSame(bmConcept.formulas.filter(id => bmL01.includes(id)), bmConcept.formulas))
+    bmFail(`lecture 1 curates ${JSON.stringify(bmL01)}; with its first curated card the fallback is gone, so every bpe formula ${JSON.stringify(bmConcept.formulas)} must be listed`);
+  if (bmL01.indexOf("bpe-merge-rule") !== bmL01.indexOf("compression-ratio") + 1)
+    bmFail(`lecture 1 must print bpe-merge-rule directly after compression-ratio, it curates ${JSON.stringify(bmL01)}`);
+  if (bmL01.some(id => !["utf8-byte-width", "compression-ratio", "bpe-merge-rule"].includes(id)))
+    bmFail(`lecture 1 curates an unnamed card: ${JSON.stringify(bmL01)} -- add it here deliberately so the fallback consequence is re-read`);
   if (!base.lectureGuides.l01.outcomes.some(o => o.de.includes("train_bpe") && o.en.includes("train_bpe"))) bmFail("lecture 1 has no outcome that names its train_bpe");
   if (base.formulaRefs.bpe_merge_rule !== "L1 S. 16–17 · A1 S. 5–7" || !englishSource.includes(`"bpe_merge_rule": "L1 p. 16–17 · A1 p. 5–7"`)) bmFail("the page references are missing in one language");
-  bmChecks += 6;
+  bmChecks += 8;
 
   // --- fixtures, and a control that must stay green ----------------------------------------------
   const bmBust = (locale, key, tokens, from, to) => {
@@ -21547,4 +21557,431 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   arChecks += caught.length + 1;
 
   console.log(`card alternate ring allreduce OK: ${arChecks} checks -- both rings run as message passing on N = 2..9 devices leave the full sum everywhere (forwarding partial sums does not); counted per-step bytes give (N−1)·S/W against 2(N−1)/N·S/W, a ratio of exactly N/2, tied only at N = 2; with τ = 10 µs the alternate ring wins below ${N("en", boundary / 1e6, 3)} MB at N = 8 (bisected); the card's numbers rebuilt in both languages, it warns about W, and sits after ring-allreduce in lecture 7, last in collectives and on the quick-path step a2-calcs`);
+}
+
+// ---- card utf8 byte width: A1's unicode1 and unicode2 as a byte count (v148) ----
+// A1 §2.1-2.2 (p. 3-5) asks in unicode2 (a) why a tokenizer is trained on UTF-8 bytes "rather than
+// UTF-16 or UTF-32" and suggests comparing the output of the three encodings; unicode1 asks what
+// chr(0) returns and how its repr differs from its printed form. The quick-path step a1-bpe lists
+// both as core, but "UTF-16", "UTF-32", "chr(0)", "NUL", the escape \x00 and the UTF-8 bit layout
+// appeared nowhere in the app: the only tokenization cards counted tokens per byte and merges.
+//
+// What this block proves rather than restates: a UTF-8 / UTF-16 / UTF-32 encoder is written from
+// the bit layout and the byte counts are taken from what it emits, never from a width table. The
+// two identities the card rests on -- len16 - len8 = n1 - n3 and len32 - len8 = 3n1 + 2n2 + n3 --
+// are then checked against those counted bytes over the four width classes and against Node's own
+// encoders as a second route, the flip to UTF-16 is found by search instead of asserted, and the
+// decoder's rejection of \x80\x80 and of the overlong \xc0\x80 follows from the shortest-form rule
+// rather than from a list of forbidden bytes -- the 13 byte values that never occur are derived.
+{
+  const uwFail = message => { throw new Error(`card utf8 byte width: ${message}`); };
+  let uwChecks = 0;
+
+  // --- UTF-8 from the bit layout, not from a width table -----------------------------------------
+  // One rule only: pack the code point into the fewest payload bits available, 7 / 11 / 16 / 21.
+  const UW_LEAD = [[0, 0x7f, 0x00, 0], [0x80, 0x7ff, 0xc0, 1], [0x800, 0xffff, 0xe0, 2], [0x10000, 0x10ffff, 0xf0, 3]];
+  const uwEncode8 = cp => {
+    const row = UW_LEAD.find(([lo, hi]) => cp >= lo && cp <= hi);
+    if (!row) uwFail(`code point ${cp} is outside U+0000..U+10FFFF`);
+    const [, , lead, follow] = row, out = [];
+    for (let k = follow; k >= 1; k--) out.push(0x80 | ((cp >> (6 * (k - 1))) & 0x3f));
+    return [lead | (cp >> (6 * follow)), ...out];
+  };
+  const uwEncode16 = cp => {                       // little endian, no BOM
+    if (cp <= 0xffff) return [cp & 0xff, cp >> 8];
+    const v = cp - 0x10000, hi = 0xd800 | (v >> 10), lo = 0xdc00 | (v & 0x3ff);
+    return [hi & 0xff, hi >> 8, lo & 0xff, lo >> 8];
+  };
+  const uwEncode32 = cp => [cp & 0xff, (cp >> 8) & 0xff, (cp >> 16) & 0xff, (cp >> 24) & 0xff];
+  const uwBytes = (cps, enc) => cps.flatMap(enc);
+  const uwClass = cp => UW_LEAD.findIndex(([lo, hi]) => cp >= lo && cp <= hi) + 1;   // 1..4
+  const uwCounts = cps => { const n = [0, 0, 0, 0]; for (const cp of cps) n[uwClass(cp) - 1]++; return n; };
+  const uwPoints = s => [...s].map(ch => ch.codePointAt(0));
+  // The last class's upper end IS the Unicode maximum; every sweep below reads it from there, so
+  // the table is the single source. Node is the external witness that the bound is U+10FFFF.
+  const UW_MAX = UW_LEAD[UW_LEAD.length - 1][1];
+  try { String.fromCodePoint(UW_MAX); } catch { uwFail(`the table's upper bound U+${UW_MAX.toString(16)} is not a code point`); }
+  let uwBeyond = false;
+  try { String.fromCodePoint(UW_MAX + 1); } catch { uwBeyond = true; }
+  if (!uwBeyond) uwFail(`U+${(UW_MAX + 1).toString(16)} is still a code point, so the table's upper bound is too low`);
+  uwChecks += 2;
+
+  // the emitted byte count must equal the class width, class by class, over every code point range
+  for (const [lo, hi, , follow] of UW_LEAD) {
+    for (const cp of [lo, hi, Math.floor((lo + hi) / 2)]) {
+      if (cp >= 0xd800 && cp <= 0xdfff) continue;
+      if (uwEncode8(cp).length !== follow + 1) uwFail(`U+${cp.toString(16)} emits ${uwEncode8(cp).length} bytes, the layout gives ${follow + 1}`);
+      uwChecks++;
+    }
+  }
+
+  // second route: Node's own encoders must agree with the hand-written ones, byte for byte
+  const uwSample = ["hello! こんにちは!", "こんにちは", "hello", "über naïve cafés",
+    "你好，world", "aé中\u{1f30d}", "\u0000", "this is a test\u0000string", "\u{1f30d}\u{1f30d}\u{1f30d}", "Hello, \u{1f30d}! 你好!"];
+  for (const s of uwSample) {
+    const cps = uwPoints(s);
+    const mine8 = uwBytes(cps, uwEncode8), node8 = [...Buffer.from(s, "utf8")];
+    const mine16 = uwBytes(cps, uwEncode16), node16 = [...Buffer.from(s, "utf16le")];
+    if (mine8.join() !== node8.join()) uwFail(`UTF-8 disagrees with Node on ${JSON.stringify(s)}`);
+    if (mine16.join() !== node16.join()) uwFail(`UTF-16 disagrees with Node on ${JSON.stringify(s)}`);
+    if (uwBytes(cps, uwEncode32).length !== 4 * cps.length) uwFail("UTF-32 is not 4 bytes per code point");
+    uwChecks += 3;
+  }
+
+  // --- the two identities, over counted bytes rather than a formula ------------------------------
+  const uwLens = s => { const cps = uwPoints(s); return { n: uwCounts(cps), l8: uwBytes(cps, uwEncode8).length, l16: uwBytes(cps, uwEncode16).length, l32: uwBytes(cps, uwEncode32).length }; };
+  let uwSeed = 20261017;
+  const uwRand = () => (uwSeed = (uwSeed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const uwRandomPoints = len => Array.from({ length: len }, () => {
+    const [lo, hi] = UW_LEAD[Math.floor(uwRand() * 4)];
+    let cp = lo + Math.floor(uwRand() * (hi - lo + 1));
+    if (cp >= 0xd800 && cp <= 0xdfff) cp = 0xe000;
+    return cp;
+  });
+  let uwSawAllFour = 0;
+  for (let t = 0; t < 400; t++) {
+    const cps = uwRandomPoints(1 + Math.floor(uwRand() * 24));
+    const n = uwCounts(cps), l8 = uwBytes(cps, uwEncode8).length, l16 = uwBytes(cps, uwEncode16).length, l32 = uwBytes(cps, uwEncode32).length;
+    if (l8 !== n[0] + 2 * n[1] + 3 * n[2] + 4 * n[3]) uwFail("the counted UTF-8 bytes are not n1 + 2n2 + 3n3 + 4n4");
+    if (l16 !== 2 * (n[0] + n[1] + n[2]) + 4 * n[3]) uwFail("the counted UTF-16 bytes are not 2(n1+n2+n3) + 4n4");
+    if (l32 !== 4 * (n[0] + n[1] + n[2] + n[3])) uwFail("the counted UTF-32 bytes are not 4 times the code points");
+    if (l16 - l8 !== n[0] - n[2]) uwFail(`len16 - len8 = ${l16 - l8} but n1 - n3 = ${n[0] - n[2]}`);
+    if (l32 - l8 !== 3 * n[0] + 2 * n[1] + n[2]) uwFail(`len32 - len8 = ${l32 - l8} but 3n1 + 2n2 + n3 = ${3 * n[0] + 2 * n[1] + n[2]}`);
+    if (n.every(v => v > 0)) uwSawAllFour++;
+    uwChecks += 5;
+  }
+  if (uwSawAllFour < 10) uwFail(`only ${uwSawAllFour} of 400 random strings held all four width classes, so the cancelling of n2 and n4 is barely exercised`);
+  uwChecks++;
+  // Sighted: the identity is a claim about the layout. Move the 3-byte boundary and it must break.
+  {
+    const bent = cp => cp <= 0x7f ? 1 : cp <= 0xfff ? 2 : cp <= 0xffff ? 3 : 4;   // 0x7ff -> 0xfff
+    const cps = [0x61, 0x900, 0x4e2d];
+    const bentL8 = cps.reduce((a, cp) => a + bent(cp), 0), n = uwCounts(cps);
+    if (bentL8 === n[0] + 2 * n[1] + 3 * n[2] + 4 * n[3]) uwFail("the width check cannot see: a moved 2-byte boundary still satisfies the identity");
+    uwChecks++;
+  }
+
+  // --- the flip, found by search and not asserted -------------------------------------------------
+  const uwAsciiCp = 0x68, uwCjkCp = 0x4e2d;
+  const uwMix = (a, c) => uwLens(String.fromCodePoint(...Array(a).fill(uwAsciiCp), ...Array(c).fill(uwCjkCp)));
+  for (let total = 2; total <= 40; total += 2) {
+    for (let c = 0; c <= total; c++) {
+      const m = uwMix(total - c, c), eight = m.l8 <= m.l16, predicted = m.n[2] <= m.n[0];
+      if (eight !== predicted) uwFail(`at ${total - c} ASCII and ${c} CJK the winner (${eight ? "UTF-8" : "UTF-16"}) contradicts n3 <= n1`);
+      if (c === total / 2 && m.l8 !== m.l16) uwFail(`at an even split the two encodings must tie, they give ${m.l8} and ${m.l16}`);
+      uwChecks++;
+    }
+  }
+  const uwNever32 = [];
+  for (let t = 0; t < 200; t++) { const cps = uwRandomPoints(1 + Math.floor(uwRand() * 12)); const l8 = uwBytes(cps, uwEncode8).length, l32 = uwBytes(cps, uwEncode32).length; if (l8 > l32) uwNever32.push(cps); if (l8 === l32 && !cps.every(cp => uwClass(cp) === 4)) uwNever32.push(cps); }
+  if (uwNever32.length) uwFail("UTF-8 either lost to UTF-32 or tied it without every character being 4 bytes");
+  uwChecks++;
+
+  // --- the zero bytes and the 13 impossible values, both derived ---------------------------------
+  const uwAsciiRun = "hello! ";
+  const uwZeroShare = enc => { const b = uwBytes(uwPoints(uwAsciiRun), enc); return b.filter(v => v === 0).length / b.length; };
+  const [uwZ8, uwZ16, uwZ32] = [uwEncode8, uwEncode16, uwEncode32].map(uwZeroShare);
+  if (uwZ8 !== 0 || uwZ16 !== 0.5 || uwZ32 !== 0.75) uwFail(`the zero-byte shares of ASCII text are ${uwZ8}, ${uwZ16}, ${uwZ32} instead of 0, 1/2, 3/4`);
+  uwChecks++;
+  // A byte value is impossible exactly when no valid code point's encoding contains it.
+  const uwSeen = new Set();
+  for (let cp = 0; cp <= UW_MAX; cp++) { if (cp >= 0xd800 && cp <= 0xdfff) continue; for (const b of uwEncode8(cp)) uwSeen.add(b); }
+  const uwImpossible = [...Array(256).keys()].filter(v => !uwSeen.has(v));
+  const uwHex = v => v.toString(16).toUpperCase().padStart(2, "0");
+  if (uwImpossible.length !== 13) uwFail(`${uwImpossible.length} byte values never occur in valid UTF-8, the card says 13`);
+  if (uwImpossible.join() !== [0xc0, 0xc1, ...Array.from({ length: 11 }, (_, i) => 0xf5 + i)].join()) uwFail(`the impossible bytes are ${uwImpossible.map(uwHex)}`);
+  const uwCont = [...uwSeen].filter(v => v >= 0x80 && v < 0xc0), uwFirst = [...uwSeen].filter(v => v < 0x80 || v >= 0xc0);
+  if (uwCont.length !== 64) uwFail(`${uwCont.length} continuation byte values, the card says 64`);
+  if (uwCont.some(v => uwFirst.includes(v))) uwFail("first bytes and continuation bytes are not disjoint, so UTF-8 would not self-synchronise");
+  const uwBackscan = Math.max(...UW_LEAD.map(([lo]) => uwEncode8(lo).length - 1));
+  if (uwBackscan !== 3) uwFail(`the longest run of continuation bytes is ${uwBackscan}, so "at most three bytes back" is wrong`);
+  uwChecks += 5;
+  // Sighted: both counts are derivations, so a wrong derivation has to give a different number.
+  // C0 and C1 are impossible only because of the shortest-form rule -- allow the overlong 2-byte
+  // form for ASCII and exactly those two become reachable, which is the answer key's own reason.
+  {
+    const overlong = new Set(uwSeen);
+    for (let cp = 0; cp < 0x80; cp++) { overlong.add(0xc0 | (cp >> 6)); overlong.add(0x80 | (cp & 0x3f)); }
+    const stillImpossible = [...Array(256).keys()].filter(v => !overlong.has(v));
+    if (stillImpossible.length === uwImpossible.length)
+      uwFail("the impossible-byte count cannot see: permitting overlong ASCII leaves the same count");
+    if (uwImpossible.length - stillImpossible.length !== 2)
+      uwFail(`permitting overlong ASCII frees ${uwImpossible.length - stillImpossible.length} byte values, so C0 and C1 are not the two the rule forbids`);
+    // and the 64 continuation values follow from the 6-bit payload: five bits would give half
+    const narrow = new Set();
+    for (let cp = 0; cp <= UW_MAX; cp++) {
+      if (cp >= 0xd800 && cp <= 0xdfff) continue;
+      const [, , lead, follow] = UW_LEAD.find(([lo, hi]) => cp >= lo && cp <= hi);
+      for (let k = follow; k >= 1; k--) narrow.add(0x80 | ((cp >> (6 * (k - 1))) & 0x1f));
+      narrow.add(lead | (cp >> (6 * follow)));
+    }
+    if ([...narrow].filter(v => v >= 0x80 && v < 0xc0).length === uwCont.length)
+      uwFail("the continuation count cannot see: a 5-bit payload yields the same number of values");
+    uwChecks += 3;
+  }
+
+  // --- what cancels, and where the edge sits: both derived --------------------------------------
+  // A width class cancels against UTF-16 exactly when the two encoders spend the same number of
+  // bytes on it, and len(s) equals its byte length exactly when the wider classes are empty.
+  // Neither list is typed: both come out of the encoders.
+  const uwWidth = (k, enc) => enc(UW_LEAD[k - 1][0]).length;
+  const uwCancel = [1, 2, 3, 4].filter(k => uwWidth(k, uwEncode8) === uwWidth(k, uwEncode16));
+  if (uwCancel.join() !== "2,4") uwFail(`the classes costing the same in both encodings are ${uwCancel}; the card names the 2- and the 4-byte group`);
+  const uwVanish = [1, 2, 3, 4].filter(k => uwWidth(k, uwEncode8) > 1);
+  if (uwVanish.join() !== "2,3,4") uwFail(`len(s) equals its byte length when classes ${uwVanish} are empty, not the ones the dims name`);
+  const uwEdgeShare = (() => {
+    for (let total = 2; total <= 40; total += 2) for (let a = 0; a <= total; a++) { const m = uwMix(a, total - a); if (m.l8 === m.l16) return a / total; }
+    return null;
+  })();
+  if (uwEdgeShare !== 0.5) uwFail(`the encodings tie at an ASCII share of ${uwEdgeShare}, the answer key says one half`);
+  uwChecks += 3;
+  // Sighted: the identities are claims about these two encoders, so a wrong encoder must break them.
+  {
+    const flat16 = cp => [cp & 0xff, (cp >> 8) & 0xff];          // forgets the surrogate pair
+    const short32 = cp => [cp & 0xff, (cp >> 8) & 0xff];         // forgets half of UTF-32
+    const wide = "a\u00e9\u4e2d\u{1f30d}", cps = uwPoints(wide), n = uwCounts(cps), l8 = uwBytes(cps, uwEncode8).length;
+    if (uwBytes(cps, flat16).length - l8 === n[0] - n[2]) uwFail("the len16 identity cannot see: an encoder without surrogate pairs still satisfies it");
+    if (uwBytes(cps, short32).length - l8 === 3 * n[0] + 2 * n[1] + n[2]) uwFail("the len32 identity cannot see: a 2-byte UTF-32 still satisfies it");
+    if (uwBytes(cps, flat16).join() === [...Buffer.from(wide, "utf16le")].join()) uwFail("the Node cross-check cannot see: a wrong UTF-16 still matches Node byte for byte");
+    uwChecks += 3;
+  }
+
+  // --- a decoder from the same layout: unicode2 (b) and (c) --------------------------------------
+  // Rejection is derived: a sequence is valid only if re-encoding its code point reproduces it
+  // (shortest form) and the code point is a real one. Nothing about C0, C1 or F5..FF is typed here.
+  // The width of a first byte is not a second hex table: a byte carries a width exactly when it
+  // matches that class's lead prefix outside its payload bits, which is the one rule UW_LEAD holds.
+  const uwPayloadMask = follow => follow === 0 ? 0x7f : 0x3f >> follow;
+  const uwFollowOf = b => { const row = UW_LEAD.find(([, , lead, follow]) => (b & ~uwPayloadMask(follow)) === lead); return row ? row[3] : -1; };
+  const uwDecode = bytes => {
+    const out = [];
+    for (let i = 0; i < bytes.length;) {
+      const b = bytes[i];
+      const follow = uwFollowOf(b);
+      if (follow < 0) return { error: "invalid start byte", at: i };
+      if (i + follow >= bytes.length) return { error: "unexpected end of data", at: i };
+      let cp = b & (follow === 0 ? 0x7f : (0x3f >> follow));
+      for (let k = 1; k <= follow; k++) {
+        const c = bytes[i + k];
+        if (c < 0x80 || c >= 0xc0) return { error: "invalid continuation byte", at: i + k };
+        cp = (cp << 6) | (c & 0x3f);
+      }
+      if (cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) return { error: "invalid start byte", at: i };
+      if (uwEncode8(cp).join() !== bytes.slice(i, i + follow + 1).join()) return { error: "invalid start byte", at: i };   // not the shortest form
+      out.push(cp); i += follow + 1;
+    }
+    return { points: out };
+  };
+  for (const s of uwSample) {
+    const cps = uwPoints(s), round = uwDecode(uwBytes(cps, uwEncode8));
+    if (round.error || round.points.join() !== cps.join()) uwFail(`the decoder does not round-trip ${JSON.stringify(s)}`);
+    uwChecks++;
+  }
+  // which byte values can legally start a sequence is a fact of the encoder; the decoder must
+  // classify exactly those, and reject every other one as a bad start byte rather than by running
+  // off the end of the data.
+  for (const [lo, hi, lead, follow] of UW_LEAD) {
+    const emitted = new Set();
+    for (let cp = lo; cp <= Math.min(hi, UW_MAX); cp++) { if (cp >= 0xd800 && cp <= 0xdfff) continue; emitted.add(uwEncode8(cp)[0]); }
+    for (const b of emitted) if (uwFollowOf(b) !== follow) uwFail(`byte ${uwHex(b)} is emitted as a ${follow + 1}-byte lead but the prefix rule reads it as ${uwFollowOf(b) + 1} bytes`);
+    if ([...emitted].some(b => (b & ~uwPayloadMask(follow)) !== lead)) uwFail(`a first byte of the ${follow + 1}-byte class does not carry the prefix ${uwHex(lead)}`);
+    uwChecks += 2;
+  }
+  const uwLeads = new Set();
+  for (let cp = 0; cp <= UW_MAX; cp++) { if (cp >= 0xd800 && cp <= 0xdfff) continue; uwLeads.add(uwEncode8(cp)[0]); }
+  for (let b = 0; b < 256; b++) {
+    const padded = uwDecode([b, 0x80, 0x80, 0x80, 0x80]);
+    const rejectedAsStart = padded.error === "invalid start byte" && padded.at === 0;
+    if (!uwLeads.has(b) && !rejectedAsStart) uwFail(`byte ${uwHex(b)} starts no valid sequence, but the decoder answers ${JSON.stringify(padded.error ?? "a code point")}`);
+    uwChecks++;
+  }
+  for (let b = 0; b < 256; b++) {
+    if (uwFollowOf(b) >= 0) continue;
+    const alone = uwDecode([b]);
+    if (alone.error !== "invalid start byte" || alone.at !== 0) uwFail(`byte ${uwHex(b)} carries no width, so on its own it must be a bad start byte, not ${JSON.stringify(alone.error)}`);
+    uwChecks++;
+  }
+  if (uwLeads.size + uwCont.length + uwImpossible.length !== 256) uwFail(`${uwLeads.size} leads, ${uwCont.length} continuations and ${uwImpossible.length} impossible values do not partition the 256 bytes`);
+  uwChecks++;
+  const uwTwoByte = [[0x80, 0x80], [0xc0, 0x80], [0xff, 0xff], [0xe0, 0xa0]];
+  for (const seq of uwTwoByte) { if (!uwDecode(seq).error) uwFail(`b"${seq.map(v => "\\x" + uwHex(v).toLowerCase()).join("")}" decodes, the card says it cannot`); uwChecks++; }
+  if (uwDecode([0x80, 0x80]).error !== "invalid start byte") uwFail(`\\x80\\x80 is rejected as "${uwDecode([0x80, 0x80]).error}", the answer says invalid start byte`);
+  if (uwDecode([0xc0, 0x80]).error !== "invalid start byte") uwFail("the overlong \\xc0\\x80 must be rejected too");
+  // Sighted: drop the shortest-form rule and the overlong passes while \x80\x80 still fails.
+  {
+    const lax = bytes => { const b = bytes[0], follow = b < 0xc0 ? -1 : b < 0xe0 ? 1 : 2; if (follow < 0) return { error: "invalid start byte" }; let cp = b & (0x3f >> follow); for (let k = 1; k <= follow; k++) cp = (cp << 6) | (bytes[k] & 0x3f); return { points: [cp] }; };
+    if (lax([0xc0, 0x80]).error) uwFail("the shortest-form check cannot see: the overlong is rejected even without it");
+    if (!lax([0x80, 0x80]).error) uwFail("the lax control must still reject a missing start byte, otherwise it proves nothing");
+    uwChecks += 2;
+  }
+  // unicode2 (b): decoding byte by byte succeeds exactly on pure ASCII.
+  const uwPerByte = s => uwBytes(uwPoints(s), uwEncode8).every(b => !uwDecode([b]).error);
+  for (const s of uwSample) {
+    const pure = uwPoints(s).every(cp => cp < 0x80);
+    if (uwPerByte(s) !== pure) uwFail(`per-byte decoding of ${JSON.stringify(s)} does not match "every code point below 128"`);
+    if (pure !== (s.length === uwLens(s).l8)) uwFail(`"len equals byte length" disagrees with pure ASCII on ${JSON.stringify(s)}`);
+    uwChecks += 2;
+  }
+  if (!uwPerByte("hello")) uwFail("A1's own printed case, hello, must survive per-byte decoding");
+  if (uwPerByte(uwSample[0])) uwFail("A1's test string must not survive per-byte decoding");
+  uwChecks += 2;
+
+  // --- unicode1: chr(0) ---------------------------------------------------------------------------
+  const uwNul = String.fromCodePoint(0);
+  if (uwEncode8(0).join() !== "0") uwFail("U+0000 must be the single byte 0");
+  if ([...uwSeen].filter(v => v === 0).length !== 1 || uwPoints(uwNul).length !== 1) uwFail("byte 0 must be reachable and NUL must be one code point");
+  const uwPlain = "this is a test", uwTail = "string", uwWith = uwPlain + uwNul + uwTail, uwWithout = uwPlain + uwTail;
+  if (uwWith.length !== 21 || uwWithout.length !== 20) uwFail(`A1's concatenation has length ${uwWith.length} against ${uwWithout.length}, the answer says 21 against 20`);
+  if (uwLens(uwWith).l8 !== 21) uwFail("the NUL must cost exactly one UTF-8 byte in the sentence too");
+  if (uwWith.replace(uwNul, "") !== uwWithout) uwFail("removing the NUL must leave exactly the visible text");
+  // the only code point whose UTF-8 byte is 0
+  const uwZeroPoints = [];
+  for (let cp = 0; cp <= UW_MAX; cp++) { if (cp >= 0xd800 && cp <= 0xdfff) continue; if (uwEncode8(cp).includes(0)) uwZeroPoints.push(cp); }
+  if (uwZeroPoints.join() !== "0") uwFail(`${uwZeroPoints.length} code points encode a zero byte, the answer says only NUL does`);
+  uwChecks += 6;
+
+  // --- what the card prints, in both languages ----------------------------------------------------
+  const uwDe = l => l === "de";
+  const uwN = (l, v, d = 0) => { const s = (+v.toFixed(d)).toString(); return uwDe(l) ? s.replace(".", ",") : s; };
+  const uwThou = (l, v) => uwDe(l) ? v.toLocaleString("de-DE") : v.toLocaleString("en-US");
+  const uwHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") uwFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      let at = text.indexOf(token, cursor + 1);
+      while (at >= 0 && /\d$/u.test(token) && /^(?:\d|[.,]\d)/u.test(text.slice(at + token.length))) at = text.indexOf(token, at + 1);
+      if (at < 0) uwFail(`${locale}: ${where} is missing "${token}" or has it out of order`);
+      cursor = at + token.length - 1;
+    }
+    return tokens.length;
+  };
+  const uwTest = uwSample[0], uwKana = uwSample[1];
+  const T = uwLens(uwTest), K = uwLens(uwKana);
+  const uwExampleTokens = l => [
+    "§2.2", uwTest,
+    `n₁ = ${T.n[0]}`, `n₃ = ${T.n[2]}`, `n₂ = n₄ = ${T.n[1]}`,
+    `${uwPoints(uwTest).length} ${uwDe(l) ? "Codepunkte" : "code points"}`, "len(test_string)",
+    `${T.n[0]}·1 + ${T.n[2]}·3 = ${T.l8}`, "len(utf8_encoded)",
+    `${uwPoints(uwTest).length}·2 = ${T.l16}`, `${uwPoints(uwTest).length}·4 = ${T.l32}`,
+    `${T.l16} − ${T.l8} = ${T.l16 - T.l8}`, `n₁ − n₃ = ${T.n[0]} − ${T.n[2]} = ${T.n[0] - T.n[2]}`,
+    `${T.l32} − ${T.l8} = ${T.l32 - T.l8}`, `3·${T.n[0]} + 2·${T.n[1]} + ${T.n[2]} = ${3 * T.n[0] + 2 * T.n[1] + T.n[2]}`,
+    `n₁ = ${K.n[0]}`, `n₃ = ${K.n[2]}`, `len₈ = ${K.l8}`, `len₁₆ = ${K.l16}`,
+    `n₃ − n₁ = ${K.n[2] - K.n[0]}`
+  ];
+  const uwPitfallTokens = l => [
+    uwKana, `n₁ = ${K.n[0]}`, `n₃ = ${K.n[2]}`, `${K.l8}`, `${K.l16}`,
+    "0", "127",
+    `${T.l16 + 2}`, `${T.l32 + 4}`, `${T.l16}`, `${T.l32}`, "utf-16-le", "utf-32-le"
+  ];
+  const uwExprTokens = () => [
+    "len₈ = n₁ + 2n₂ + 3n₃ + 4n₄", "len₁₆ = 2(n₁+n₂+n₃) + 4n₄",
+    "len₃₂ = 4(n₁+n₂+n₃+n₄)", "len₁₆ − len₈ = n₁ − n₃", "len₃₂ − len₈ = 3n₁ + 2n₂ + n₃"
+  ];
+  const uwShare = 0.6;
+  const uwAnswerTokens = l => [
+    `n₁ = ${uwN(l, uwShare, 1)}N`, `n₃ = ${uwN(l, 1 - uwShare, 1)}N`,
+    `n₁ − n₃ = ${uwN(l, 2 * uwShare - 1, 1)}N`, uwThou(l, Math.round((2 * uwShare - 1) * 1e6)),
+    `3n₁ + n₃ = ${uwN(l, 3 * uwShare + (1 - uwShare), 1)}N`,
+    uwDe(l) ? `genau ${uwN(l, uwEdgeShare * 100)} % zu ${uwN(l, uwEdgeShare * 100)} %` : `exactly ${uwN(l, uwEdgeShare * 100)} % to ${uwN(l, uwEdgeShare * 100)} %`,
+    "0", "127"
+  ];
+  const uwIntuitionTokens = l => [
+    uwDe(l) ? `die ${uwCancel[0]}-Byte- und die ${uwCancel[1]}-Byte-Gruppe` : `the ${uwCancel[0]}-byte and the ${uwCancel[1]}-byte group`,
+    "n₁ − n₃", "3n₁ + 2n₂ + n₃"
+  ];
+  // the dims carry the other half of the same derivation: which classes have to be empty
+  const uwSub = ["₀", "₁", "₂", "₃", "₄"];
+  const uwDimsTokens = () => [uwVanish.map(k => `n${uwSub[k]}`).join(" = ") + " = 0"];
+  const uwCard = base.formulas.find(x => x.id === "utf8-byte-width");
+  const uwEnglish = pack.formulas["utf8-byte-width"];
+  if (!uwCard || !uwEnglish) uwFail("the card is missing in one of the two languages");
+  const uwTexts = l => uwDe(l)
+    ? { expr: uwCard.expr, example: uwCard.example, pitfall: uwCard.pitfall, intuition: uwCard.intuition, dims: uwCard.dims, vars: JSON.stringify(uwCard.vars), answer: formulaAnswers["utf8-byte-width"] }
+    : { expr: uwEnglish.expr, example: uwEnglish.example, pitfall: uwEnglish.pitfall, intuition: uwEnglish.intuition, dims: uwEnglish.dims, vars: JSON.stringify(uwEnglish.vars), answer: uwEnglish.answer };
+  for (const l of ["de", "en"]) {
+    const t = uwTexts(l);
+    uwChecks += uwHold("the expression", l, t.expr, uwExprTokens());
+    uwChecks += uwHold("the example", l, t.example, uwExampleTokens(l));
+    uwChecks += uwHold("the intuition", l, t.intuition, uwIntuitionTokens(l));
+    uwChecks += uwHold("the dims", l, t.dims, uwDimsTokens());
+    uwChecks += uwHold("the answer key", l, t.answer, uwAnswerTokens(l));
+  }
+  uwChecks += uwHold("the pitfall", "de", uwCard.pitfall, uwPitfallTokens("de"));
+  // the 4-byte row has to say that UTF-16 pays four bytes there too, or the cancelling looks wrong
+  if (!/Surrogatpaar/u.test(JSON.stringify(uwCard.vars)) || !/surrogate pair/u.test(JSON.stringify(uwEnglish.vars))) uwFail("the n4 row must name the surrogate pair in both languages");
+  // and the continuation-byte row carries two derived numbers: how many values, and which range
+  const uwContLo = Math.min(...uwCont), uwContHi = Math.max(...uwCont);
+  for (const l of ["de", "en"]) {
+    uwChecks += uwHold("the vars", l, uwTexts(l).vars, [
+      uwDe(l) ? `zwischen ${uwContLo} und ${uwContHi}` : `between ${uwContLo} and ${uwContHi}`,
+      uwDe(l) ? `sind ${uwCont.length} Fortsetzungsbytes` : `${uwCont.length} are continuation bytes`
+    ]);
+  }
+  uwChecks++;
+
+  // --- the concept's two new answers, against the same model -------------------------------------
+  const uwConcept = base.concepts.find(c => c.id === "unicode");
+  const uwEnConcept = pack.concepts.unicode;
+  if (!uwConcept || !uwEnConcept) uwFail("the unicode concept is missing in one language");
+  if (uwConcept.checks.length !== uwConcept.answers.length) uwFail(`the unicode concept has ${uwConcept.checks.length} checks and ${uwConcept.answers.length} answers`);
+  if (uwEnConcept.checks.length !== uwConcept.checks.length || uwEnConcept.answers.length !== uwConcept.answers.length) uwFail("the two languages disagree on how many checks the unicode concept has");
+  const uwNulAnswer = [uwConcept.answers[2], uwEnConcept.answers[2]];
+  const uwByteAnswer = [uwConcept.answers[3], uwEnConcept.answers[3]];
+  if (!uwNulAnswer.every(a => /chr\(0\)/u.test(a))) uwFail("the chr(0) answer is not in third place in both languages");
+  for (const [l, a] of [["de", uwNulAnswer[0]], ["en", uwNulAnswer[1]]]) {
+    uwChecks += uwHold("the chr(0) answer", l, a, [
+      "chr(0)", "'\\x00'",
+      uwDe(l) ? `die Länge ${uwWith.length} statt ${uwWithout.length}` : `length ${uwWith.length} instead of ${uwWithout.length}`
+    ]);
+  }
+  const uwBad = uwImpossible.map(uwHex);
+  for (const [l, a] of [["de", uwByteAnswer[0]], ["en", uwByteAnswer[1]]]) {
+    uwChecks += uwHold("the two-byte answer", l, a, [
+      `b"\\x${uwHex(0x80).toLowerCase()}\\x${uwHex(0x80).toLowerCase()}"`,
+      uwDe(l) ? `von ${uwContLo} bis ${uwContHi}` : `from ${uwContLo} to ${uwContHi}`,
+      `b"\\x${uwHex(0xc0).toLowerCase()}\\x${uwHex(0x80).toLowerCase()}"`,
+      uwDe(l) ? `${uwImpossible.length} der 256 Bytewerte` : `${uwImpossible.length} of the 256 byte values`,
+      `${uwBad[0]}, ${uwBad[1]}`, `${uwBad[2]}`, `${uwBad[uwBad.length - 1]}`
+    ]);
+  }
+
+  // --- the wiring ---------------------------------------------------------------------------------
+  if (JSON.stringify(uwCard.sources) !== JSON.stringify(["a1", "l01"])) uwFail(`the card cites ${JSON.stringify(uwCard.sources)} instead of A1 and lecture 1`);
+  if (uwConcept.formulas[0] !== "utf8-byte-width" || uwConcept.formulas[1] !== "compression-ratio")
+    uwFail(`the unicode concept orders its formulas ${JSON.stringify(uwConcept.formulas)}; the encoding card comes first because compression-ratio already counts in UTF-8 bytes`);
+  const uwL01 = base.lectureGuides.l01.formulas || [];
+  if (uwL01.indexOf("utf8-byte-width") !== uwL01.indexOf("compression-ratio") - 1 || uwL01.indexOf("utf8-byte-width") !== 0)
+    uwFail(`lecture 1 must print the card first, directly before compression-ratio; it curates ${JSON.stringify(uwL01)}`);
+  if (!(base.lectureGuides.l01.outcomes || []).some(g => g.de.includes("unicode1") && g.de.includes("unicode2") && g.en.includes("unicode1") && g.en.includes("unicode2")))
+    uwFail("lecture 1 has no learning goal naming unicode1 and unicode2 in both languages");
+  const uwFind = (node, id) => { if (!node || typeof node !== "object") return null; if (node.id === id) return node; for (const v of Object.values(node)) { const hit = uwFind(v, id); if (hit) return hit; } return null; };
+  const uwStep = uwFind(readConstant("QUICK_PATH"), "a1-bpe");
+  if (!uwStep || !(uwStep.formulas || []).includes("utf8-byte-width") || !uwStep.core.includes("unicode1") || !uwStep.core.includes("unicode2"))
+    uwFail("the quick-path step that carries unicode1 and unicode2 as core does not carry the card");
+  if (base.formulaRefs.utf8_byte_width !== "A1 S. 3–5 (§2.1–2.2) · L1 S. 14–15" || !englishSource.includes(`"utf8_byte_width": "A1 p. 3–5 (§2.1–2.2) · L1 p. 14–15"`))
+    uwFail("the page references are missing in one language");
+  uwChecks += 6;
+
+  // --- fixtures, and a control that must stay green ------------------------------------------------
+  const uwBust = (l, key, tokens, from, to) => {
+    const text = uwTexts(l)[key];
+    if (!text.includes(from)) uwFail(`${l}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { uwHold("fixture", l, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const uwCaught = [
+    uwBust("de", "example", uwExampleTokens("de"), "8·1 + 5·3 = 23", "8·1 + 5·2 = 18"),   // 3-byte class read as 2
+    uwBust("en", "example", uwExampleTokens("en"), "13·2 = 26", "13·2 = 23"),                        // UTF-16 set equal to UTF-8
+    uwBust("de", "example", uwExampleTokens("de"), "len₁₆ = 10", "len₁₆ = 15"),            // the flip erased
+    uwBust("en", "example", uwExampleTokens("en"), "52 − 23 = 29", "52 − 23 = 28"),                   // the UTF-32 lead mis-added
+    uwBust("de", "answer", uwAnswerTokens("de"), "200.000", "100.000"),                                         // n1 - n3 halved
+    uwBust("en", "answer", uwAnswerTokens("en"), "0.2N", "0.4N"),                                               // the share read as n3
+    uwBust("de", "expr", uwExprTokens(), "n₁ − n₃", "n₃ − n₁"),                   // the difference reversed
+    uwBust("de", "pitfall", uwPitfallTokens("de"), "utf-16-le", "utf-16-be")                                    // the BOM-free codec renamed
+  ];
+  if (!uwCaught.every(Boolean)) uwFail(`fixture(s) ${uwCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  uwHold("control", "de", uwTexts("de").example, uwExampleTokens("de"));
+  uwChecks += uwCaught.length + 1;
+
+  console.log(`card utf8 byte width OK: ${uwChecks} checks -- UTF-8, UTF-16 and UTF-32 are encoded from the bit layout and agree byte for byte with Node's own encoders on ${uwSample.length} strings; over 400 random strings across all four width classes the counted bytes give len8 = n1+2n2+3n3+4n4 and both identities len16 - len8 = n1 - n3 and len32 - len8 = 3n1+2n2+n3 (a moved 2-byte boundary breaks them), so the 2- and 4-byte groups really do cancel. The winner is searched rather than claimed: over every ASCII/CJK mixture up to 40 characters UTF-8 wins exactly when n3 <= n1 and ties at the even split, UTF-32 never wins, and A1's own string (${T.n[0]} ASCII, ${T.n[2]} kana -> ${T.l8}/${T.l16}/${T.l32} bytes at ${uwPoints(uwTest).length} code points, matching the 13 and 23 A1 prints) sits on the opposite side from the bare kana (${K.l8} against ${K.l16}). The structural argument is measured too: ASCII text is ${uwZ16 * 100} % zero bytes in UTF-16 and ${uwZ32 * 100} % in UTF-32 against none in UTF-8, exactly ${uwImpossible.length} byte values (${uwImpossible.map(uwHex).slice(0, 2).join(", ")}, ${uwHex(uwImpossible[2])}..${uwHex(uwImpossible[uwImpossible.length - 1])}) can never occur, and the ${uwCont.length} continuation values are disjoint from every first byte with at most ${uwBackscan} bytes to scan back. A decoder built from the same layout rejects \\x80\\x80 and the overlong \\xc0\\x80 through the shortest-form rule alone -- dropping that rule lets the overlong through while the lax control still catches the missing start byte -- and per-byte decoding succeeds exactly on the strings whose length equals their byte length. NUL is the only code point encoding a zero byte, and A1's concatenation measures ${uwWith.length} against ${uwWithout.length}`);
 }
