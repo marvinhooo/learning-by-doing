@@ -742,3 +742,17 @@
   fangen; solche Mutanten aussondern und benennen, nicht als Luecke zaehlen. Eine Assertion, die
   nur bestaetigt, was ein aus dem Modell abgeleitetes Token schon verlangt, ist redundant - ihr
   Mutant entkommt zu Recht; streichen statt Fixture bauen.
+
+
+## Der alternative Ring als Zaehlung (v147)
+
+- **Schritte und Bytes je Schritt sind zwei Zaehlungen.** A2s `alternate_ring_all_reduce` braucht
+  nur N−1 Schritte statt 2·(N−1), sendet aber je Schritt S statt S/N: (N−1)·S/W, N/2-mal langsamer
+  als Reduce-Scatter plus All-Gather. Bei N = 2 fallen beide zusammen - der blinde Fall. Karte
+  `alternate-ring-allreduce`; gewinnen kann er nur latenzgebunden, fuer S < τ·W·N/(N−2).
+- **Notationskollision zwischen Karte und Handout ist eine eigene Lueckenart.** `ring-allreduce`
+  nennt die Rankzahl W, A2 §8.1 die Bandbreite W. Wer eine Antwort aus der Karte uebernimmt,
+  rechnet in falschen Einheiten; die neue Karte warnt in dims und pitfall, der Guard prueft es.
+- **Eine "letzte Karte"-Zusicherung eines aelteren Guards bricht mit jeder neuen Karte im selben
+  Konzept.** Statt sie zu loeschen: auf "nur spaetere, namentlich genannte Karten duerfen folgen"
+  lockern - dann bleibt die Reihenfolgeaussage pruefbar.

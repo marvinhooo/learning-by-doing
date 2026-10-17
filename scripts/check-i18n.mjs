@@ -20729,7 +20729,9 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   if (JSON.stringify(cbCard.sources) !== JSON.stringify(["l08", "a2"])) cbFail(`the card cites ${JSON.stringify(cbCard.sources)} instead of lecture 8 and A2`);
   const cbConcept = base.concepts.find(concept => concept.id === "collectives");
   if (!cbConcept) cbFail("the concept collectives is gone");
-  if (cbConcept.formulas[cbConcept.formulas.length - 1] !== "collective-busbw") cbFail("the card is not last in collectives' ordered formula list -- a new card belongs at the end");
+  // Only cards added after v143 may follow it (v147: alternate-ring-allreduce); none may move behind it.
+  const cbAt = cbConcept.formulas.indexOf("collective-busbw");
+  if (cbAt < 0 || cbConcept.formulas.slice(cbAt + 1).some(id => !["alternate-ring-allreduce"].includes(id))) cbFail("the card is not last in collectives' ordered formula list, apart from later cards -- a new card belongs at the end");
   if (cbConcept.formulas[0] !== "ring-allreduce") cbFail("ring-allreduce is no longer the concept's first formula");
   const cbL08 = base.lectureGuides.l08.formulas || [];
   if (!cbL08.includes("collective-busbw")) cbFail("lecture 8 does not curate the card, although its own benchmarking() is the source");
@@ -21373,4 +21375,176 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   sgChecks += caught.length + 1;
 
   console.log(`card sgd lr toy OK: ${sgChecks} checks -- A1's toy loop run on random 10x10 weights with a finite-difference gradient reproduces f_t = 1 − lr/(50 sqrt(t+1)) at lr = 1, 10, 100, 1000 for two seeds, while a weighted loss makes the ratios seed-dependent; the measured curvature 1/50 puts the edge at ${edge} (the sum's at ${edgeSum}); lr = 1000 grows until t = ${tStable} and reaches zero at t = ${tZero}; at lr = 100 the first factor is exactly −1, the fourth exactly 0, and float32 in torch's op order leaves L_4 below 1e-10; the card's numbers are rebuilt in both languages, and it sits after adamw in lecture 2, last in the adamw concept and on the quick-path step a1-train`);
+}
+
+// ---- card alternate ring allreduce: A2's alternate_ring_all_reduce as a count (v147) ----
+// A2 §8.1 (p. 40-41) times the ring of reduce-scatter plus all-gather at 2(N-1)/N * S/W and then
+// asks, in alternate_ring_all_reduce, how long a ring takes that forwards whole tensors x and adds
+// them up on every device. The quick-path step a2-calcs lists the problem as core, but no surface
+// computed this ring; the only ring card counts the standard ring's bytes and names the rank count W,
+// which in the handout is the bandwidth.
+//
+// What this block proves rather than restates: both algorithms are run as message passing on N
+// devices -- the alternate one exactly as the handout writes it, the standard one as its chunked
+// reduce-scatter followed by an all-gather -- and every device must end with the full sum. The time
+// is not taken from the card but counted: per step the largest number of bytes any device sends,
+// divided by W. The ratio N/2, the tie at N = 2 and the latency boundary are all found by running
+// or searching, and a variant that forwards its partial sum instead of the raw x shows the sum check
+// can see.
+{
+  const arFail = message => { throw new Error(`card alternate ring allreduce: ${message}`); };
+  let arChecks = 0;
+
+  // --- the two algorithms as message passing ------------------------------------------------------
+  const AR_L = 2520;   // elements per tensor, divisible by every N up to 9
+  const arData = n => Array.from({ length: n }, (_, i) => Array.from({ length: AR_L }, (_, k) => ((i + 1) * 7919 + k * 104729) % 1009 - 504));
+  const arSum = xs => xs[0].map((_, k) => xs.reduce((a, x) => a + x[k], 0));
+  const arSame = (a, b) => a.length === b.length && a.every((v, k) => v === b[k]);
+  const mod = (a, n) => ((a % n) + n) % n;
+  // alternate: each device forwards what it received last step (its own x at t = 1) and adds what arrives
+  const arAlternate = (xs, forwardPartial = false) => {
+    const n = xs.length, y = xs.map(x => x.slice()), stepBytes = [];
+    let out = xs.map(x => x.slice());
+    for (let t = 1; t <= n - 1; t++) {
+      const sent = forwardPartial ? y.map(v => v.slice()) : out;
+      if (!forwardPartial) sent.forEach((m, i) => { if (!arSame(m, xs[mod(i - t + 1, n)])) arFail(`step ${t}: device ${i} does not send x((i−t+1) mod N)`); });
+      const recv = sent.map((_, i) => sent[mod(i - 1, n)]);
+      if (!forwardPartial) recv.forEach((m, i) => { if (!arSame(m, xs[mod(i - t, n)])) arFail(`step ${t}: device ${i} does not receive x((i−t) mod N)`); });
+      recv.forEach((m, i) => { for (let k = 0; k < AR_L; k++) y[i][k] += m[k]; });
+      stepBytes.push(Math.max(...sent.map(m => m.length)));
+      out = recv;
+    }
+    return { y, stepBytes };
+  };
+  // standard: the handout's chunked reduce-scatter, then a ring all-gather of the reduced chunks
+  const arStandard = xs => {
+    const n = xs.length, c = AR_L / n, chunk = (v, j) => v.slice(j * c, (j + 1) * c);
+    const y = xs.map(x => Array.from({ length: n }, (_, j) => chunk(x, j))), stepBytes = [];
+    for (let t = 1; t <= n - 1; t++) {
+      const sent = y.map((v, i) => ({ j: mod(i - t, n), data: v[mod(i - t, n)].slice() }));
+      sent.forEach((_, i) => { const m = sent[mod(i - 1, n)]; if (m.j !== mod(i - t - 1, n)) arFail("reduce-scatter indices"); y[i][m.j] = y[i][m.j].map((a, k) => a + m.data[k]); });
+      stepBytes.push(Math.max(...sent.map(m => m.data.length)));
+    }
+    for (let t = 0; t < n - 1; t++) {   // all-gather: device i owns chunk i after the reduce-scatter's last step
+      const sent = y.map((v, i) => ({ j: mod(i - t, n), data: v[mod(i - t, n)].slice() }));
+      sent.forEach((_, i) => { const m = sent[mod(i - 1, n)]; y[i][m.j] = m.data; });
+      stepBytes.push(Math.max(...sent.map(m => m.data.length)));
+    }
+    return { y: y.map(v => v.flat()), stepBytes };
+  };
+  const arTime = (stepBytes, W, tau = 0) => stepBytes.reduce((a, b) => a + tau + b / W, 0);
+
+  const ratio = {};
+  for (let n = 2; n <= 9; n++) {
+    const xs = arData(n), want = arSum(xs), alt = arAlternate(xs), std = arStandard(xs);
+    if (!alt.y.every(v => arSame(v, want))) arFail(`N = ${n}: the alternate ring does not leave the full sum on every device`);
+    if (!std.y.every(v => arSame(v, want))) arFail(`N = ${n}: the standard ring does not leave the full sum on every device`);
+    if (alt.stepBytes.length !== n - 1 || std.stepBytes.length !== 2 * (n - 1)) arFail(`N = ${n}: step counts ${alt.stepBytes.length} and ${std.stepBytes.length}`);
+    const tAlt = arTime(alt.stepBytes, 1), tStd = arTime(std.stepBytes, 1);
+    if (Math.abs(tAlt - (n - 1) * AR_L) > 1e-9 || Math.abs(tStd - 2 * (n - 1) / n * AR_L) > 1e-9) arFail(`N = ${n}: counted times do not match (N−1)·S/W and 2(N−1)/N·S/W`);
+    ratio[n] = tAlt / tStd;
+    if (Math.abs(ratio[n] - n / 2) > 1e-12) arFail(`N = ${n}: T_alt/T_ring = ${ratio[n]} instead of N/2`);
+    arChecks += 5;
+  }
+  // Sighted: forwarding the partial sum instead of the raw x double-counts, and the same check sees it.
+  if (arAlternate(arData(4), true).y.every(v => arSame(v, arSum(arData(4))))) arFail("the sum check cannot see: forwarding partial sums also passes");
+  arChecks++;
+  const tieN = [2, 3, 4, 5, 6, 7, 8, 9].filter(n => ratio[n] <= 1);
+  if (JSON.stringify(tieN) !== "[2]") arFail(`the alternate ring ties or wins at N = ${tieN} instead of only N = 2`);
+  arChecks++;
+
+  // --- the card's numbers, from the counted model -------------------------------------------------
+  const GB = 1e9, BW = 100 * GB, TAU = 10e-6, ms = s => s * 1e3, us = s => s * 1e6;
+  const tRing = (n, S, tau = 0) => arTime(Array(2 * (n - 1)).fill(S / n), BW, tau);
+  const tAltS = (n, S, tau = 0) => arTime(Array(n - 1).fill(S), BW, tau);
+  let lo = 1, hi = 1e9;   // the latency boundary at N = 8, found by bisection
+  for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2; if (tAltS(8, mid, TAU) < tRing(8, mid, TAU)) lo = mid; else hi = mid; }
+  const boundary = lo;
+  if (Math.abs(boundary - TAU * BW * 8 / 6) > 1) arFail(`the bisected boundary ${boundary} is not τ·W·N/(N−2)`);
+  if (!(tAltS(8, 1e6, TAU) < tRing(8, 1e6, TAU))) arFail("at 1 MB the alternate ring must win with latency");
+  arChecks += 2;
+
+  // --- what the card prints, in both languages -----------------------------------------------------
+  const de = l => l === "de";
+  const N = (l, v, d) => { const s = (+v.toFixed(d)).toString(); return de(l) ? s.replace(".", ",") : s; };
+  const arHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") arFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      let at = text.indexOf(token, cursor + 1);
+      while (at >= 0 && /\d$/u.test(token) && /^(?:\d|[.,]\d)/u.test(text.slice(at + token.length))) at = text.indexOf(token, at + 1);
+      if (at < 0) arFail(`${locale}: ${where} is missing "${token}" or has it out of order`);
+      cursor = at + token.length - 1;
+    }
+    return tokens.length;
+  };
+  const S1 = GB;
+  const exampleTokens = l => [
+    "S = 1 GB", "W = 100 GB/s", `S/W = ${ms(S1 / BW)} ms`,
+    "N = 2", `2·1/2·10 = ${N(l, ms(tRing(2, S1)), 2)} ms`, `1·10 = ${N(l, ms(tAltS(2, S1)), 2)} ms`,
+    "N = 4", `2·3/4·10 = ${N(l, ms(tRing(4, S1)), 2)} ms`, `3·10 = ${N(l, ms(tAltS(4, S1)), 2)} ms`,
+    "x0", "x3", "x3", "x2", "x2", "x1", "y = x0 + x3 + x2 + x1",
+    "N = 8", `${N(l, ms(tRing(8, S1)), 2)} ms`, `${N(l, ms(tAltS(8, S1)), 2)} ms`, `${ratio[8]}`, `${7 * S1 / GB} GB`, `${N(l, 2 * 7 / 8 * S1 / GB, 2)} GB`,
+    "τ = 10 µs", "S = 1 MB", "N = 8", `7·(10 + 10) = ${N(l, us(tAltS(8, 1e6, TAU)), 2)} µs`, `14·(10 + ${N(l, us(1e6 / 8 / BW), 2)}) = ${N(l, us(tRing(8, 1e6, TAU)), 2)} µs`,
+    "S = τ·W·N/(N−2)", `≈ ${N(l, boundary / 1e6, 2)} MB`
+  ];
+  const answerTokens = l => [
+    "(a)", "7·S/W", "2·7/8·S/W", `${N(l, 2 * 7 / 8, 2)}·S/W`, `N/2 = ${ratio[8]}`, "7", "S/8",
+    "(b)", `N = ${tieN[0]}`, "N/2 = 1", "S/2", "S/W",
+    "(c)", "T_alt = (N−1)·(τ + S/W)", "T_", "2·(N−1)·(τ + S/(N·W))", "S < τ·W·N/(N−2)", "N = 8", "τ = 10 µs", "W = 100 GB/s", `${N(l, boundary / 1e6, 2)} MB`, "N > 2"
+  ];
+  const pitfallTokens = () => ["N−1", "2·(N−1)", "S/N", "N = 2", "N/2 = 1", `N = 4`, "W", "N", "W", "τ", "N−1", "2·(N−1)"];
+  const exprTokens = () => ["T = 2·(N−1)/N · S/W", "T = (N−1)·S/W", "T_alt / T_", "= N/2"];
+  const purposeTokens = () => ["A2 §8.1", "2·(N−1)/N · S/W", "alternate_ring_all_reduce", "x((i−t+1) mod N)", "x((i−t) mod N)"];
+  const card = base.formulas.find(x => x.id === "alternate-ring-allreduce");
+  const english = pack.formulas["alternate-ring-allreduce"];
+  if (!card || !english) arFail("the card is missing in one of the two languages");
+  const texts = l => de(l)
+    ? { expr: card.expr, purpose: card.purpose, example: card.example, pitfall: card.pitfall, answer: formulaAnswers["alternate-ring-allreduce"] }
+    : { expr: english.expr, purpose: english.purpose, example: english.example, pitfall: english.pitfall, answer: english.answer };
+  for (const l of ["de", "en"]) {
+    const t = texts(l);
+    arChecks += arHold("the expression", l, t.expr, exprTokens());
+    arChecks += arHold("the purpose", l, t.purpose, purposeTokens());
+    arChecks += arHold("the example", l, t.example, exampleTokens(l));
+    arChecks += arHold("the pitfall", l, t.pitfall, pitfallTokens());
+    arChecks += arHold("the answer key", l, t.answer, answerTokens(l));
+  }
+  // The handout's letters: W is the bandwidth here, and the card has to say that the ring card uses W for ranks.
+  if (!/Bandbreite/u.test(card.dims) || !/Rankzahl W/u.test(card.dims) || !/bandwidth/u.test(english.dims) || !/number of ranks W/u.test(english.dims)) arFail("the dims must warn that the ring card uses W for the rank count");
+  arChecks++;
+
+  // --- the wiring ----------------------------------------------------------------------------------
+  if (JSON.stringify(card.sources) !== JSON.stringify(["a2", "l07"])) arFail(`the card cites ${JSON.stringify(card.sources)} instead of A2 and lecture 7`);
+  const concept = base.concepts.find(c => c.id === "collectives");
+  if (!concept || concept.formulas[concept.formulas.length - 1] !== "alternate-ring-allreduce" || concept.formulas[0] !== "ring-allreduce") arFail("the card must sit last in the collectives concept's ordered formula list");
+  const l07 = base.lectureGuides.l07.formulas || [];
+  if (l07.indexOf("alternate-ring-allreduce") !== l07.indexOf("ring-allreduce") + 1 || l07.indexOf("ring-allreduce") < 0) arFail("lecture 7 must print the card right after ring-allreduce");
+  if (!(base.lectureGuides.l07.outcomes || []).some(g => g.de.includes("alternate_ring_all_reduce") && g.en.includes("alternate_ring_all_reduce"))) arFail("lecture 7 has no learning goal naming alternate_ring_all_reduce in both languages");
+  const find = (node, id) => { if (!node || typeof node !== "object") return null; if (node.id === id) return node; for (const v of Object.values(node)) { const hit = find(v, id); if (hit) return hit; } return null; };
+  const step = find(readConstant("QUICK_PATH"), "a2-calcs");
+  if (!step || !(step.formulas || []).includes("alternate-ring-allreduce") || !step.core.includes("alternate_ring_all_reduce")) arFail("the quick-path step that carries alternate_ring_all_reduce as core does not carry the card");
+  if (base.formulaRefs.alternate_ring_allreduce !== "A2 S. 40–41" || !englishSource.includes(`"alternate_ring_allreduce": "A2 p. 40–41"`)) arFail("the page references are missing in one language");
+  arChecks += 6;
+
+  // --- fixtures, and a control that must stay green ------------------------------------------------
+  const bust = (l, key, tokens, from, to) => {
+    const text = texts(l)[key];
+    if (!text.includes(from)) arFail(`${l}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { arHold("fixture", l, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const caught = [
+    bust("de", "example", exampleTokens("de"), "3·10 = 30 ms", "3·10 = 15 ms"),            // steps counted, bytes not
+    bust("en", "answer", answerTokens("en"), "N/2 = 4", "N/2 = 8"),                         // N instead of N/2
+    bust("de", "example", exampleTokens("de"), "17,5 ms", "20 ms"),                          // 2·S/W without (N−1)/N
+    bust("en", "example", exampleTokens("en"), "1.33 MB", "1.6 MB"),                         // τ·W·N/(N−1)·... wrong denominator
+    bust("de", "answer", answerTokens("de"), "Bei N = 2", "Bei N = 4"),                      // the tie moved
+    bust("en", "example", exampleTokens("en"), "157.5 µs", "150 µs")                         // latency counted once per phase
+  ];
+  if (!caught.every(Boolean)) arFail(`fixture(s) ${caught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  arHold("control", "de", texts("de").example, exampleTokens("de"));
+  arChecks += caught.length + 1;
+
+  console.log(`card alternate ring allreduce OK: ${arChecks} checks -- both rings run as message passing on N = 2..9 devices leave the full sum everywhere (forwarding partial sums does not); counted per-step bytes give (N−1)·S/W against 2(N−1)/N·S/W, a ratio of exactly N/2, tied only at N = 2; with τ = 10 µs the alternate ring wins below ${N("en", boundary / 1e6, 3)} MB at N = 8 (bisected); the card's numbers rebuilt in both languages, it warns about W, and sits after ring-allreduce in lecture 7, last in collectives and on the quick-path step a2-calcs`);
 }

@@ -1,6 +1,40 @@
 # Activity
 
-Iteration Counter: 26
+Iteration Counter: 27
+
+## v147 - 2026-10-17 - der alternative Ring als Zaehlung (Handout-Abgleich A2 alternate_ring_all_reduce)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 26 -> 27). Branch `claude/deep-review-v147`,
+  gebaut auf dem Kettenkopf v146 (`797332c`) per `git worktree add -b` im Scratchpad. Die
+  Ahnenpruefung ueber `refs/heads` und `refs/remotes` fand keinen Zweig ausserhalb.
+- **Handout-Abgleich fortgesetzt: A2 `alternate_ring_all_reduce`** (Kern der Station `a2-calcs`).
+  A2 §8.1 (S. 40-41) rechnet nur den Ring aus Reduce-Scatter und All-Gather, 2·(N−1)/N · S/W;
+  das Problem fragt nach einem Ring, der in jedem Schritt einen ganzen Tensor x weiterreicht.
+  Keine Flaeche rechnete ihn, und die einzige Ring-Karte `ring-allreduce` nennt die Rankzahl W -
+  im Handout ist W die Bandbreite.
+- **Neue Formelkarte `alternate-ring-allreduce`** (DE/EN, Antwortschluessel; hinter
+  `collective-busbw` im Tafelwerk, hinter `ring-allreduce` in l07, ans Ende des Konzepts
+  `collectives`, Schnellpfad `a2-calcs`, neues l07-Lernziel, Seitenverweis A2 S. 40-41). Inhalt:
+  (N−1)·S/W gegen 2·(N−1)/N · S/W, also **N/2-mal langsamer, gleich nur bei N = 2**; Schritte und
+  Bytes je Schritt getrennt zaehlen; das Volumen je Geraet waechst linear mit N statt unter 2S zu
+  bleiben. Mit Startlatenz τ gewinnt der alternative Ring nur fuer S < τ·W·N/(N−2) (N = 8,
+  τ = 10 µs, W = 100 GB/s: 1,33 MB), weil er halb so viele Schritte zahlt. Die Notationsfalle
+  (W = Rankzahl in `ring-allreduce`) steht in dims und pitfall.
+- **Guard `card alternate ring allreduce`** (104 -> 105 Bloecke, 202 Pruefungen): beide Ringe
+  als Message Passing auf N = 2..9 Geraeten, Summe auf jedem Geraet, Sende-/Empfangsindizes des
+  Handouts; Zeit aus gezaehlten Bytes je Schritt; Verhaeltnis N/2, Gleichstand per Filter,
+  Latenzgrenze per Bisektion; Sehnachweis: wer die Teilsumme statt x weiterreicht, zaehlt doppelt.
+  Kartentexte DE/EN aus dem Modell, Notationswarnung, Verdrahtung, sechs Fixtures, Kontrolle.
+- **Mutationstest** (Schlankfassung): 41 Mutationen (32 Inhalt/Verdrahtung, 9 am Guard-Modell),
+  **0 entkommen, 0 inert** im ersten Lauf.
+- Folgeanpassungen: README 99 Formeln, Akkordeon-Kommentar (99 / 313 / 316); der Guard
+  `card collective busbw` verlangte, dass `collective-busbw` die letzte Karte von `collectives`
+  bleibt - gelockert auf "nur spaetere Karten duerfen folgen" (namentlich `alternate-ring-allreduce`).
+- Kein Browsertest (geplanter Lauf); volle Suite gruen (105 Bloecke), `check-term-examples.py`
+  gruen. Report: `tmp/deep-review-2026-10-17-claude.md`.
+- Naechster Kandidat: A1 `unicode1` (`chr(0)`, `repr` gegen `print`; „NUL"/`\x00` null Treffer).
+- Cache-Bump auf **v125** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v146 - 2026-10-16 - das SGD-Spielzeug als Vorhersage (Handout-Abgleich A1 learning_rate_tuning)
 

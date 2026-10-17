@@ -4506,6 +4506,51 @@ window.CS336_EN = Object.freeze({
       "aliases": "bus bandwidth busbw algbw reduce scatter all reduce all gather benchmark nccl bandwidth measurement world size lecture 8 benchmarking",
       "answer": "(a) No. In A2 §8.1's ring model every rank sends (d−1)/d · S_in = 0.75·1600 MiB = 1200 MiB in the Reduce-Scatter, in T = 2.7962027 ms; the link therefore runs at 450 GB/s, as in the All-Reduce. The 105 comes from the one line data_bytes = output.element_size() * output.numel(): that is S_out = S_in/d, and what gets printed is β/d = 450/4 = 112.5 GB/s, divided by 1024³ 104.77 → 105. Because the error is d, it grows with the rank count: at two ranks the line would read 225 GB/s, at six 75 GB/s – on the same link, a table that says “Reduce-Scatter scales badly”. With input instead of output all three rank counts give 450 GB/s. (b) Over the full tensor, so for an All-Gather over the output: busbw = (d−1)/d · S_out/T with S_out = d · input per rank. The rule is the same for all three collectives – count the full tensor, not the shard. For a Reduce-Scatter that is the input, for an All-Gather the output, for an All-Reduce the tensor itself, twice."
     },
+    "alternate-ring-allreduce": {
+      "cat": "Parallelism",
+      "title": "A2's alternate ring: whole tensors instead of chunks",
+      "expr": "Ring (reduce-scatter + all-gather): T = 2·(N−1)/N · S/W   ·   alternate ring: T = (N−1)·S/W   ·   T_alt / T_ring = N/2",
+      "latex": "T_{\\text{ring}}=2\\frac{N-1}{N}\\frac{S}{W},\\quad T_{\\text{alt}}=(N-1)\\frac{S}{W},\\quad \\frac{T_{\\text{alt}}}{T_{\\text{ring}}}=\\frac N2",
+      "read": "First count how many steps an algorithm needs, then how many bytes one device sends in one step. Every device sends simultaneously at W bytes per second; one step therefore takes bytes/W, and the total time is steps times that duration.",
+      "purpose": "A2 §8.1 (p. 40–41) works out the ring made of reduce-scatter and all-gather: twice N−1 steps with one chunk S/N each, together 2·(N−1)/N · S/W. Problem alternate_ring_all_reduce then describes a different ring: in step t, device i forwards the tensor x((i−t+1) mod N) and adds the received x((i−t) mod N) to its partial sum y. It asks for the running time in S, N and W with a one-sentence justification. The app had only the byte count of the standard ring (card “Ring All-Reduce Volume”) and the lab “Compute versus communication: DP, FSDP, TP & 2D”; no surface computed this ring.",
+      "dims": "S is the size of one whole tensor x(i) in bytes, N the number of devices, W the egress bandwidth of one device in bytes per second; T is in seconds. Careful: this is the handout's notation. The card “Ring All-Reduce Volume” calls the number of ranks W and the bytes M.",
+      "vars": [
+        [
+          "S",
+          "Size of one device's whole tensor x(i), in bytes"
+        ],
+        [
+          "N",
+          "Number of devices in the ring"
+        ],
+        [
+          "W",
+          "Egress bandwidth: this many bytes per second every device can send at the same time"
+        ],
+        [
+          "S/N",
+          "One chunk: the standard ring sends only this piece per step"
+        ],
+        [
+          "N−1",
+          "Step count of the alternate ring; the standard ring needs twice as many"
+        ],
+        [
+          "T_alt / T_ring = N/2",
+          "How much longer the alternate ring takes: (N−1)·S divided by 2·(N−1)·S/N"
+        ],
+        [
+          "τ",
+          "Startup latency of one step. The handout's model sets it to zero; it explains when the alternate ring wins anyway"
+        ]
+      ],
+      "intuition": "The alternate ring passes the raw data around: every x travels unchanged from device to device until every device has seen every x once, and every device adds all N tensors itself. For that, every device has to send N−1 whole tensors. The standard ring passes partial sums instead: a chunk collects the contributions of all devices on its way, and every device sends less than two tensor sizes in total, however large N is. In the alternate ring, the volume per device grows linearly with N instead.",
+      "pitfall": "Three traps. (1) Counting steps instead of bytes: the alternate ring needs only N−1 steps, the standard ring 2·(N−1), but each of its steps sends S instead of S/N. (2) Finding both equally fast at N = 2 and concluding “equivalent”: there N/2 = 1, and the chunk is only half the tensor. Already at N = 4 the alternate ring takes twice as long. (3) Mixing up the letters: in the handout W is the bandwidth and N the device count. In the card “Ring All-Reduce Volume” W stands for the number of ranks. Copying from there gives an answer in rank counts instead of seconds. The alternate ring can only win when the startup latency τ per step dominates, that is for small tensors: it pays N−1 latencies instead of 2·(N−1).",
+      "example": "S = 1 GB, W = 100 GB/s, so S/W = 10 ms. (1) N = 2: standard ring 2·1/2·10 = 10 ms, alternate ring 1·10 = 10 ms – equal. (2) N = 4: standard ring 2·3/4·10 = 15 ms, alternate ring 3·10 = 30 ms, so twice as long. In step 1 device 0 sends x0 and receives x3, in step 2 it sends x3 and receives x2, in step 3 it sends x2 and receives x1. At the end y = x0 + x3 + x2 + x1. (3) N = 8: standard ring 17.5 ms, alternate ring 70 ms, 4 times as long; every device sends 7 GB instead of 1.75 GB. (4) With τ = 10 µs startup latency per step and S = 1 MB at N = 8: alternate ring 7·(10 + 10) = 140 µs, standard ring 14·(10 + 1.25) = 157.5 µs. Here the alternate ring wins; the boundary lies at S = τ·W·N/(N−2) ≈ 1.33 MB.",
+      "check": "(a) How long does the alternate ring take at N = 8, and how much longer is that than reduce-scatter plus all-gather? (b) At which N are both equally fast, and why exactly there? (c) The alternate ring needs only half as many steps. When does that make it faster?",
+      "aliases": "alternate ring all-reduce allreduce reduce-scatter all-gather egress bandwidth chunk latency alternate_ring_all_reduce a2 alternativer ring bandbreite latenz",
+      "answer": "(a) 7·S/W. Reduce-scatter plus all-gather needs 2·7/8·S/W = 1.75·S/W, so the alternate ring takes N/2 = 4 times as long: each of its 7 steps sends a whole tensor S instead of a chunk S/8. (b) At N = 2. There N/2 = 1: the standard ring needs two steps of S/2 each, the alternate one step of S, so both take S/W. For every larger N the alternate ring loses. (c) Only when the startup latency τ per step outweighs the transfer. With τ, T_alt = (N−1)·(τ + S/W) and T_ring = 2·(N−1)·(τ + S/(N·W)); the alternate ring is faster exactly for S < τ·W·N/(N−2), so at N = 8, τ = 10 µs and W = 100 GB/s below 1.33 MB. In the handout's model without latency it never wins for N > 2."
+    },
     "distributed-critical-path": {
       "cat": "Parallelism",
       "title": "Distributed Critical Path",
@@ -5514,6 +5559,7 @@ window.CS336_EN = Object.freeze({
     "roofline": "L5 p. 20 · L6 p. 3",
     "mfu": "L2 p. 10",
     "ring_allreduce": "A2 p. 40",
+    "alternate_ring_allreduce": "A2 p. 40–41",
     "collective_busbw": "L8 p. 5–6 · A2 p. 32, 40",
     "distributed_critical_path": "L8 p. 4–11 · A2 p. 40–44",
     "kv_cache": "L10 p. 6–7 · L3 p. 55–58",
