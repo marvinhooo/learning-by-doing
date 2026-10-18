@@ -1,6 +1,73 @@
 # Activity
 
-Iteration Counter: 28
+Iteration Counter: 29
+
+## v149 - 2026-10-18 - der Hebelarm der Extrapolation (Handout-Abgleich A3 chinchilla_isoflops)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 28 -> 29). Branch `claude/deep-review-v149`, gebaut
+  auf dem Kettenkopf v148 (`97568cb`) per `git switch -c`. Der zugewiesene Worktree stand auf
+  `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes` fand
+  keinen Zweig ausserhalb der Kette. Keine aktive Codex-Session (Haupt-Checkout seit 6. Oktober
+  unberuehrt).
+- **Vier Kandidaten vorab geprueft und geschlossen gefunden**, bevor der Hebel gewechselt wurde:
+  v148 hatte A1 `transformer_accounting` als naechsten Kandidaten genannt - das Lab
+  `transformer-ledger` traegt (a) bis (e) vollstaendig, inklusive der Anteilsverschiebung ueber vier
+  Modellgroessen und fuenf Kontextlaengen. Ebenso geschlossen: A2 `gradient_checkpointing`
+  (`checkpoint-segments` rechnet beide Teile samt rho = c/r), A5 `derive_difficulty_reweightings`
+  (`advantage-normalizers` Modus B rechnet alle drei Umgewichtungen samt der Symmetrie von 1/std),
+  A5 `baseline_calcs` (`baseline-variance` traegt sogar b* = 1-p mit Varianz null). Die grossen
+  Schreibprobleme der Schnellpfad-Stationen sind damit durch.
+- **Neuer Hebel: mechanischer Zahlenabgleich.** Alle fuenf Handouts nach PDF-Text extrahiert, jede
+  auffaellige Zahl (Dezimalzahlen, Exponentialschreibweise, Ganzzahlen ab vier Stellen) gegen das
+  Markup in beiden deutschen und englischen Schreibweisen geprueft. Die Treffer waren fast
+  ausschliesslich arXiv-IDs und Jahreszahlen - mit einer Ausnahme: **A3s `chinchilla_isoflops`
+  (5 Punkte, eines von zwei Kernproblemen der Station `a3-scaling`) verlangt in (a) und (b)
+  ausdruecklich die Vorhersage bei 10^23 und bei 10^24 FLOPs, und beide Budgets kamen im ganzen
+  Markup null Mal vor.**
+- **Neue Formelkarte `isoflops-extrapolation`** (DE/EN, Antwortschluessel, Kategorie Scaling): Der
+  Fit wird als Verhaeltnis zu einem Bezugsbudget geschrieben, dann steht im Exponenten nur die
+  Steigung a mal den Hebelarm Lambda in Dekaden. Kern ist die Trennung zweier Fehlerarten, die die
+  Extrapolation voellig verschieden behandelt: Ein Hoehenfehler des Fits wird eins zu eins
+  weitergetragen, ein Steigungsfehler mit Lambda multipliziert. Genau den zweiten Typ erzeugt die
+  Abkuerzung, die das Handout selbst empfiehlt ("simply take the run with the lowest training loss"
+  statt Hoffmanns quadratischem Fit je Profil): Der Parabelscheitel wandert mit a Dekaden je Dekade
+  C durch ein festes Gitter von Modellgroessen, seine Lage in der Zelle wandert also mit. Verankert
+  an den zwei Laeufen, die A3 selbst abdruckt (49.999.999 und 78.730.505 bei 6*10^18): Zellbreite
+  h = 0,1972 Dekaden, halber Schritt in N ein Faktor 1,2548 - aber bei 10^24 bis zu 10,7055.
+  Dritte Haelfte der Karte ist eine Gegenprobe, die nichts kostet: Die beiden gefragten Budgets
+  liegen genau eine Dekade auseinander, also muss das Verhaeltnis der beiden Antworten exakt 10^a
+  sein, bei a = 0,5 also 3,1623.
+- **Konzept `isoflops` um einen dritten Check mit Antwort erweitert** (beide Sprachen): genau diese
+  Gegenprobe, formuliert ohne die Abkuerzung A3, weil der Abkuerzungs-Guard sie sonst zu Recht
+  zurueckweist. Neues l09-Lernziel, das `chinchilla_isoflops` namentlich nennt.
+- **Guard `card isoflops extrapolation`** (106 -> 107 Bloecke, 309 Pruefungen): Die Methode des
+  Handouts wird **gelaufen** statt zitiert. Je Budget ein parabolisches IsoFLOPs-Profil, abgetastet
+  auf einem festen Log-Gitter, dessen Verhaeltnis aus A3s zwei gedruckten Laeufen kommt; der Lauf
+  mit dem niedrigsten Loss wird als N_opt genommen und eine Kleinste-Quadrate-Gerade durchgelegt.
+  Bewiesen statt behauptet: der argmin ist der naechste Gitterpunkt (97 Lagen, also Quantisierung
+  und nicht Rauschen); der Fehler bei 10^23 und 10^24 zerfaellt bis auf Maschinengenauigkeit in
+  Hoehen- und Steigungsanteil, und ein Hoehenversatz von 0,37 Dekaden verschiebt die Vorhersage um
+  genau 0,37 bei beiden Budgets und die Steigung um null. **Hoffmanns eigenes Verfahren als
+  Kontrolle** - der Scheitel der Parabel durch die drei niedrigsten Laeufe - holt den Exponenten in
+  jeder Gitterlage exakt zurueck, waehrend der argmin es nicht tut; genau das fixiert das Gitter als
+  Ursache. Die Gegenprobe wird in beiden Richtungen belegt: exakt 10^(gefittete Steigung) und exakt
+  blind gegen einen Hoehenfehler. Ueber 2.000 Gitterlagen gesweept, mit der Spannweite in beide
+  Richtungen erweitert.
+- **Mutationstest** (Schlankfassung, 0,3 s): **93 Mutationen, 0 entkommen, 0 inert**, zwei
+  Kontrollmutationen gruen. Erster Lauf zwei entkommen, zweiter fuenf; die Lehren stehen in
+  `memory.md`. Eine Mutation wird vom vorbestehenden Lecture-Zitat-Guard gefangen, bevor der neue
+  Block laeuft - die vertauschte Quellenliste belegt, dass der neue Block sie ebenfalls sieht.
+- Folgeanpassungen: README 101 Formeln, Akkordeon-Kommentar (101 / 319 / 322).
+- Kein Browsertest (geplanter Lauf); Ersatz: die Detailseite der Karte headless in beiden Sprachen
+  gerendert und alle Kennzahlen zurueckgelesen. Volle Suite gruen (107 Bloecke, 86 s),
+  `check-term-examples.py` gruen. `check-reading-sync.mjs` laeuft hier nicht (kein `playwright`
+  installiert) - vorbestehend und unberuehrt.
+- Report: `tmp/deep-review-2026-10-18-claude.md`.
+- Naechster Kandidat: A3 `scaling_laws` (b) gegen `run-budget-ledger` pruefen - das Handout
+  verlangt die Vorhersage des Loss fuer die gewaehlte Konfiguration und benotet sie; traegt eine
+  Flaeche die Unsicherheit dieser Loss-Vorhersage, oder nur die der Modellgroesse?
+- Cache-Bump auf **v127** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v148 - 2026-10-17 - wie viele Bytes ein Zeichen kostet (Handout-Abgleich A1 unicode1 + unicode2)
 

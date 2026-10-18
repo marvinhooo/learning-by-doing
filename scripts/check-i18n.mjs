@@ -21985,3 +21985,290 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
 
   console.log(`card utf8 byte width OK: ${uwChecks} checks -- UTF-8, UTF-16 and UTF-32 are encoded from the bit layout and agree byte for byte with Node's own encoders on ${uwSample.length} strings; over 400 random strings across all four width classes the counted bytes give len8 = n1+2n2+3n3+4n4 and both identities len16 - len8 = n1 - n3 and len32 - len8 = 3n1+2n2+n3 (a moved 2-byte boundary breaks them), so the 2- and 4-byte groups really do cancel. The winner is searched rather than claimed: over every ASCII/CJK mixture up to 40 characters UTF-8 wins exactly when n3 <= n1 and ties at the even split, UTF-32 never wins, and A1's own string (${T.n[0]} ASCII, ${T.n[2]} kana -> ${T.l8}/${T.l16}/${T.l32} bytes at ${uwPoints(uwTest).length} code points, matching the 13 and 23 A1 prints) sits on the opposite side from the bare kana (${K.l8} against ${K.l16}). The structural argument is measured too: ASCII text is ${uwZ16 * 100} % zero bytes in UTF-16 and ${uwZ32 * 100} % in UTF-32 against none in UTF-8, exactly ${uwImpossible.length} byte values (${uwImpossible.map(uwHex).slice(0, 2).join(", ")}, ${uwHex(uwImpossible[2])}..${uwHex(uwImpossible[uwImpossible.length - 1])}) can never occur, and the ${uwCont.length} continuation values are disjoint from every first byte with at most ${uwBackscan} bytes to scan back. A decoder built from the same layout rejects \\x80\\x80 and the overlong \\xc0\\x80 through the shortest-form rule alone -- dropping that rule lets the overlong through while the lax control still catches the missing start byte -- and per-byte decoding succeeds exactly on the strings whose length equals their byte length. NUL is the only code point encoding a zero byte, and A1's concatenation measures ${uwWith.length} against ${uwWithout.length}`);
 }
+
+// ---- card isoflops extrapolation: the lever arm A3 asks for twice (v149) ----
+// A3 p. 2-3 (chinchilla_isoflops, 5 points) asks in (a) and (b) for the compute-optimal model and
+// dataset size at 10^23 and at 10^24 FLOPs, extrapolated from IsoFLOPs profiles whose smallest
+// printed budget is 6e18 -- and it recommends a shortcut against Hoffmann: not a quadratic per
+// profile, but "simply take the run with the lowest training loss". Both target budgets appeared
+// zero times in the whole markup, and no surface said what that shortcut costs across five decades.
+//
+// What this block proves rather than restates: the handout's method is RUN. A parabolic profile per
+// budget is sampled on a fixed logarithmic grid of model sizes whose ratio comes from the two runs
+// A3 prints itself, the lowest-loss run is taken as N_opt, a least-squares line is fitted through
+// those points, and the error at both target budgets is measured. The decomposition into a level
+// error (Lambda-free) and a slope error (multiplied by Lambda) is checked to machine precision, and
+// Hoffmann's own method -- the vertex of a parabola through the three lowest runs -- is run as the
+// control and must recover the exponent exactly, which is what pins the grid as the cause. The
+// ratio check the card offers is proved in both directions: it equals 10^a exactly and it is
+// exactly blind to a level error.
+{
+  const ieFail = message => { throw new Error(`card isoflops extrapolation: ${message}`); };
+  let ieChecks = 0;
+
+  // --- the handout's own numbers, and nothing else declared -----------------------------------
+  const IE_N_LO = 49999999, IE_N_HI = 78730505;              // A3 p. 2, the first two runs it prints
+  const IE_L_LO = 7.192784500319437, IE_L_HI = 6.750171320661809;
+  const IE_C0 = 6e18;                                         // their shared compute_budget
+  const IE_TARGETS = [1e23, 1e24];                            // what (a) and (b) ask for
+  const IE_A = 0.5, IE_Y0 = 8, IE_M = 6;                      // Chinchilla's exponent; the example's assumptions
+  const g = IE_N_HI / IE_N_LO, h = Math.log10(g), X0 = Math.log10(IE_C0);
+
+  // --- the method, run as a method ------------------------------------------------------------
+  const iePoints = (cell, phase) => { const out = []; for (let k = -40; k <= 80; k++) out.push(cell * (k + phase)); return out; };
+  // one IsoFLOPs profile: loss is a parabola in log N with its vertex at the true optimum
+  const ieProfile = (cell, phase, yTrue) => {
+    const pts = iePoints(cell, phase).map(y => ({ y, loss: 3.5 + 2.75 * (y - yTrue) ** 2 }));
+    let j = 0;
+    for (let i = 1; i < pts.length; i++) if (pts[i].loss < pts[j].loss) j = i;
+    return { pts, j };
+  };
+  const ieArgmin = (cell, phase, yTrue) => { const { pts, j } = ieProfile(cell, phase, yTrue); return pts[j].y; };
+  // Hoffmann's method: the vertex of the quadratic through the three lowest runs of the profile
+  const ieVertex = (cell, phase, yTrue) => {
+    const { pts, j } = ieProfile(cell, phase, yTrue);
+    if (j < 1 || j + 1 >= pts.length) ieFail("the profile's minimum sits on the sampled edge, so no vertex can be fitted");
+    const [p, q, s] = [pts[j - 1], pts[j], pts[j + 1]];
+    return q.y + cell * (p.loss - s.loss) / (2 * (p.loss - 2 * q.loss + s.loss));
+  };
+  const ieFit = (xs, ys) => {
+    const n = xs.length, mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+    let sxx = 0, sxy = 0;
+    for (let i = 0; i < n; i++) { sxx += (xs[i] - mx) ** 2; sxy += (xs[i] - mx) * (ys[i] - my); }
+    return { a: sxy / sxx, mx, my, at: x => my + (sxy / sxx) * (x - mx) };
+  };
+  const ieBudgets = (m, span) => Array.from({ length: m }, (_, i) => X0 + i * span / (m - 1));
+  const ieTrue = x => IE_Y0 + IE_A * (x - X0);
+  const ieStudy = (m, span, cell, phase, pick = ieArgmin) => {
+    const xs = ieBudgets(m, span), yh = xs.map(x => pick(cell, phase, ieTrue(x)));
+    const f = ieFit(xs, yh), ft = ieFit(xs, xs.map(ieTrue));
+    return { da: f.a - IE_A, level: f.my - ft.my, mx: f.mx, yh, fit: f };
+  };
+
+  // The argmin on a uniform grid under a symmetric parabola is the nearest grid point. That is a
+  // property of the model, so it is measured instead of assumed -- and it is what makes the error
+  // a quantisation rather than noise.
+  for (let k = 0; k < 97; k++) {
+    const phase = k / 97, y = ieTrue(X0 + k / 13);
+    const picked = ieArgmin(h, phase, y);
+    const nearest = iePoints(h, phase).reduce((best, v) => Math.abs(v - y) < Math.abs(best - y) ? v : best);
+    if (Math.abs(picked - nearest) > 1e-12) ieFail(`the lowest-loss run is not the nearest grid point at phase ${phase}`);
+    if (Math.abs(picked - y) > h / 2 + 1e-12) ieFail(`the offset ${Math.abs(picked - y)} exceeds half a cell`);
+  }
+  ieChecks += 97;
+
+  // --- the decomposition: a level error is Lambda-free, a slope error is not -------------------
+  for (const phase of [0.137, 0.613, 0.04, 0.5]) {
+    const s = ieStudy(IE_M, 1, h, phase);
+    for (const C of IE_TARGETS) {
+      const x = Math.log10(C), L = x - s.mx;
+      const err = s.fit.at(x) - ieTrue(x);
+      if (Math.abs(err - (s.level + s.da * L)) > 1e-12) ieFail(`the error at ${C} is not level + slope*Lambda at phase ${phase}`);
+      ieChecks++;
+    }
+    // the same study with a pure level shift: the slope, and therefore the Lambda-dependent half,
+    // must not move at all, while the error moves by exactly the shift at every budget
+    const xs = ieBudgets(IE_M, 1), shifted = ieFit(xs, s.yh.map(v => v + 0.37));
+    if (Math.abs(shifted.a - s.fit.a) > 1e-12) ieFail("a level shift moved the slope, so the two error kinds are not separated");
+    for (const C of IE_TARGETS) {
+      if (Math.abs((shifted.at(Math.log10(C)) - s.fit.at(Math.log10(C))) - 0.37) > 1e-12) ieFail("a level shift does not carry over one to one");
+      ieChecks++;
+    }
+    ieChecks++;
+  }
+
+  // --- Hoffmann's control: the vertex recovers the exponent, so the grid is the cause ----------
+  for (const phase of [0, 0.137, 0.5, 0.613, 0.91]) {
+    const v = ieStudy(IE_M, 1, h, phase, ieVertex), q = ieStudy(IE_M, 1, h, phase);
+    if (Math.abs(v.da) > 1e-12 || Math.abs(v.level) > 1e-12) ieFail(`the parabola's vertex does not recover the exponent at phase ${phase}: da = ${v.da}`);
+    if (Math.abs(q.da) < 1e-9 && Math.abs(q.level) < 1e-9) ieFail(`the argmin has no error at all at phase ${phase}, so the control proves nothing`);
+    ieChecks += 2;
+  }
+
+  // --- the ratio check, in both directions ----------------------------------------------------
+  // It equals 10^(fitted slope) exactly, and it cannot see a level error -- that is precisely why
+  // it tests the one quantity the lever arm multiplies, and why it is no check on the level.
+  for (const phase of [0.137, 0.613, 0.29]) {
+    const s = ieStudy(IE_M, 1, h, phase);
+    const ratio = 10 ** (s.fit.at(24) - s.fit.at(23));
+    if (Math.abs(ratio - 10 ** (IE_A + s.da)) > 1e-9) ieFail(`the ratio of the two answers is not 10^a at phase ${phase}`);
+    const xs = ieBudgets(IE_M, 1), shifted = ieFit(xs, s.yh.map(v => v + 0.37));
+    if (Math.abs(10 ** (shifted.at(24) - shifted.at(23)) - ratio) > 1e-12) ieFail("the ratio check is not blind to a level error, which the card claims it is");
+    ieChecks += 2;
+  }
+  if (Math.abs(10 ** IE_A - 3.1623) > 5e-5) ieFail("10^a at a = 0.5 is not the 3.1623 the card prints");
+  ieChecks++;
+
+  // --- the swept figures the card prints ------------------------------------------------------
+  const ieSweep = (m, span, cell, K = 2000) => {
+    let dmax = 0, dsq = 0, lmax = 0, flat = 0;
+    for (let k = 0; k < K; k++) {
+      const s = ieStudy(m, span, cell, k / K);
+      dmax = Math.max(dmax, Math.abs(s.da)); dsq += s.da * s.da; lmax = Math.max(lmax, Math.abs(s.level));
+      if (new Set(s.yh.map(v => v.toFixed(9))).size === 1) flat++;
+    }
+    const mx = ieFit(ieBudgets(m, span), ieBudgets(m, span)).mx;
+    return { dmax, drms: Math.sqrt(dsq / K), lmax, flatPct: 100 * flat / K, mx };
+  };
+  const ieOne = ieSweep(IE_M, 1, h), ieTwo = ieSweep(IE_M, 2, h), iePow = ieSweep(IE_M, 1, 1);
+  if (!(ieOne.lmax < h / 2)) ieFail(`the measured level error ${ieOne.lmax} is not below its bound h/2 = ${h / 2}`);
+  if (!(Math.abs(ieTwo.dmax - ieOne.dmax) < 1e-12)) ieFail("doubling the span moved the worst slope error, which the answer says it does not");
+  if (!(ieTwo.drms < ieOne.drms)) ieFail("doubling the span did not lower the typical slope error");
+  if (!(ieTwo.mx > ieOne.mx)) ieFail("extending the span upward did not move the log centroid to the right");
+  // and the other direction: extended downward the centroid moves left and Lambda grows
+  const ieDown = ieFit(Array.from({ length: IE_M }, (_, i) => X0 - 1 + i * 1 / (IE_M - 1)), Array(IE_M).fill(0)).mx;
+  if (!(ieDown < ieOne.mx)) ieFail("extending the span downward did not move the log centroid to the left");
+  if (!(24 - ieDown > 24 - ieOne.mx)) ieFail("a leftward centroid did not grow the lever arm, so only one direction was checked");
+  ieChecks += 6;
+  if (!(iePow.flatPct > 49 && iePow.flatPct < 51)) ieFail(`rounding to powers of ten leaves a flat fit in ${iePow.flatPct} % of the grid positions, not about half`);
+  if (!(iePow.dmax > ieOne.dmax * 5)) ieFail("the powers-of-ten grid is not the worse case the answer calls it");
+  ieChecks += 2;
+
+  // --- the card's texts, in both languages ----------------------------------------------------
+  const de = l => l === "de";
+  const fmt = (l, v, d) => {
+    const s = Math.abs(v).toFixed(d), [whole, frac] = s.split(".");
+    const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/gu, de(l) ? "." : ",");
+    return (v < 0 ? "−" : "") + grouped + (frac ? (de(l) ? "," : ".") + frac : "");
+  };
+  const ieHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") ieFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      let at = text.indexOf(token, cursor + 1);
+      while (at >= 0 && /\d$/u.test(token) && /^(?:\d|[.,]\d)/u.test(text.slice(at + token.length))) at = text.indexOf(token, at + 1);
+      if (at < 0) ieFail(`${locale}: ${where} is missing "${token}" or has it out of order`);
+      cursor = at + token.length - 1;
+    }
+    return tokens.length;
+  };
+  const L23 = Math.log10(IE_TARGETS[0] / IE_C0), L24 = Math.log10(IE_TARGETS[1] / IE_C0);
+  const fac = (da, L) => 10 ** (da * L);
+  const ieExampleTokens = l => [
+    `N = ${fmt(l, IE_N_LO, 0)}`, `N = ${fmt(l, IE_N_HI, 0)}`, "C = 6·10¹⁸",
+    fmt(l, g, 4), `h = log₁₀ ${fmt(l, g, 4)} = ${fmt(l, h, 4)}`,
+    `${fmt(l, h / 2, 4)}`, `√${fmt(l, g, 4)} = ${fmt(l, Math.sqrt(g), 4)}`, `${fmt(l, 100 * (Math.sqrt(g) - 1), 2)} %`,
+    "6·10¹⁸", `= ${fmt(l, L23, 4)}`, fmt(l, L24, 4),
+    fmt(l, Math.sqrt(g), 4),
+    `10^(${fmt(l, h, 4)}·${fmt(l, L23, 4)}) = ${fmt(l, fac(h, L23), 4)}`,
+    `10^(${fmt(l, h, 4)}·${fmt(l, L24, 4)}) = ${fmt(l, fac(h, L24), 4)}`, fmt(l, fac(h, L24), 4),
+    `a = ${fmt(l, IE_A, 1)}`, `${fmt(l, 2000, 0)}`,
+    `${fmt(l, ieOne.lmax, 4)}`, `h/2 = ${fmt(l, h / 2, 4)}`, `${fmt(l, ieOne.dmax, 4)}`, `${fmt(l, ieOne.drms, 4)}`,
+    `10^${fmt(l, ieOne.mx, 4)}`, `${fmt(l, 24 - ieOne.mx, 4)}`,
+    `${fmt(l, fac(ieOne.dmax, 24 - ieOne.mx), 4)}`, `${fmt(l, fac(ieOne.drms, 24 - ieOne.mx), 4)}`,
+    `${fmt(l, fac(ieOne.dmax, 23 - ieOne.mx), 4)}`, `${fmt(l, fac(ieOne.drms, 23 - ieOne.mx), 4)}`,
+    "10^a", `${fmt(l, 10 ** IE_A, 4)}`,
+    de(l) ? "Wer 10 meldet" : "Reporting 10 means"
+  ];
+  const ieAnswerTokens = l => [
+    "(a)", `${fmt(l, ieOne.dmax, 4)}`,
+    `10^${fmt(l, ieOne.mx, 4)}`, `10^${fmt(l, ieTwo.mx, 4)}`, `${fmt(l, 24 - ieOne.mx, 4)}`, `${fmt(l, 24 - ieTwo.mx, 4)}`,
+    `${fmt(l, fac(ieOne.dmax, 24 - ieOne.mx), 4)}`, `${fmt(l, fac(ieTwo.dmax, 24 - ieTwo.mx), 4)}`,
+    `${fmt(l, ieOne.drms, 4)}`, `${fmt(l, ieTwo.drms, 4)}`,
+    `${fmt(l, fac(ieOne.drms, 24 - ieOne.mx), 4)}`, `${fmt(l, fac(ieTwo.drms, 24 - ieTwo.mx), 4)}`,
+    "(b)", `h = 1`, `${fmt(l, h, 4)}`, `${fmt(l, IE_A, 1)}`, `√10 = ${fmt(l, Math.sqrt(10), 4)}`,
+    `${fmt(l, iePow.flatPct, 2)} %`, `10^(${fmt(l, IE_A, 1)}·${fmt(l, 24 - iePow.mx, 4)}) = ${fmt(l, 10 ** (IE_A * (24 - iePow.mx)), 4)}`,
+    `${fmt(l, iePow.dmax, 4)}`, `${fmt(l, fac(iePow.dmax, 24 - iePow.mx), 4)}`,
+    // the flat case's own ratio: a bare 1 says nothing and a bare 3,1623 stands twice in this text,
+    // so the whole sentence is required instead of either number
+    de(l) ? `Verhältnis ist 1 statt ${fmt(l, 10 ** IE_A, 4)}` : `ratio is 1 instead of ${fmt(l, 10 ** IE_A, 4)}`
+  ];
+  const iePitfallTokens = l => [`${fmt(l, IE_L_LO - IE_L_HI, 4)}`, "argmin", "argmin"];
+  const ieExprTokens = () => ["N_pred(C) = N_opt(C_ref)·(C/C_ref)^a", "Λ = log₁₀(C/C_ref)", "10^(Δa·Λ)", "N(10²⁴)/N(10²³) = 10^a"];
+  const iePurposeTokens = () => ["chinchilla_isoflops", "10²³", "10²⁴", "6·10¹⁸", "scaling-optimal-fit", "compute-optimal-predictions"];
+  const ieCard = base.formulas.find(x => x.id === "isoflops-extrapolation");
+  const ieEnglish = pack.formulas["isoflops-extrapolation"];
+  if (!ieCard || !ieEnglish) ieFail("the card is missing in one of the two languages");
+  // The expression is pure mathematics and carries no English override, so it is held once; the
+  // fallthrough that serves it to an English reader is the formula field block's own claim.
+  const ieTexts = l => de(l)
+    ? { expr: ieCard.expr, purpose: ieCard.purpose, example: ieCard.example, pitfall: ieCard.pitfall, answer: formulaAnswers["isoflops-extrapolation"] }
+    : { expr: ieEnglish.expr ?? ieCard.expr, purpose: ieEnglish.purpose, example: ieEnglish.example, pitfall: ieEnglish.pitfall, answer: ieEnglish.answer };
+  if (Object.hasOwn(ieEnglish, "expr")) ieFail("the English card now overrides the expression, so holding the German one no longer covers both readers");
+  for (const l of ["de", "en"]) {
+    const t = ieTexts(l);
+    ieChecks += ieHold("the expression", l, t.expr, ieExprTokens());
+    ieChecks += ieHold("the purpose", l, t.purpose, iePurposeTokens());
+    ieChecks += ieHold("the example", l, t.example, ieExampleTokens(l));
+    ieChecks += ieHold("the pitfall", l, t.pitfall, iePitfallTokens(l));
+    ieChecks += ieHold("the answer key", l, t.answer, ieAnswerTokens(l));
+  }
+  // The pivot warning is the one claim of this card that has a direction, so it is required by name.
+  if (!/Log-Schwerpunkt/u.test(ieCard.pitfall) || !/log centroid/u.test(ieEnglish.pitfall)) ieFail("the pitfall must name the pivot the lever arm is measured from");
+  if (!/quantisiert/u.test(ieCard.pitfall) || !/quantised/u.test(ieEnglish.pitfall)) ieFail("the pitfall must separate quantisation from noise");
+  // The measured level error is BELOW its bound, and the example has to say which way round that is;
+  // a number alone cannot carry a direction.
+  if (!/höchstens 0,0471/u.test(ieCard.example) || !/at most 0\.0471/u.test(ieEnglish.example)) ieFail("the example must say the measured level error stays at most that large");
+  if (!/unter seiner Schranke/u.test(ieCard.example) || !/below its bound/u.test(ieEnglish.example)) ieFail("the example must say the measurement sits below the bound, not above it");
+  // Hoffmann's own method is the reason the grid is the cause, so the example must name it.
+  // "Parabelscheitel" / "vertex of the parabola" also stands in step (1) as what the half step is
+  // measured against, so the control is required by the phrase that contrasts it with the argmin.
+  if (!/statt des argmin den Parabelscheitel/u.test(ieCard.example) || !/vertex of the parabola instead of the argmin/u.test(ieEnglish.example)) ieFail("the example must name the vertex fit the control runs, against the argmin");
+  if (!/Hoffmann/u.test(ieCard.example) || !/Hoffmann/u.test(ieEnglish.example)) ieFail("the example must attribute the vertex fit to Hoffmann, which is what A3 contrasts itself with");
+  // the two-freedom-degrees model: level is an offset, slope is an angle
+  // Both words recur later in the same paragraph ("mitwandernder Versatz", "Winkelfehler"), so the
+  // assignment of each to its own degree of freedom is what is required, not the bare word.
+  if (!/Die Höhe ist ein Versatz/u.test(ieCard.intuition) || !/Die Steigung ist ein Winkel/u.test(ieCard.intuition)) ieFail("the German intuition must call the level an offset and the slope an angle");
+  if (!/The level is an offset/u.test(ieEnglish.intuition) || !/The slope is an angle/u.test(ieEnglish.intuition)) ieFail("the English intuition must call the level an offset and the slope an angle");
+  if (!/mit Λ multipliziert/u.test(ieCard.read) || !/multiplied by Λ/u.test(ieEnglish.read)) ieFail("the reading line must say the slope error is multiplied by the lever arm");
+  const ieHalfVar = l => (de(l) ? ieCard.vars : ieEnglish.vars).find(([symbol]) => symbol === "h/2");
+  for (const l of ["de", "en"]) {
+    const entry = ieHalfVar(l);
+    if (!entry || !(de(l) ? /größtmögliche/u : /largest/u).test(entry[1])) ieFail(`${l}: the h/2 variable must be described as the largest possible offset`);
+    ieChecks++;
+  }
+  ieChecks += 10;
+
+  // --- the wiring ------------------------------------------------------------------------------
+  if (JSON.stringify(ieCard.sources) !== JSON.stringify(["a3", "l09"])) ieFail(`the card cites ${JSON.stringify(ieCard.sources)} instead of A3 and lecture 9`);
+  const ieConcept = base.concepts.find(c => c.id === "isoflops");
+  if (!ieConcept || ieConcept.formulas[ieConcept.formulas.length - 1] !== "isoflops-extrapolation" || ieConcept.formulas[1] !== "isoflops")
+    ieFail("the card must sit last in the isoflops concept's ordered formula list, behind the condition itself");
+  const ieL09 = base.lectureGuides.l09.formulas || [];
+  if (ieL09.indexOf("isoflops-extrapolation") !== ieL09.indexOf("scaling-optimal-fit") + 1 || ieL09.indexOf("scaling-optimal-fit") < 0)
+    ieFail("lecture 9 must print the card right after scaling-optimal-fit");
+  if (!(base.lectureGuides.l09.outcomes || []).some(o => o.de.includes("chinchilla_isoflops") && o.en.includes("chinchilla_isoflops")))
+    ieFail("lecture 9 has no learning goal naming chinchilla_isoflops in both languages");
+  const ieFind = (node, id) => { if (!node || typeof node !== "object") return null; if (node.id === id) return node; for (const v of Object.values(node)) { const hit = ieFind(v, id); if (hit) return hit; } return null; };
+  const ieStep = ieFind(readConstant("QUICK_PATH"), "a3-scaling");
+  if (!ieStep || !(ieStep.formulas || []).includes("isoflops-extrapolation") || !ieStep.core.includes("chinchilla_isoflops"))
+    ieFail("the quick-path step that carries chinchilla_isoflops as core does not carry the card");
+  if (base.formulaRefs.isoflops_extrapolation !== "A3 S. 2–3 · L9 S. 14–18" || !englishSource.includes(`"isoflops_extrapolation": "A3 p. 2–3 · L9 p. 14–18"`))
+    ieFail("the page references are missing in one language");
+  // the concept's new check must carry both target budgets and its answer the ratio, in both languages
+  const ieEnConcept = pack.conceptDetails ? pack.conceptDetails.isoflops : (pack.concepts || {}).isoflops;
+  for (const [l, checks, answers] of [["de", ieConcept.checks, ieConcept.answers], ["en", (ieEnConcept || {}).checks, (ieEnConcept || {}).answers]]) {
+    if (!checks || !answers || checks.length !== answers.length) ieFail(`${l}: the isoflops concept's checks and answers are not paired`);
+    const last = checks[checks.length - 1], answer = answers[answers.length - 1];
+    if (!last.includes("10²³") || !last.includes("10²⁴")) ieFail(`${l}: the concept's new check does not name both target budgets`);
+    if (!answer.includes(fmt(l, 10 ** IE_A, 4))) ieFail(`${l}: the concept's new answer does not print the ratio ${fmt(l, 10 ** IE_A, 4)}`);
+    if (!answer.includes("10^a")) ieFail(`${l}: the concept's new answer does not name 10^a, so its number stands without the identity it comes from`);
+    ieChecks += 4;
+  }
+  ieChecks += 6;
+
+  // --- fixtures, and a control that must stay green --------------------------------------------
+  const ieBust = (l, key, tokens, from, to) => {
+    const text = ieTexts(l)[key];
+    if (!text.includes(from)) ieFail(`${l}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { ieHold("fixture", l, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const ieCaught = [
+    ieBust("de", "example", ieExampleTokens("de"), "0,0986 Dekaden, in N ein Faktor", "0,1972 Dekaden, in N ein Faktor"),  // the whole cell read as the half
+    ieBust("en", "example", ieExampleTokens("en"), "= 4.2218 decades and to 10²⁴ it is 5.2218", "= 5.2218 decades and to 10²⁴ it is 4.2218"), // the two arms swapped
+    ieBust("de", "example", ieExampleTokens("de"), "= 10,7055 bei 10²⁴", "= 10,2218 bei 10²⁴"),                              // the bound mis-exponentiated
+    ieBust("en", "example", ieExampleTokens("en"), "10^19.2782", "10^19.7782"),                                               // the centroid of the wrong span
+    ieBust("de", "example", ieExampleTokens("de"), "typisch 1,6987", "typisch 3,6740"),                                       // typical read as worst
+    ieBust("en", "answer", ieAnswerTokens("en"), "from 0.0487 to 0.0262", "from 0.0487 to 0.0487"),                           // the rms claim emptied
+    ieBust("de", "answer", ieAnswerTokens("de"), "229,5749", "5.128,8975"),                                                   // flat case read as worst case
+    ieBust("en", "answer", ieAnswerTokens("en"), "√10 = 3.1623", "√10 = 1.2548"),                                             // the powers-of-ten cell read as the fine one
+    ieBust("de", "expr", ieExprTokens(), "10^(Δa·Λ)", "10^(Δa+Λ)"),                                                           // the lever arm added instead of multiplied
+    ieBust("de", "pitfall", iePitfallTokens("de"), "0,4426", "0,0426")                                                        // the loss gap shrunk to noise
+  ];
+  if (!ieCaught.every(Boolean)) ieFail(`fixture(s) ${ieCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  ieHold("control", "de", ieTexts("de").example, ieExampleTokens("de"));
+  ieChecks += ieCaught.length + 1;
+
+  console.log(`card isoflops extrapolation OK: ${ieChecks} checks -- A3's own recommended method is run rather than quoted: a parabolic IsoFLOPs profile per budget, sampled on a fixed log grid whose ratio ${g.toFixed(4)} comes from the two runs A3 prints (${IE_N_LO} and ${IE_N_HI} at 6e18, h = ${h.toFixed(4)} decades), the lowest-loss run taken as N_opt and a least-squares line fitted through them. The argmin is shown to be the nearest grid point (so the error is quantisation, not noise, and the handout's own profiles differ by ${(IE_L_LO - IE_L_HI).toFixed(4)} in loss), and the error at 10^23 and 10^24 splits to machine precision into a level part that carries over one to one and a slope part multiplied by Lambda: a 0.37-decade level shift moves the prediction by exactly 0.37 at both budgets and the slope not at all. Hoffmann's control -- the vertex of the quadratic through the three lowest runs -- recovers the exponent exactly at every grid phase while the argmin does not, which pins the grid as the cause. Swept over 2000 grid phases the level error stays at ${ieOne.lmax.toFixed(4)} below its bound h/2 = ${(h / 2).toFixed(4)} and the slope error reaches ${ieOne.dmax.toFixed(4)} (rms ${ieOne.drms.toFixed(4)}), so at the log centroid 10^${ieOne.mx.toFixed(4)} the factor at 10^24 is up to ${fac(ieOne.dmax, 24 - ieOne.mx).toFixed(4)}; doubling the span leaves the worst case untouched, halves the rms to ${ieTwo.drms.toFixed(4)} and moves the centroid right, while extending downward moves it left and grows the arm -- both directions checked. Rounding to powers of ten flattens the fit in ${iePow.flatPct.toFixed(2)} % of phases (factor ${(10 ** (IE_A * (24 - iePow.mx))).toFixed(4)}) and reaches ${fac(iePow.dmax, 24 - iePow.mx).toFixed(4)}. The ratio check is proved in both directions: exactly 10^(fitted slope), and exactly blind to a level error`);
+}

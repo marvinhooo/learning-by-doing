@@ -804,3 +804,50 @@
   schon in UTF-8-Bytes zaehlt; damit wird sie auch der Primer des Konzepts. Die Konvention aus
   [[cs336-audit-status]] ist eine Voreinstellung, keine Regel - aber die Abweichung gehoert in den
   Guard geschrieben, sonst liest der naechste Lauf sie als Fehler.
+
+## v149 - Hebelarm der Extrapolation, und der Zahlen-Sweep als Hebel
+
+- **Der Handout-Hebel auf Stationsebene ist durch.** Vier Kandidaten vorab geprueft und geschlossen
+  gefunden: A1 `transformer_accounting` (das Lab `transformer-ledger` traegt (a) bis (e)),
+  A2 `gradient_checkpointing` (`checkpoint-segments` rechnet beide Teile samt rho = c/r),
+  A5 `derive_difficulty_reweightings` (`advantage-normalizers` Modus B) und A5 `baseline_calcs`
+  (`baseline-variance`, bis b* = 1-p mit Varianz null). Wer den naechsten Kandidaten aus der
+  Vorgaengernotiz nimmt, sollte ihn zuerst gegen die Flaechen pruefen, bevor er baut.
+- **Der neue Hebel ist der mechanische Zahlen-Sweep:** jede auffaellige Zahl aller fuenf Handouts
+  (Dezimalzahlen, Exponentialschreibweise, Ganzzahlen ab vier Stellen) gegen das Markup halten, in
+  beiden Schreibweisen. Ertrag: fast nur arXiv-IDs und Jahreszahlen - und ein echter Fund, naemlich
+  dass A3s `chinchilla_isoflops` die Vorhersage bei 10^23 und 10^24 FLOPs verlangt und beide Budgets
+  null Mal vorkamen. Vgl. [[cs336-metric-is-a-suspicion]].
+- **Bei einer Extrapolation ist nicht die Groesse eines Fehlers die Frage, sondern ob er bei jedem
+  Messpunkt derselbe ist.** Ein Hoehenfehler des Fits wird eins zu eins weitergetragen, ein
+  Steigungsfehler mit dem Hebelarm in Dekaden multipliziert. Dieselbe Quantisierung ist deshalb als
+  Hoehenfehler 25 % und als Steigungsfehler bei 10^24 ein Faktor 10,7 wert.
+- **Ein stabiler argmin ist kein genauer.** Stabilitaet und Quantisierung sind zwei Eigenschaften
+  derselben Auswahl: A3s eigene Profile trennt ein Lossabstand von 0,4426, der argmin ist also
+  unverrueckbar - und traegt den Gitterfehler trotzdem. Wer Stabilitaet prueft, bekommt ein
+  beruhigendes Ja.
+- **Der Drehpunkt gehoert zur Fehlerrechnung.** Eine Kleinste-Quadrate-Gerade dreht um den
+  Log-Schwerpunkt ihrer x-Werte; ein Hebelarm, der vom kleinsten Messpunkt aus gezaehlt wird,
+  ueberschaetzt den Fehler. Und mehr Spannweite senkt **nicht** den schlechtesten Steigungsfehler
+  (der haengt an Zellbreite und Gitterlage), sondern den typischen - und den Arm nur, wenn nach oben
+  erweitert wird. Beide Richtungen gehoeren in den Guard, vgl. [[cs336-corpus-derived-checks]].
+- **Eine hergeleitete geschlossene Form fuer einen Quantisierungsdrift kann falsch sein, wo ein
+  Sweep recht hat.** Die Zweipunkt-Algebra gab 0,1057, der gemessene schlechteste Fall ueber sechs
+  Budgets 0,1197. Das Verfahren simulieren statt seinen Fehler ableiten - und die Kontrolle ist
+  dabei das konkurrierende Verfahren selbst (Hoffmanns Parabelscheitel holt den Exponenten exakt
+  zurueck und fixiert damit das Gitter als Ursache).
+- **Die Schlankfassung muss nach jeder Guard-Aenderung neu gebaut werden**, sonst meldet der
+  Mutationstest jede neu eingefuegte Pruefung als entkommen. Ein ganzer Durchlauf ging dafuer
+  verloren. Vgl. [[cs336-guard-suite-slim-harness]].
+- **Ein Phrasen-Token, das ein frueheres Token enthaelt, bricht die Reihenfolgepruefung.** Steht
+  „3,1623" als eigenes Token vor „Verhaeltnis ist 1 statt 3,1623", findet der Cursor die Zahl zuerst
+  und die umschliessende Phrase danach nie. Die Phrase **ersetzt** die nackte Zahl, sie folgt ihr
+  nicht.
+- **Ein `nth`-Treffer im Mutationstreiber kann eine andere Fundstelle erwischen als gemeint.**
+  „mal 10^a sein" stand in der Konzept-Antwort *und* im Kartenbeispiel; die scheinbar entkommene
+  Mutation pruefte die erste Stelle. Eine entkommene Mutation zuerst danach befragen, wo sie
+  wirklich zugeschlagen hat. Vgl. [[cs336-mutation-test-blind-spots]].
+- **Ein Prosa-Regex scheitert, wenn dasselbe Wort im selben Feld zu anderem Zweck wiederkehrt.**
+  `Parabelscheitel` stand in Schritt (1) als Bezugspunkt und in Schritt (5) als Kontrollverfahren,
+  `Versatz` und `Winkel` kehren im selben Absatz als `mitwandernder Versatz` und `Winkelfehler`
+  wieder. Auf die tragende Phrase verankern, nicht auf das Wort.
