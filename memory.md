@@ -851,3 +851,43 @@
   `Parabelscheitel` stand in Schritt (1) als Bezugspunkt und in Schritt (5) als Kontrollverfahren,
   `Versatz` und `Winkel` kehren im selben Absatz als `mitwandernder Versatz` und `Winkelfehler`
   wieder. Auf die tragende Phrase verankern, nicht auf das Wort.
+
+## v150 - Dieselbe Streuung, zwei entgegengesetzte Antworten
+
+- **Ein geteiltes Messinstrument ist zweimal etwas vollkommen Verschiedenes.** A3 misst alle
+  Validierungsverluste auf **demselben festen** Set von 2^18 Tokens. Beim *Ordnen* zweier Laeufe
+  ist das ein Vorteil: Der gemeinsame Anteil kuerzt sich im Abstand heraus (bei r = 0,8 ein Faktor
+  1,5811 gegenueber dem absoluten SE). Bei der *gemeldeten* Zahl, die gegen ein anderes, groesseres
+  Set verglichen wird, ist genau dieser gemeinsame Anteil der Fehler, der bleibt. Entschieden wird
+  das **nicht von der Groesse der Streuung**, sondern davon, ob die Messung geteilt wird - und die
+  Paarung kauft erst oberhalb von r = 0,5 ueberhaupt etwas, weil dort √(2(1−r)) = 1 ist.
+- **Ein freier additiver Offset im Fit absorbiert einen geteilten Messfehler vollstaendig.** Weil
+  alle Fitpunkte dieselbe Abweichung tragen, wandert sie restlos in das gefittete E, laesst γ und A
+  bitgenau unberuehrt und taucht eins zu eins in der vorhergesagten Loss wieder auf. Das ist ein
+  Hoehenfehler im Sinne von [[cs336-extrapolation-lever-arm]], und deshalb entfernen ihn weder mehr
+  Laeufe noch mehr Budget noch mehr Spannweite. Die Gegenprobe gehoert dazu: Derselbe Versatz am
+  *alten* E verbiegt die Steigung sehr wohl - ohne sie waere die Absorptionsaussage leer.
+- **Eine Tokenzahl ist keine Stichprobengroesse.** Fuer ein Mittel ueber K Sequenzen von je m
+  Tokens ist Var = σ²/(Km)·(1+(m−1)ρ). Die beiden Enden trennt exakt √m, bei A3 also 22,6274, und
+  der naive Nenner ist nur bei ρ = 0 richtig - dem Fall, den Text sicher nicht erfuellt. Die
+  Genauigkeit haengt damit an der **Sequenzlaenge**, nicht an der Tokenzahl.
+- **A3s eigene Zahlen koennen die Verwechslung verstecken, gegen die die Karte geschrieben ist:**
+  √262.144 = 512 = m = K. Drei einander widersprechende Regeln liefern dieselbe Zahl. Wo das
+  passiert, braucht die Karte einen **Zwilling mit anderen Zahlen** (hier m = 128), und der Guard
+  muss die Koinzidenz **messen** statt sie zu erwaehnen - vgl. [[cs336-mutation-test-blind-spots]].
+- **Eine Prosapruefung muss auf dem Feld stehen, das die Mutation trifft.** Zwei Mutationen
+  entkamen, weil die Richtungswoerter und das entscheidende Kriterium nur in `pitfall` und
+  `intuition` verlangt waren - getroffen wurde aber der **Antwortschluessel**, der dieselben Saetze
+  traegt. Ein Satz, der in zwei Feldern steht, braucht in beiden einen Anker.
+- **Suchaliase sind ungehalten, wenn sie keine Zahl tragen.** Sie sind der einzige Weg aus der
+  Formelsuche zur Karte, und kein zahlengetriebener Guard bemerkt ihr Kuerzen. Ein paar Begriffe
+  namentlich verlangen.
+- **Eine Zusicherung „die letzte / das letzte Element" ist eine Bequemlichkeit, keine Aussage.**
+  Zwei v149-Pruefungen brachen, als v150 hinten anfuegte. Richtig gehalten wird, dass die Karte
+  **nicht die erste** ist (die erste ist der Primer) und hinter ihrer Bedingung steht; Nachfolger
+  sind erlaubt, aber **namentlich**, damit eine stille dritte weiter auffaellt. Ein Check wird an
+  seinem Inhalt gefunden, nicht an seiner Position.
+- **Beim Mutationstest nachweisen, dass der Fang dem neuen Block gehoert:** die Fehlermeldung muss
+  sein Praefix tragen. Sonst zaehlt man Faenge vorbestehender Guards mit - die *gekuerzte*
+  Quellenliste faengt der Lecture-Zitat-Guard, bevor der neue Block laeuft; die *vertauschte*
+  behaelt beide Zitate und belegt, dass der neue Block sie ebenfalls sieht.

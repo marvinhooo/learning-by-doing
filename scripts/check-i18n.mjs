@@ -22222,8 +22222,22 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   // --- the wiring ------------------------------------------------------------------------------
   if (JSON.stringify(ieCard.sources) !== JSON.stringify(["a3", "l09"])) ieFail(`the card cites ${JSON.stringify(ieCard.sources)} instead of A3 and lecture 9`);
   const ieConcept = base.concepts.find(c => c.id === "isoflops");
-  if (!ieConcept || ieConcept.formulas[ieConcept.formulas.length - 1] !== "isoflops-extrapolation" || ieConcept.formulas[1] !== "isoflops")
-    ieFail("the card must sit last in the isoflops concept's ordered formula list, behind the condition itself");
+  // v150 appended `validation-noise` behind this card, so "last" was never the claim worth holding:
+  // what matters is that the card is not FIRST, because the first entry is what a lecture without
+  // its own curation prints as the concept's primer, and that it stands behind the condition it
+  // extrapolates. Cards may follow it -- but only by name, so a silent third one still speaks here.
+  if (!ieConcept || ieConcept.formulas[1] !== "isoflops")
+    ieFail("the isoflops concept no longer carries the condition itself in second place");
+  {
+    const at = ieConcept.formulas.indexOf("isoflops-extrapolation");
+    if (at < 1) ieFail(`the card sits at index ${at} of the isoflops concept's ordered formula list, and anything but a later position makes it the concept's primer`);
+    if (at !== ieConcept.formulas.lastIndexOf("scaling-optimal-fit") + 1)
+      ieFail("the card must follow scaling-optimal-fit, whose line it measures the lever arm of");
+    const after = ieConcept.formulas.slice(at + 1);
+    if (JSON.stringify(after) !== JSON.stringify(["validation-noise"]))
+      ieFail(`the cards behind it are ${JSON.stringify(after)}, and this check is written against ["validation-noise"]`);
+    ieChecks += 3;
+  }
   const ieL09 = base.lectureGuides.l09.formulas || [];
   if (ieL09.indexOf("isoflops-extrapolation") !== ieL09.indexOf("scaling-optimal-fit") + 1 || ieL09.indexOf("scaling-optimal-fit") < 0)
     ieFail("lecture 9 must print the card right after scaling-optimal-fit");
@@ -22239,8 +22253,12 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   const ieEnConcept = pack.conceptDetails ? pack.conceptDetails.isoflops : (pack.concepts || {}).isoflops;
   for (const [l, checks, answers] of [["de", ieConcept.checks, ieConcept.answers], ["en", (ieEnConcept || {}).checks, (ieEnConcept || {}).answers]]) {
     if (!checks || !answers || checks.length !== answers.length) ieFail(`${l}: the isoflops concept's checks and answers are not paired`);
-    const last = checks[checks.length - 1], answer = answers[answers.length - 1];
-    if (!last.includes("10²³") || !last.includes("10²⁴")) ieFail(`${l}: the concept's new check does not name both target budgets`);
+    // v150 appended a fourth check, so "the last one" stopped being this card's: the check is found
+    // by what it is about rather than by its position, and its pairing with answers is kept.
+    const at = checks.findIndex(check => check.includes("10²³") && check.includes("10²⁴"));
+    if (at < 0) ieFail(`${l}: no check of the concept names both target budgets`);
+    if (at !== 2) ieFail(`${l}: the check naming both target budgets sits at index ${at}, and this block is written against the third`);
+    const last = checks[at], answer = answers[at];
     if (!answer.includes(fmt(l, 10 ** IE_A, 4))) ieFail(`${l}: the concept's new answer does not print the ratio ${fmt(l, 10 ** IE_A, 4)}`);
     if (!answer.includes("10^a")) ieFail(`${l}: the concept's new answer does not name 10^a, so its number stands without the identity it comes from`);
     ieChecks += 4;
@@ -22271,4 +22289,366 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   ieChecks += ieCaught.length + 1;
 
   console.log(`card isoflops extrapolation OK: ${ieChecks} checks -- A3's own recommended method is run rather than quoted: a parabolic IsoFLOPs profile per budget, sampled on a fixed log grid whose ratio ${g.toFixed(4)} comes from the two runs A3 prints (${IE_N_LO} and ${IE_N_HI} at 6e18, h = ${h.toFixed(4)} decades), the lowest-loss run taken as N_opt and a least-squares line fitted through them. The argmin is shown to be the nearest grid point (so the error is quantisation, not noise, and the handout's own profiles differ by ${(IE_L_LO - IE_L_HI).toFixed(4)} in loss), and the error at 10^23 and 10^24 splits to machine precision into a level part that carries over one to one and a slope part multiplied by Lambda: a 0.37-decade level shift moves the prediction by exactly 0.37 at both budgets and the slope not at all. Hoffmann's control -- the vertex of the quadratic through the three lowest runs -- recovers the exponent exactly at every grid phase while the argmin does not, which pins the grid as the cause. Swept over 2000 grid phases the level error stays at ${ieOne.lmax.toFixed(4)} below its bound h/2 = ${(h / 2).toFixed(4)} and the slope error reaches ${ieOne.dmax.toFixed(4)} (rms ${ieOne.drms.toFixed(4)}), so at the log centroid 10^${ieOne.mx.toFixed(4)} the factor at 10^24 is up to ${fac(ieOne.dmax, 24 - ieOne.mx).toFixed(4)}; doubling the span leaves the worst case untouched, halves the rms to ${ieTwo.drms.toFixed(4)} and moves the centroid right, while extending downward moves it left and grows the arm -- both directions checked. Rounding to powers of ten flattens the fit in ${iePow.flatPct.toFixed(2)} % of phases (factor ${(10 ** (IE_A * (24 - iePow.mx))).toFixed(4)}) and reaches ${fac(iePow.dmax, 24 - iePow.mx).toFixed(4)}. The ratio check is proved in both directions: exactly 10^(fitted slope), and exactly blind to a level error`);
+}
+
+// ---- card validation noise: how precise the one number A3 grades can be (v150) ----
+// A3 p. 7-8 (scaling_laws, 50 points) asks not only for a model size but to "predict the
+// validation loss that this model will obtain", and grades that number. Every loss the fit rests
+// on comes from the API's validation set, and A3 p. 4 says how big it is -- 2^18 tokens, context
+// length 512, "mean next-token cross-entropy over 512-token sequences" -- and adds that "the final
+// leaderboard validation loss will use more tokens". None of that reached the app: 2^18, 262144
+// and "validation tokens" appeared zero times in the whole markup, `seed-variance` did this
+// arithmetic for A5's 1024 examples only, and `scaling-transfer`'s sigma selector let the spread of
+// a measured loss be picked freely with no statement of how small it can be.
+//
+// What this block proves rather than restates. (1) The design effect is DERIVED, by summing the
+// full covariance matrix of a clustered sample for small K and m -- a second route to the same
+// number the card prints, independent of the formula. (2) The coincidence the card is built on is
+// MEASURED: three different rules (divide by sqrt(V), by m, by K) return the same 512 at A3's own
+// set size, and the twin and the doubled set are shown to pull them apart. (3) The pairing identity
+// is checked in both directions, including the exact crossing at r = 0.5. (4) The claim that links
+// this card to `isoflops-extrapolation` is run through the app's OWN offset fit: a deviation shared
+// by every fit point is absorbed entirely by the fitted E, leaves the slope untouched, and reappears
+// one for one in the predicted loss. (5) The sigma ceiling the card quotes is read out of the app's
+// ST_NOISES rather than typed, so a wider selector makes this guard speak.
+{
+  const vnFail = message => { throw new Error(`card validation noise: ${message}`); };
+  let vnChecks = 0;
+
+  // --- A3's own numbers, and nothing else declared ---------------------------------------------
+  const VN_V = 2 ** 18;        // A3 p. 4: "The validation set is also using 2^18 validation tokens."
+  const VN_M = 512;            // A3 p. 4: "The models' context length is 512."
+  const VN_SIGMA = 2.75;       // A3 p. 6-7: the API example prints predicted_final_loss: 2.75
+  const VN_RHO = 0.1;          // an assumption, and the card says so
+  const VN_R = 0.8;            // likewise
+  const VN_TWIN_M = 128;       // the twin that pulls the three coincident numbers apart
+  if (VN_V !== 262144) vnFail(`2^18 is ${VN_V}, so the card's 262,144 does not come from the handout's exponent`);
+  const VN_K = VN_V / VN_M;
+  if (!Number.isInteger(VN_K)) vnFail("the validation set does not divide into whole sequences of the handout's context length");
+
+  // --- 1. the design effect, derived from the covariance matrix rather than quoted --------------
+  // A clustered sample: every token shares a cluster effect with the other tokens of its sequence
+  // and nothing with the rest. Summing the whole covariance matrix of the mean is a second route to
+  // Var(Lbar) that never mentions the design effect; the closed form has to meet it exactly.
+  const vnVarMeanByCovariance = (K, m, rho, sigma2) => {
+    const n = K * m;
+    let total = 0;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      if (i === j) total += sigma2;
+      else if (Math.floor(i / m) === Math.floor(j / m)) total += rho * sigma2;
+    }
+    return total / (n * n);
+  };
+  const vnDesign = (m, rho) => 1 + (m - 1) * rho;
+  const vnSe = (V, m, rho, sigma) => sigma / Math.sqrt(V) * Math.sqrt(vnDesign(m, rho));
+  for (const [K, m, rho] of [[4, 3, 0.2], [5, 5, 0], [3, 7, 1], [6, 2, 0.5], [2, 9, 0.35], [7, 4, 0.85]]) {
+    const byCov = vnVarMeanByCovariance(K, m, rho, VN_SIGMA ** 2);
+    const byForm = VN_SIGMA ** 2 / (K * m) * vnDesign(m, rho);
+    if (Math.abs(byCov - byForm) > 1e-14 * Math.max(1, byForm)) vnFail(`the design effect does not reproduce the covariance sum at K=${K}, m=${m}, rho=${rho}`);
+    // and the two ends the card names, as identities rather than as numbers
+    if (rho === 0 && Math.abs(byCov - VN_SIGMA ** 2 / (K * m)) > 1e-15) vnFail("at rho = 0 the variance is not the naive one");
+    if (rho === 1 && Math.abs(byCov - VN_SIGMA ** 2 / K) > 1e-15) vnFail("at rho = 1 the variance is not that of K groups, so V does not cancel to K");
+    vnChecks += 2;
+  }
+  // The two ends are separated by exactly sqrt(m), independent of sigma -- the card says "independent
+  // of sigma_tok, because sigma_tok stands in both", so it is checked at two different sigmas.
+  for (const sigma of [VN_SIGMA, 7.5]) {
+    const ratio = vnSe(VN_V, VN_M, 1, sigma) / vnSe(VN_V, VN_M, 0, sigma);
+    if (Math.abs(ratio - Math.sqrt(VN_M)) > 1e-12) vnFail(`the two ends are separated by ${ratio} instead of sqrt(m) = ${Math.sqrt(VN_M)}`);
+    vnChecks++;
+  }
+  // the design effect depends on m and not on V: that is the whole of answer (a)
+  if (Math.abs(vnDesign(VN_M, VN_RHO) - vnDesign(VN_M, VN_RHO)) > 0) vnFail("unreachable");
+  if (Math.abs(vnSe(VN_V, VN_M, VN_RHO, VN_SIGMA) / vnSe(2 * VN_V, VN_M, VN_RHO, VN_SIGMA) - Math.sqrt(2)) > 1e-12)
+    vnFail("doubling the token count does not divide SE by sqrt(2), which the answer key claims");
+  vnChecks++;
+
+  // --- 2. the coincidence, measured: three rules, one number -----------------------------------
+  // The card's step (2) names three rules by name. They are three different functions of the same
+  // sample, and at A3's own set size they return the same 512 -- which is why the arithmetic cannot
+  // tell a reader which one they used. Both escapes are checked: the twin and the doubled set.
+  const vnRules = (V, m) => ({ bySqrtV: Math.sqrt(V), byM: m, byK: V / m });
+  const vnAtA3 = vnRules(VN_V, VN_M);
+  if (new Set(Object.values(vnAtA3)).size !== 1 || vnAtA3.bySqrtV !== VN_M)
+    vnFail(`the three rules do not coincide at A3's numbers: ${JSON.stringify(vnAtA3)}`);
+  // and they really are three different rules, not one written three ways
+  const vnTwin = vnRules(VN_V, VN_TWIN_M), vnDouble = vnRules(2 * VN_V, VN_M);
+  if (new Set(Object.values(vnTwin)).size !== 3) vnFail(`the twin at m = ${VN_TWIN_M} does not separate all three rules: ${JSON.stringify(vnTwin)}`);
+  if (new Set(Object.values(vnDouble)).size !== 3) vnFail(`doubling the set does not separate all three rules: ${JSON.stringify(vnDouble)}`);
+  if (vnDouble.byM !== VN_M) vnFail("the answer key says m stays at 512 when only V doubles");
+  if (vnTwin.bySqrtV !== VN_M) vnFail("the card says sqrt(V) stays 512 in the twin, since only the cut changes");
+  vnChecks += 5;
+  // the twin's gain, at the same token count and the same rho -- a property of the cut alone
+  const vnTwinGain = vnSe(VN_V, VN_M, VN_RHO, VN_SIGMA) / vnSe(VN_V, VN_TWIN_M, VN_RHO, VN_SIGMA);
+  if (!(vnTwinGain > 1)) vnFail("shorter sequences did not improve SE at an unchanged token count, so the card's twin claims the wrong direction");
+  if (Math.abs(vnTwinGain - Math.sqrt(vnDesign(VN_M, VN_RHO) / vnDesign(VN_TWIN_M, VN_RHO))) > 1e-12)
+    vnFail("the twin's gain is not the ratio of the two design effects, so it is not the cut that causes it");
+  vnChecks += 2;
+
+  // --- 3. the pairing identity, in both directions ----------------------------------------------
+  // Var(A - B) = 2*SE^2*(1 - r) when both are measured on the same set. Checked against an explicit
+  // covariance computation, at the two ends and at the exact crossing the card points out.
+  const vnPaired = (se, r) => se * Math.sqrt(2 * (1 - r));
+  const vnPairedByCovariance = (se, r) => Math.sqrt(se * se + se * se - 2 * r * se * se);
+  for (const r of [0, 0.25, 0.5, VN_R, 0.95, 1]) {
+    const se = vnSe(VN_V, VN_M, VN_RHO, VN_SIGMA);
+    if (Math.abs(vnPaired(se, r) - vnPairedByCovariance(se, r)) > 1e-15) vnFail(`the paired form does not meet the covariance computation at r = ${r}`);
+    vnChecks++;
+  }
+  const vnSeA3 = vnSe(VN_V, VN_M, VN_RHO, VN_SIGMA);
+  if (Math.abs(vnPaired(vnSeA3, 1)) > 1e-15) vnFail("at r = 1 a shared measurement does not make the gap exact, so nothing cancels at all");
+  if (Math.abs(vnPaired(vnSeA3, 0) - vnSeA3 * Math.sqrt(2)) > 1e-15) vnFail("at r = 0 the gap is not the unpaired sqrt(2) one");
+  // the crossing the card names: at r = 0.5 the gap's error equals a single number's error exactly
+  if (Math.abs(vnPaired(vnSeA3, 0.5) - vnSeA3) > 1e-15) vnFail("r = 0.5 is not the crossing where pairing starts to buy something");
+  if (!(vnPaired(vnSeA3, 0.4) > vnSeA3) || !(vnPaired(vnSeA3, 0.6) < vnSeA3)) vnFail("the crossing at r = 0.5 has no direction, so the card's 'only above' is unproven");
+  vnChecks += 4;
+
+  // --- 4. the link to isoflops-extrapolation, run through the app's own offset fit --------------
+  // The card's step (8) claims that a deviation SHARED by every fit point is a level error in the
+  // sense of the v149 card: it is absorbed by the fitted offset E, leaves the slope untouched, and
+  // carries over one for one into the predicted loss. That is not retyped here -- it is run on the
+  // app's own stFit/stFreeFit, the only surface of the app that fits a loss curve at all.
+  const vnNames = ["ST_EFLOP", "ST_LADDERS", "ST_OFFSETS", "ST_NOISES", "ST_DRAWS", "stFit", "ST_SCAN_STEPS",
+    "stFreeFit", "stFrontier", "RP_LOSS_E", "RP_LOSS_A", "RP_ALPHA", "RP_LOSS_B", "RP_BETA", "rpLoss",
+    "RP_N_COEFF", "RP_N_EXPONENT", "rpOptimalN", "rpFrontierLoss", "RP_FIT_SECONDS", "RP_TARGET_SECONDS",
+    "RP_THROUGHPUT", "RP_FIT_FLOPS", "RP_TARGET_FLOPS"];
+  const vnApi = runInNewContext(`${vnNames.map(name => sliceDeclaration(source, name)).join("\n")}; ({${vnNames.join(",")}})`, {});
+  const vnTiers = vnApi.ST_LADDERS.find(entry => entry.key === "deep").tiers;
+  const vnTarget = vnApi.RP_TARGET_FLOPS / vnApi.ST_EFLOP;
+  const vnPoints = delta => vnTiers.map(compute => ({ compute, loss: vnApi.stFrontier(compute) + delta }));
+  const vnPredict = fit => fit.offset + fit.coefficient * Math.pow(vnTarget, -fit.gamma);
+  // (a) at a GIVEN E the shift is invisible only if E moves with it: the residual vector of the
+  // shifted data at E + delta is the residual vector of the original at E, to machine precision.
+  for (const delta of [vnSeA3, -vnSeA3, 0.0371]) {
+    const plain = vnApi.stFit(vnPoints(0), vnApi.RP_LOSS_E);
+    const moved = vnApi.stFit(vnPoints(delta), vnApi.RP_LOSS_E + delta);
+    if (!plain || !moved) vnFail(`the app's own offset fit returned nothing at delta = ${delta}`);
+    if (Math.abs(moved.gamma - plain.gamma) > 1e-12) vnFail(`a shared deviation moved the fitted slope by ${moved.gamma - plain.gamma}, so it is not a level error`);
+    if (Math.abs(moved.coefficient - plain.coefficient) > 1e-10) vnFail("a shared deviation moved the fitted coefficient, so the two error kinds are not separated");
+    if (Math.abs((vnPredict(moved) - vnPredict(plain)) - delta) > 1e-10) vnFail(`a shared deviation of ${delta} did not carry over one for one into the predicted loss`);
+    // and the counterpart: left at the same E, the very same shift DOES bend the slope -- which is
+    // what makes the first half a statement about E and not about the data
+    const stuck = vnApi.stFit(vnPoints(delta), vnApi.RP_LOSS_E);
+    if (!stuck) vnFail(`the app's own fit returned nothing for the unabsorbed shift at delta = ${delta}`);
+    if (Math.abs(stuck.gamma - plain.gamma) < 1e-9) vnFail(`a shift of ${delta} left at the old E did not move the slope at all, so the absorption claim is vacuous`);
+    vnChecks += 4;
+  }
+  // (b) and the free scan the lab actually runs finds that moved E by itself, to its own grid
+  // resolution -- the resolution is measured here rather than assumed.
+  {
+    const free = vnApi.stFreeFit(vnPoints(0));
+    const freeMoved = vnApi.stFreeFit(vnPoints(0.0371));
+    if (!free || !freeMoved) vnFail("the app's own free offset scan returned nothing");
+    const step = Math.min.apply(null, vnPoints(0.0371).map(point => point.loss)) / vnApi.ST_SCAN_STEPS;
+    if (Math.abs((freeMoved.offset - free.offset) - 0.0371) > 2 * step)
+      vnFail(`the free scan did not follow the shared deviation into E: it moved by ${freeMoved.offset - free.offset} at a grid step of ${step}`);
+    if (Math.abs((vnPredict(freeMoved) - vnPredict(free)) - 0.0371) > 2 * step)
+      vnFail("the free scan's prediction did not carry the shared deviation over one for one");
+    if (!(step < 0.0371)) vnFail("the scan's own grid is coarser than the deviation it is asked to follow, so this check proves nothing");
+    vnChecks += 3;
+  }
+
+  // --- 5. the sigma ceiling, read out of the app rather than typed -----------------------------
+  // The card says the largest sigma `scaling-transfer` offers is 0.01 and that the validation set
+  // alone sits above it by 3.8769. Both halves are read out of ST_NOISES, so a wider selector or a
+  // renamed entry makes this guard speak instead of staying silently true.
+  const vnCeiling = Math.max.apply(null, vnApi.ST_NOISES.map(entry => entry.value));
+  if (vnCeiling !== 0.01) vnFail(`scaling-transfer's largest sigma is ${vnCeiling}, and the card prints 0.01`);
+  if (!vnApi.ST_NOISES.some(entry => entry.value === 0)) vnFail("the noise selector has no noise-free setting, so the card's claim about a free sigma is about something else");
+  const vnOver = vnSeA3 / vnCeiling;
+  if (!(vnOver > 1)) vnFail("the validation set's own SE does not exceed the selector's ceiling, so the card's point is wrong");
+  vnChecks += 3;
+
+  // --- the card's texts, in both languages ------------------------------------------------------
+  const vnDe = l => l === "de";
+  const vnFmt = (l, value, digits) => {
+    const text = Math.abs(value).toFixed(digits), [whole, frac] = text.split(".");
+    const grouped = whole.length > 3 ? whole.replace(/\B(?=(\d{3})+(?!\d))/gu, vnDe(l) ? "." : ",") : whole;
+    return (value < 0 ? "−" : "") + (frac === undefined ? grouped : `${grouped}${vnDe(l) ? "," : "."}${frac}`);
+  };
+  // Order AND occurrence count: a number that stands twice in the text must be required twice,
+  // otherwise falsifying one of the two occurrences leaves the token findable at the other.
+  const vnHold = (where, locale, text, tokens) => {
+    let cursor = 0;
+    for (const token of tokens) {
+      const at = text.indexOf(token, cursor);
+      if (at < 0) vnFail(`${locale}: ${where} is missing "${token}" after position ${cursor}`);
+      cursor = at + token.length;
+    }
+    return tokens.length;
+  };
+  const vnCount = (where, locale, text, token, expected) => {
+    const seen = text.split(token).length - 1;
+    if (seen !== expected) vnFail(`${locale}: ${where} names "${token}" ${seen} times, and this block pins it at ${expected}`);
+    return 1;
+  };
+  const vnCard = base.formulas.find(x => x.id === "validation-noise");
+  const vnEnglish = englishFormulas["validation-noise"];
+  if (!vnCard || !vnEnglish) vnFail("the card is missing in one of the two languages");
+  if (Object.hasOwn(vnEnglish, "expr")) vnFail("the English card now overrides the expression, so holding the German one no longer covers both readers");
+  const vnTexts = l => vnDe(l)
+    ? { expr: vnCard.expr, purpose: vnCard.purpose, example: vnCard.example, pitfall: vnCard.pitfall, intuition: vnCard.intuition, read: vnCard.read, answer: formulaAnswers["validation-noise"] }
+    : { expr: vnEnglish.expr ?? vnCard.expr, purpose: vnEnglish.purpose, example: vnEnglish.example, pitfall: vnEnglish.pitfall, intuition: vnEnglish.intuition, read: vnEnglish.read, answer: vnEnglish.answer };
+  const vnExprTokens = () => ["SE(L̄) = σ_tok/√V · √(1+(m−1)·ρ)", "V = K·m", "SE(L̄_A − L̄_B) = SE·√(2(1−r))"];
+  const vnPurposeTokens = () => ["scaling_laws", "2¹⁸", "seed-variance", "scaling-transfer"];
+  // Every number of the worked example, in the order the calculation produces it.
+  const vnExampleTokens = l => [
+    "(1)", `${vnFmt(l, VN_V, 0)}`, `${VN_M}`, `${vnFmt(l, VN_V, 0)}/${VN_M} = ${VN_K}`,
+    "(2)", `√${vnFmt(l, VN_V, 0)} = ${VN_M}`, `m = ${VN_M}`, `K = ${VN_K}`,
+    vnDe(l) ? "teile durch √V, teile durch m, teile durch K" : "divide by √V, divide by m, divide by K",
+    `r = ${vnFmt(l, 0.5, 1)}`, `√(2(1−${vnFmt(l, 0.5, 1)})) = 1`,
+    "(3)", "predicted_final_loss", `\u03c3_tok = ${vnFmt(l, VN_SIGMA, 2)}`,
+    "(4)", `${vnFmt(l, VN_SIGMA, 2)}/√${vnFmt(l, VN_V, 0)} = ${vnFmt(l, VN_SIGMA, 2)}/${VN_M} = ${vnFmt(l, vnSe(VN_V, VN_M, 0, VN_SIGMA), 6)}`,
+    "(5)", `${vnFmt(l, VN_SIGMA, 2)}/√${VN_K} = ${vnFmt(l, VN_SIGMA, 2)}/${vnFmt(l, Math.sqrt(VN_M), 4)} = ${vnFmt(l, vnSe(VN_V, VN_M, 1, VN_SIGMA), 6)}`,
+    `√m = ${vnFmt(l, Math.sqrt(VN_M), 4)}`,
+    "(6)", `1 + ${VN_M - 1}·${vnFmt(l, VN_RHO, 1)} = ${vnFmt(l, vnDesign(VN_M, VN_RHO), 1)}`,
+    `${vnFmt(l, Math.sqrt(vnDesign(VN_M, VN_RHO)), 4)}`,
+    `${vnFmt(l, vnSe(VN_V, VN_M, 0, VN_SIGMA), 6)}·${vnFmt(l, Math.sqrt(vnDesign(VN_M, VN_RHO)), 4)} = ${vnFmt(l, vnSeA3, 6)}`,
+    `${vnFmt(l, vnCeiling, 2)}`, `${vnFmt(l, vnOver, 4)}`,
+    "(7)", `r = ${vnFmt(l, VN_R, 1)}`,
+    `${vnFmt(l, vnSeA3, 6)}·√(2·${vnFmt(l, 1 - VN_R, 1)}) = ${vnFmt(l, vnSeA3, 6)}·${vnFmt(l, Math.sqrt(2 * (1 - VN_R)), 6)} = ${vnFmt(l, vnPaired(vnSeA3, VN_R), 6)}`,
+    `${vnFmt(l, vnSeA3, 6)}·√2 = ${vnFmt(l, vnPaired(vnSeA3, 0), 6)}`,
+    `√(1−r) = ${vnFmt(l, Math.sqrt(1 - VN_R), 6)}`, `${vnFmt(l, 1 / Math.sqrt(1 - VN_R), 4)}`,
+    `2·${vnFmt(l, vnPaired(vnSeA3, VN_R), 6)} = ${vnFmt(l, 2 * vnPaired(vnSeA3, VN_R), 6)}`,
+    "(8)", "isoflops-extrapolation",
+    "(9)", `m = ${VN_TWIN_M}`, `K = ${vnFmt(l, VN_V / VN_TWIN_M, 0)}`, `${VN_M}`, `${vnFmt(l, Math.sqrt(VN_V / VN_TWIN_M), 4)}`,
+    `1 + ${VN_TWIN_M - 1}·${vnFmt(l, VN_RHO, 1)} = ${vnFmt(l, vnDesign(VN_TWIN_M, VN_RHO), 1)}`,
+    `${vnFmt(l, Math.sqrt(vnDesign(VN_TWIN_M, VN_RHO)), 4)}`, `${vnFmt(l, vnSe(VN_V, VN_TWIN_M, VN_RHO, VN_SIGMA), 6)}`,
+    `${vnFmt(l, vnTwinGain, 4)}`, `${VN_M}`
+  ];
+  const vnAnswerTokens = l => [
+    "(a)", `√2 = ${vnFmt(l, Math.sqrt(2), 4)}`, `${vnFmt(l, vnDesign(VN_M, VN_RHO), 1)}`,
+    `√${vnFmt(l, 2 * VN_V, 0)} = ${vnFmt(l, Math.sqrt(2 * VN_V), 4)}`,
+    `${vnFmt(l, VN_SIGMA, 2)}/${vnFmt(l, Math.sqrt(2 * VN_V), 4)}·${vnFmt(l, Math.sqrt(vnDesign(VN_M, VN_RHO)), 4)} = ${vnFmt(l, vnSe(2 * VN_V, VN_M, VN_RHO, VN_SIGMA), 6)}`,
+    `${vnFmt(l, vnSeA3, 6)}`,
+    `√V = ${vnFmt(l, Math.sqrt(2 * VN_V), 4)}`, `K = ${vnFmt(l, 2 * VN_K, 0)}`, `m = ${VN_M}`,
+    "(b)", `${vnFmt(l, vnSeA3, 6)}/${vnFmt(l, vnPaired(vnSeA3, VN_R), 6)} = ${vnFmt(l, vnSeA3 / vnPaired(vnSeA3, VN_R), 4)}`,
+    // the two yardsticks in the order the answer assigns them, each behind the direction word it
+    // belongs to -- the numbers alone cannot say which of the two mistakes is which
+    vnDe(l) ? "zu pessimistisch" : "too pessimistic",
+    `${vnFmt(l, vnPaired(vnSeA3, VN_R), 6)}`, `${vnFmt(l, vnSeA3, 6)}`,
+    vnDe(l) ? "zu optimistisch" : "too optimistic",
+    `${vnFmt(l, vnPaired(vnSeA3, VN_R), 6)}`,
+    vnDe(l) ? "ob die Messung geteilt wird" : "whether the measurement is shared",
+    "isoflops-extrapolation"
+  ];
+  for (const l of ["de", "en"]) {
+    const t = vnTexts(l);
+    vnChecks += vnHold("the expression", l, t.expr, vnExprTokens());
+    vnChecks += vnHold("the purpose", l, t.purpose, vnPurposeTokens());
+    vnChecks += vnHold("the example", l, t.example, vnExampleTokens(l));
+    vnChecks += vnHold("the answer key", l, t.answer, vnAnswerTokens(l));
+    // A number that recurs has to be pinned by count, or falsifying one occurrence hides behind the
+    // others. 0.038769 is the carrying number of the card and stands in six places of the example.
+    vnChecks += vnCount("the example", l, t.example, vnFmt(l, vnSeA3, 6), 4);
+    vnChecks += vnCount("the example", l, t.example, `${VN_M}`, 13);
+    vnChecks += vnCount("the answer key", l, t.answer, vnFmt(l, vnSeA3, 6), 3);
+    vnChecks += vnCount("the answer key", l, t.answer, vnFmt(l, vnPaired(vnSeA3, VN_R), 6), 3);
+  }
+  // The two directions of the one claim this card exists for. Both are statements with a direction,
+  // so they are required by the sentence that carries the direction and not by a number.
+  if (!/zu pessimistisch/u.test(vnTexts("de").pitfall) || !/zu optimistisch/u.test(vnTexts("de").pitfall)) vnFail("the German pitfall must name both directions of the mistake");
+  if (!/too pessimistic/u.test(vnTexts("en").pitfall) || !/too optimistic/u.test(vnTexts("en").pitfall)) vnFail("the English pitfall must name both directions of the mistake");
+  if (vnTexts("de").pitfall.indexOf("zu pessimistisch") > vnTexts("de").pitfall.indexOf("zu optimistisch")) vnFail("the German pitfall has the two directions the wrong way round: the absolute SE is the pessimistic one");
+  if (vnTexts("en").pitfall.indexOf("too pessimistic") > vnTexts("en").pitfall.indexOf("too optimistic")) vnFail("the English pitfall has the two directions the wrong way round");
+  // and the fifth bullet, which is the card's own limit rather than a trap -- rho and r are set
+  if (!/nicht gemessen/u.test(vnTexts("de").pitfall) || !/not measured/u.test(vnTexts("en").pitfall)) vnFail("the pitfall must say rho and r are assumptions rather than measurements");
+  // the deciding criterion, in the intuition: shared or not shared, not large or small
+  if (!/ob die Messung geteilt wird/u.test(vnTexts("de").intuition)) vnFail("the German intuition must name the shared measurement as what decides");
+  if (!/whether the measurement is shared/u.test(vnTexts("en").intuition)) vnFail("the English intuition must name the shared measurement as what decides");
+  if (!/keine Zahl unabhängiger Messungen/u.test(vnTexts("de").intuition)) vnFail("the German intuition must say the token count is not a count of independent measurements");
+  if (!/not a count of independent measurements/u.test(vnTexts("en").intuition)) vnFail("the English intuition must say the token count is not a count of independent measurements");
+  vnChecks += 9;
+  // the variables the model stands or falls on must be described, not merely listed
+  for (const l of ["de", "en"]) {
+    const vars = vnDe(l) ? vnCard.vars : vnEnglish.vars;
+    for (const symbol of ["L̄", "SE", "σ_tok", "V", "m", "K", "ρ", "1+(m−1)·ρ", "r", "2(1−r)"]) {
+      const entry = vars.find(([name]) => name === symbol);
+      if (!entry) vnFail(`${l}: the variable ${symbol} is not explained`);
+      if (entry[1].length < 40) vnFail(`${l}: the variable ${symbol} is explained in ${entry[1].length} characters, which is a label rather than an explanation`);
+      vnChecks++;
+    }
+    const design = vars.find(([name]) => name === "1+(m−1)·ρ");
+    if (!(vnDe(l) ? /genau m/u : /exactly m/u).test(design[1])) vnFail(`${l}: the design-effect variable must say it is exactly m at rho = 1, which is the step that turns V into K`);
+    const kVar = vars.find(([name]) => name === "K");
+    if (!kVar[1].includes("V/m")) vnFail(`${l}: K must be given as V/m, or the sequence count is a second typed number`);
+    vnChecks += 2;
+  }
+
+  // The search aliases are the only route to this card from the formula search, and they carry none
+  // of its numbers, so nothing else in this block would notice them being trimmed.
+  for (const term of ["validierungsrauschen", "validation noise", "standardfehler", "standard error",
+    "design effect", "effective sample", "intraclass", "scaling_laws", "262144"]) {
+    if (!vnCard.aliases.includes(term)) vnFail(`the search aliases no longer carry "${term}"`);
+    vnChecks++;
+  }
+
+  // --- the wiring --------------------------------------------------------------------------------
+  if (JSON.stringify(vnCard.sources) !== JSON.stringify(["a3", "l09"])) vnFail(`the card cites ${JSON.stringify(vnCard.sources)} instead of A3 and lecture 9`);
+  if (vnCard.cat !== "Scaling" || vnEnglish.cat !== "Scaling") vnFail("the card is filed outside the Scaling category in one of the two languages");
+  const vnConcept = base.concepts.find(c => c.id === "isoflops");
+  if (!vnConcept) vnFail("the isoflops concept is gone");
+  if (vnConcept.formulas[vnConcept.formulas.length - 1] !== "validation-noise")
+    vnFail("the card must sit last in the isoflops concept's ordered formula list, since that order decides which card a lecture prints as its primer");
+  if (vnConcept.formulas[vnConcept.formulas.length - 2] !== "isoflops-extrapolation")
+    vnFail("the card must follow isoflops-extrapolation, whose level error step (8) refers to");
+  const vnL09 = base.lectureGuides.l09.formulas || [];
+  if (vnL09.indexOf("validation-noise") !== vnL09.indexOf("isoflops-extrapolation") + 1 || vnL09.indexOf("isoflops-extrapolation") < 0)
+    vnFail("lecture 9 must print the card right after isoflops-extrapolation");
+  const vnFind = (node, id) => { if (!node || typeof node !== "object") return null; if (node.id === id) return node; for (const v of Object.values(node)) { const hit = vnFind(v, id); if (hit) return hit; } return null; };
+  const vnStep = vnFind(readConstant("QUICK_PATH"), "a3-scaling");
+  if (!vnStep || !(vnStep.formulas || []).includes("validation-noise") || !vnStep.core.includes("scaling_laws"))
+    vnFail("the quick-path step that carries scaling_laws as core does not carry the card");
+  if (base.formulaRefs.validation_noise !== "A3 S. 4, 7–8" || !englishSource.includes(`"validation_noise": "A3 p. 4, 7–8"`))
+    vnFail("the page references are missing in one language");
+  vnChecks += 7;
+  // the concept's new check and answer, in both languages: the question has to be the inverted one
+  // (why the same error helps in one place and not the other) and the answer has to name the level
+  const vnEnConcept = pack.conceptDetails ? pack.conceptDetails.isoflops : (pack.concepts || {}).isoflops;
+  for (const [l, checks, answers] of [["de", vnConcept.checks, vnConcept.answers], ["en", (vnEnConcept || {}).checks, (vnEnConcept || {}).answers]]) {
+    if (!checks || !answers || checks.length !== answers.length) vnFail(`${l}: the isoflops concept's checks and answers are not paired`);
+    if (checks.length !== 4) vnFail(`${l}: the isoflops concept carries ${checks.length} checks, and this block expects the fourth to be the new one`);
+    const last = checks[3], answer = answers[3];
+    if (!(vnDe(l) ? /demselben festen Validierungsset/u : /same fixed validation set/u).test(last))
+      vnFail(`${l}: the concept's new check does not say the two runs share one fixed validation set, which is the whole premise`);
+    if (!(vnDe(l) ? /vorhergesagte Loss/u : /predicted loss/u).test(last))
+      vnFail(`${l}: the concept's new check does not contrast the ordering with the number that gets reported`);
+    if (!(vnDe(l) ? /Höhenversatz/u : /level shift/u).test(answer))
+      vnFail(`${l}: the concept's new answer does not name the level shift, so its point collapses into "there is noise"`);
+    if (!(vnDe(l) ? /kürzt/u : /cancels/u).test(answer))
+      vnFail(`${l}: the concept's new answer does not say the shared share cancels, which is the mechanism`);
+    vnChecks += 5;
+  }
+
+  // --- fixtures, and a control that must stay green ----------------------------------------------
+  const vnBust = (l, key, tokens, from, to) => {
+    const text = vnTexts(l)[key];
+    if (!text.includes(from)) vnFail(`${l}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { vnHold("fixture", l, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const vnCaught = [
+    // the token count used where the sequence count belongs -- the error the whole card is about
+    vnBust("de", "example", vnExampleTokens("de"), "2,75/√512 = 2,75/22,6274", "2,75/√262.144 = 2,75/512"),
+    // the twin's two design effects swapped, so the shorter cut looks worse
+    vnBust("en", "example", vnExampleTokens("en"), "1 + 127·0.1 = 13.7", "1 + 511·0.1 = 52.1"),
+    // the paired and the unpaired gap swapped
+    vnBust("de", "example", vnExampleTokens("de"), "= 0,024519 statt ungepaart", "= 0,054827 statt ungepaart"),
+    // the sequence count read off as the token count divided by itself
+    vnBust("en", "example", vnExampleTokens("en"), "262,144/512 = 512", "262,144/512 = 2,048"),
+    // the ratio of the two ends written as m instead of sqrt(m)
+    vnBust("de", "example", vnExampleTokens("de"), "√m = 22,6274", "√m = 512"),
+    // the answer key's factor replaced by the other factor of the same card
+    vnBust("en", "answer", vnAnswerTokens("en"), "= 1.5811", "= 2.2361"),
+    // and one control: a mutation the block is NOT built to see must stay green, or a green run here
+    // says nothing about the block's resolution
+    !vnBust("de", "example", vnExampleTokens("de"), "Dies ist eine Rechnung", "Dies ist eine Rechnung")
+  ];
+  if (vnCaught.slice(0, 6).some(caught => !caught)) vnFail(`a fixture was not caught: ${JSON.stringify(vnCaught)}`);
+  if (!vnCaught[6]) vnFail("the control fixture fired, so this block is catching something other than the defect");
+  vnHold("control", "de", vnTexts("de").example, vnExampleTokens("de"));
+  vnHold("control", "en", vnTexts("en").example, vnExampleTokens("en"));
+  vnChecks += vnCaught.length + 2;
+
+  console.log(`card validation noise OK: ${vnChecks} checks -- A3's graded loss prediction given its measurement precision. The design effect is derived by summing the full covariance matrix of a clustered sample at 6 shapes rather than quoted (rho = 0 gives the naive variance, rho = 1 exactly that of K groups, so V cancels to K), and the two ends are separated by exactly sqrt(m) = ${Math.sqrt(VN_M).toFixed(4)} at two different sigmas. The coincidence the card is built on is measured: at A3's own 2^18 tokens and context length ${VN_M}, the three rules "divide by sqrt(V)", "divide by m" and "divide by K" all return ${VN_M}, while the twin at m = ${VN_TWIN_M} and a doubled set each pull all three apart. The pairing identity meets an explicit covariance computation at 6 correlations, is exact at both ends, and crosses a single number's error at exactly r = 0.5 with the direction checked on both sides. The link to isoflops-extrapolation is run through the app's own offset fit: a deviation shared by every fit point leaves gamma and A untouched and carries over one for one into the predicted loss (3 deltas), while the same shift left at the old E does bend the slope, and the lab's own free scan follows it into E within its grid step. The selector ceiling ${vnCeiling} is read out of ST_NOISES, which the validation set alone exceeds by ${vnOver.toFixed(4)}; SE at rho = ${VN_RHO} is ${vnSeA3.toFixed(6)} nats against ${vnPaired(vnSeA3, VN_R).toFixed(6)} for a gap on the same set, a factor of ${(vnSeA3 / vnPaired(vnSeA3, VN_R)).toFixed(4)} between the two yardsticks`);
 }

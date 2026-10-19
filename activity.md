@@ -1,6 +1,90 @@
 # Activity
 
-Iteration Counter: 29
+Iteration Counter: 30
+
+## v150 - 2026-10-19 - 262.144 Tokens sind keine 262.144 Messungen (Handout-Abgleich A3 scaling_laws)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 29 -> 30). Branch `claude/deep-review-v150`, gebaut
+  auf dem Kettenkopf v149 (`12f7eb8`) per `git switch -c`. Der zugewiesene Worktree stand auf
+  `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes` fand
+  keinen Zweig ausserhalb der Kette. Keine aktive Codex-Session (Kettenkopf-Worktree seit dem
+  18. Oktober unberuehrt, Haupt-Checkout aelter).
+- **Der Hebel aus v149 geprueft und geschlossen gefunden.** v149 fragte, ob eine Flaeche die
+  *Unsicherheit der Loss-Vorhersage* traegt oder nur die der Modellgroesse. Sie traegt sie:
+  `scaling-transfer` fittet log(L - E), rechnet dieselbe Schaetzung auf acht Rotationen derselben
+  Ziehungsliste und druckt die Spanne der vorhergesagten Loss samt dem Verhaeltnis, um das E
+  schlechter bestimmt ist als die Vorhersage, die aus ihm folgt. Damit war der Kandidat erledigt,
+  bevor etwas geschrieben wurde.
+- **Neue Luecke, eine Ebene tiefer: wie genau die gemessene Loss ueberhaupt ist.** A3 §3.1 (S. 4)
+  sagt, worauf alle Verluste gemessen werden - **2^18 Validierungstokens**, Kontextlaenge 512,
+  Loss als "mean next-token cross-entropy over 512-token sequences" - und setzt hinzu: "The final
+  leaderboard validation loss will use more tokens." Quellseitig **null Treffer** im ganzen Markup
+  fuer `2^18`, `262144`, `262.144` als Validierungsset, `Validierungstokens`, `validation tokens`,
+  `design effect`, `intraclass`, `effective sample`. Den Stichprobenfehler rechnete die App nur
+  fuer A5 (`seed-variance`, 1.024 Beispiele); der σ-Regler von `scaling-transfer` liess die
+  Streuung einer gemessenen Loss frei waehlen, ohne eine Untergrenze zu nennen. Betroffen ist das
+  **benotete** Ergebnis von A3s groesstem Problem (`scaling_laws`, 50 Punkte, "predict the
+  validation loss that this model will obtain").
+- **Neue Formelkarte `validation-noise`** (DE/EN, Antwortschluessel, Kategorie Scaling):
+  SE(L̄) = σ_tok/√V · √(1+(m-1)ρ) mit V = K·m, plus die gepaarte Zeile
+  SE(L̄_A - L̄_B) = SE·√(2(1-r)). Kern ist nicht die Formel, sondern dass **dieselbe Streuung zwei
+  Fragen gegensaetzlich beantwortet**: Zwei Laeufe eines Profils werden auf **demselben festen**
+  Set gemessen, der gemeinsame Anteil kuerzt sich im Abstand heraus (0,024519 statt 0,038769, ein
+  Faktor 1,5811) - die gemeldete Zahl wird dagegen gegen ein **anderes, groesseres** Set
+  verglichen, dort kuerzt sich nichts. Und weil alle Fitpunkte auf demselben einen 2^18-Set
+  liegen, ist ihre gemeinsame Abweichung ein **Hoehenfehler** im Sinne von
+  `isoflops-extrapolation`: Sie wird vom gefitteten Offset E vollstaendig aufgesogen, laesst die
+  Steigung unberuehrt und taucht eins zu eins in der vorhergesagten Loss wieder auf - mehr
+  Laeufe, mehr Budget und mehr Spannweite entfernen sie nicht.
+- **A3s eigene Zahlen verstecken den Fehler.** √V = √262.144 = 512, m = 512 und K = V/m = 512
+  fallen zusammen. Drei einander widersprechende Regeln - teile durch √V, durch m, durch K -
+  liefern hier dieselbe Zahl, und die Arithmetik kann die falsche nicht von der richtigen trennen;
+  nur der Design-Effekt tut es. Deshalb traegt die Karte einen **Zwilling**, der die drei
+  auseinanderzieht (dasselbe Set in Sequenzen der Laenge 128: K = 2.048, √K = 45,2548,
+  SE = 0,019880, Faktor 1,9501 besser bei exakt derselben Tokenzahl) - die Genauigkeit einer Loss
+  haengt an der Sequenzlaenge, und genau die legt A3 auf 512 fest.
+- **Die Zahl, die der Karte ihren Biss gibt**, ist an der App selbst gemessen und nicht getippt:
+  Bei ρ = 0,1 ist SE = 0,038769 Nats, und der groesste σ, den `scaling-transfer` zur Wahl stellt,
+  ist 0,01 - die **Untergrenze des Reglers liegt mit Faktor 3,8769 ueber seiner Obergrenze**. Der
+  Guard liest diese Obergrenze aus `ST_NOISES`, nicht aus dem Kartentext.
+- **Konzept `isoflops` um einen vierten Check mit Antwort erweitert** (beide Sprachen): genau die
+  umgekehrte Frage - warum derselbe Stichprobenfehler beim *Ordnen* hilft und bei der *gemeldeten
+  Zahl* nicht. Karte in l09 direkt hinter `isoflops-extrapolation`, in der Station `a3-scaling`
+  und am Ende der Formelliste des Konzepts.
+- **Guard `card validation noise`** (107 -> 108 Bloecke, 264 Pruefungen): Der Design-Effekt wird
+  **hergeleitet**, indem die vollstaendige Kovarianzmatrix eines geclusterten Mittels fuer sechs
+  (K, m, ρ) aufsummiert wird - ein zweiter Rechenweg, der den Design-Effekt nie nennt; bei ρ = 0
+  kommt die naive Varianz heraus, bei ρ = 1 genau die von K Gruppen, also kuerzt sich V zu K. Die
+  Trennung der beiden Enden ist bei zwei verschiedenen σ exakt √m. Die Koinzidenz der drei 512
+  wird gemessen, und beide Auswege (Zwilling, verdoppeltes Set) trennen nachweislich alle drei
+  Regeln. Die Paarungsidentitaet trifft eine explizite Kovarianzrechnung an sechs Korrelationen,
+  ist an beiden Enden exakt und schneidet den Fehler einer einzelnen Zahl bei **genau r = 0,5**,
+  mit Richtungspruefung zu beiden Seiten. Die Bruecke zu `isoflops-extrapolation` laeuft durch
+  **`stFit`/`stFreeFit` der App selbst**: Ein von allen Fitpunkten geteilter Versatz laesst γ und A
+  unberuehrt und uebertraegt sich eins zu eins (drei Deltas), waehrend derselbe Versatz am alten E
+  die Steigung sehr wohl verbiegt - sonst waere die Absorptionsaussage leer -, und der freie Scan
+  des Labs folgt ihm bis auf seine eigene Gitterweite, die mitgemessen wird.
+- **Mutationstest** (Schlankfassung, 0,35 s je Lauf): **74 Mutationen, 72 gefangen, 2 gruene
+  Kontrollen, 0 entkommen, 0 inert**, Kontrolle vor und nach dem Lauf gruen, und jeder Fang
+  nachweislich vom neuen Block (die Fehlermeldung muss sein Praefix tragen). Erster Lauf sieben
+  entkommen, die Lehren stehen in `memory.md`. Eine Mutation musste getauscht werden: Die
+  *gekuerzte* Quellenliste faengt der vorbestehende Lecture-Zitat-Guard, bevor der neue Block
+  laeuft - die *vertauschte* Liste behaelt beide Zitate und belegt, dass der neue Block sie
+  ebenfalls sieht.
+- Folgeanpassungen: README 102 Formeln, Akkordeon-Kommentar (102 / 322 / 325).
+- Kein Browsertest (geplanter Lauf); Ersatz: die vorbestehenden Rendersweeps der vollen Suite
+  rendern die Karte in `accordion route` in beiden Sprachen und pruefen sie in
+  `formula field fallthrough`, `card numerals`, `card comma lists` und `english numerals`.
+  Volle Suite gruen, `check-term-examples.py` gruen. `check-reading-sync.mjs` laeuft hier nicht
+  (kein `playwright` installiert) - vorbestehend und unberuehrt.
+- Report: `tmp/deep-review-2026-10-19-claude.md`.
+- Naechster Kandidat: A3 §3.1s `n_evals` als Varianzhebel pruefen. Die API liefert je Lauf eine
+  *Folge* von Validierungsverlusten auf demselben Set; die App liest ueberall nur den letzten
+  Eintrag. Traegt eine Flaeche, dass der Endwert aus den letzten Chunks geschaetzt statt abgelesen
+  werden kann - und was das gegen den gerade quantifizierten Stichprobenfehler ueberhaupt bringt,
+  wenn der Fehler des Sets geteilt und damit nicht wegmittelbar ist?
+- Cache-Bump auf **v128** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v149 - 2026-10-18 - der Hebelarm der Extrapolation (Handout-Abgleich A3 chinchilla_isoflops)
 
