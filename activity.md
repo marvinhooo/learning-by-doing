@@ -5,7 +5,7 @@ Iteration Counter: 30
 ## v150 - 2026-10-19 - 262.144 Tokens sind keine 262.144 Messungen (Handout-Abgleich A3 scaling_laws)
 
 - Status: abgeschlossen, geplanter Lauf (Zaehler 29 -> 30). Branch `claude/deep-review-v150`, gebaut
-  auf dem Kettenkopf v149 (`12f7eb8`) per `git switch -c`. Der zugewiesene Worktree stand auf
+  auf dem Kettenkopf v149 (`12f7eb8`) per `git switch -c`, Commit `11dc7cb`. Der zugewiesene Worktree stand auf
   `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes` fand
   keinen Zweig ausserhalb der Kette. Keine aktive Codex-Session (Kettenkopf-Worktree seit dem
   18. Oktober unberuehrt, Haupt-Checkout aelter).
