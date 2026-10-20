@@ -22652,3 +22652,323 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
 
   console.log(`card validation noise OK: ${vnChecks} checks -- A3's graded loss prediction given its measurement precision. The design effect is derived by summing the full covariance matrix of a clustered sample at 6 shapes rather than quoted (rho = 0 gives the naive variance, rho = 1 exactly that of K groups, so V cancels to K), and the two ends are separated by exactly sqrt(m) = ${Math.sqrt(VN_M).toFixed(4)} at two different sigmas. The coincidence the card is built on is measured: at A3's own 2^18 tokens and context length ${VN_M}, the three rules "divide by sqrt(V)", "divide by m" and "divide by K" all return ${VN_M}, while the twin at m = ${VN_TWIN_M} and a doubled set each pull all three apart. The pairing identity meets an explicit covariance computation at 6 correlations, is exact at both ends, and crosses a single number's error at exactly r = 0.5 with the direction checked on both sides. The link to isoflops-extrapolation is run through the app's own offset fit: a deviation shared by every fit point leaves gamma and A untouched and carries over one for one into the predicted loss (3 deltas), while the same shift left at the old E does bend the slope, and the lab's own free scan follows it into E within its grid step. The selector ceiling ${vnCeiling} is read out of ST_NOISES, which the validation set alone exceeds by ${vnOver.toFixed(4)}; SE at rho = ${VN_RHO} is ${vnSeA3.toFixed(6)} nats against ${vnPaired(vnSeA3, VN_R).toFixed(6)} for a gap on the same set, a factor of ${(vnSeA3 / vnPaired(vnSeA3, VN_R)).toFixed(4)} between the two yardsticks`);
 }
+
+// ---- card eval overhead: what n_evals costs, and what the throughput reading hides (v151) ----
+// A3 p. 4 (§3.1): "Each training job runs for n_evals chunks. The API trains for total_train_tokens /
+// n_evals tokens per chunk, evaluates on the validation set after each chunk" -- and p. 5 fixes that
+// set at 2^18 tokens. `target-config` builds the only bridge from A3's 48 B200-hours to a C in FLOPs
+// out of one sentence: "aus einem abgeschlossenen Lauf kennst du used_runtime_seconds,
+// total_train_tokens und dein N, also 6ND/t FLOP je Sekunde". But t holds every evaluation too, and
+// the markup said of n_evals only how many entries of val_losses it makes and that the last one
+// counts. At A3's own example request (p. 6: n_evals 16, total_train_tokens 1,048,576) the
+// evaluations pass through four times as many tokens as the run trains on, so the reading is 3/7
+// of the true rate.
+//
+// What this block proves rather than restates. (1) That N cancels is RUN on the app's own three
+// parameter counts of A3's example architecture and its own rbFlops, and under a per-token cost
+// with an extra non-parameter term -- the only assumption the card needs is backward = 2 x forward.
+// (2) The throughput identity is SIMULATED: a runtime is built from FLOPs at the app's three
+// throughputs, read back the way `target-config` reads it, and corrected both ways the card names.
+// (3) The coincidence that blinds A3's example is MEASURED: n_evals*V/D equals D/V there, so the
+// inverted rule D/(3V) returns f exactly, and the app's own middle tier pulls them apart. (4) "falls
+// by no factor" is DERIVED from the covariance of entries that share one set error, against the
+// sqrt(k) the independent reading would promise, and the upward bias is signed on the app's own
+// loss model. (5) The two token counts and the 48 hours are read out of the app, not typed.
+{
+  const eoFail = message => { throw new Error(`card eval overhead: ${message}`); };
+  let eoChecks = 0;
+
+  // --- A3's own numbers ----------------------------------------------------------------------------
+  const EO_V = 2 ** 18;      // A3 p. 5: "The API fixes seq_len to 512 and n_validation_tokens to 2^18"
+  const EO_EVALS = 16;       // A3 p. 6: the example request's "n_evals": 16
+  if (EO_V !== 262144) eoFail(`2^18 is ${EO_V}, so the card's 262,144 does not come from the handout's exponent`);
+  const eoNames = ["RB_VOCAB", "RB_ARCHS", "RB_TOKEN_CHOICES", "rbHandoutParams", "rbBlockParams", "rbTotalParams", "rbFlops",
+    "TC_TARGET_SECONDS", "TC_THROUGHPUTS", "RP_LOSS_E", "RP_LOSS_A", "RP_ALPHA", "RP_LOSS_B", "RP_BETA", "rpLoss"];
+  const eoApi = runInNewContext(`${eoNames.map(name => sliceDeclaration(source, name)).join("\n")}; ({${eoNames.join(",")}})`, {});
+  const eoExampleChoice = eoApi.RB_TOKEN_CHOICES.find(entry => entry.key === "t1");
+  const eoMiddleChoice = eoApi.RB_TOKEN_CHOICES.find(entry => entry.key === "t33");
+  if (!eoExampleChoice || !/Beispielanfrage/u.test(eoExampleChoice.label)) eoFail("run-budget-ledger no longer offers the example request's token count, which the card calls A3's example");
+  if (!eoMiddleChoice || !/mittleres Tier/u.test(eoMiddleChoice.label)) eoFail("run-budget-ledger no longer offers the middle tier the card's step (6) borrows");
+  const EO_D = eoExampleChoice.tokens, EO_DM = eoMiddleChoice.tokens;
+  if (EO_D !== 1048576) eoFail(`the example request trains ${EO_D} tokens in the app, and A3 p. 6 prints 1_048_576`);
+  const EO_HOURS = eoApi.TC_TARGET_SECONDS / 3600;
+  if (EO_HOURS !== 48) eoFail(`target-config's target is ${EO_HOURS} hours, and the card plans against 48`);
+  eoChecks += 5;
+
+  // --- 1. N cancels, on the app's own counts -------------------------------------------------------
+  // f is evaluation FLOPs over training FLOPs. Built here from a FLOP count rather than from the card's
+  // closed form: the evaluation is a forward pass (2N per token, lecture 2) over n_evals * V tokens,
+  // the training is the app's own rbFlops = 6ND. A3's three ways to count N for its example
+  // architecture differ by a factor of 2.37 -- and f must not move at all.
+  const eoF = (evals, D) => evals * EO_V / (3 * D);
+  const eoByFlops = (N, evals, D) => (2 * N * evals * EO_V) / eoApi.rbFlops(N, D);
+  const eoArch = eoApi.RB_ARCHS.find(entry => entry.key === "example");
+  if (!eoArch) eoFail("run-budget-ledger lost A3's example architecture");
+  const eoCounts = [eoApi.rbHandoutParams(eoArch), eoApi.rbBlockParams(eoArch), eoApi.rbTotalParams(eoArch)];
+  if (new Set(eoCounts).size !== 3) eoFail("the three parameter counts coincide, so their agreement on f would prove nothing");
+  if (!(eoCounts[2] / eoCounts[0] > 2)) eoFail("the three counts are no longer far apart, so the cancellation is shown on a trivial spread");
+  for (const N of eoCounts) for (const [evals, D] of [[EO_EVALS, EO_D], [EO_EVALS, EO_DM], [1, EO_DM], [64, EO_DM]]) {
+    if (Math.abs(eoByFlops(N, evals, D) - eoF(evals, D)) > 1e-15 * Math.max(1, eoF(evals, D)))
+      eoFail(`the FLOP count gives f = ${eoByFlops(N, evals, D)} at N = ${N}, n_evals = ${evals}, D = ${D}, against ${eoF(evals, D)}`);
+    eoChecks++;
+  }
+  // and the one assumption the card rests on, isolated: any per-token forward cost c (here 2N plus a
+  // term that is no parameter at all, the way attention adds one) with training = 3c leaves f alone,
+  // while a backward that is NOT twice the forward moves it -- so the 3 in 3D is that assumption
+  for (const extra of [0, 1e6, 7.5e7]) {
+    const c = 2 * eoCounts[0] + extra;
+    const f = (EO_EVALS * EO_V * c) / (EO_D * 3 * c);
+    if (Math.abs(f - eoF(EO_EVALS, EO_D)) > 1e-15) eoFail(`a per-token cost with an extra term of ${extra} moved f, so the cancellation is not about the ratio`);
+    eoChecks++;
+  }
+  if (Math.abs((EO_EVALS * EO_V * 2) / (EO_D * 2 * 2) - eoF(EO_EVALS, EO_D)) < 1e-6) eoFail("a backward of one forward gives the same f, so the 3 in 3D is not load-bearing");
+  eoChecks++;
+
+  // --- 2. the throughput reading, simulated -----------------------------------------------------
+  // A runtime is built from FLOPs at the app's three throughputs, then read back exactly the way the
+  // bridge in target-config reads it: 6ND/t. The reading has to be R/(1+f), the card's correction has
+  // to restore R, and the correction with the time share has to stay low by the card's 1.484848.
+  const eoFex = eoF(EO_EVALS, EO_D), eoFmid = eoF(EO_EVALS, EO_DM), eoFone = eoF(1, EO_DM);
+  const eoRates = eoApi.TC_THROUGHPUTS.map(entry => entry.flops);
+  if (eoRates.length !== 3) eoFail(`target-config offers ${eoRates.length} throughputs, and this check runs all of them`);
+  for (const R of eoRates) for (const [evals, D] of [[EO_EVALS, EO_D], [EO_EVALS, EO_DM], [1, EO_DM]]) {
+    const N = eoCounts[0], f = eoF(evals, D);
+    const t = (eoApi.rbFlops(N, D) + 2 * N * evals * EO_V) / R;
+    const reading = eoApi.rbFlops(N, D) / t;
+    if (Math.abs(reading / R - 1 / (1 + f)) > 1e-12) eoFail(`the simulated reading is ${reading / R} of R at D = ${D}, and the card says 1/(1+f) = ${1 / (1 + f)}`);
+    if (Math.abs(reading * (1 + f) / R - 1) > 1e-12) eoFail("the card's correction 6ND/t * (1+f) does not restore R");
+    const byWork = (eoApi.rbFlops(N, D) + 2 * N * evals * EO_V) / t;
+    if (Math.abs(byWork / R - 1) > 1e-12) eoFail("counting the evaluation as work, (6ND + 2N n_evals V)/t, does not restore R");
+    eoChecks += 3;
+  }
+  const eoShare = eoFex / (1 + eoFex), eoWrongBy = (1 + eoFex) / (1 + eoShare);
+  if (!(eoWrongBy > 1)) eoFail("correcting with the time share does not leave the reading too low, so the pitfall's direction is wrong");
+  if (Math.abs(eoShare - 4 / 7) > 1e-15 || Math.abs(eoWrongBy - 49 / 33) > 1e-15) eoFail(`the time share is ${eoShare} and the shortfall ${eoWrongBy}, not 4/7 and 49/33`);
+  eoChecks += 2;
+
+  // --- 3. the coincidence, measured -------------------------------------------------------------
+  // At A3's example D/V = 4 and n_evals*V/D = 4, so the inverted rule D/(3V) returns f exactly. That is
+  // a property of n_evals = 16 = (D/V)^2 and of nothing else; the middle tier separates the two rules.
+  const eoInverted = D => D / (3 * EO_V);
+  if (EO_D / EO_V !== 4 || EO_EVALS * EO_V / EO_D !== 4) eoFail("A3's example no longer has D/V = n_evals*V/D = 4");
+  if (eoInverted(EO_D) !== eoFex) eoFail(`the inverted rule gives ${eoInverted(EO_D)} at A3's example, not f = ${eoFex}, so the card's step (5) names a coincidence that is not there`);
+  if (EO_EVALS !== (EO_D / EO_V) ** 2) eoFail("the coincidence is not n_evals = (D/V)^2, which the card names as its cause");
+  if (!(eoInverted(EO_DM) / eoFmid > 1000)) eoFail("the middle tier does not pull the inverted rule far from f, so step (6) separates nothing");
+  // and the cause, not just the instance: halve or double n_evals at A3's D and the two rules part
+  for (const evals of [8, 32]) if (eoF(evals, EO_D) === eoInverted(EO_D)) eoFail(`at n_evals = ${evals} the two rules still agree, so the coincidence is not about n_evals = 16`);
+  eoChecks += 6;
+
+  // --- 4. fixed C: f grows with N (answer a) ----------------------------------------------------
+  for (const C of [1e17, 6e18]) for (const N of [eoCounts[0], 4e7, 1.5e8]) {
+    const D = C / 6 / N, D2 = C / 6 / (2 * N);
+    if (Math.abs(eoF(EO_EVALS, D2) / eoF(EO_EVALS, D) - 2) > 1e-12) eoFail(`doubling N at fixed C = ${C} does not double f`);
+    if (Math.abs(eoF(EO_EVALS, D) - 2 * N * EO_EVALS * EO_V / C) > 1e-12 * eoF(EO_EVALS, D)) eoFail("f on a profile is not 2N n_evals V / C");
+    eoChecks += 2;
+  }
+  if (Math.abs(eoF(EO_EVALS, EO_DM / 2) - 2 * eoFmid) > 1e-15) eoFail("the answer's halved middle tier does not double f");
+  eoChecks++;
+
+  // --- 5. what averaging buys: factor 1, derived, and a bias with a sign ------------------------
+  // Each entry is mu_j + e, with e the error of the ONE fixed set -- the same draw in every entry.
+  // The variance of the mean of the last k entries, summed over its full covariance matrix, is that
+  // of e itself; the independent reading would promise sqrt(k). Only the shared one is A3's case.
+  const eoMeanVar = (k, shared) => {
+    let total = 0;
+    for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) total += (i === j || shared) ? 1 : 0;
+    return total / (k * k);
+  };
+  for (const k of [2, 4, 16]) {
+    if (Math.abs(eoMeanVar(k, true) - 1) > 1e-15) eoFail(`averaging ${k} entries of one set changes the set error, which a shared draw cannot do`);
+    if (Math.abs(Math.sqrt(1 / eoMeanVar(k, false)) - Math.sqrt(k)) > 1e-12) eoFail("the independent reading does not promise sqrt(k), so the contrast is mis-stated");
+    eoChecks += 2;
+  }
+  if (Math.sqrt(1 / eoMeanVar(4, false)) !== 2) eoFail("four independent entries would not halve the error, so 'by a factor of 1' has nothing to stand against");
+  // the bias: each earlier entry belongs to a run that has seen fewer tokens. Even granted the cooled
+  // end of a run of that length -- a lower bound, since the entry is half of a longer run -- the app's
+  // own loss model puts it above the last entry, so the mean of the last four sits higher.
+  for (const N of [eoCounts[0], 1e8]) for (const D of [EO_DM, 1e9]) {
+    const last = eoApi.rpLoss(N, D);
+    const mean4 = [13, 14, 15, 16].reduce((sum, j) => sum + eoApi.rpLoss(N, D * j / 16), 0) / 4;
+    if (!(mean4 > last)) eoFail(`the mean of the last four entries is not above the last at N = ${N}, D = ${D}, so the bias has no sign`);
+    eoChecks++;
+  }
+
+  // --- the card's texts, in both languages ------------------------------------------------------
+  const eoDe = l => l === "de";
+  const eoFmt = (l, value, digits) => {
+    const text = Math.abs(value).toFixed(digits), [whole, frac] = text.split(".");
+    const grouped = whole.length > 3 ? whole.replace(/\B(?=(\d{3})+(?!\d))/gu, eoDe(l) ? "." : ",") : whole;
+    return (value < 0 ? "−" : "") + (frac === undefined ? grouped : `${grouped}${eoDe(l) ? "," : "."}${frac}`);
+  };
+  const eoCard = base.formulas.find(x => x.id === "eval-overhead");
+  const eoEnglish = englishFormulas["eval-overhead"];
+  if (!eoCard || !eoEnglish) eoFail("the card is missing in one of the two languages");
+  if (Object.hasOwn(eoEnglish, "expr")) eoFail("the English card now overrides the expression, so holding the German one no longer covers both readers");
+  const eoTexts = l => eoDe(l)
+    ? { expr: eoCard.expr, purpose: eoCard.purpose, example: eoCard.example, pitfall: eoCard.pitfall, intuition: eoCard.intuition, dims: eoCard.dims, answer: formulaAnswers["eval-overhead"] }
+    : { expr: eoEnglish.expr ?? eoCard.expr, purpose: eoEnglish.purpose, example: eoEnglish.example, pitfall: eoEnglish.pitfall, intuition: eoEnglish.intuition, dims: eoEnglish.dims, answer: eoEnglish.answer };
+  const eoHold = (where, locale, text, tokens) => {
+    let cursor = 0;
+    for (const token of tokens) {
+      const at = text.indexOf(token, cursor);
+      if (at < 0) eoFail(`${locale}: ${where} is missing "${token}" after position ${cursor}`);
+      cursor = at + token.length;
+    }
+    return tokens.length;
+  };
+  const eoCount = (where, locale, text, token, expected) => {
+    const seen = text.split(token).length - 1;
+    if (seen !== expected) eoFail(`${locale}: ${where} names "${token}" ${seen} times, and this block pins it at ${expected}`);
+    return 1;
+  };
+  const eoEvalTokens = EO_EVALS * EO_V;
+  const eoHoursEx = EO_HOURS / (1 + eoFex), eoHoursMid = EO_HOURS / (1 + eoFmid), eoHoursOne = EO_HOURS / (1 + eoFone);
+  const eoExprTokens = () => ["f = n_evals · V / (3 · D)", "6ND / t = R / (1 + f)"];
+  const eoPurposeTokens = () => ["scaling_laws", "48 B200", "target-config", "6ND/t", "used_runtime_seconds", "n_evals", "val_losses"];
+  const eoExampleTokens = l => [
+    "(1)", `2¹⁸ = ${eoFmt(l, EO_V, 0)}`, "2N", "6N",
+    "(2)", `n_evals = ${EO_EVALS}`, `total_train_tokens = ${eoFmt(l, EO_D, 0)}`,
+    `${EO_EVALS} · ${eoFmt(l, EO_V, 0)} = ${eoFmt(l, eoEvalTokens, 0)}`,
+    "(3)", `f = 2N · ${eoFmt(l, eoEvalTokens, 0)} / (6N · ${eoFmt(l, EO_D, 0)}) = ${eoFmt(l, eoEvalTokens, 0)}/${eoFmt(l, 3 * EO_D, 0)} = ${eoFmt(l, eoFex, 6)}`,
+    "(4)", `6ND/t = R/(1 + ${eoFmt(l, eoFex, 6)}) = R/${eoFmt(l, 1 + eoFex, 6)} = ${eoFmt(l, 1 / (1 + eoFex), 6)} · R`,
+    `${eoFmt(l, 1 / (1 + eoFex), 6)} · ${EO_HOURS} = ${eoFmt(l, eoHoursEx, 4)}`, `${eoFmt(l, EO_HOURS - eoHoursEx, 4)}`,
+    "(5)", `D/V = ${eoFmt(l, EO_D, 0)}/${eoFmt(l, EO_V, 0)} = ${EO_D / EO_V}`, "D/(3V)", `${eoFmt(l, eoInverted(EO_D), 6)}`,
+    `n_evals = ${EO_EVALS} = ${EO_D / EO_V}²`,
+    "(6)", "run-budget-ledger", `D = ${eoFmt(l, EO_DM, 0)}`, `n_evals = ${EO_EVALS}`,
+    `f = ${eoFmt(l, eoEvalTokens, 0)}/${eoFmt(l, 3 * EO_DM, 0)} = ${eoFmt(l, eoFmid, 6)}`,
+    `${eoFmt(l, EO_DM, 0)}/${eoFmt(l, 3 * EO_V, 0)} = ${eoFmt(l, eoInverted(EO_DM), 6)}`,
+    `6ND/t = R/${eoFmt(l, 1 + eoFmid, 6)} = ${eoFmt(l, 1 / (1 + eoFmid), 6)} · R`,
+    `${eoFmt(l, eoHoursMid, 4)}`, `${eoFmt(l, EO_HOURS - eoHoursMid, 4)}`,
+    "n_evals = 1", `f = ${eoFmt(l, EO_V, 0)}/${eoFmt(l, 3 * EO_DM, 0)} = ${eoFmt(l, eoFone, 6)}`,
+    `${eoFmt(l, 1 / (1 + eoFone), 6)} · R`, `${eoFmt(l, eoHoursOne, 4)}`,
+    "(7)", "R = (6ND + 2N · n_evals · V)/t = 6ND/t · (1 + f)", `${eoFmt(l, 1 + eoFex, 6)}`,
+    "(8)", "validation-noise"
+  ];
+  const eoPitfallTokens = l => [
+    `f = ${eoFmt(l, eoFex, 6)}`, `${eoFmt(l, 1 / (1 + eoFex), 6)}`, `${eoFmt(l, eoHoursEx, 4)}`,
+    "f/(1+f)", `${eoFmt(l, eoShare, 6)}`, "1 + f", `1 + ${eoFmt(l, eoShare, 6)}`, `${eoFmt(l, eoWrongBy, 6)}`,
+    "validation-noise", "decay-horizon"
+  ];
+  const eoAnswerTokens = l => [
+    "(a)", "D = C/(6N)", "f = n_evals · V/(3D)", `D = ${eoFmt(l, EO_DM, 0)}`, `${eoFmt(l, EO_DM / 2, 0)}`,
+    `f = ${eoFmt(l, eoFmid, 6)}`, `${eoFmt(l, eoF(EO_EVALS, EO_DM / 2), 6)}`, "2N · n_evals · V/C",
+    "(b)", `${eoFmt(l, eoFmid, 6)}`, `64 · ${eoFmt(l, EO_V, 0)}/${eoFmt(l, 3 * EO_DM, 0)} = ${eoFmt(l, eoF(64, EO_DM), 6)}`,
+    `${eoFmt(l, 1 / (1 + eoFmid), 6)} · R`, `${eoFmt(l, 1 / (1 + eoF(64, EO_DM)), 6)} · R`,
+    eoDe(l) ? "um den Faktor 1, also gar nicht" : "by a factor of 1, that is not at all",
+    "validation-noise"
+  ];
+  for (const l of ["de", "en"]) {
+    const t = eoTexts(l);
+    eoChecks += eoHold("the expression", l, t.expr, eoExprTokens());
+    eoChecks += eoHold("the purpose", l, t.purpose, eoPurposeTokens());
+    eoChecks += eoHold("the example", l, t.example, eoExampleTokens(l));
+    eoChecks += eoHold("the pitfall", l, t.pitfall, eoPitfallTokens(l));
+    eoChecks += eoHold("the answer key", l, t.answer, eoAnswerTokens(l));
+    // numbers that recur have to be pinned by count, or one falsified occurrence hides behind another
+    eoChecks += eoCount("the example", l, t.example, eoFmt(l, eoFex, 6), 3);
+    eoChecks += eoCount("the example", l, t.example, eoFmt(l, 1 + eoFex, 6), 2);
+    eoChecks += eoCount("the example", l, t.example, eoFmt(l, 1 / (1 + eoFex), 6), 2);
+    eoChecks += eoCount("the example", l, t.example, eoFmt(l, eoEvalTokens, 0), 4);
+    eoChecks += eoCount("the answer key", l, t.answer, eoFmt(l, eoFmid, 6), 2);
+  }
+  // The sentences that carry a direction or a mechanism, not a number.
+  for (const [l, mechanisms] of [["de", [/kürzt sich N heraus/u, /vom selben festen Set/u, /als Erster fertig/u]],
+    ["en", [/N cancels/u, /same fixed set/u, /finishes first/u]]]) {
+    for (const pattern of mechanisms) if (!pattern.test(eoTexts(l).intuition)) eoFail(`${l}: the intuition no longer says ${pattern}`);
+    eoChecks += mechanisms.length;
+  }
+  if (!/nicht der Anteil der Evaluation an der Laufzeit/u.test(eoTexts("de").dims) || !/not the evaluation's share of the runtime/u.test(eoTexts("en").dims))
+    eoFail("the dimensions no longer separate f from the time share, which the second pitfall rests on");
+  if (!/sagt A3 nicht/u.test(eoTexts("de").dims) || !/A3 does not say/u.test(eoTexts("en").dims))
+    eoFail("the dimensions no longer say that A3 leaves open whether fixed costs sit in used_runtime_seconds -- the model's own limit");
+  eoChecks += 2;
+  // the variables the model stands on must be explained, and the two that carry the argument must say it
+  for (const l of ["de", "en"]) {
+    const vars = eoDe(l) ? eoCard.vars : eoEnglish.vars;
+    for (const symbol of ["n_evals", "V", "D", "N", "2N", "3D", "f", "t", "R", "6ND/t"]) {
+      const entry = vars.find(([name]) => name === symbol);
+      if (!entry) eoFail(`${l}: the variable ${symbol} is not explained`);
+      if (entry[1].length < 40) eoFail(`${l}: the variable ${symbol} is explained in ${entry[1].length} characters, which is a label rather than an explanation`);
+      eoChecks++;
+    }
+    if (!(eoDe(l) ? /kürzt sich aus f heraus/u : /cancels out of f/u).test(vars.find(([name]) => name === "N")[1])) eoFail(`${l}: N must say it cancels out of f`);
+    if (!(eoDe(l) ? /1 \+ f zu klein/u : /too small by the factor 1 \+ f/u).test(vars.find(([name]) => name === "6ND/t")[1])) eoFail(`${l}: 6ND/t must say by what it is too small`);
+    if (!vars.find(([name]) => name === "V")[1].includes("2¹⁸")) eoFail(`${l}: V must be given as 2¹⁸, or the set size is a second typed number`);
+    eoChecks += 3;
+  }
+  for (const term of ["n_evals", "evaluationskosten", "eval overhead", "durchsatz", "throughput", "used_runtime_seconds", "val_losses", "262144", "scaling_laws"]) {
+    if (!eoCard.aliases.includes(term)) eoFail(`the search aliases no longer carry "${term}"`);
+    eoChecks++;
+  }
+
+  // --- the wiring ----------------------------------------------------------------------------------
+  if (JSON.stringify(eoCard.sources) !== JSON.stringify(["a3", "l02"])) eoFail(`the card cites ${JSON.stringify(eoCard.sources)} instead of A3 and lecture 2`);
+  if (eoCard.cat !== "Ressourcen" || eoEnglish.cat !== "Resources") eoFail("the card is filed outside the resources category in one of the two languages");
+  const eoConcept = base.concepts.find(c => c.id === "resource-accounting");
+  if (!eoConcept) eoFail("the resource-accounting concept is gone");
+  if (eoConcept.formulas[eoConcept.formulas.length - 1] !== "eval-overhead" || eoConcept.formulas[eoConcept.formulas.length - 2] !== "mfu")
+    eoFail("the card must sit last in resource-accounting's ordered formula list, right after mfu, since that order decides a lecture's primer");
+  if (eoConcept.formulas[0] !== "transformer-params") eoFail("resource-accounting's first card moved, which changes the worked example of every page that curates none of its cards");
+  const eoL02 = base.lectureGuides.l02.formulas || [];
+  if (eoL02.indexOf("eval-overhead") !== eoL02.indexOf("mfu") + 1 || eoL02.indexOf("mfu") < 0)
+    eoFail("lecture 2 must print the card right after mfu -- the trace's own FLOP/s measurement is the step this card qualifies");
+  const eoFind = (node, id) => { if (!node || typeof node !== "object") return null; if (node.id === id) return node; for (const v of Object.values(node)) { const hit = eoFind(v, id); if (hit) return hit; } return null; };
+  const eoStep = eoFind(readConstant("QUICK_PATH"), "a3-scaling");
+  if (!eoStep || !(eoStep.formulas || []).includes("eval-overhead") || !eoStep.core.includes("scaling_laws") || !(eoStep.labs || []).includes("target-config"))
+    eoFail("the quick-path step that carries scaling_laws and target-config does not carry the card");
+  if (base.formulaRefs.eval_overhead !== "A3 S. 4–6 · L2 S. 9, 12" || !englishSource.includes(`"eval_overhead": "A3 p. 4–6 · L2 p. 9, 12"`))
+    eoFail("the page references are missing in one language");
+  eoChecks += 7;
+  // the concept's new check and answer, in both languages
+  const eoEnConcept = pack.conceptDetails ? pack.conceptDetails["resource-accounting"] : (pack.concepts || {})["resource-accounting"];
+  for (const [l, checks, answers] of [["de", eoConcept.checks, eoConcept.answers], ["en", (eoEnConcept || {}).checks, (eoEnConcept || {}).answers]]) {
+    if (!checks || !answers || checks.length !== answers.length) eoFail(`${l}: resource-accounting's checks and answers are not paired`);
+    if (checks.length !== 3) eoFail(`${l}: resource-accounting carries ${checks.length} checks, and this block expects the third to be the new one`);
+    const last = checks[2], answer = answers[2];
+    if (!/6ND\/t/u.test(last) || !(eoDe(l) ? /Modellgröße/u : /model size/u).test(last)) eoFail(`${l}: the concept's new check no longer asks about 6ND/t and the model size`);
+    eoChecks += eoHold("the concept's new answer", l, answer, [eoFmt(l, eoEvalTokens, 0), `f = ${eoFmt(l, eoFex, 6)}`, "1 + f", eoFmt(l, 1 / (1 + eoFex), 6), "R = 6ND/t · (1 + f)"]);
+    if (!(eoDe(l) ? /nur an D/u : /on D alone/u).test(answer)) eoFail(`${l}: the concept's new answer must say the error depends on D alone`);
+    eoChecks += 3;
+  }
+  // target-config's bridge: the sentence that reads 6ND/t must now be followed by the one that says what
+  // t contains, in the same paragraph, and that one must reach the English reader
+  const eoBridgeDe = "Nur misst t mehr als das Training: Nach jedem der n_evals Abschnitte läuft ein Vorwärtsdurchgang über alle 2¹⁸ Validierungstokens";
+  const eoReads = source.indexOf("also 6ND/t FLOP je Sekunde.");
+  const eoAfter = source.indexOf(eoBridgeDe);
+  const eoClose = source.indexOf("</p>", eoReads);
+  if (eoReads < 0 || eoAfter < 0) eoFail("target-config's bridge lost either its 6ND/t sentence or the sentence that says what t contains");
+  if (!(eoAfter > eoReads && eoAfter < eoClose)) eoFail("the sentence on what t contains no longer follows the 6ND/t reading inside the same paragraph");
+  const eoUi = pack.ui?.exact && typeof pack.ui.exact === "object" ? pack.ui.exact : (pack.ui || {});
+  const eoBridgeKey = Object.keys(eoUi).find(key => key.startsWith(eoBridgeDe));
+  if (!eoBridgeKey || !/Only t measures more than the training/u.test(eoUi[eoBridgeKey]) || !eoUi[eoBridgeKey].includes("What n_evals costs"))
+    eoFail("the bridge sentence has no English translation naming the card");
+  if (!eoBridgeKey.includes(eoCard.title.split(":")[0])) eoFail("the bridge names the card by a title it no longer has");
+  eoChecks += 4;
+
+  // --- fixtures, and a control that must stay green ----------------------------------------------
+  const eoBust = (l, key, tokens, from, to) => {
+    const text = eoTexts(l)[key];
+    if (!text.includes(from)) eoFail(`${l}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { eoHold("fixture", l, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const eoCaught = [
+    // the training work counted as 6ND instead of 3D forward passes: the factor 3 dropped
+    eoBust("de", "example", eoExampleTokens("de"), "4.194.304/3.145.728 = 1,333333", "4.194.304/1.048.576 = 4"),
+    // the reading written as R times (1+f) instead of divided by it
+    eoBust("en", "example", eoExampleTokens("en"), "= 0.428571 · R", "= 2.333333 · R"),
+    // the middle tier's f taken from the inverted rule
+    eoBust("de", "example", eoExampleTokens("de"), "= 0,041667, die verkehrte", "= 42,666667, die verkehrte"),
+    // the time share used as the correction factor
+    eoBust("en", "pitfall", eoPitfallTokens("en"), "1.484848", "1.000000"),
+    // answer (a): f halved instead of doubled
+    eoBust("de", "answer", eoAnswerTokens("de"), "genau 0,083333", "genau 0,020833"),
+    // and one control that must stay green
+    !eoBust("en", "example", eoExampleTokens("en"), "This is a calculation", "This is a calculation")
+  ];
+  if (eoCaught.slice(0, 5).some(caught => !caught)) eoFail(`a fixture was not caught: ${JSON.stringify(eoCaught)}`);
+  if (!eoCaught[5]) eoFail("the control fixture fired, so this block is catching something other than the defect");
+  eoChecks += eoCaught.length;
+
+  console.log(`card eval overhead OK: ${eoChecks} checks -- what n_evals costs and what the 6ND/t reading in target-config hides. N cancels on the app's own three parameter counts of A3's example architecture (${eoCounts.map(n => n.toLocaleString("en-US")).join(", ")}) and under a per-token cost with a non-parameter term, while a backward of one forward would move f -- so the 3 in 3D is the one assumption. At A3's example request (n_evals ${EO_EVALS}, ${EO_D.toLocaleString("en-US")} tokens, read from run-budget-ledger) f = ${eoFex.toFixed(6)}, and a runtime simulated at all ${eoRates.length} throughputs of target-config reads back as ${(1 / (1 + eoFex)).toFixed(6)} of R, so 48 hours plan ${eoHoursEx.toFixed(4)}; both corrections restore R, the time share stays low by ${eoWrongBy.toFixed(6)}. The coincidence D/V = n_evals V/D = 4 that lets the inverted rule D/(3V) return f is measured and traced to n_evals = (D/V)^2, and the middle tier (f = ${eoFmid.toFixed(6)}) pulls the two rules a factor ${(eoInverted(EO_DM) / eoFmid).toFixed(0)} apart. Averaging entries of one set leaves its error at factor 1 by the full covariance sum, against the sqrt(k) independence would promise, and the app's loss model puts the mean of the last four above the last entry`);
+}

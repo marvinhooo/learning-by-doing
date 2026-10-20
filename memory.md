@@ -891,3 +891,25 @@
   sein Praefix tragen. Sonst zaehlt man Faenge vorbestehender Guards mit - die *gekuerzte*
   Quellenliste faengt der Lecture-Zitat-Guard, bevor der neue Block laeuft; die *vertauschte*
   behaelt beide Zitate und belegt, dass der neue Block sie ebenfalls sieht.
+
+## v151 - Was im Nenner einer Messung mitlaeuft
+
+- **Ein Durchsatz, den man als Arbeit durch Zeit abliest, ist nur so gut wie die Zeit, die nichts
+  anderes enthaelt.** A3s Laufzeit t enthaelt jede der n_evals Evaluationen, und eine Evaluation ist
+  ein Vorwaertslauf ueber alle 2^18 Validierungstokens. Mit Vorwaerts 2N und Training 6N je Token ist
+  die Evaluationsarbeit f = n_evals · V / (3D) Trainingsarbeiten, und 6ND/t = R/(1+f). **N kuerzt
+  sich** - f haengt weder an der Modellgroesse noch an der Zaehlweise, nur an D. Bei A3s eigener
+  Beispielanfrage (16 Evaluationen, 1.048.576 Tokens) ist f = 4/3: der abgelesene Wert ist 3/7 des
+  wahren, und genau dieser Lauf ist als Erster fertig. Korrektur: R = 6ND/t · (1+f), oder am
+  laengsten Lauf kalibrieren. f ist kein Zeitanteil (der ist f/(1+f)); mit dem Zeitanteil zu
+  korrigieren laesst den Wert um 49/33 zu tief.
+- **Bei festem C waechst f linear mit N** (f = 2N·n_evals·V/C): auf einem IsoFLOPs-Profil zahlt
+  das groesste Modell die meiste Evaluation. "N kuerzt sich" gilt bei festem D, nicht bei festem C.
+- **Mehr Eintraege auf demselben Set kaufen keine Genauigkeit.** Der Stichprobenfehler des Sets ist
+  in jedem Eintrag derselbe, das Mittel behaelt ihn mit Faktor 1; fruehere Eintraege stammen von
+  einem kuerzer trainierten, nicht abgekuehlten Lauf und ziehen das Mittel nach oben. Der Endwert
+  ist der letzte Eintrag.
+- **Zweites Mal in Folge verstecken A3s eigene Zahlen die Verwechslung:** bei der Beispielanfrage ist
+  D/V = n_evals·V/D = 4, weil n_evals = 16 = (D/V)^2 - die verkehrte Regel D/(3V) liefert exakt f.
+  Die Pruefung "liefert die falsche Regel hier zufaellig dasselbe?" gehoert vor jedes Beispiel, das
+  aus einem Handout uebernommen wird; die Trennung liefert ein zweiter Lauf mit anderem D.

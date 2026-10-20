@@ -1,6 +1,75 @@
 # Activity
 
-Iteration Counter: 30
+Iteration Counter: 31
+
+## v151 - 2026-10-20 - was n_evals kostet (Handout-Abgleich A3 §3.1)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 30 -> 31). Branch `claude/deep-review-v151`, gebaut
+  auf dem Kettenkopf v150 (`6c73504`) per `git switch -c`. Der zugewiesene Worktree stand auf
+  `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes` fand
+  keinen Zweig ausserhalb der Kette, die Worktrees von v149/v150 waren sauber. Keine aktive
+  Codex-Session (Haupt-Checkout seit 5. Oktober unberuehrt).
+- **Der Kandidat aus v150 geprueft.** v150 fragte, ob `n_evals` ein Varianzhebel ist - ob sich der
+  Endwert aus den letzten Chunks besser schaetzen laesst. Antwort: nein, und zwar exakt. Alle
+  Eintraege von val_losses stammen vom **selben** 2^18-Set; der Stichprobenfehler aus
+  `validation-noise` steckt in jedem gleich und faellt im Mittel um den Faktor 1, waehrend jeder
+  fruehere Eintrag von einem kuerzer trainierten, nicht abgekuehlten Lauf stammt und das Mittel nach
+  oben zieht. Dass ein Zwischenstand kein kurzer Lauf ist, trug `decay-horizon` schon.
+- **Die eigentliche Luecke lag daneben: was n_evals kostet.** `target-config` baut die einzige
+  Bruecke von A3s 48 B200-Stunden zu einem C in FLOPs aus einem Satz: "aus einem abgeschlossenen
+  Lauf kennst du used_runtime_seconds, total_train_tokens und dein N, also 6ND/t FLOP je Sekunde".
+  Aber t enthaelt jede Evaluation, und eine Evaluation ist ein Vorwaertslauf ueber alle 2^18 Tokens.
+  Mit Lecture 2s Aufteilung (Vorwaerts 2N, Rueckwaerts 4N, zusammen 6N je Token) ist die
+  Evaluationsarbeit als Vielfaches der Trainingsarbeit **f = n_evals · V / (3D)** - N kuerzt sich,
+  f haengt weder an der Modellgroesse noch an der Zaehlweise, nur an D. Und der abgelesene
+  Durchsatz ist **6ND/t = R/(1+f)**. Im Markup stand zu n_evals nur, wie viele Eintraege es erzeugt
+  und dass der letzte zaehlt; Kosten, Verzerrung und Nicht-Genauigkeit kamen nicht vor.
+- **A3s eigene Beispielanfrage ist der schlimmste Fall:** n_evals 16 und 1.048.576 Trainingstokens,
+  also 4.194.304 Evaluationstokens - viermal so viele, wie trainiert werden. f = 1,333333, 6ND/t
+  zeigt 0,428571 des wahren Werts, ein damit geplanter 48-Stunden-Lauf rechnet 20,5714 Stunden.
+  Und sie ist der Lauf, der als Erster fertig ist. Beim mittleren Tier aus `run-budget-ledger`
+  (33.554.432 Tokens) ist f = 0,041667 (46,08 statt 48 Stunden), mit n_evals = 1 nur 0,002604.
+- **Das Beispiel ist blind fuer die verkehrte Regel:** Dort ist D/V = 4 und n_evals·V/D ebenfalls
+  4, also liefert D/(3V) zufaellig dieselben 4/3 - weil n_evals = 16 = (D/V)^2. Die Karte schreibt
+  das aus und trennt die Regeln am mittleren Tier (Faktor 1024).
+- **Neue Formelkarte `eval-overhead`** (DE/EN, Antwortschluessel, Kategorie Ressourcen, Quellen A3
+  und L2, Seiten A3 S. 4-6 · L2 S. 9, 12): Rechnung in acht Schritten, drei Fallstricke (Kalibrieren
+  an der Beispielanfrage; f mit dem Zeitanteil f/(1+f) verwechseln, das laesst die Korrektur um
+  1,484848 zu tief; Eintraege mitteln). Check (a): auf einem IsoFLOPs-Profil waechst f linear mit N
+  - das groesste Modell zahlt am meisten Evaluation; (b): n_evals 16 -> 64 vervierfacht f und
+  senkt den Stichprobenfehler um den Faktor 1. Verdrahtet in Konzept `resource-accounting` (am Ende,
+  hinter mfu, plus dritter Check mit Antwort in beiden Sprachen), in Lecture 2 direkt hinter `mfu`
+  (dort steht im Trace die Durchsatzmessung actual_num_flops / actual_time) und in der
+  Schnellpfad-Station `a3-scaling`. In `target-config` folgt dem 6ND/t-Satz jetzt ein Satz, was t
+  ausser dem Training enthaelt, mit Verweis auf die Karte (DE/EN).
+- **Guard `card eval overhead`** (108 -> 109 Bloecke, 307 Pruefungen): Das Kuerzen von N wird an den
+  **drei Parameterzaehlungen der App selbst** fuer A3s Beispielarchitektur (21.676.032 / 22.716.288
+  / 51.388.736) und an `rbFlops` gelaufen, dazu unter einem Kostenmodell mit einem Term, der kein
+  Parameter ist - und ein Rueckwaertslauf von nur einem Vorwaertslauf verschiebt f nachweislich,
+  also ist die 3 in 3D die eine Annahme. Die Durchsatzverzerrung wird an allen drei Durchsaetzen
+  von `target-config` **simuliert** und beide Korrekturen stellen R wieder her. Die Koinzidenz wird
+  gemessen und auf n_evals = (D/V)^2 zurueckgefuehrt (bei 8 und 32 verschwindet sie). "Faktor 1"
+  wird aus der vollen Kovarianzsumme hergeleitet, gegen das √k der Unabhaengigkeit, und die
+  Richtung des Bias steht auf dem Loss-Modell der App (`rpLoss`). Tokenzahlen und 48 Stunden liest
+  der Guard aus `RB_TOKEN_CHOICES` und `TC_TARGET_SECONDS`.
+- **Mutationstest** (Schlankfassung, 0,3 s je Lauf): **63 Mutationen, 61 gefangen, 2 gruene
+  Kontrollen, 0 entkommen, 0 inert**, Kontrolle vor und nach dem Lauf gruen, jeder Fang mit dem
+  Praefix des neuen Blocks. Darunter 8 Mutationen am Guard-Modell und 7 an App-Konstanten, die der
+  Block liest. Wie in v150 faengt eine *gekuerzte* Quellenliste ein aelterer Setup-Guard zuerst; die
+  *vertauschte* Liste belegt, dass der neue Block sie selbst sieht.
+- Folgeanpassungen: README 103 Formeln, Akkordeon-Kommentar (103 / 325 / 328, 96 in den Lectures,
+  126 auf Konzeptseiten), Abkuerzungsregel: der neue Konzept-Check schreibt "Assignment 3" aus.
+- Kein Browsertest (geplanter Lauf); Ersatz: volle Suite gruen, die Render-Sweeps rendern Karte
+  und Lab in beiden Sprachen, und dass sie den neuen Bridge-Satz sehen, ist bewiesen - in einer
+  Kopie ohne seine englische Uebersetzung schlaegt `renderer i18n` an. `check-term-examples.py`
+  gruen. `check-reading-sync.mjs` laeuft hier weiter nicht (kein `playwright`).
+- Report: `tmp/deep-review-2026-10-20-claude.md`.
+- Naechster Kandidat: A3s `model_seed` und die 409-Regel. Dieselbe Konfiguration zweimal liefert
+  409, eine Wiederholung braucht also einen anderen Seed - und weil die Datenreihenfolge fest ist,
+  misst sie nur Init-Rauschen. Lohnt eine Wiederholung ihr Budget, wenn der Fehler des Sets geteilt
+  ist und der Seed-Anteil vielleicht kleiner als der Abstand zweier Profilpunkte?
+- Cache-Bump auf **v129** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v150 - 2026-10-19 - 262.144 Tokens sind keine 262.144 Messungen (Handout-Abgleich A3 scaling_laws)
 
