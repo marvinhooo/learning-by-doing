@@ -5,7 +5,7 @@ Iteration Counter: 31
 ## v151 - 2026-10-20 - was n_evals kostet (Handout-Abgleich A3 §3.1)
 
 - Status: abgeschlossen, geplanter Lauf (Zaehler 30 -> 31). Branch `claude/deep-review-v151`, gebaut
-  auf dem Kettenkopf v150 (`6c73504`) per `git switch -c`. Der zugewiesene Worktree stand auf
+  auf dem Kettenkopf v150 (`6c73504`) per `git switch -c`, Commit `1d12102`. Der zugewiesene Worktree stand auf
   `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes` fand
   keinen Zweig ausserhalb der Kette, die Worktrees von v149/v150 waren sauber. Keine aktive
   Codex-Session (Haupt-Checkout seit 5. Oktober unberuehrt).
