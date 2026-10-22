@@ -931,3 +931,21 @@
 - **Mutationstest-Befund:** ein Antwortschluessel, der in seiner zweiten Haelfte ein *anderes*
   Szenario durchrechnet (σ_seed zehnfach), braucht dafuer eigene Modell-Tokens, und das `latex`-Feld
   gehoert gegen dasselbe Modell gehalten wie `expr` - beide waren ungeprueft.
+
+## v153 - Was beim Pruning im Nenner bleibt, und was AdamW herausteilt
+
+- **Pruning aendert, wie viele Microbatches laufen, nie, wodurch geteilt wird.** A5 §5.4 laesst
+  Antworten mit Advantage null weg; der Nenner bleibt B (sequence) bzw. Z = B·L_max = 131.072
+  (constant) des ungeprunten Batches. Wer die Schleife aus §4.2.4 mit der geprunten Liste fuettert
+  (`len(inputs_microbatch) / len(inputs)`) oder Z aus ihr bildet, multipliziert jedes Gewicht mit
+  1/(1 − p). Bei Mittelwert-Baseline fallen ganze Gruppen weg (microbatch_size = group_size = 8,
+  Microbatches bleiben voll), bei RFT nicht.
+- **AdamW teilt einen festen Gradientenfaktor heraus** (m̂ und √v̂ tragen ihn beide; bis auf ε und
+  die Clipping-Schwelle). Ein falscher Nenner ist deshalb unter AdamW kein Lernraten-Problem -
+  sichtbar wird er an der geloggten Gradientennorm, an max_grad_norm (greift bei 1/c) und am
+  .grad-Vergleich. Ein je Schritt **wechselnder** Faktor (p ist eine Eigenschaft jedes
+  Rollout-Batches) kuerzt sich nicht, sondern gewichtet die Schritte in m̂ und v̂ um.
+- **Zusicherungen gegen den Optimizer des Handouts pruefen:** `microbatch-denominator` sagte seit
+  seiner Entstehung, eine Lernratensuche finde bei vierfachem Gradienten eine viermal kleinere
+  Lernrate - richtig fuer SGD, falsch fuer A5s AdamW. Eine Erklaerung, die einen Optimizer
+  voraussetzt, muss den nennen, den die Aufgabe vorschreibt.

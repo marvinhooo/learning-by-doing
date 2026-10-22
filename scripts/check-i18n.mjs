@@ -19990,7 +19990,12 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   const klL16 = base.lectureGuides.l16.formulas || [];
   if (klL16[klL16.length - 1] !== "kimi-length-reward") klFail("lecture 16 must curate the card, after the GRPO and PPO cards it builds on");
   const klConcept = base.concepts.find(c => c.id === "grpo-variants");
-  if (!klConcept || klConcept.formulas[klConcept.formulas.length - 1] !== "kimi-length-reward") klFail("the card is not last in grpo-variants' ordered formula list -- a new card belongs at the end");
+  // v153 appended pruning-denominator behind it; successors are allowed, but by name, so a silent
+  // third card still shows up here.
+  const klAt = klConcept ? klConcept.formulas.indexOf("kimi-length-reward") : -1;
+  if (klAt < 1) klFail("the card is missing from grpo-variants' ordered formula list or sits first, where it would become the concept's primer");
+  if (JSON.stringify(klConcept.formulas.slice(klAt + 1)) !== JSON.stringify(["pruning-denominator"]))
+    klFail(`the cards behind it in grpo-variants are ${JSON.stringify(klConcept.formulas.slice(klAt + 1))}, and this check is written against ["pruning-denominator"]`);
   if (klConcept.formulas[0] !== "grpo-variants") klFail("grpo-variants' first formula moved, so lectures that curate none of its cards print a different one");
   klChecks += 4;
 
@@ -23365,4 +23370,345 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   srChecks += srCaught.length;
 
   console.log(`card seed replication OK: ${srChecks} checks -- what a second model_seed buys, given that A3 fixes the data order and the validation set. The averaging law is derived from the full k x k covariance sum of runs sharing one set error (10 values of k, and dropping the off-diagonal gives back the independent 1/k), sigma_seed = ${SR_SEED} is read out of ST_NOISES and sigma_set = ${srSet.toFixed(6)} is recomputed and held against validation-noise's own text. The bound is proved both ways: strictly falling in k over 500 steps, strictly above sigma_set at every finite k, sigma_set in the limit, with the second run removing exactly half the seed variance. phi = ${srPhi.toFixed(6)} against the ${(100 * srSdShare).toFixed(4)} % the seed looks like in the spread (factor ${(srSdShare / srPhi).toFixed(4)}), so no k buys more than ${(100 * (1 - srFloorRel)).toFixed(4)} %. A3's own example request shows model_seed 0, and at k = 1 all three rules return exactly 1 while at k = 2 they separate into ${srNaive(2).toFixed(6)}, ${srRel(2).toFixed(6)} and 1 -- the last two only ${srGap.toFixed(6)} nats apart against an error ${srGapRatio.toFixed(4)} times larger. The twin is swept over every value the slider offers and none reaches four percent, while phi = 1/2 needs sigma_seed = sigma_set (${(srSet / SR_SEED).toFixed(4)}x the realistic value) and halving needs ${srHalveSeed.toFixed(6)}, which no k reaches. The ordering side is built from the same covariance, reproduces validation-noise's ${srPairedNoSeed.toFixed(6)} exactly and buys ${(100 * srPairedAvailable).toFixed(4)} %, a factor ${(srPairedAvailable / srSingleAvailable).toFixed(4)} more than the graded number, and a single future draw leaves ${(100 * srPredictAvailable).toFixed(4)} %; the 900 s slot is ${(100 * srSlotShare).toFixed(4)} % of run-budget-ledger's own ${srApi.RB_BUDGET_SECONDS} s. The LaTeX that Copy LaTeX hands out is held line by line against the same model, and answer (b)'s tenfold spread is recomputed (phi ${srPhiAt(srTen).toFixed(6)}, ${(100 * (1 - srTenSe(4) / srTenSe(1))).toFixed(4)} % at k = 4)`);
+}
+
+// ---- card pruning denominator: what the denominator keeps when zero-advantage responses are dropped (v153) ----
+// A5 p. 30 (§5.4): sequences with zero advantage need not go through the model, and
+// gradient_accumulation_steps can drop by the same factor -- on the condition that "your pruned
+// version computes the same gradient as the unpruned version". p. 31 makes the pruning part of
+// grpo_train_step_variants_on_policy. The app printed how much is pruned (advantage-normalizers'
+// "RFT prunt 87,5 %") and nowhere which number has to come from the unpruned batch.
+//
+// The same run found a wrong assurance next door: microbatch-denominator explained a uniform
+// gradient factor as something "a learning-rate search absorbs" ("finds a four times smaller learning
+// rate"). A5 trains with AdamW, and Adam divides m by sqrt(v), so a constant factor cancels before any
+// search. The correction is held at the end of this block.
+//
+// What this block proves rather than restates. (1) A5's defaults are READ out of the app
+// (rlvr-system-transfer's RS_ROLLOUT/RS_GROUP/RS_MICRO, advantage-normalizers' ADV_MAX_LEN), and
+// microbatch_size = group_size is checked, because pitfall 2 rests on it. (2) Which responses are
+// pruned is decided by the app's OWN advAdvantages, per variant, on the card's batch. (3) The rule is
+// RUN: per-response gradient vectors go through A5's §4.2.4 microbatch loop with and without pruning,
+// and the accumulated vectors are divided coordinate by coordinate -- the unpruned denominator
+// reproduces the whole-batch gradient exactly, B' multiplies it by B/B', and k' with a partial
+// microbatch is shown not to be a multiple at all. (4) AdamW is run as A1's Algorithm 1 with
+// weight_decay 0: a constant factor leaves the trajectory unchanged up to eps, SGD does not, a per-step
+// factor does not, and the two-step weights are read off m and v. (5) The microbatch-denominator
+// correction is held in both languages, and the 0.25 it names is 1 over the factor that lab itself
+// computes at k = 4.
+{
+  const pdFail = message => { throw new Error(`card pruning denominator: ${message}`); };
+  let pdChecks = 0;
+
+  // --- A5's defaults, out of the app ------------------------------------------------------------
+  const pdApi = runInNewContext(`${["RS_ROLLOUT", "ADV_MAX_LEN", "ADV_EPS", "ADV_VARIANTS", "advMean", "advSampleStd", "advAdvantages"].map(name => sliceDeclaration(source, name)).join("\n")}
+    ({RS_ROLLOUT, RS_GROUP, RS_MICRO, ADV_MAX_LEN, ADV_EPS, advAdvantages})`, {});
+  const PD_B = pdApi.RS_ROLLOUT, PD_G = pdApi.RS_GROUP, PD_MB = pdApi.RS_MICRO, PD_LMAX = pdApi.ADV_MAX_LEN;
+  const PD_K = PD_B / PD_MB, PD_Z = PD_B * PD_LMAX;
+  // A5 p. 24 prints rollout_batch_size = train_batch_size = 256, group_size = 8,
+  // gradient_accumulation_steps = 32 and sampling_max_tokens = 512.
+  if (PD_B !== 256 || PD_G !== 8 || PD_K !== 32 || PD_LMAX !== 512)
+    pdFail(`the app's A5 defaults read B = ${PD_B}, G = ${PD_G}, k = ${PD_K}, L = ${PD_LMAX}, and A5 p. 24 prints 256, 8, 32, 512`);
+  if (PD_MB !== PD_G) pdFail("microbatch_size is no longer group_size, and pitfall 2's claim that a mean baseline keeps every microbatch full rests on that equality");
+  pdChecks += 2;
+
+  // --- the card's batch, and what each variant prunes, by the app's own advantages -------------
+  const PD_MIXED = [[1, 6], [2, 5], [3, 4], [4, 3], [6, 2]];           // [correct per group, number of groups]
+  const PD_GROUPS = [...Array(10).fill(0), ...Array(2).fill(PD_G), ...PD_MIXED.flatMap(([correct, count]) => Array(count).fill(correct))];
+  if (PD_GROUPS.length * PD_G !== PD_B) pdFail(`the card's batch has ${PD_GROUPS.length} groups, and A5's 256 responses are 32 groups of 8`);
+  const pdRewards = PD_GROUPS.map(correct => Array.from({ length: PD_G }, (_, j) => (j < correct ? 1 : 0)));
+  const pdCorrect = PD_GROUPS.reduce((a, b) => a + b, 0);
+  const pdMixedCorrect = PD_MIXED.reduce((sum, [correct, count]) => sum + correct * count, 0);
+  const pdUniform = PD_GROUPS.filter(correct => correct === 0 || correct === PD_G).length;
+  const pdPlan = variant => {
+    const adv = pdRewards.flatMap(rewards => pdApi.advAdvantages(rewards, variant, pdApi.ADV_EPS).adv);
+    const kept = adv.map((value, j) => [value, j]).filter(([value]) => value !== 0).map(([, j]) => j);
+    return { adv, kept, p: 1 - kept.length / PD_B, c: PD_B / kept.length };
+  };
+  const pdVariants = ["grpo", "drgrpo", "maxrl", "rft"].map(key => [key, pdPlan(key)]);
+  const pdMean = pdVariants[0][1], pdRft = pdVariants[3][1];
+  for (const [key, plan] of pdVariants.slice(1, 3))
+    if (JSON.stringify(plan.kept) !== JSON.stringify(pdMean.kept)) pdFail(`${key} prunes a different set than GRPO_constant, and the card treats the three mean-baseline variants as one row`);
+  if (pdRft.kept.length !== pdCorrect) pdFail("RFT does not keep exactly the correct responses");
+  if (pdMean.kept.length !== PD_B - pdUniform * PD_G) pdFail("the mean baseline does not drop exactly the uniform groups");
+  // a mean baseline drops whole groups, so its kept count fills microbatches; RFT's does not
+  if (pdMean.kept.length % PD_MB !== 0) pdFail("the mean baseline left a partial microbatch");
+  if (pdRft.kept.length % PD_MB === 0) pdFail("RFT's kept count is a multiple of the microbatch size, so the card's partial microbatch is gone");
+  if (!(pdMean.p > 0 && pdRft.p > pdMean.p)) pdFail("the two pruned shares no longer differ in the order the card states");
+  pdChecks += 6;
+
+  // --- the rule, run through A5's §4.2.4 loop on real vectors -----------------------------------
+  // Response j gets a fixed direction d_j for the gradient of its token sum and a length L_j; its
+  // loss weight is A_j. Whole batch: sequence (1/B) sum A_j d_j / L_j, constant (1/Z) sum A_j d_j.
+  const PD_DIM = 6;
+  let pdSeed = 20261022;
+  const pdRand = () => { pdSeed = (pdSeed * 1103515245 + 12345) % 2147483648; return pdSeed / 2147483648 - 0.5; };
+  const pdDir = Array.from({ length: PD_B }, () => Array.from({ length: PD_DIM }, pdRand));
+  const pdLen = Array.from({ length: PD_B }, () => 40 + Math.floor((pdRand() + 0.5) * 400));
+  const pdAdd = (acc, vec, w) => vec.forEach((x, i) => { acc[i] += w * x; });
+  const pdWhole = (plan, norm) => {
+    const g = new Array(PD_DIM).fill(0);
+    for (let j = 0; j < PD_B; j++) pdAdd(g, pdDir[j], norm === "sequence" ? plan.adv[j] / pdLen[j] / PD_B : plan.adv[j] / PD_Z);
+    return g;
+  };
+  // The loop as A5 prints it: microbatches of microbatch_size over the list it is handed. Under
+  // "sequence" each microbatch is the mean over its sequences times |mb|/denom (A5's line, where
+  // denom is len(inputs)) or times 1/kSteps; under "constant" it is the sum over zUsed.
+  const pdLoop = (plan, list, norm, { denom, kSteps, zUsed }) => {
+    const g = new Array(PD_DIM).fill(0);
+    let chunks = 0, last = 0;
+    for (let i = 0; i < list.length; i += PD_MB) {
+      const mb = list.slice(i, i + PD_MB);
+      chunks++; last = mb.length;
+      for (const j of mb) {
+        const w = norm === "sequence"
+          ? plan.adv[j] / pdLen[j] / mb.length * (kSteps ? 1 / kSteps : mb.length / denom)
+          : plan.adv[j] / zUsed;
+        pdAdd(g, pdDir[j], w);
+      }
+    }
+    return { g, chunks, last };
+  };
+  const pdRatio = (a, b) => a.map((x, i) => x / b[i]);
+  const pdAll = Array.from({ length: PD_B }, (_, j) => j);
+  for (const [label, plan] of [["mean baseline", pdMean], ["RFT", pdRft]]) {
+    for (const norm of ["sequence", "constant"]) {
+      const whole = pdWhole(plan, norm);
+      if (whole.some(x => Math.abs(x) < 1e-12)) pdFail(`${label}/${norm}: a coordinate of the whole-batch gradient is zero, so a ratio there proves nothing`);
+      const unpruned = pdLoop(plan, pdAll, norm, { denom: PD_B, zUsed: PD_Z });
+      const right = pdLoop(plan, plan.kept, norm, { denom: PD_B, zUsed: PD_Z });
+      const wrong = pdLoop(plan, plan.kept, norm, { denom: plan.kept.length, zUsed: plan.kept.length * PD_LMAX });
+      for (const [name, got, factor] of [["the unpruned loop", unpruned.g, 1], ["the pruned loop with B", right.g, 1], ["the pruned loop with B'", wrong.g, plan.c]])
+        pdRatio(got, whole).forEach((r, i) => {
+          if (Math.abs(r - factor) > 1e-9) pdFail(`${label}/${norm}: ${name} gives ${r} of the whole-batch gradient in coordinate ${i}, expected ${factor}`);
+        });
+      if (right.chunks !== Math.ceil(plan.kept.length / PD_MB)) pdFail(`${label}: the pruned loop runs ${right.chunks} microbatches`);
+      pdChecks += 4;
+    }
+  }
+  // k' as the divisor under "sequence": the same rescaling as B' while every microbatch is full,
+  // two different weights once the last one is partial
+  const pdKMean = pdLoop(pdMean, pdMean.kept, "sequence", { kSteps: pdMean.kept.length / PD_MB });
+  if (pdRatio(pdKMean.g, pdWhole(pdMean, "sequence")).some(r => Math.abs(r - pdMean.c) > 1e-9))
+    pdFail("with full microbatches, dividing by k' is no longer the same rescaling as dividing by B'");
+  const pdKRft = pdLoop(pdRft, pdRft.kept, "sequence", { kSteps: Math.ceil(pdRft.kept.length / PD_MB) });
+  const pdKRftRatio = pdRatio(pdKRft.g, pdWhole(pdRft, "sequence"));
+  if (Math.max(...pdKRftRatio) - Math.min(...pdKRftRatio) < 1e-3) pdFail("dividing by k' with RFT's partial microbatch is still a rescaling, so pitfall 2 has lost its point");
+  const pdKr = pdKRft.chunks, pdLast = pdKRft.last;
+  const pdFullW = PD_B / (pdKr * PD_MB), pdPartW = PD_B / (pdKr * pdLast);
+  // the two weights, read back out of the loop: one response in a full microbatch, one in the last
+  const pdOneWeight = j => {
+    const solo = { adv: pdRft.adv.map((value, i) => (i === j ? value : 0)) };
+    const loop = pdLoop(solo, pdRft.kept, "sequence", { kSteps: pdKr }).g, whole = pdWhole(solo, "sequence");
+    return loop[0] / whole[0];
+  };
+  if (Math.abs(pdOneWeight(pdRft.kept[0]) - pdFullW) > 1e-9 || Math.abs(pdOneWeight(pdRft.kept[pdRft.kept.length - 1]) - pdPartW) > 1e-9)
+    pdFail(`the loop's per-response weights are not ${pdFullW} and ${pdPartW}`);
+  pdChecks += 3;
+
+  // --- AdamW as A1's Algorithm 1, weight_decay 0 ------------------------------------------------
+  const pdAdam = (grads, factors) => {
+    const n = grads[0].length, theta = new Array(n).fill(0), m = new Array(n).fill(0), v = new Array(n).fill(0);
+    const lr = 1e-5, b1 = 0.9, b2 = 0.95, eps = 1e-8;   // A5 p. 24: lr 1e-5, betas (0.9, 0.95); torch's eps
+    grads.forEach((g0, t) => {
+      const g = g0.map(x => x * factors[t]);
+      const at = lr * Math.sqrt(1 - b2 ** (t + 1)) / (1 - b1 ** (t + 1));
+      for (let i = 0; i < n; i++) {
+        m[i] = b1 * m[i] + (1 - b1) * g[i];
+        v[i] = b2 * v[i] + (1 - b2) * g[i] * g[i];
+        theta[i] -= at * m[i] / (Math.sqrt(v[i]) + eps);
+      }
+    });
+    return { theta, m, v };
+  };
+  const pdNorm = x => Math.hypot(...x), pdDiff = (a, b) => pdNorm(a.map((x, i) => x - b[i])) / pdNorm(b);
+  const pdSteps = Array.from({ length: 40 }, () => Array.from({ length: PD_DIM }, () => pdRand() * 0.02));
+  const pdRef = pdAdam(pdSteps, pdSteps.map(() => 1)).theta;
+  const pdConst = pdAdam(pdSteps, pdSteps.map(() => pdRft.c)).theta;
+  if (!(pdDiff(pdConst, pdRef) < 1e-5)) pdFail(`AdamW moves ${pdDiff(pdConst, pdRef)} away under a constant factor ${pdRft.c}, and the card says it cancels up to eps`);
+  const pdSgd = factor => { const theta = new Array(PD_DIM).fill(0); pdSteps.forEach(g => g.forEach((x, i) => { theta[i] -= 1e-2 * factor * x; })); return theta; };
+  if (Math.abs(pdDiff(pdSgd(pdRft.c), pdSgd(1)) - (pdRft.c - 1)) > 1e-9) pdFail("under SGD the constant factor is no longer a step that much larger");
+  // the card's next batch: accuracy 128 of 256, so RFT's c falls to 2
+  const PD_NEXT_CORRECT = 128, pdNext = PD_B / PD_NEXT_CORRECT;
+  const pdVarying = pdAdam(pdSteps, pdSteps.map((_, t) => (t % 2 ? pdNext : pdRft.c))).theta;
+  if (!(pdDiff(pdVarying, pdRef) > 1e-3)) pdFail("a per-step factor no longer changes AdamW's trajectory, so the card's point about c changing per batch is gone");
+  // the two-step weights, read off the moments: two unit gradients on different axes
+  const pdRight2 = pdAdam([[1, 0], [0, 1]], [1, 1]), pdWrong2 = pdAdam([[1, 0], [0, 1]], [pdRft.c, pdNext]);
+  const pdMW = (pdWrong2.m[0] / pdWrong2.m[1]) / (pdRight2.m[0] / pdRight2.m[1]);
+  const pdVW = (pdWrong2.v[0] / pdWrong2.v[1]) / (pdRight2.v[0] / pdRight2.v[1]);
+  if (Math.abs(pdMW - pdRft.c / pdNext) > 1e-12 || Math.abs(pdVW - (pdRft.c / pdNext) ** 2) > 1e-12) pdFail("the older step's weight in m and v is not c1/c2 and its square");
+  // clipping acts on the inflated norm before Adam, so the true-unit threshold is 1/c = 1 - p
+  for (const plan of [pdMean, pdRft]) if (Math.abs(1 / plan.c - (1 - plan.p)) > 1e-15) pdFail("the true-unit clipping threshold is not 1 - p");
+  pdChecks += 6;
+
+  // --- the card's texts, in both languages ------------------------------------------------------
+  const pdDe = l => l === "de";
+  const pdFmt = (l, value, digits) => {
+    const text = Math.abs(value).toFixed(digits), [whole, frac] = text.split(".");
+    const grouped = whole.length > 3 ? whole.replace(/\B(?=(\d{3})+(?!\d))/gu, pdDe(l) ? "." : ",") : whole;
+    return (value < 0 ? "−" : "") + (frac === undefined ? grouped : `${grouped}${pdDe(l) ? "," : "."}${frac}`);
+  };
+  const pdCard = base.formulas.find(x => x.id === "pruning-denominator");
+  const pdEnglish = englishFormulas["pruning-denominator"];
+  if (!pdCard || !pdEnglish) pdFail("the card is missing in one of the two languages");
+  if (Object.hasOwn(pdEnglish, "latex")) pdFail("the English card overrides the LaTeX, so holding the German one no longer covers both readers");
+  const pdTexts = l => pdDe(l)
+    ? { expr: pdCard.expr, example: pdCard.example, pitfall: pdCard.pitfall, intuition: pdCard.intuition, dims: pdCard.dims, answer: formulaAnswers["pruning-denominator"] }
+    : { expr: pdEnglish.expr, example: pdEnglish.example, pitfall: pdEnglish.pitfall, intuition: pdEnglish.intuition, dims: pdEnglish.dims, answer: pdEnglish.answer };
+  const pdHold = (where, l, text, tokens) => {
+    let cursor = 0;
+    for (const token of tokens) {
+      const at = text.indexOf(token, cursor);
+      if (at < 0) pdFail(`${l}: ${where} is missing "${token}" after position ${cursor}`);
+      cursor = at + token.length;
+    }
+    return tokens.length;
+  };
+  const pdCount = (where, l, text, token, expected) => {
+    const seen = text.split(token).length - 1;
+    if (seen !== expected) pdFail(`${l}: ${where} names "${token}" ${seen} times, and this block pins it at ${expected}`);
+    return 1;
+  };
+  const pdLatexTokens = () => ["\\mathcal L_{seq}=\\frac{1}{B}\\sum_{j\\in K}\\frac{\\ell_j}{L_j}", "\\mathcal L_{const}=\\frac{1}{B\\,L_{max}}\\sum_{j\\in K}\\ell_j", "c=\\frac{B}{B'}=\\frac{1}{1-p}"];
+  const pdExprTokens = () => ["L_seq = (1/B)·Σ_{j∈K} ℓ_j/L_j", "L_const = Σ_{j∈K} ℓ_j / (B·L_max)", "c = B/B′ = 1/(1 − p)"];
+  const pdMixedSum = PD_MIXED.map(([correct, count]) => `${count}·${correct}`).join(" + ");
+  const pdExampleTokens = l => [
+    `B = ${PD_B}`, `gradient_accumulation_steps = ${PD_K}`, `microbatch_size = ${PD_MB}`, `L_max = ${PD_LMAX}`, `Z = ${PD_B}·${PD_LMAX} = ${pdFmt(l, PD_Z, 0)}`,
+    "(1)", `${pdMixedSum} = ${pdMixedCorrect}`, `${pdCorrect}`, `${PD_B}`, pdFmt(l, pdCorrect / PD_B, 6),
+    "(2)", `${pdUniform}·${PD_G} = ${PD_B - pdMean.kept.length}`, `p = ${pdFmt(l, pdMean.p, 3)}`, `B′ = ${pdMean.kept.length}`,
+    `${pdMean.kept.length / PD_MB}`, `${PD_K}·${pdMean.kept.length}/${PD_B} = ${pdMean.kept.length / PD_MB}`,
+    "(3)", `${PD_B - pdCorrect}`, `p = ${pdFmt(l, pdRft.p, 6)}`, `B′ = ${pdRft.kept.length}`, pdFmt(l, PD_K * pdRft.kept.length / PD_B, 1),
+    `microbatch_size = ${PD_MB}`, `${pdKr}`, `${pdLast}`,
+    "(4)", `|mb|/${PD_B}`, `Z = ${pdFmt(l, PD_Z, 0)}`,
+    "(5)", "len(inputs) = B′", `B′·${PD_LMAX}`, pdFmt(l, pdMean.kept.length * PD_LMAX, 0), pdFmt(l, pdRft.kept.length * PD_LMAX, 0),
+    `c = ${PD_B}/${pdMean.kept.length} = ${pdFmt(l, pdMean.c, 1)}`, `${PD_B}/${pdRft.kept.length} = ${pdFmt(l, pdRft.c, 6)}`, "1/(1 − p)",
+    "(6)", "m̂", "√v̂", pdFmt(l, pdRft.c, 6), pdFmt(l, pdRft.c, 6), "SGD",
+    "(7)", "clip_grad_norm_", `max_grad_norm = ${pdFmt(l, 1, 1)}`, "1/c", pdFmt(l, 1 / pdMean.c, 3), pdFmt(l, 1 / pdRft.c, 6),
+    "(8)", `${PD_NEXT_CORRECT}`, `${PD_B}`, pdFmt(l, pdRft.c, 6), pdFmt(l, pdMW, 6), pdFmt(l, pdVW, 6),
+    "(9)", ".grad", pdFmt(l, 1, 6), pdFmt(l, pdMean.c, 1), pdFmt(l, pdRft.c, 6)
+  ];
+  const pdPitfallTokens = l => [
+    "len(inputs_microbatch) / len(inputs)", "B′", `${pdRft.kept.length}·${PD_LMAX} = ${pdFmt(l, pdRft.kept.length * PD_LMAX, 0)}`, pdFmt(l, PD_Z, 0),
+    `${PD_K}·${pdRft.kept.length}/${PD_B} = ${pdFmt(l, PD_K * pdRft.kept.length / PD_B, 1)}`, `microbatch_size = ${PD_MB}`, `${pdKr}`, `${pdLast}`,
+    `k′ = ${pdKr}`, `${pdKr * PD_MB - PD_MB}`, pdFmt(l, pdFullW, 6), `${pdLast}`, pdFmt(l, pdPartW, 6),
+    `microbatch_size = group_size = ${PD_G}`, ".grad", `max_grad_norm = ${pdFmt(l, 1, 1)}`, "1/c"
+  ];
+  // the check's own scenario: 160 of 256 pruned under "constant"
+  const PD_Q_PRUNED = 160, pdQKept = PD_B - PD_Q_PRUNED, pdQZ = pdQKept * PD_LMAX, pdQc = PD_Z / pdQZ;
+  const pdAnswerTokens = l => [
+    "(a)", `${PD_B}·${PD_LMAX} = ${pdFmt(l, PD_Z, 0)}`, `${PD_Q_PRUNED}`, `${pdQKept}/${PD_MB} = ${pdQKept / PD_MB}`,
+    `${pdQKept}·${PD_LMAX} = ${pdFmt(l, pdQZ, 0)}`, `c = ${pdFmt(l, PD_Z, 0)}/${pdFmt(l, pdQZ, 0)} = ${pdFmt(l, pdQc, 6)}`,
+    `1/(1 − ${pdFmt(l, PD_Q_PRUNED / PD_B, 3)})`, pdFmt(l, 1 / pdQc, 3),
+    "(b)", "m̂", "√v̂", pdFmt(l, pdRft.c, 6), pdFmt(l, pdMW, 6), pdFmt(l, 1, 6)
+  ];
+  for (const l of ["de", "en"]) {
+    const t = pdTexts(l);
+    pdChecks += pdHold("the expression", l, t.expr, pdExprTokens());
+    pdChecks += pdHold("the LaTeX", l, pdCard.latex, pdLatexTokens());
+    pdChecks += pdHold("the example", l, t.example, pdExampleTokens(l));
+    pdChecks += pdHold("the pitfall", l, t.pitfall, pdPitfallTokens(l));
+    pdChecks += pdHold("the answer key", l, t.answer, pdAnswerTokens(l));
+    // figures that recur are pinned by count, so one falsified occurrence cannot hide behind another
+    pdChecks += pdCount("the example", l, t.example, pdFmt(l, pdRft.c, 6), 5);
+    pdChecks += pdCount("the example", l, t.example, pdFmt(l, pdMean.c, 1), 2);
+    pdChecks += pdCount("the example", l, t.example, pdFmt(l, PD_Z, 0), 2);
+    pdChecks += pdCount("the pitfall", l, t.pitfall, pdFmt(l, pdPartW, 6), 1);
+  }
+  for (const [l, mechanisms] of [["de", [/m̂ durch √v̂/u, /wechselnder Faktor/u, /Nenner aber mitgezählt/u]], ["en", [/m̂ by √v̂/u, /changing factor/u, /counted in the denominator/u]]]) {
+    for (const pattern of mechanisms) if (!pattern.test(pdTexts(l).intuition)) pdFail(`${l}: the intuition no longer says ${pattern}`);
+    pdChecks += mechanisms.length;
+  }
+  if (!/weight_decay = 0,0/u.test(pdTexts("de").dims) || !/weight_decay = 0\.0/u.test(pdTexts("en").dims))
+    pdFail("the dimensions no longer bound the AdamW claim to A5's weight_decay of zero -- its own limit");
+  pdChecks++;
+  for (const l of ["de", "en"]) {
+    const vars = pdDe(l) ? pdCard.vars : pdEnglish.vars;
+    for (const symbol of ["B", "K", "p", "ℓ_j", "L_j", "L_max", "c", "m̂, v̂", "max_grad_norm"]) {
+      const entry = vars.find(([name]) => name === symbol);
+      if (!entry) pdFail(`${l}: the variable ${symbol} is not explained`);
+      if (entry[1].length < 40) pdFail(`${l}: the variable ${symbol} is explained in ${entry[1].length} characters`);
+      pdChecks++;
+    }
+    if (!(pdDe(l) ? /bleibt der Nenner/u : /stays the denominator/u).test(vars.find(([name]) => name === "B")[1]))
+      pdFail(`${l}: B must say that it stays the denominator after pruning`);
+    if (!(pdDe(l) ? /von Schritt zu Schritt/u : /from step to step/u).test(vars.find(([name]) => name === "p")[1]))
+      pdFail(`${l}: p must say that it changes from step to step, which is why AdamW cannot divide it out`);
+    pdChecks += 2;
+  }
+  for (const term of ["pruning", "denominator", "nenner", "gradient_accumulation_steps", "normalization_constant", "adamw", "max_grad_norm", "grpo_train_step_variants_on_policy"]) {
+    if (!pdCard.aliases.includes(term)) pdFail(`the search aliases no longer carry "${term}"`);
+    pdChecks++;
+  }
+
+  // --- the wiring -------------------------------------------------------------------------------
+  if (JSON.stringify(pdCard.sources) !== JSON.stringify(["a5", "l16", "a1"])) pdFail(`the card cites ${JSON.stringify(pdCard.sources)} instead of A5, lecture 16 and A1`);
+  if (pdCard.cat !== "RL" || pdEnglish.cat !== "RL") pdFail("the card is filed outside the RL category in one of the two languages");
+  const pdConcept = base.concepts.find(c => c.id === "grpo-variants");
+  if (!pdConcept || pdConcept.formulas[pdConcept.formulas.length - 1] !== "pruning-denominator") pdFail("the card must sit last in grpo-variants' ordered formula list");
+  const pdL16 = base.lectureGuides.l16.formulas || [];
+  if (pdL16.indexOf("pruning-denominator") !== pdL16.indexOf("grpo-variants") + 1 || pdL16.indexOf("grpo-variants") < 0)
+    pdFail("lecture 16 must print the card right after grpo-variants, whose denominator choice it carries into the code");
+  const pdFind = (node, id) => { if (!node || typeof node !== "object") return null; if (node.id === id) return node; for (const v of Object.values(node)) { const hit = pdFind(v, id); if (hit) return hit; } return null; };
+  const pdStep = pdFind(readConstant("QUICK_PATH"), "a5-variants");
+  if (!pdStep || !(pdStep.formulas || []).includes("pruning-denominator") || !pdStep.core.includes("grpo_train_step_variants_on_policy"))
+    pdFail("the quick-path step that carries grpo_train_step_variants_on_policy does not carry the card");
+  // p. 21 the microbatch loop, p. 24 the defaults, p. 27 Z, p. 30-31 the pruning; L16 slides 35-36
+  // the length normalizer; A1 p. 32 Algorithm 1
+  if (base.formulaRefs.pruning_denominator !== "A5 S. 21, 24, 27, 30–31 · L16 S. 35–36 · A1 S. 32"
+    || !englishSource.includes(`"pruning_denominator": "A5 p. 21, 24, 27, 30–31 · L16 p. 35–36 · A1 p. 32"`))
+    pdFail("the page references are missing in one language");
+  pdChecks += 6;
+  // the concept's new check and answer
+  const pdEnConcept = pack.conceptDetails ? pack.conceptDetails["grpo-variants"] : (pack.concepts || {})["grpo-variants"];
+  for (const [l, checks, answers] of [["de", pdConcept.checks, pdConcept.answers], ["en", (pdEnConcept || {}).checks, (pdEnConcept || {}).answers]]) {
+    if (!checks || !answers || checks.length !== answers.length) pdFail(`${l}: grpo-variants' checks and answers are not paired`);
+    if (checks.length !== 3) pdFail(`${l}: grpo-variants carries ${checks.length} checks, and this block expects the third to be the new one`);
+    if (!/§5\.4/u.test(checks[2]) || !/AdamW/u.test(checks[2])) pdFail(`${l}: the concept's new check no longer asks about §5.4 and AdamW`);
+    pdChecks += pdHold("the concept's new answer", l, answers[2], [`B = ${PD_B}`, `Z = B·L_max = ${pdFmt(l, PD_Z, 0)}`, "c = 1/(1 − p)", pdFmt(l, pdMean.c, 1), pdFmt(l, pdRft.c, 6), "m̂", "√v̂", `max_grad_norm = ${pdFmt(l, 1, 1)}`, "1/c"]);
+    pdChecks++;
+  }
+
+  // --- the microbatch-denominator correction ----------------------------------------------------
+  const pdMbd = runInNewContext(`${["MBD_BATCH", "MBD_GROUP_SIZE", "MBD_MAX_LEN", "MBD_Z", "MBD_SEQ", "MBD_SPLITS", "mbdScale", "mbdWeights", "mbdUniformFactor"].map(name => sliceDeclaration(source, name)).join("\n")}
+    ({MBD_SPLITS, mbdWeights, mbdUniformFactor})`, {});
+  const pdK4 = pdMbd.mbdUniformFactor(pdMbd.mbdWeights("sequence", "none", pdMbd.MBD_SPLITS.find(split => split.key === "k4").groups));
+  if (pdK4 !== 4) pdFail(`the lab's unscaled sequence rule at k = 4 gives ${pdK4}, and the corrected transfer answer speaks of a four times too large gradient`);
+  for (const [l, text, gone, present] of [
+    ["de", source,
+      ["findet der Sweep eine viermal kleinere Lernrate", "eine Lernratensuche absorbiert diesen Faktor vollständig", "hast du bestenfalls eine falsche effektive Lernrate"],
+      ["A5 trainiert mit AdamW, und Adam teilt m̂ durch √v̂", "der Sweep findet dieselbe Lernrate wie mit richtigem Nenner", `in wahren Einheiten schon bei ${pdFmt("de", 1 / pdK4, 2)} greift`, "AdamW teilt einen festen Faktor über m̂/√v̂ selbst heraus"]],
+    ["en", englishSource,
+      ["the sweep finds a four times smaller learning rate", "a learning-rate search absorbs this factor completely", "you have at worst a wrong effective learning rate"],
+      ["A5 trains with AdamW, and Adam divides m̂ by √v̂", "the sweep finds the same learning rate as with the right denominator", `already bites at ${pdFmt("en", 1 / pdK4, 2)} in true units`, "AdamW divides a fixed factor out by itself through m̂/√v̂"]]]) {
+    for (const phrase of gone) if (text.includes(phrase)) pdFail(`${l}: microbatch-denominator still says "${phrase}", which AdamW refutes`);
+    for (const phrase of present) if (!text.includes(phrase)) pdFail(`${l}: microbatch-denominator no longer says "${phrase}"`);
+    pdChecks += gone.length + present.length;
+  }
+
+  // --- fixtures, and a control that must stay green ---------------------------------------------
+  const pdBust = (l, key, tokens, from, to) => {
+    const text = pdTexts(l)[key];
+    if (!text.includes(from)) pdFail(`${l}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { pdHold("fixture", l, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const pdCaught = [
+    // the factor inverted: B'/B where B/B' belongs
+    pdBust("de", "example", pdExampleTokens("de"), `= ${pdFmt("de", pdRft.c, 6)}`, `= ${pdFmt("de", 1 / pdRft.c, 6)}`),
+    // RFT's pruned share given the mean baseline's
+    pdBust("en", "example", pdExampleTokens("en"), `p = ${pdFmt("en", pdRft.p, 6)}`, `p = ${pdFmt("en", pdMean.p, 6)}`),
+    // the m-weight given as the v-weight
+    pdBust("de", "example", pdExampleTokens("de"), pdFmt("de", pdMW, 6), pdFmt("de", pdVW, 6)),
+    // the partial microbatch's weight computed with k instead of k'
+    pdBust("en", "pitfall", pdPitfallTokens("en"), pdFmt("en", pdPartW, 6), pdFmt("en", PD_B / (PD_K * pdLast), 6)),
+    // answer (a): Z built from the pruned count
+    pdBust("de", "answer", pdAnswerTokens("de"), `${PD_B}·${PD_LMAX} = ${pdFmt("de", PD_Z, 0)}`, `${pdQKept}·${PD_LMAX} = ${pdFmt("de", pdQZ, 0)}`),
+    // and one control that must stay green
+    !pdBust("en", "example", pdExampleTokens("en"), "A constructed rollout batch", "A constructed rollout batch")
+  ];
+  if (pdCaught.slice(0, 5).some(caught => !caught)) pdFail(`a fixture was not caught: ${JSON.stringify(pdCaught)}`);
+  if (!pdCaught[5]) pdFail("the control fixture fired, so this block is catching something other than the defect");
+  pdChecks += pdCaught.length;
+
+  console.log(`card pruning denominator OK: ${pdChecks} checks -- A5 §5.4 drops zero-advantage responses and asks that the pruned gradient equal the unpruned one. On a 32-group batch at A5's defaults (read from the app: B ${PD_B}, k ${PD_K}, microbatch ${PD_MB} = group size, L ${PD_LMAX}) the app's own advAdvantages prunes ${PD_B - pdMean.kept.length} responses for all three mean-baseline variants (p ${pdMean.p}, whole groups, ${pdMean.kept.length / PD_MB} full microbatches) and ${PD_B - pdRft.kept.length} for RFT (p ${pdRft.p}, ${pdKr} microbatches, the last with ${pdLast}). Gradient vectors pushed through A5's §4.2.4 loop reproduce the whole-batch gradient exactly when the denominator stays B (or Z = ${PD_Z}) under both normalizations, and are multiplied by B/B' = ${pdMean.c} and ${pdRft.c.toFixed(6)} when it follows the pruned list; dividing by k' is that same rescaling with full microbatches and two weights (${pdFullW.toFixed(6)}, ${pdPartW.toFixed(6)}) with RFT's partial one. AdamW run as A1's Algorithm 1 keeps its trajectory under a constant factor (relative change ${pdDiff(pdConst, pdRef).toExponential(2)}) where SGD moves ${(pdRft.c - 1).toFixed(6)} further, but a factor alternating between ${pdRft.c.toFixed(6)} and ${pdNext} moves it by ${pdDiff(pdVarying, pdRef).toFixed(4)}, with the older step weighted ${pdMW.toFixed(6)} in m and ${pdVW.toFixed(6)} in v. microbatch-denominator no longer claims a learning-rate search absorbs a uniform factor, in either language, and the 0.25 it now names is 1/${pdK4} from the lab's own k = 4 weights`);
 }

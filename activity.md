@@ -2,6 +2,51 @@
 
 Iteration Counter: 33
 
+## v153 - 2026-10-22 - was beim Pruning im Nenner bleibt (Handout-Abgleich A5 §5.4)
+
+- Status: im selben geplanten Lauf wie die Bergung von v152 (Zaehler bleibt 33), Branch
+  `claude/deep-review-v152-final`, auf v152 `01d80d6`.
+- **Vorab geprueft und geschlossen gefunden:** die `a2-calcs`-Kerne (`data_parallel_calcs`,
+  `fsdp_calcs`, `tp_calcs`, `fsdp_tp_calcs`) - das Lab `comm-crossover` rechnet alle vier vor,
+  einschliesslich des nicht ueberlappten 2D-Falls (ein Viertel des ueberlappten Werts).
+- **Die Luecke, quellseitig belegt:** A5 §5.4 empfiehlt, Antworten mit Advantage null nicht durch
+  das Modell zu schicken und gradient_accumulation_steps um denselben Faktor zu senken, und
+  verlangt, dass die geprunte Fassung denselben Gradienten liefert wie die ungeprunte;
+  `grpo_train_step_variants_on_policy` macht das Pruning zur Pflicht. Die App druckte nur den
+  geprunten Anteil ("RFT prunt 87,5 %"), nirgends, welche Zahl danach vom ungeprunten Batch stammen
+  muss.
+- **Nebenbefund, eine falsche Zusicherung:** `microbatch-denominator` begruendete in Transfer-
+  Antwort und Stage-Urteil (DE/EN), eine Lernratensuche "absorbiere" einen gleichmaessigen Faktor
+  ("findet der Sweep eine viermal kleinere Lernrate"). A5 trainiert mit AdamW (betas 0,9/0,95,
+  weight_decay 0); Adam teilt m̂ durch √v̂, ein fester Faktor kuerzt sich dort schon vor jeder
+  Suche. Simuliert mit torch: Faktor 4 aendert die Parameter nach 60 Schritten um 1,3·10⁻⁷
+  (relativ), unter SGD um 300 %; ein je Schritt wechselnder Faktor (Pruning-Anteile 25-62,5 %)
+  um 22,7 %. Korrigiert an vier Stellen je Sprache (inklusive Code-Kommentar).
+- **Neue Formelkarte `pruning-denominator`** (DE/EN, Antwortschluessel, Kategorie RL, Quellen A5,
+  L16, A1; Seiten A5 S. 21, 24, 27, 30–31 · L16 S. 35–36 · A1 S. 32), gerechnet an A5s Defaults
+  (B = 256, 32 Microbatches a 8, Z = 131.072) und einem konstruierten Batch mit 68 von 256
+  richtigen Antworten: Mittelwert-Baseline prunt 96 (p = 0,375, ganze Gruppen, 20 volle
+  Microbatches), RFT prunt 188 (p = 0,734375, "um denselben Faktor" ergaebe 8,5 Microbatches, es
+  laufen 9, der letzte mit 4). **Regel:** der Nenner bleibt B bzw. Z des ungeprunten Batches. Mit
+  B′ waere jedes Gewicht um c = 1/(1 − p) zu gross (1,6 bzw. 3,764706); AdamW teilt ein festes c
+  heraus, aber p wechselt je Rollout-Batch (c von 3,764706 auf 2 gewichtet den aelteren Schritt in
+  m̂ mit 1,882353, in v̂ mit 3,543253), und max_grad_norm greift in wahren Einheiten bei 1/c. Mit k′
+  als Teiler unter "sequence" bekommt RFTs Teil-Microbatch das 7,111111-Fache statt 3,555556.
+  Verdrahtet: Konzept `grpo-variants` (am Ende, dritter Check mit Antwort DE/EN), Lecture 16 direkt
+  hinter `grpo-variants`, Station `a5-variants`.
+- **Guard `card pruning denominator` (314 Pruefungen):** A5-Defaults aus der App gelesen
+  (`RS_ROLLOUT`, `RS_GROUP`, `RS_MICRO`, `ADV_MAX_LEN`), geprunte Antworten mit `advAdvantages`
+  der App bestimmt, die Regel als Microbatch-Schleife auf Gradientenvektoren gefahren (ungeprunt =
+  geprunt mit B exakt, mit B′ genau c, k′ mit Teil-Microbatch keine Skalierung), AdamW nach A1s
+  Algorithmus 1 (fester Faktor: 4,8·10⁻⁶ relativ; wechselnder: 25 %), Korrektur in
+  `microbatch-denominator` in beiden Sprachen gehalten, die 0,25 dort aus den k = 4-Gewichten des
+  Labs. `card kimi length` laesst `pruning-denominator` als namentlichen Nachfolger zu.
+  **Mutationstest 56 / 53 gefangen (alle mit dem Praefix des neuen Blocks) / 0 entkommen / 0 inert**,
+  gruen blieben 2 Kontrollen und 1 Mutant, der nur eine Zusicherung abschaltet. Volle Suite gruen
+  (111 Bloecke), Headless-Render DE/EN von Karte, Konzept, Lecture 16 und Lab ohne Befund (die
+  zwei "undefined" sind Prosa der Kimi-Karte).
+- Cache-Bump auf **v131** (sw.js zweimal, index.html, README), README 105 Formeln.
+
 ## v152 - 2026-10-20 - was ein zweiter Seed kauft (Handout-Abgleich A3 §3.1/§3.2)
 
 - **Nachtrag 2026-10-22 (geplanter Lauf, Zaehler 32 -> 33): geborgen, nachgeprueft, committet.**
