@@ -1,6 +1,89 @@
 # Activity
 
-Iteration Counter: 31
+Iteration Counter: 33
+
+## v152 - 2026-10-20 - was ein zweiter Seed kauft (Handout-Abgleich A3 §3.1/§3.2)
+
+- **Nachtrag 2026-10-22 (geplanter Lauf, Zaehler 32 -> 33): geborgen, nachgeprueft, committet.**
+  Die Arbeit unten lag **zweimal uncommittet** auf v151: im Worktree `upbeat-bartik-bc0268`
+  (Branch `claude/deep-review-v152`, Stand 20.10. 21:57) und, weiter verfeinert, in
+  `gracious-booth-5724b3` (Branch `claude/deep-review-v152-geborgen`, Stand 21.10. 09:28). Beide
+  Laeufe brachen ohne Commit, ohne Mutationstest und ohne Eintrag ab; der vom 21.10. hat den
+  Zaehler nicht erhoeht. Beide Branch-Spitzen stehen auf `2628770`, deshalb meldete die
+  Ahnenpruefung nichts - gefunden nur ueber `git status` der beiden Worktrees. Uebernommen wurde
+  der juengere Stand per `git diff | git apply` auf den neuen Branch `claude/deep-review-v152-final`;
+  beide Worktrees blieben unberuehrt. Der Lauf vom 21.10. hatte zwei Dinge korrigiert: die
+  Reglernotiz versprach "unter einem Prozent bei jedem der vier Werte", beim Maximum 0,01 sind es
+  aber 3,1693 % (eine einzige Wiederholung schon 1,5719 %), und die Seitenangabe lautet jetzt
+  A3 S. 3–6 statt S. 4, 6.
+- **Nachgeprueft:** alle 25 Zahlen der Karte unabhaengig in Python nachgerechnet, die drei
+  A3-Zitate woertlich auf S. 3, 4 und 5 gefunden, `max_runtime_seconds` steht in der Beispiel-
+  `training_config` auf S. 6. Die Formulierung "der Fehler, den beide stehen lassen, 241,9772-mal
+  so gross" meint σ_set (gegen SE_2 waeren es 242,9791) - der Guard rechnet sie aus σ_set.
+- **Mutationstest 65 / 63 gefangen / 2 gruene Kontrollen / 0 entkommen / 0 inert**, nach dem
+  Schliessen zweier Luecken, die der erste Durchgang zeigte (56 gefangen, 7 entkommen):
+  (1) Antwort (b) dreht sich um die Zahlen beim zehnfachen σ_seed (φ = 0,624529, SE_4 = 0,046130,
+  27,0889 %), und keine davon war geprueft - fuenf Mutationen gingen durch. Jetzt aus dem Modell
+  gerechnet. (2) Das `latex`-Feld, das "LaTeX kopieren" ausgibt, war gegen das Modell ungeprueft:
+  `1/√k` statt `1/k` und ein fehlendes `/k` gingen durch. Jetzt zeilenweise gehalten, und eine
+  englische `latex`-Ueberschreibung wird abgelehnt. Guard jetzt 349 statt 331 Pruefungen.
+- **Headless-Render** (Browsertest bleibt in geplanten Laeufen gesperrt): Formelseite
+  `seed-replication`, Konzept `isoflops`, Lecture 9, Lab `scaling-transfer` und zum Vergleich
+  `validation-noise`, je DE und EN durch das echte Seitenskript, mit Sprachumschaltung der Inhalte
+  und dem Uebersetzungsdurchgang, den im Browser der MutationObserver macht: 0 Funde (kein
+  `undefined`/`NaN`/`${`, Tags balanciert, kein Deutsch im EN-Text). Der Scanner ist als sehend
+  belegt - eine verstimmte Uebersetzung der Reglernotiz meldet er sofort, und in 5/5 deutschen
+  Renders sieht er Deutsch. Volle Suite gruen (110 Bloecke).
+- Status: abgeschlossen, geplanter Lauf (Zaehler 31 -> 32). Branch `claude/deep-review-v152`, gebaut
+  auf dem Kettenkopf v151 (`2628770`) per `git switch -c`. Der zugewiesene Worktree stand auf
+  `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes` fand
+  keinen Zweig ausserhalb der Kette. Keine aktive Codex-Session (Haupt-Checkout seit dem
+  5./6. Oktober unberuehrt, nur uncommittete Fremdarbeit, nicht angefasst).
+- **Der Kandidat aus v151 geprueft - und mit einer Zahl geschlossen.** v151 fragte, ob eine
+  Wiederholung ihr Budget verdient, wenn der Fehler des Sets geteilt ist. Antwort: nein, und nicht
+  knapp. A3 §3.2 verbietet den exakten Wiederholungslauf ("the API returns a 409 response"), A3 §3.1
+  nennt das einzige Feld, das die Messung nicht veraendert ("The model_seed field controls only
+  model initialization, not the data order") - und genau dieser Satz ist die Kostenaufstellung:
+  Datenreihenfolge und Validierungsset liegen fest, variiert wird nur die Initialisierung.
+- **Die Luecke war quellseitig belegt:** `model_seed` kam im ganzen Markup **null Mal** vor, 409 als
+  Statuscode ebenfalls null Mal (alle 56 Treffer auf "409" sind Ziffern in `4096` und `262.144`).
+  Gleichzeitig stellt `scaling-transfer` einen Regler **"Seed-Streuung je Lauf"** bis σ = 0,01 zur
+  Wahl und nennt 0,005 "realistische Seed-Streuung", ohne irgendwo zu sagen, was ein zweiter Seed
+  dagegen kauft. `run-budget-ledger` fuehrt den API-Vertrag (400, Reservierung, Timeout), aber nicht
+  die Dublettenregel.
+- **Gerechnet an den zwei Streuungen der Plattform selbst.** σ_set = 0,038769 Nats aus
+  `validation-noise` (2,75/512 · 7,2180) ist in jedem Lauf derselbe; σ_seed = 0,005 aus `ST_NOISES`
+  wird je Lauf gezogen. SE_1 = 0,039090, und der Seed traegt **φ = 0,016361 der Varianz**. Mitteln
+  teilt nur φ: SE_2 = 0,038930 (0,4099 %), und die Schranke bei k -> ∞ ist σ_set selbst, also
+  **0,8214 % - mehr kauft keine Zahl von Wiederholungen**, weil das Set fest ist. Ein 900-s-Lauf
+  bindet dafuer 2,0833 % der 43.200 Sekunden.
+- **Die Pointe ist eine Verwechslung zweier Anteile.** Derselbe Seed sieht im **Fehler** mit
+  12,7911 % fast achtmal so wichtig aus wie in der **Varianz** mit 1,6361 % (Faktor 7,8180), und
+  geteilt wird nur die Varianz. Die Wurzel aus k verspricht bei zwei Seeds 29,2893 % statt 0,4099 % -
+  Faktor 71,46 - und ist genau das σ²/n von Lecture 9s Folie 17, das `estimation-rate` ausrechnet:
+  Dort stehen n *unabhaengige* Ziehungen, und A3 bricht die Annahme, indem es das Set festlegt.
+- **Die Koinzidenz, die die Antwort versteckt:** A3s Beispielanfrage zeigt `model_seed: 0`, also
+  k = 1 - und bei k = 1 liefern alle drei Regeln dieselbe 1,0000 (Wurzel aus k, Schranke, und der
+  Faktor 1 aus `eval-overhead`). Bei k = 2 trennen sie sich in 0,707107 / 0,995901 / 1,000000, und
+  die beiden letzten trennen nur 0,000160 Nats, waehrend der verbleibende Fehler 241,9772-mal so
+  gross ist: **eine ist ein Satz, die andere eine Messung.** Der Zwilling trennt sie - bei σ_seed = σ_set ist φ = 0,5 und der zweite
+  Seed 13,3975 % wert, das 7,7537-Fache der realistischen und das 3,8769-Fache der groessten
+  Streuung, die der Regler anbietet. **Die ganze Spanne des Reglers liegt im Bereich, in dem eine
+  Wiederholung nichts kauft** (bei σ = 0,01 Schranke 3,1693 %).
+- **Und die Gegenseite, damit die Karte nicht nur verbietet:** Beim *Ordnen* zweier Laeufe kuerzt
+  sich σ_set heraus, dort traegt derselbe Seed 4,0753 % bei und Mitteln kauft 3,9157 %, das
+  4,7669-Fache der gemeldeten Zahl. Wenn eine Wiederholung je ihr Budget verdient, dann fuer eine
+  Ordnung - und selbst dort unter 4 %. Dazu die offene Lesart, die A3 nicht entscheidet:
+  `max_runtime_seconds` wird als Teil der `training_config` geschickt, und ob es in den
+  Dublettenvergleich eingeht, steht nicht da. Der Test kostet **hoechstens eine Sekunde**.
+- **Neue Formelkarte `seed-replication`** (DE/EN, Antwortschluessel, Kategorie Scaling, Quellen A3
+  und L9, Seiten A3 S. 4, 6 · L9 S. 17): neun Schritte, vier Fallstricke. Verdrahtet in Konzept
+  `isoflops` (am Ende, hinter `validation-noise`, plus fuenfter Check mit Antwort in beiden
+  Sprachen), in Lecture 9 hinter `validation-noise` und in der Schnellpfad-Station `a3-scaling`.
+  In `scaling-transfer` steht jetzt neben dem σ-Regler ein Satz, was der Seed variiert und was ein
+  zweiter kauft (DE/EN).
+- Cache-Bump auf **v130** (sw.js zweimal, index.html, README), README 104 Formeln.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v151 - 2026-10-20 - was n_evals kostet (Handout-Abgleich A3 §3.1)
 

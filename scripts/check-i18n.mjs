@@ -22234,8 +22234,8 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
     if (at !== ieConcept.formulas.lastIndexOf("scaling-optimal-fit") + 1)
       ieFail("the card must follow scaling-optimal-fit, whose line it measures the lever arm of");
     const after = ieConcept.formulas.slice(at + 1);
-    if (JSON.stringify(after) !== JSON.stringify(["validation-noise"]))
-      ieFail(`the cards behind it are ${JSON.stringify(after)}, and this check is written against ["validation-noise"]`);
+    if (JSON.stringify(after) !== JSON.stringify(["validation-noise", "seed-replication"]))
+      ieFail(`the cards behind it are ${JSON.stringify(after)}, and this check is written against ["validation-noise","seed-replication"]`);
     ieChecks += 3;
   }
   const ieL09 = base.lectureGuides.l09.formulas || [];
@@ -22588,9 +22588,11 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   if (vnCard.cat !== "Scaling" || vnEnglish.cat !== "Scaling") vnFail("the card is filed outside the Scaling category in one of the two languages");
   const vnConcept = base.concepts.find(c => c.id === "isoflops");
   if (!vnConcept) vnFail("the isoflops concept is gone");
-  if (vnConcept.formulas[vnConcept.formulas.length - 1] !== "validation-noise")
-    vnFail("the card must sit last in the isoflops concept's ordered formula list, since that order decides which card a lecture prints as its primer");
-  if (vnConcept.formulas[vnConcept.formulas.length - 2] !== "isoflops-extrapolation")
+  if (vnConcept.formulas[vnConcept.formulas.length - 2] !== "validation-noise")
+    vnFail("the card must sit second to last in the isoflops concept's ordered formula list, since that order decides which card a lecture prints as its primer");
+  if (vnConcept.formulas[vnConcept.formulas.length - 1] !== "seed-replication")
+    vnFail("the card must be followed by seed-replication, which reuses its sigma_set as the share averaging cannot touch");
+  if (vnConcept.formulas[vnConcept.formulas.length - 3] !== "isoflops-extrapolation")
     vnFail("the card must follow isoflops-extrapolation, whose level error step (8) refers to");
   const vnL09 = base.lectureGuides.l09.formulas || [];
   if (vnL09.indexOf("validation-noise") !== vnL09.indexOf("isoflops-extrapolation") + 1 || vnL09.indexOf("isoflops-extrapolation") < 0)
@@ -22607,7 +22609,7 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   const vnEnConcept = pack.conceptDetails ? pack.conceptDetails.isoflops : (pack.concepts || {}).isoflops;
   for (const [l, checks, answers] of [["de", vnConcept.checks, vnConcept.answers], ["en", (vnEnConcept || {}).checks, (vnEnConcept || {}).answers]]) {
     if (!checks || !answers || checks.length !== answers.length) vnFail(`${l}: the isoflops concept's checks and answers are not paired`);
-    if (checks.length !== 4) vnFail(`${l}: the isoflops concept carries ${checks.length} checks, and this block expects the fourth to be the new one`);
+    if (checks.length < 4) vnFail(`${l}: the isoflops concept carries ${checks.length} checks, and the fourth is the one this block owns`);
     const last = checks[3], answer = answers[3];
     if (!(vnDe(l) ? /demselben festen Validierungsset/u : /same fixed validation set/u).test(last))
       vnFail(`${l}: the concept's new check does not say the two runs share one fixed validation set, which is the whole premise`);
@@ -22971,4 +22973,396 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   eoChecks += eoCaught.length;
 
   console.log(`card eval overhead OK: ${eoChecks} checks -- what n_evals costs and what the 6ND/t reading in target-config hides. N cancels on the app's own three parameter counts of A3's example architecture (${eoCounts.map(n => n.toLocaleString("en-US")).join(", ")}) and under a per-token cost with a non-parameter term, while a backward of one forward would move f -- so the 3 in 3D is the one assumption. At A3's example request (n_evals ${EO_EVALS}, ${EO_D.toLocaleString("en-US")} tokens, read from run-budget-ledger) f = ${eoFex.toFixed(6)}, and a runtime simulated at all ${eoRates.length} throughputs of target-config reads back as ${(1 / (1 + eoFex)).toFixed(6)} of R, so 48 hours plan ${eoHoursEx.toFixed(4)}; both corrections restore R, the time share stays low by ${eoWrongBy.toFixed(6)}. The coincidence D/V = n_evals V/D = 4 that lets the inverted rule D/(3V) return f is measured and traced to n_evals = (D/V)^2, and the middle tier (f = ${eoFmid.toFixed(6)}) pulls the two rules a factor ${(eoInverted(EO_DM) / eoFmid).toFixed(0)} apart. Averaging entries of one set leaves its error at factor 1 by the full covariance sum, against the sqrt(k) independence would promise, and the app's loss model puts the mean of the last four above the last entry`);
+}
+
+// ---- card seed replication: what a second model_seed buys (v152) ----
+// A3 p. 5 (§3.2): "If you submit the same training configuration twice, the API returns a 409
+// response and does not reserve additional budget." So the exact repeat is forbidden, and A3 p. 4
+// (§3.1) names the only field that redraws without changing what is measured: "The model_seed field
+// controls only model initialization, not the data order." That sentence reads as a reassurance and
+// is in fact the bill: the data order and the validation set are fixed, so a repeat varies the
+// initialization and nothing else. `model_seed` occurred zero times in the markup and 409 as a
+// status code likewise zero times, while `scaling-transfer` offers a slider it calls "Seed-Streuung
+// je Lauf" up to 0.01 without saying what a second seed buys against it.
+//
+// What this block proves rather than restates. (1) Both spreads are READ out of the app: sigma_seed
+// out of ST_NOISES, sigma_set recomputed from A3's own V and m and then held against the number
+// `validation-noise` itself prints, so the two cards cannot drift apart. (2) The averaging law is
+// DERIVED from the full k x k covariance sum of k runs that share one set error, not from the closed
+// form the card states. (3) The bound is proved in BOTH directions: strictly decreasing in k, and
+// strictly above sigma_set for every finite k while converging to it. (4) The coincidence that
+// blinds A3's example request is MEASURED: at k = 1 all three rules return exactly 1, at k = 2 they
+// separate, and the two that stay close are separated by a quantity read off the model. (5) The
+// twin is SWEPT over every value the slider offers, so a wider selector makes this guard speak.
+// (6) The paired side is built from the same covariance model and must reproduce `validation-noise`'s
+// own paired figure exactly. (7) The budget numbers come out of run-budget-ledger, not the card.
+{
+  const srFail = message => { throw new Error(`card seed replication: ${message}`); };
+  let srChecks = 0;
+
+  // --- the two spreads, both read out of the app rather than typed ------------------------------
+  const srNames = ["ST_NOISES", "RB_BUDGET_SECONDS", "RB_RESERVES", "RB_CAMPAIGN"];
+  const srApi = runInNewContext(`${srNames.map(name => sliceDeclaration(source, name)).join("\n")}; ({${srNames.join(",")}})`, {});
+  const srRealistic = srApi.ST_NOISES.find(entry => /realistische Seed-Streuung/u.test(entry.label));
+  if (!srRealistic) srFail("scaling-transfer no longer offers the spread it calls the realistic one, and that value is this card's sigma_seed");
+  const SR_SEED = srRealistic.value;
+  const srCeiling = Math.max(...srApi.ST_NOISES.map(entry => entry.value));
+  if (!(SR_SEED > 0)) srFail(`the realistic seed spread reads ${SR_SEED}, and a card about averaging it needs a positive one`);
+  if (!(srCeiling >= SR_SEED)) srFail(`the slider's largest value ${srCeiling} is below the one it calls realistic, so the sweep below would prove nothing`);
+  // A3 p. 4 fixes the set; rho and sigma_tok are validation-noise's own named assumptions, and the
+  // number they produce is held against that card's text two checks down.
+  const SR_V = 2 ** 18, SR_M = 512, SR_RHO = 0.1, SR_TOK = 2.75;
+  if (SR_V !== 262144) srFail(`2^18 is ${SR_V}, so the set size does not come from the handout's exponent`);
+  const srSet = SR_TOK / Math.sqrt(SR_V) * Math.sqrt(1 + (SR_M - 1) * SR_RHO);
+  const srVn = base.formulas.find(x => x.id === "validation-noise");
+  if (!srVn) srFail("validation-noise is gone, and sigma_set is its number rather than this card's");
+  srChecks += 4;
+
+  const srDe = l => l === "de";
+  const srFmt = (l, value, digits) => {
+    const text = Math.abs(value).toFixed(digits), [whole, frac] = text.split(".");
+    const grouped = whole.length > 3 ? whole.replace(/\B(?=(\d{3})+(?!\d))/gu, srDe(l) ? "." : ",") : whole;
+    return (value < 0 ? "−" : "") + (frac === undefined ? grouped : `${grouped}${srDe(l) ? "," : "."}${frac}`);
+  };
+  // the cross-card anchor: both cards must mean the same sigma_set
+  if (!srVn.example.includes(srFmt("de", srSet, 6)))
+    srFail(`validation-noise's example no longer prints ${srFmt("de", srSet, 6)}, so the two cards disagree about the fixed set's error`);
+  srChecks++;
+
+  // --- 1. the averaging law, from the full covariance sum rather than the closed form -----------
+  // k runs of one configuration, each measured on the SAME fixed set: Cov(i,j) = sigma_set^2 for
+  // every pair and sigma_seed^2 more on the diagonal. Var of the mean is the whole matrix over k^2.
+  const srVarSum = k => {
+    let sum = 0;
+    for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) sum += srSet * srSet + (i === j ? SR_SEED * SR_SEED : 0);
+    return sum / (k * k);
+  };
+  const srVar = k => srSet * srSet + SR_SEED * SR_SEED / k;
+  for (const k of [1, 2, 3, 4, 5, 8, 13, 16, 37, 64]) {
+    if (Math.abs(srVarSum(k) - srVar(k)) > 1e-12 * srVar(k))
+      srFail(`at k = ${k} the covariance sum gives ${srVarSum(k)} and the card's closed form ${srVar(k)}`);
+    srChecks++;
+  }
+  // and the sum really does see the sharing: with no shared term it would be the independent 1/k
+  const srVarSumIndependent = k => {
+    let sum = 0;
+    for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) sum += (i === j ? srSet * srSet + SR_SEED * SR_SEED : 0);
+    return sum / (k * k);
+  };
+  if (Math.abs(srVarSumIndependent(4) - srVar(1) / 4) > 1e-12 * srVar(1))
+    srFail("dropping the off-diagonal does not give the independent 1/k, so the covariance sum is not what carries the argument");
+  srChecks++;
+
+  const srSe = k => Math.sqrt(srVar(k)), srSe1 = srSe(1);
+  const srPhi = SR_SEED * SR_SEED / srVar(1);
+  const srRel = k => Math.sqrt(1 - srPhi * (1 - 1 / k));
+  // the card's third line has to be the first line, divided
+  for (const k of [1, 2, 3, 4, 8, 16, 100]) {
+    if (Math.abs(srRel(k) - srSe(k) / srSe1) > 1e-15) srFail(`at k = ${k} the card's two forms disagree: ${srRel(k)} against ${srSe(k) / srSe1}`);
+    srChecks++;
+  }
+
+  // --- 2. the bound, in both directions --------------------------------------------------------
+  let srPrev = Infinity;
+  for (let k = 1; k <= 500; k++) {
+    const value = srSe(k);
+    if (!(value < srPrev)) srFail(`averaging is not strictly better at k = ${k}, so "half the gain sits in the second run" has no monotone ladder under it`);
+    if (!(value > srSet)) srFail(`at k = ${k} averaging reaches or passes sigma_set, which no finite k may -- the set is fixed`);
+    srPrev = value;
+  }
+  if (Math.abs(srSe(1e12) - srSet) > 1e-12) srFail("the bound is not sigma_set in the limit, so the card's floor is the wrong number");
+  const srFloorRel = srSet / srSe1;
+  if (Math.abs(srFloorRel - Math.sqrt(1 - srPhi)) > 1e-15) srFail("the floor is not sqrt(1 - phi), so phi is not the share the card says it is");
+  // the second run takes half the available variance reduction, exactly
+  if (Math.abs((srVar(1) - srVar(2)) / (srVar(1) - srSet * srSet) - 0.5) > 1e-10)
+    srFail("the second run no longer removes exactly half the seed variance, which is what the claim about the second run rests on");
+  srChecks += 3;
+
+  // --- 3. the coincidence that blinds A3's own example request ----------------------------------
+  // A3 p. 6 prints "model_seed": 0 -- one seed, k = 1. There every rule agrees.
+  const srNaive = k => 1 / Math.sqrt(k), srEntries = () => 1;
+  if (!(srRel(1) === 1 && srNaive(1) === 1 && srEntries() === 1))
+    srFail("at k = 1 the three rules no longer coincide, and that coincidence is why A3's example request cannot separate them");
+  const srAtTwo = [srNaive(2), srRel(2), srEntries()];
+  if (new Set(srAtTwo.map(value => value.toFixed(6))).size !== 3) srFail(`at k = 2 the three rules no longer separate: ${JSON.stringify(srAtTwo)}`);
+  const srGap = srSe1 - srSe(2), srGapRatio = srSet / srGap;
+  if (!(srGapRatio > 100)) srFail(`the error left standing is only ${srGapRatio} times the gap between the two close rules, so they are no longer practically the same claim`);
+  srChecks += 3;
+
+  // --- 4. the twin, swept over every value the slider offers ------------------------------------
+  const srFloorFor = seed => Math.sqrt(srSet * srSet / (srSet * srSet + seed * seed));
+  for (const entry of srApi.ST_NOISES) {
+    if (entry.value === 0) continue;
+    const reduction = 1 - srFloorFor(entry.value);
+    if (!(reduction < 0.04)) srFail(`at the slider's ${entry.value} averaging would buy ${reduction}, so the card's claim that its whole range is pointless has stopped holding`);
+    srChecks++;
+  }
+  // where it would stop being pointless: phi = 1/2 is sigma_seed = sigma_set
+  const srPhiAt = seed => seed * seed / (srSet * srSet + seed * seed);
+  if (Math.abs(srPhiAt(srSet) - 0.5) > 1e-15) srFail("at sigma_seed = sigma_set the seed is not half the variance, so the twin is built on the wrong equality");
+  if (Math.abs(Math.sqrt(1 - 0.5 * 0.5) - Math.sqrt(0.75)) > 1e-15) srFail("the twin's k = 2 factor is not sqrt(0.75)");
+  // halving is impossible because phi(1 - 1/k) never passes phi
+  let srSup = 0;
+  for (let k = 1; k <= 5000; k++) srSup = Math.max(srSup, srPhi * (1 - 1 / k));
+  if (!(srSup < srPhi + 1e-12) || !(srSup < 0.75)) srFail(`the supremum of phi(1 - 1/k) is ${srSup}, and halving needs 0.75`);
+  const srHalveSeed = srSet * Math.sqrt(3);
+  if (Math.abs(srPhiAt(srHalveSeed) - 0.75) > 1e-12) srFail("sigma_set*sqrt(3) is not the spread at which phi reaches 0.75, so the answer key's threshold is wrong");
+  srChecks += 4;
+
+  // --- 5. the share of the spread against the share of the variance ----------------------------
+  const srSdShare = SR_SEED / srSe1;
+  if (!(srSdShare / srPhi > 7)) srFail(`the two shares differ by only ${srSdShare / srPhi}, so the pitfall about reasoning in spreads has lost its point`);
+  // a rule linear in the spread must not reproduce the right k = 2 answer
+  if (Math.abs((1 - srSdShare * 0.5) - srRel(2)) < 1e-4)
+    srFail("a rule linear in the spread returns the same k = 2 factor as the right one, so the second pitfall is not separable here");
+  srChecks += 2;
+
+  // --- 6. the other side: ordering two runs, against validation-noise's own paired figure -------
+  // Two runs of DIFFERENT configurations on the same set: the set part is correlated with r, the
+  // seed parts are independent. Built from the covariance of the difference, not from a formula.
+  const SR_R = 0.8;   // validation-noise's own named assumption for two runs on one set
+  const srPairedNoSeed = Math.sqrt(2 * srSet * srSet * (1 - SR_R));
+  if (!srVn.example.includes(srFmt("de", srPairedNoSeed, 6)))
+    srFail(`validation-noise's example no longer prints the paired figure ${srFmt("de", srPairedNoSeed, 6)}, which this card's step (8) starts from`);
+  const srPaired = k => Math.sqrt(2 * srSet * srSet * (1 - SR_R) + 2 * SR_SEED * SR_SEED / k);
+  const srPairedVarSum = k => {
+    // the difference of two independent k-means, each sharing the set part at correlation r
+    const perMean = srSet * srSet + SR_SEED * SR_SEED / k;
+    return 2 * perMean - 2 * SR_R * srSet * srSet;
+  };
+  for (const k of [1, 2, 4, 9]) {
+    if (Math.abs(srPairedVarSum(k) - srPaired(k) ** 2) > 1e-12 * srPaired(k) ** 2) srFail(`at k = ${k} the paired variance disagrees with the card's form`);
+    srChecks++;
+  }
+  const srPairedAvailable = 1 - srPairedNoSeed / srPaired(1), srSingleAvailable = 1 - srFloorRel;
+  if (!(srPairedAvailable > srSingleAvailable * 4))
+    srFail(`averaging buys ${srPairedAvailable} on an ordering against ${srSingleAvailable} on the reported number, and the card claims a factor above four`);
+  if (!(srPairedAvailable < 0.04)) srFail(`the ordering side buys ${srPairedAvailable}, and the card says it stays under four percent`);
+  srChecks += 2;
+
+  // --- 7. predicting a single future run, whose own seed is drawn too --------------------------
+  const srPredict = k => Math.sqrt(srSet * srSet + SR_SEED * SR_SEED / k + SR_SEED * SR_SEED);
+  if (!(srPredict(1) > srSe1)) srFail("the prediction error is not above the estimate's own error, so the target's draw has gone missing");
+  const srPredictAvailable = 1 - srPredict(1e12) / srPredict(1);
+  if (!(srPredictAvailable < 0.01)) srFail(`averaging buys ${srPredictAvailable} on a single future draw, and the card says under one percent`);
+  srChecks += 2;
+
+  // --- 8. the budget, out of run-budget-ledger ------------------------------------------------
+  if (srApi.RB_BUDGET_SECONDS !== 43200) srFail(`run-budget-ledger carries a budget of ${srApi.RB_BUDGET_SECONDS} s, and the card plans against 43,200`);
+  if (srApi.RB_CAMPAIGN !== 12) srFail(`run-budget-ledger plans ${srApi.RB_CAMPAIGN} runs, and the card's twelve slots come from it`);
+  const srReserve = srApi.RB_RESERVES.find(entry => entry.seconds === 900);
+  if (!srReserve) srFail("run-budget-ledger no longer offers the 900 s reservation the card prices a repeat at");
+  const srSlotShare = 900 / srApi.RB_BUDGET_SECONDS;
+  srChecks += 3;
+
+  // --- 9. the card's texts, in both languages -------------------------------------------------
+  const srCard = base.formulas.find(x => x.id === "seed-replication");
+  const srEnglish = englishFormulas["seed-replication"];
+  if (!srCard || !srEnglish) srFail("the card is missing in one of the two languages");
+  if (Object.hasOwn(srEnglish, "expr")) srFail("the English card now overrides the expression, so holding the German one no longer covers both readers");
+  if (Object.hasOwn(srEnglish, "latex")) srFail("the English card now overrides the LaTeX, so holding the German one no longer covers both readers");
+  // f.latex leaves the app as text through Copy LaTeX, so it is held line by line against the same
+  // model as expr -- the first run of the mutation test let a 1/sqrt(k) and a dropped /k through here
+  const srLatexTokens = () => [
+    "SE_k=\\sqrt{\\sigma_{set}^{2}+\\frac{\\sigma_{seed}^{2}}{k}}",
+    "\\varphi=\\frac{\\sigma_{seed}^{2}}{\\sigma_{set}^{2}+\\sigma_{seed}^{2}}",
+    "\\frac{SE_k}{SE_1}=\\sqrt{1-\\varphi\\left(1-\\tfrac{1}{k}\\right)}"
+  ];
+  const srTexts = l => srDe(l)
+    ? { expr: srCard.expr, purpose: srCard.purpose, example: srCard.example, pitfall: srCard.pitfall, intuition: srCard.intuition, dims: srCard.dims, answer: formulaAnswers["seed-replication"] }
+    : { expr: srEnglish.expr ?? srCard.expr, purpose: srEnglish.purpose, example: srEnglish.example, pitfall: srEnglish.pitfall, intuition: srEnglish.intuition, dims: srEnglish.dims, answer: srEnglish.answer };
+  const srHold = (where, locale, text, tokens) => {
+    let cursor = 0;
+    for (const token of tokens) {
+      const at = text.indexOf(token, cursor);
+      if (at < 0) srFail(`${locale}: ${where} is missing "${token}" after position ${cursor}`);
+      cursor = at + token.length;
+    }
+    return tokens.length;
+  };
+  const srCount = (where, locale, text, token, expected) => {
+    const seen = text.split(token).length - 1;
+    if (seen !== expected) srFail(`${locale}: ${where} names "${token}" ${seen} times, and this block pins it at ${expected}`);
+    return 1;
+  };
+  const srExprTokens = () => ["SE_k = √(σ_set² + σ_seed²/k)", "φ = σ_seed² / (σ_set² + σ_seed²)", "SE_k/SE_1 = √(1 − φ·(1 − 1/k))"];
+  const srPurposeTokens = () => ["409", "model_seed", "only model initialization, not the data order", "scaling-transfer", "run-budget-ledger"];
+  const srExampleTokens = l => [
+    "(1)", "409", "model_seed",
+    "(2)", `${srFmt(l, SR_TOK, 2)}/${srFmt(l, Math.sqrt(SR_V), 0)} · ${srFmt(l, Math.sqrt(1 + (SR_M - 1) * SR_RHO), 4)}`, `${srFmt(l, srSet, 6)}`, `${srFmt(l, SR_SEED, 3)}`,
+    `SE_1 = √(${srFmt(l, srSet, 6)}² + ${srFmt(l, SR_SEED, 3)}²) = ${srFmt(l, srSe1, 6)}`,
+    "(3)", `φ = ${srFmt(l, SR_SEED, 3)}²/${srFmt(l, srSe1, 6)}² = ${srFmt(l, srPhi, 6)}`,
+    `${srFmt(l, SR_SEED, 3)}/${srFmt(l, srSe1, 6)} = ${srFmt(l, srSdShare, 6)}`, `${srFmt(l, srSdShare / srPhi, 4)}`,
+    "(4)", `SE_2 = √(${srFmt(l, srSet, 6)}² + ${srFmt(l, SR_SEED, 3)}²/2) = ${srFmt(l, srSe(2), 6)}`,
+    `${srFmt(l, srRel(2), 6)}`, `${srFmt(l, 100 * (1 - srRel(2)), 4)} %`,
+    "(5)", `${srFmt(l, srSet, 6)}`, `${srFmt(l, srFloorRel, 6)}`, `${srFmt(l, 100 * (1 - srFloorRel), 4)} %`, `${srFmt(l, (1 - srRel(2)) / (1 - srFloorRel), 4)}`,
+    "(6)", "model_seed = 0", "k = 1", `${srFmt(l, 1, 4)}`, "eval-overhead",
+    `${srFmt(l, srNaive(2), 6)}`, `${srFmt(l, srRel(2), 6)}`, `${srFmt(l, 1, 6)}`, `${srFmt(l, srGap, 6)}`, `${srFmt(l, srGapRatio, 4)}`,
+    "(7)", `σ_seed = σ_set = ${srFmt(l, srSet, 6)}`, "φ = 0,5".replace(",", srDe(l) ? "," : "."),
+    `√0${srDe(l) ? "," : "."}75 = ${srFmt(l, Math.sqrt(0.75), 6)}`, `${srFmt(l, 100 * (1 - Math.sqrt(0.75)), 4)} %`,
+    `${srFmt(l, srSet / SR_SEED, 4)}`, `${srFmt(l, srSet / srCeiling, 4)}`, `σ = ${srFmt(l, srCeiling, 2)}`, `${srFmt(l, 100 * (1 - srFloorFor(srCeiling)), 4)} %`,
+    "(8)", `${srFmt(l, srPairedNoSeed, 6)}`, `${srFmt(l, srPaired(1), 6)}`, `${srFmt(l, 100 * (srPaired(1) / srPairedNoSeed - 1), 4)} %`,
+    `${srFmt(l, 100 * (srSe1 / srSet - 1), 4)} %`, `${srFmt(l, 100 * srPairedAvailable, 4)} %`,
+    `${srFmt(l, srPairedAvailable / srSingleAvailable, 4)}`, `${srFmt(l, 100 * (1 - srPaired(2) / srPaired(1)), 4)} %`,
+    "(9)", "run-budget-ledger", `${srFmt(l, 100 * srSlotShare, 4)} %`, `${srFmt(l, srApi.RB_BUDGET_SECONDS, 0)}`, `${srFmt(l, srApi.RB_CAMPAIGN * 900, 0)}`,
+    "isoflops-extrapolation", "max_runtime_seconds", "409"
+  ];
+  const srPitfallTokens = l => [
+    `${srFmt(l, 100 * (1 - srNaive(2)), 4)} %`, `${srFmt(l, 100 * (1 - srRel(2)), 4)} %`, `${srFmt(l, (1 - srNaive(2)) / (1 - srRel(2)), 2)}`,
+    "estimation-rate", `${srFmt(l, 100 * srSdShare, 4)} %`, `${srFmt(l, 100 * srPhi, 4)} %`, `${srFmt(l, srSdShare / srPhi, 4)}`,
+    "eval-overhead", `${srFmt(l, srRel(2), 6)}`, `${srFmt(l, srGap, 6)}`,
+    `${srFmt(l, srPredict(1), 6)}`, `${srFmt(l, srPredict(1e12), 6)}`, `${srFmt(l, 100 * srPredictAvailable, 4)} %`
+  ];
+  const srAnswerTokens = l => [
+    "(a)", `SE_k/SE_1 = 0${srDe(l) ? "," : "."}5`, `${srFmt(l, srPhi, 6)}`, `${srFmt(l, 0.75 / srPhi, 2)}`,
+    `${srFmt(l, srFloorRel, 6)}`, `${srFmt(l, 100 * (1 - srFloorRel), 4)} %`, `${srFmt(l, srHalveSeed, 6)}`,
+    `${srFmt(l, srHalveSeed / SR_SEED, 4)}`, `${srFmt(l, srHalveSeed / srCeiling, 4)}`,
+    "(b)", `${srFmt(l, srSe1, 6)}`, `${srFmt(l, srSe(4), 6)}`, `${srFmt(l, srRel(4), 6)}`, `${srFmt(l, 100 * (1 - srRel(4)), 4)} %`,
+    // the tenfold spread is where (b) turns, so its figures come out of the model as well
+    `σ_seed = ${srFmt(l, srTen, 2)}`, `φ = ${srFmt(l, srPhiAt(srTen), 6)}`, `SE_1 = ${srFmt(l, srTenSe(1), 6)}`,
+    `SE_4 = ${srFmt(l, srTenSe(4), 6)}`, `${srFmt(l, srTenSe(4) / srTenSe(1), 6)}`, `${srFmt(l, 100 * (1 - srTenSe(4) / srTenSe(1)), 4)} %`
+  ];
+  const srTen = 10 * SR_SEED, srTenSe = k => Math.sqrt(srSet * srSet + srTen * srTen / k);
+  for (const l of ["de", "en"]) {
+    const t = srTexts(l);
+    srChecks += srHold("the expression", l, t.expr, srExprTokens());
+    srChecks += srHold("the LaTeX", l, srCard.latex, srLatexTokens());
+    srChecks += srHold("the purpose", l, t.purpose, srPurposeTokens());
+    srChecks += srHold("the example", l, t.example, srExampleTokens(l));
+    srChecks += srHold("the pitfall", l, t.pitfall, srPitfallTokens(l));
+    srChecks += srHold("the answer key", l, t.answer, srAnswerTokens(l));
+    // figures that recur have to be pinned by count, or one falsified occurrence hides behind another
+    srChecks += srCount("the example", l, t.example, srFmt(l, srSet, 6), 6);
+    srChecks += srCount("the example", l, t.example, srFmt(l, SR_SEED, 3), 6);
+    srChecks += srCount("the example", l, t.example, srFmt(l, srPhi, 6), 1);
+    srChecks += srCount("the example", l, t.example, srFmt(l, srRel(2), 6), 2);
+    srChecks += srCount("the pitfall", l, t.pitfall, srFmt(l, 100 * srPhi, 4) + " %", 1);
+  }
+  // the sentences that carry a direction or a mechanism rather than a number
+  for (const [l, mechanisms] of [["de", [/neu gezogen werden/u, /Initialisierung/u, /herauskürzt/u]],
+    ["en", [/redrawn/u, /initialization/u, /cancels/u]]]) {
+    for (const pattern of mechanisms) if (!pattern.test(srTexts(l).intuition)) srFail(`${l}: the intuition no longer says ${pattern}`);
+    srChecks += mechanisms.length;
+  }
+  if (!/mittelwertfrei/u.test(srTexts("de").dims) || !/mean zero/u.test(srTexts("en").dims))
+    srFail("the dimensions no longer say that the model is silent about whether the seed part has mean zero -- its own limit");
+  if (!/gemessen ist es nicht/u.test(srTexts("de").dims) || !/measured it is not/u.test(srTexts("en").dims))
+    srFail("the dimensions no longer mark the independence of the seed part as unmeasured");
+  srChecks += 2;
+  // the variables the model stands on must be explained, and the ones that carry the argument must say it
+  for (const l of ["de", "en"]) {
+    const vars = srDe(l) ? srCard.vars : srEnglish.vars;
+    for (const symbol of ["SE_k", "k", "σ_set", "σ_seed", "φ", "1 − 1/k", "√(1 − φ)", "model_seed", "409"]) {
+      const entry = vars.find(([name]) => name === symbol);
+      if (!entry) srFail(`${l}: the variable ${symbol} is not explained`);
+      if (entry[1].length < 40) srFail(`${l}: the variable ${symbol} is explained in ${entry[1].length} characters, which is a label rather than an explanation`);
+      srChecks++;
+    }
+    if (!(srDe(l) ? /an der Varianz und nicht am Fehler/u : /of the variance and not of the error/u).test(vars.find(([name]) => name === "φ")[1]))
+      srFail(`${l}: phi must say it is the share of the variance and not of the error`);
+    if (!(srDe(l) ? /reserviert kein Budget/u : /reserves no budget/u).test(vars.find(([name]) => name === "409")[1]))
+      srFail(`${l}: the 409 entry must say that it reserves no budget, which is what makes the useless repeat free`);
+    if (!(srDe(l) ? /nicht an k/u : /does not depend on k/u).test(vars.find(([name]) => name === "√(1 − φ)")[1]))
+      srFail(`${l}: the bound must say that it does not depend on k`);
+    srChecks += 3;
+  }
+  for (const term of ["model_seed", "409", "wiederholung", "replication", "mitteln", "averaging", "schranke", "seed spread", "scaling_laws"]) {
+    if (!srCard.aliases.includes(term)) srFail(`the search aliases no longer carry "${term}"`);
+    srChecks++;
+  }
+
+  // --- 10. the wiring -------------------------------------------------------------------------
+  if (JSON.stringify(srCard.sources) !== JSON.stringify(["a3", "l09"])) srFail(`the card cites ${JSON.stringify(srCard.sources)} instead of A3 and lecture 9`);
+  if (srCard.cat !== "Scaling" || srEnglish.cat !== "Scaling") srFail("the card is filed outside the scaling category in one of the two languages");
+  const srConcept = base.concepts.find(c => c.id === "isoflops");
+  if (!srConcept) srFail("the isoflops concept is gone");
+  if (srConcept.formulas[srConcept.formulas.length - 1] !== "seed-replication" || srConcept.formulas[srConcept.formulas.length - 2] !== "validation-noise")
+    srFail("the card must sit last in the isoflops concept's ordered formula list, right after validation-noise, since that order decides a lecture's primer");
+  const srL09 = base.lectureGuides.l09.formulas || [];
+  if (srL09.indexOf("seed-replication") !== srL09.indexOf("validation-noise") + 1 || srL09.indexOf("validation-noise") < 0)
+    srFail("lecture 9 must print the card right after validation-noise, whose sigma_set it reuses as the share averaging cannot touch");
+  const srFind = (node, id) => { if (!node || typeof node !== "object") return null; if (node.id === id) return node; for (const v of Object.values(node)) { const hit = srFind(v, id); if (hit) return hit; } return null; };
+  const srStep = srFind(readConstant("QUICK_PATH"), "a3-scaling");
+  if (!srStep || !(srStep.formulas || []).includes("seed-replication") || !srStep.core.includes("scaling_laws"))
+    srFail("the quick-path step that carries scaling_laws does not carry the card");
+  // p. 3 carries the graded quantity the pitfall quotes, p. 4 the model_seed sentence, p. 5 the
+  // 409 rule and p. 6 the example request with model_seed 0 -- all four are cited, none skipped
+  if (base.formulaRefs.seed_replication !== "A3 S. 3–6 · L9 S. 17" || !englishSource.includes(`"seed_replication": "A3 p. 3–6 · L9 p. 17"`))
+    srFail("the page references are missing in one language");
+  srChecks += 7;
+  // the slider's own note has to name what the seed varies and point at this card, in both languages
+  if (!source.includes("Der dritte Regler heißt „Seed-Streuung je Lauf“, weil nur der Seed sie erzeugt"))
+    srFail("scaling-transfer no longer says beside its slider what the seed varies");
+  if (!source.includes("model_seed steuert „only model initialization, not the data order“"))
+    srFail("the slider's note no longer quotes A3 on what model_seed controls");
+  if (!englishSource.includes("The third slider is called “Seed spread per run” because only the seed produces it"))
+    srFail("the slider's note is missing its English translation, so an English reader meets the slider without it");
+  srChecks += 3;
+  // The note makes two quantitative promises about the slider, and both are held against the model
+  // at the slider's own values: at the realistic value no k buys a percent, at the largest value no
+  // k buys four. The ceiling has to break the one-percent promise, or "even at the largest value"
+  // would be a distinction without a difference -- the v152 draft said "under one percent at every
+  // one of the four values", which the ceiling's 3.1693 % (and a single repeat's 1.5719 %) refutes.
+  const srAtRealistic = 1 - srFloorFor(SR_SEED), srAtCeiling = 1 - srFloorFor(srCeiling);
+  if (!(srAtRealistic < 0.01)) srFail(`at the realistic value averaging can buy ${srAtRealistic}, and the slider's note promises under one percent`);
+  if (!(srAtCeiling >= 0.01 && srAtCeiling < 0.04)) srFail(`at the slider's largest value averaging can buy ${srAtCeiling}, and the note places it between one and four percent`);
+  if (!(1 - Math.sqrt(1 - srPhiAt(srCeiling) / 2) > 0.01))
+    srFail("at the slider's largest value even a single repeat no longer passes one percent, so the note's distinction has lost its reason");
+  for (const [l, text, promise, refuted] of [
+    ["de", source, "beim realistischen Wert keine Zahl von Wiederholungen mehr als ein Prozent kauft und selbst beim größten Wert dieses Reglers keine mehr als vier", "bei jedem der vier Werte dieses Reglers unter einem Prozent"],
+    ["en", englishSource, "at the realistic value no number of repeats buys more than one percent, and even at this slider’s largest value none buys more than four", "under one percent at every one of this slider’s four values"]]) {
+    if (!text.includes(promise)) srFail(`${l}: the slider's note no longer separates the realistic value from the largest one`);
+    if (text.includes(refuted)) srFail(`${l}: the slider's note again promises under one percent at every value, which the largest value refutes`);
+    srChecks += 2;
+  }
+  srChecks += 3;
+  // the concept's new check and answer, in both languages
+  const srEnConcept = pack.conceptDetails ? pack.conceptDetails.isoflops : (pack.concepts || {}).isoflops;
+  for (const [l, checks, answers] of [["de", srConcept.checks, srConcept.answers], ["en", (srEnConcept || {}).checks, (srEnConcept || {}).answers]]) {
+    if (!checks || !answers || checks.length !== answers.length) srFail(`${l}: the isoflops concept's checks and answers are not paired`);
+    if (checks.length !== 5) srFail(`${l}: the isoflops concept carries ${checks.length} checks, and this block expects the fifth to be the new one`);
+    const last = checks[4], answer = answers[4];
+    if (!/model_seed/u.test(last)) srFail(`${l}: the concept's new check no longer asks about model_seed`);
+    if (!/Assignment 3/u.test(last)) srFail(`${l}: the concept's new check abbreviates the assignment instead of writing it out`);
+    srChecks += srHold("the concept's new answer", l, answer, [
+      `σ_set = ${srFmt(l, srSet, 6)}`, `σ_seed = ${srFmt(l, SR_SEED, 3)}`, `${srFmt(l, srSe1, 6)}`, `${srFmt(l, srSet, 6)}`,
+      `${srFmt(l, 100 * (1 - srFloorRel), 4)} %`, `φ = ${srFmt(l, srPhi, 6)}`, `${srFmt(l, 100 * srSdShare, 4)} %`,
+      `${srFmt(l, srSdShare / srPhi, 4)}`, `${srFmt(l, 100 * (srPaired(1) / srPairedNoSeed - 1), 4)} %`, `${srFmt(l, 100 * srPairedAvailable, 4)} %`
+    ]);
+    if (!(srDe(l) ? /nur die Initialisierung/u : /only the initialization/u).test(answer))
+      srFail(`${l}: the concept's new answer must say that only the initialization varies`);
+    srChecks += 2;
+  }
+
+  // --- fixtures, and a control that must stay green --------------------------------------------
+  const srBust = (l, key, tokens, from, to) => {
+    const text = srTexts(l)[key];
+    if (!text.includes(from)) srFail(`${l}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { srHold("fixture", l, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const srCaught = [
+    // the two spreads added linearly instead of in quadrature
+    srBust("de", "example", srExampleTokens("de"), `= ${srFmt("de", srSe1, 6)}`, "= 0,043769"),
+    // the seed's share of the spread written where its share of the variance belongs
+    srBust("en", "example", srExampleTokens("en"), `φ = ${srFmt("en", SR_SEED, 3)}²/${srFmt("en", srSe1, 6)}² = ${srFmt("en", srPhi, 6)}`,
+      `φ = ${srFmt("en", SR_SEED, 3)}²/${srFmt("en", srSe1, 6)}² = ${srFmt("en", srSdShare, 6)}`),
+    // the floor quoted as what two seeds buy
+    srBust("de", "example", srExampleTokens("de"), `${srFmt("de", 100 * (1 - srRel(2)), 4)} %`, `${srFmt("de", 100 * (1 - srFloorRel), 4)} %`),
+    // the twin's threshold taken against the slider's ceiling instead of its realistic value
+    srBust("en", "example", srExampleTokens("en"), `${srFmt("en", srSet / SR_SEED, 4)}`, `${srFmt("en", srSet / srCeiling, 4)}`),
+    // the ordering side given the reported number's reduction
+    srBust("de", "example", srExampleTokens("de"), `${srFmt("de", 100 * srPairedAvailable, 4)} %`, `${srFmt("de", 100 * srSingleAvailable, 4)} %`),
+    // the naive square root quoted as the truth in the pitfall
+    srBust("en", "pitfall", srPitfallTokens("en"), `${srFmt("en", (1 - srNaive(2)) / (1 - srRel(2)), 2)}`, "1.00"),
+    // answer (a): the threshold spread read off the wrong multiple
+    srBust("de", "answer", srAnswerTokens("de"), `${srFmt("de", srHalveSeed, 6)}`, srFmt("de", srSet * 3, 6)),
+    // and one control that must stay green
+    !srBust("en", "example", srExampleTokens("en"), "This is a calculation", "This is a calculation")
+  ];
+  if (srCaught.slice(0, 7).some(caught => !caught)) srFail(`a fixture was not caught: ${JSON.stringify(srCaught)}`);
+  if (!srCaught[7]) srFail("the control fixture fired, so this block is catching something other than the defect");
+  srChecks += srCaught.length;
+
+  console.log(`card seed replication OK: ${srChecks} checks -- what a second model_seed buys, given that A3 fixes the data order and the validation set. The averaging law is derived from the full k x k covariance sum of runs sharing one set error (10 values of k, and dropping the off-diagonal gives back the independent 1/k), sigma_seed = ${SR_SEED} is read out of ST_NOISES and sigma_set = ${srSet.toFixed(6)} is recomputed and held against validation-noise's own text. The bound is proved both ways: strictly falling in k over 500 steps, strictly above sigma_set at every finite k, sigma_set in the limit, with the second run removing exactly half the seed variance. phi = ${srPhi.toFixed(6)} against the ${(100 * srSdShare).toFixed(4)} % the seed looks like in the spread (factor ${(srSdShare / srPhi).toFixed(4)}), so no k buys more than ${(100 * (1 - srFloorRel)).toFixed(4)} %. A3's own example request shows model_seed 0, and at k = 1 all three rules return exactly 1 while at k = 2 they separate into ${srNaive(2).toFixed(6)}, ${srRel(2).toFixed(6)} and 1 -- the last two only ${srGap.toFixed(6)} nats apart against an error ${srGapRatio.toFixed(4)} times larger. The twin is swept over every value the slider offers and none reaches four percent, while phi = 1/2 needs sigma_seed = sigma_set (${(srSet / SR_SEED).toFixed(4)}x the realistic value) and halving needs ${srHalveSeed.toFixed(6)}, which no k reaches. The ordering side is built from the same covariance, reproduces validation-noise's ${srPairedNoSeed.toFixed(6)} exactly and buys ${(100 * srPairedAvailable).toFixed(4)} %, a factor ${(srPairedAvailable / srSingleAvailable).toFixed(4)} more than the graded number, and a single future draw leaves ${(100 * srPredictAvailable).toFixed(4)} %; the 900 s slot is ${(100 * srSlotShare).toFixed(4)} % of run-budget-ledger's own ${srApi.RB_BUDGET_SECONDS} s. The LaTeX that Copy LaTeX hands out is held line by line against the same model, and answer (b)'s tenfold spread is recomputed (phi ${srPhiAt(srTen).toFixed(6)}, ${(100 * (1 - srTenSe(4) / srTenSe(1))).toFixed(4)} % at k = 4)`);
 }

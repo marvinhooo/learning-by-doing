@@ -913,3 +913,21 @@
   D/V = n_evals·V/D = 4, weil n_evals = 16 = (D/V)^2 - die verkehrte Regel D/(3V) liefert exakt f.
   Die Pruefung "liefert die falsche Regel hier zufaellig dasselbe?" gehoert vor jedes Beispiel, das
   aus einem Handout uebernommen wird; die Trennung liefert ein zweiter Lauf mit anderem D.
+
+## v152 - Was ein zweiter Seed kauft
+
+- **Mitteln teilt nur, was neu gezogen wird.** A3 legt Datenreihenfolge und Validierungsset fest;
+  `model_seed` steuert "only model initialization, not the data order", und die exakte Wiederholung
+  beantwortet die API mit 409 ohne Reservierung. Mit σ_set = 0,038769 (aus `validation-noise`) und
+  σ_seed = 0,005 (Reglerwert "realistisch") traegt der Seed φ = 1,6361 % der **Varianz**; zwei Seeds
+  senken den Fehler um 0,4099 %, beliebig viele um hoechstens 0,8214 % (Schranke √(1 − φ)). Die
+  Wurzel aus k verspricht 29,2893 % - Faktor 71,46 daneben.
+- **Anteil am Fehler ist nicht Anteil an der Varianz:** derselbe Seed sieht im Fehler mit 12,7911 %
+  achtmal so wichtig aus, geteilt wird aber die Varianz. Beim *Ordnen* zweier Laeufe auf demselben
+  Set kuerzt sich σ_set, dort kauft Mitteln 3,9157 % - das Maximum, und immer noch unter 4 %.
+- **Ein Lauf, der mitten in der Arbeit abbricht, hinterlaesst uncommittete Arbeit, die keine
+  Ahnenpruefung sieht** - zweimal in Folge (20. und 21.10.). Fruehzeitig committen, Mutationstest
+  danach als eigener Commit, statt alles an einen Abschluss zu haengen.
+- **Mutationstest-Befund:** ein Antwortschluessel, der in seiner zweiten Haelfte ein *anderes*
+  Szenario durchrechnet (σ_seed zehnfach), braucht dafuer eigene Modell-Tokens, und das `latex`-Feld
+  gehoert gegen dasselbe Modell gehalten wie `expr` - beide waren ungeprueft.
