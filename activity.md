@@ -4,8 +4,9 @@ Iteration Counter: 33
 
 ## v153 - 2026-10-22 - was beim Pruning im Nenner bleibt (Handout-Abgleich A5 §5.4)
 
-- Status: im selben geplanten Lauf wie die Bergung von v152 (Zaehler bleibt 33), Branch
-  `claude/deep-review-v152-final`, auf v152 `01d80d6`.
+- Status: abgeschlossen (`cf378cc`), im selben geplanten Lauf wie die Bergung von v152 (Zaehler
+  bleibt 33), Branch `claude/deep-review-v152-final`, auf v152 `01d80d6`. Report:
+  `tmp/deep-review-2026-10-22-claude.md`.
 - **Vorab geprueft und geschlossen gefunden:** die `a2-calcs`-Kerne (`data_parallel_calcs`,
   `fsdp_calcs`, `tp_calcs`, `fsdp_tp_calcs`) - das Lab `comm-crossover` rechnet alle vier vor,
   einschliesslich des nicht ueberlappten 2D-Falls (ein Viertel des ueberlappten Werts).
@@ -49,7 +50,8 @@ Iteration Counter: 33
 
 ## v152 - 2026-10-20 - was ein zweiter Seed kauft (Handout-Abgleich A3 §3.1/§3.2)
 
-- **Nachtrag 2026-10-22 (geplanter Lauf, Zaehler 32 -> 33): geborgen, nachgeprueft, committet.**
+- **Nachtrag 2026-10-22 (geplanter Lauf, Zaehler 32 -> 33): geborgen, nachgeprueft, committet
+  (`01d80d6`).**
   Die Arbeit unten lag **zweimal uncommittet** auf v151: im Worktree `upbeat-bartik-bc0268`
   (Branch `claude/deep-review-v152`, Stand 20.10. 21:57) und, weiter verfeinert, in
   `gracious-booth-5724b3` (Branch `claude/deep-review-v152-geborgen`, Stand 21.10. 09:28). Beide
