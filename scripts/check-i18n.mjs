@@ -23847,6 +23847,7 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   };
   // alternating norms 0.25 and 0.5 at M = 1: the correct rule leaves both, Adam steps by mean over RMS
   const ascAltLo = 0.25, ascAltHi = 0.5, ascMeanRms = ((ascAltLo + ascAltHi) / 2) / Math.sqrt((ascAltLo ** 2 + ascAltHi ** 2) / 2);
+  if (Math.abs(ascAltLo / ascAltHi - 0.5) > 1e-15) ascFail("the alternating norms are no longer in the verdict's 1 : 2 ratio");
   const ascAlt = b2 => {
     const n = ascWarm(b2) + 4000, grads = Array.from({ length: n }, (_, i) => (i % 2 ? ascAltHi : ascAltLo));
     if (grads.some(x => ascClip(x, 1) !== 1)) ascFail("the correct rule clips a norm of 0.25 or 0.5 at M = 1");
@@ -23861,7 +23862,6 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
     if (Math.abs(alt.always - 1) > 1e-6) ascFail(`beta2 ${b2}: the always variant steps ${alt.always} on average, not 1`);
   }
   const ascAltGain = 1 / ascMeanRms - 1;
-  if (Math.abs(ascAltLo / ascAltHi - 0.5) > 1e-15) ascFail("the alternating norms are no longer in the verdict's 1 : 2 ratio");
   ascChecks += 3 + 3 * ASC_B2S.length;
 
   // --- sum instead of mean: a fixed factor 8,192 ------------------------------------------------
@@ -23971,8 +23971,10 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
     }
     ascChecks += 2;
   }
+  // whole words: "spitze" must not be satisfied by "gradientenspitze"
+  const ascAliasWords = ` ${ascCard.aliases} `;
   for (const term of ["adamw", "clipping", "spike", "spitze", "second moment", "zweites moment", "gradient_clipping", "sgd"]) {
-    if (!ascCard.aliases.includes(term)) ascFail(`the search aliases no longer carry "${term}"`);
+    if (!ascAliasWords.includes(` ${term} `)) ascFail(`the search aliases no longer carry "${term}"`);
     ascChecks++;
   }
 
