@@ -1,6 +1,11 @@
 # Activity
 
-Iteration Counter: 33
+Iteration Counter: 34
+
+## v154 - 2026-10-23 - was Clipping unter AdamW schuetzt (Optimizer-Annahmen-Sweep, Teil 1)
+
+- Status: in Arbeit (geplanter Lauf, Zaehler 33 -> 34), auf v153 `ea3dcd2`.
+- Cache-Bump auf **v132** (sw.js zweimal, index.html, README), README 106 Formeln.
 
 ## v153 - 2026-10-22 - was beim Pruning im Nenner bleibt (Handout-Abgleich A5 §5.4)
 
