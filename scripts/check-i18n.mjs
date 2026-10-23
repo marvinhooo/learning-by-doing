@@ -23712,3 +23712,360 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
 
   console.log(`card pruning denominator OK: ${pdChecks} checks -- A5 §5.4 drops zero-advantage responses and asks that the pruned gradient equal the unpruned one. On a 32-group batch at A5's defaults (read from the app: B ${PD_B}, k ${PD_K}, microbatch ${PD_MB} = group size, L ${PD_LMAX}) the app's own advAdvantages prunes ${PD_B - pdMean.kept.length} responses for all three mean-baseline variants (p ${pdMean.p}, whole groups, ${pdMean.kept.length / PD_MB} full microbatches) and ${PD_B - pdRft.kept.length} for RFT (p ${pdRft.p}, ${pdKr} microbatches, the last with ${pdLast}). Gradient vectors pushed through A5's §4.2.4 loop reproduce the whole-batch gradient exactly when the denominator stays B (or Z = ${PD_Z}) under both normalizations, and are multiplied by B/B' = ${pdMean.c} and ${pdRft.c.toFixed(6)} when it follows the pruned list; dividing by k' is that same rescaling with full microbatches and two weights (${pdFullW.toFixed(6)}, ${pdPartW.toFixed(6)}) with RFT's partial one. AdamW run as A1's Algorithm 1 keeps its trajectory under a constant factor (relative change ${pdDiff(pdConst, pdRef).toExponential(2)}) where SGD moves ${(pdRft.c - 1).toFixed(6)} further, but a factor alternating between ${pdRft.c.toFixed(6)} and ${pdNext} moves it by ${pdDiff(pdVarying, pdRef).toFixed(4)}, with the older step weighted ${pdMW.toFixed(6)} in m and ${pdVW.toFixed(6)} in v. microbatch-denominator no longer claims a learning-rate search absorbs a uniform factor, in either language, and the 0.25 it now names is 1/${pdK4} from the lab's own k = 4 weights`);
 }
+
+// ---- card adam spike clip: what clipping protects under AdamW (v154) ----
+// A1 p. 34 (§4.5) motivates clipping with examples "that yield large gradients, which can destabilize
+// training", and A1 p. 31-32 (§4.3, Algorithm 1) prescribes AdamW. The app explained the danger in
+// three places with SGD arithmetic: the clipping concept's "Gradient Explosion" term (a norm of
+// 10,000 at lr 0.001 makes a step of 10, clipping "caps the step size at 0.001"), the loss-and-clip
+// lab's "always scale to M" verdict ("the effective learning rate no longer depends on the
+// gradient") and its "sum instead of mean" verdict ("the same learning rate suddenly diverges at a
+// different batch size"). Under AdamW none of the three holds: Adam divides m by sqrt(v), and a factor
+// that stands in both cancels. The new card adam-spike-clip computes what a spike does instead.
+//
+// What this block proves rather than restates. (1) AdamW is RUN as A1's Algorithm 1 (bias correction
+// folded into alpha_t, eps 1e-8) through a spike of K = 10,000 at both of A1's beta pairs, and the
+// card's closed forms -- spike step, inflation of v, k*, the summed deficit -- are held against the
+// run. (2) Clipping is applied with the lab's OWN rule (CLIP_EPS read from the app), so K -> c/n is
+// the app's arithmetic, not this block's. (3) The "always" variant is the lab's own clipResult, and
+// its mean-over-RMS claim is measured on an alternating run. (4) The sum factor is A1's low-resource
+// batch read from the stability-edge lab (B = 32) times context 256, and AdamW is shown to divide it
+// out. (5) The three corrected sentences are read where the app renders them -- the variant arrays
+// the lab binds, the concept term, and the English ui pack -- with the SGD claims pinned as gone.
+{
+  const ascFail = message => { throw new Error(`card adam spike clip: ${message}`); };
+  let ascChecks = 0;
+
+  // --- A1's numbers ------------------------------------------------------------------------------
+  // A1 p. 31: "Typical applications set (beta1, beta2) to (0.9, 0.999), but large language models like
+  // LLaMA and GPT-3 are often trained with (0.9, 0.95)", eps "e.g., 10^-8". A1 p. 34: clipping eps 1e-6.
+  const ASC_B1 = 0.9, ASC_B2S = [0.95, 0.999], ASC_EPS = 1e-8, ASC_LR = 1e-3, ASC_K = 1e4, ASC_KQ = 100;
+  const ascLab = runInNewContext(`${["CLIP_TENSORS", "CLIP_EPS", "CLIP_VARIANTS", "LOSS_VARIANTS", "clipResult"].map(name => sliceDeclaration(source, name)).join("\n")}
+    ({CLIP_EPS, CLIP_VARIANTS, LOSS_VARIANTS, clipResult})`, {});
+  if (ascLab.CLIP_EPS !== 1e-6) ascFail(`the lab's clipping eps is ${ascLab.CLIP_EPS}, and A1 p. 34 prescribes 1e-6`);
+  const ascClip = (norm, c) => Math.min(1, c / (norm + ascLab.CLIP_EPS));        // the lab's correct rule
+  const ascSe = runInNewContext(`${sliceDeclaration(source, "SE_BATCHES")}\n(SE_BATCHES)`, {});
+  const ascLowRes = ascSe.find(item => /Low-Resource/u.test(item.label));
+  if (!ascLowRes || ascLowRes.B !== 32) ascFail("the stability-edge lab no longer names A1's low-resource batch size 32");
+  const ASC_CTX = 256, ASC_STEPS = 5000;                                           // A1 p. 40: 32 x 5000 x 256
+  const ascPositions = ascLowRes.B * ASC_CTX, ascTokens = ascLowRes.B * ASC_STEPS * ASC_CTX;
+  if (ascPositions !== 8192 || ascTokens !== 40960000) ascFail("A1's low-resource arithmetic no longer gives 8,192 positions and 40,960,000 tokens");
+  ascChecks += 3;
+
+  // --- the closed forms -------------------------------------------------------------------------
+  const ascU = (k, K, b2) => (1 + ASC_B1 ** k * (1 - ASC_B1) * (K - 1)) / Math.sqrt(1 + b2 ** k * (1 - b2) * (K * K - 1));
+  const ascInfl = (K, b2) => 1 + (1 - b2) * (K * K - 1);
+  const ascKstar = (K, b2) => Math.log((1 - b2) * (K * K - 1)) / Math.log(1 / b2);
+  const ascDeficit = (K, b2) => { let d = 0; for (let k = 0; k < 400000; k++) d += 1 - ascU(k, K, b2); return d; };
+  const ascLimit = b2 => (1 - ASC_B1) / Math.sqrt(1 - b2);
+
+  // --- Algorithm 1, run -------------------------------------------------------------------------
+  // grads: per-step scalar gradient (one coordinate; the card's spike is the same factor in every
+  // coordinate, so one coordinate is the whole model). Returns per-step update / alpha and v.
+  const ascAdam = (grads, b2) => {
+    let m = 0, v = 0;
+    const u = new Float64Array(grads.length), vs = new Float64Array(grads.length);
+    for (let t = 1; t <= grads.length; t++) {
+      const g = grads[t - 1];
+      m = ASC_B1 * m + (1 - ASC_B1) * g;
+      v = b2 * v + (1 - b2) * g * g;
+      const at = ASC_LR * Math.sqrt(1 - b2 ** t) / (1 - ASC_B1 ** t);
+      u[t - 1] = at * m / (Math.sqrt(v) + ASC_EPS) / ASC_LR;
+      vs[t - 1] = v / (1 - b2 ** t);
+    }
+    return { u, vs };
+  };
+  const ascWarm = b2 => (b2 === 0.95 ? 4000 : 100000), ascTail = b2 => (b2 === 0.95 ? 3000 : 60000);
+  const ascSpikeRun = (K, b2, clipC = null, normal = 1) => {
+    const T0 = ascWarm(b2), n = T0 + ascTail(b2);
+    const norms = Array.from({ length: n }, (_, i) => (i === T0 ? K * normal : normal));
+    const grads = norms.map(x => (clipC === null ? x : x * ascClip(x, clipC)));
+    const spiked = ascAdam(grads, b2), plain = ascAdam(grads.map((_, i) => (i === T0 ? grads[T0 - 1] : grads[i])), b2);
+    const vNormal = plain.vs[T0];
+    let kstar = 0;
+    while (spiked.vs[T0 + kstar] > 2 * vNormal) kstar++;
+    let deficit = 0;
+    for (let i = T0; i < n; i++) deficit += plain.u[i] - spiked.u[i];
+    return { u0: spiked.u[T0] / plain.u[T0], infl: spiked.vs[T0] / vNormal, kstar, deficit, Keff: grads[T0] / grads[T0 - 1] };
+  };
+  const ascRows = ASC_B2S.map(b2 => {
+    const run = ascSpikeRun(ASC_K, b2);
+    const closed = { u0: ascU(0, ASC_K, b2), infl: ascInfl(ASC_K, b2), kraw: ascKstar(ASC_K, b2), deficit: ascDeficit(ASC_K, b2) };
+    closed.kstar = Math.ceil(closed.kraw);
+    if (Math.abs(run.u0 / closed.u0 - 1) > 1e-6) ascFail(`beta2 ${b2}: Algorithm 1 steps ${run.u0} normal steps in the spike, the closed form ${closed.u0}`);
+    if (Math.abs(run.infl / closed.infl - 1) > 1e-6) ascFail(`beta2 ${b2}: v rises ${run.infl}-fold in the run, the closed form says ${closed.infl}`);
+    if (run.kstar !== closed.kstar) ascFail(`beta2 ${b2}: v falls below twice its normal value after ${run.kstar} steps in the run, the closed form says ${closed.kstar}`);
+    if (Math.abs(run.deficit - closed.deficit) > 0.01) ascFail(`beta2 ${b2}: the run misses ${run.deficit} normal steps, the closed form ${closed.deficit}`);
+    // the spike step tends to the limit from above and stays bounded however large K gets
+    if (!(closed.u0 > ascLimit(b2) && ascU(0, 1e8, b2) - ascLimit(b2) < 1e-6)) ascFail(`beta2 ${b2}: u0 no longer approaches (1 - beta1)/sqrt(1 - beta2)`);
+    return { b2, closed, run };
+  });
+  const [ascA, ascB] = ascRows;                                   // beta2 0.95, then 0.999
+  if (!(ascA.closed.u0 < 1 && ascB.closed.u0 > 1)) ascFail("the spike step is no longer below one normal step at 0.95 and above at 0.999, as the card says");
+  if (!(ascB.closed.kstar > ASC_STEPS && ascA.closed.kstar < ASC_STEPS)) ascFail("the recovery no longer outlasts A1's 5,000-step low-resource run at 0.999 only");
+  ascChecks += 2 + 5 * ascRows.length;
+  // SGD twin: the step is alpha times the norm, so K normal steps
+  const ascSgd = ASC_LR * ASC_K;
+  if (Math.abs(ascSgd - 10) > 1e-12) ascFail("the SGD step is no longer 10.0");
+  // the check's K = 100
+  const ascQ = { u0: ascU(0, ASC_KQ, 0.95), infl: ascInfl(ASC_KQ, 0.95), kraw: ascKstar(ASC_KQ, 0.95), deficit: ascDeficit(ASC_KQ, 0.95) };
+  const ascQRun = ascSpikeRun(ASC_KQ, 0.95);
+  if (Math.abs(ascQRun.u0 / ascQ.u0 - 1) > 1e-6 || ascQRun.kstar !== Math.ceil(ascQ.kraw) || Math.abs(ascQRun.deficit - ascQ.deficit) > 0.01)
+    ascFail("the answer key's K = 100 case no longer matches Algorithm 1");
+  ascChecks += 2;
+
+  // --- clipping, with the lab's own rule ----------------------------------------------------------
+  // c = 1 at a usual norm of 1: the clipped spike has norm 1 up to eps, so K is 1 and nothing inflates
+  for (const b2 of ASC_B2S) {
+    const run = ascSpikeRun(ASC_K, b2, 1, 1);
+    // "bis auf ε": the usual gradient itself is scaled by 1/(1 + 1e-6) at c = 1, the spike by 1e4/(1e4 + 1e-6)
+    if (Math.abs(run.Keff - 1) > 2e-6 || Math.abs(run.infl - 1) > 1e-6 || run.kstar !== 0) ascFail(`beta2 ${b2}: clipping at c = 1 with a usual norm of 1 no longer flattens the spike`);
+  }
+  // c = 1 at a usual norm of 0.5: K becomes c/n = 2
+  const ascHalf = ASC_B2S.map(b2 => {
+    const run = ascSpikeRun(ASC_K, b2, 1, 0.5);
+    if (Math.abs(run.Keff - 2) > 1e-9) ascFail(`beta2 ${b2}: the lab's clipping leaves K = ${run.Keff}, not c/n = 2`);
+    if (run.kstar !== 0 || (1 - b2) * 3 >= 1) ascFail(`beta2 ${b2}: with K = 2, v reaches twice its normal value`);
+    const closed = { infl: ascInfl(2, b2), deficit: ascDeficit(2, b2) };
+    if (Math.abs(run.infl - closed.infl) > 1e-6 || Math.abs(run.deficit - closed.deficit) > 0.005) ascFail(`beta2 ${b2}: the clipped run does not match K = 2`);
+    return closed;
+  });
+  ascChecks += 4;
+
+  // --- the lab's "always" variant ---------------------------------------------------------------
+  const ascAlways = ascLab.CLIP_VARIANTS.find(v => v.key === "always"), ascSum = ascLab.LOSS_VARIANTS.find(v => v.key === "sumNotMean");
+  if (!ascAlways || !ascSum) ascFail("the lab's always or sumNotMean variant is gone");
+  // what the lab renders: at M = 20 the raw norm 13 is untouched by the correct rule, but brought to M by "always"
+  const ascLabRight = ascLab.clipResult(20, "global"), ascLabAlways = ascLab.clipResult(20, "always");
+  if (Math.abs(ascLabRight.afterNorm - 13) > 1e-9 || !(ascLabAlways.afterNorm < 20 && ascLabAlways.afterNorm > 20 - 1e-4))
+    ascFail("the lab's always variant no longer lands just under M when the raw norm is far below it");
+  // a steady norm: M/|g| is one fixed factor, and Adam's steps are the same
+  const ascSteady = b2 => {
+    const n = 0.25, grads = Array(3000).fill(n);
+    const right = ascAdam(grads.map(x => x * ascClip(x, 1)), b2).u, always = ascAdam(grads.map(x => x / (x + ascLab.CLIP_EPS)), b2).u;
+    return Math.max(...right.map((x, i) => Math.abs(always[i] / x - 1)));
+  };
+  // alternating norms 0.25 and 0.5 at M = 1: the correct rule leaves both, Adam steps by mean over RMS
+  const ascAltLo = 0.25, ascAltHi = 0.5, ascMeanRms = ((ascAltLo + ascAltHi) / 2) / Math.sqrt((ascAltLo ** 2 + ascAltHi ** 2) / 2);
+  const ascAlt = b2 => {
+    const n = ascWarm(b2) + 4000, grads = Array.from({ length: n }, (_, i) => (i % 2 ? ascAltHi : ascAltLo));
+    if (grads.some(x => ascClip(x, 1) !== 1)) ascFail("the correct rule clips a norm of 0.25 or 0.5 at M = 1");
+    const right = ascAdam(grads, b2).u, always = ascAdam(grads.map(x => x * 1 / (x + ascLab.CLIP_EPS)), b2).u;
+    const tail = arr => { let s = 0; for (let i = n - 4000; i < n; i++) s += arr[i]; return s / 4000; };
+    return { right: tail(right), always: tail(always) };
+  };
+  for (const b2 of ASC_B2S) {
+    if (ascSteady(b2) > 1e-6) ascFail(`beta2 ${b2}: at a steady norm the always variant changes Adam's steps by ${ascSteady(b2)}`);
+    const alt = ascAlt(b2);
+    if (Math.abs(alt.right - ascMeanRms) > 1e-4) ascFail(`beta2 ${b2}: alternating norms step ${alt.right} on average, not mean over RMS ${ascMeanRms}`);
+    if (Math.abs(alt.always - 1) > 1e-6) ascFail(`beta2 ${b2}: the always variant steps ${alt.always} on average, not 1`);
+  }
+  const ascAltGain = 1 / ascMeanRms - 1;
+  if (Math.abs(ascAltLo / ascAltHi - 0.5) > 1e-15) ascFail("the alternating norms are no longer in the verdict's 1 : 2 ratio");
+  ascChecks += 3 + 3 * ASC_B2S.length;
+
+  // --- sum instead of mean: a fixed factor 8,192 ------------------------------------------------
+  {
+    let seed = 20261023;
+    const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 - 0.5; };
+    const grads = Array.from({ length: 60 }, () => rand() * 0.02);
+    const run = (factor, b2) => { let m = 0, v = 0, th = 0; grads.forEach((g0, i) => { const g = g0 * factor, t = i + 1; m = ASC_B1 * m + (1 - ASC_B1) * g; v = b2 * v + (1 - b2) * g * g; th -= ASC_LR * Math.sqrt(1 - b2 ** t) / (1 - ASC_B1 ** t) * m / (Math.sqrt(v) + ASC_EPS); }); return th; };
+    for (const b2 of ASC_B2S) if (!(Math.abs(run(ascPositions, b2) / run(1, b2) - 1) < 1e-4)) ascFail(`beta2 ${b2}: AdamW no longer divides the fixed factor ${ascPositions} out`);
+    if (Math.abs(1 / ascPositions - 0.0001220703125) > 1e-18) ascFail("the true-unit clipping threshold is no longer 1/8,192");
+    ascChecks += 3;
+  }
+
+  // --- the card's texts, in both languages ------------------------------------------------------
+  const ascDe = l => l === "de";
+  const ascFmt = (l, value, digits) => {
+    const text = Math.abs(value).toFixed(digits), [whole, frac] = text.split(".");
+    const grouped = whole.length > 3 ? whole.replace(/\B(?=(\d{3})+(?!\d))/gu, ascDe(l) ? "." : ",") : whole;
+    return (value < 0 ? "−" : "") + (frac === undefined ? grouped : `${grouped}${ascDe(l) ? "," : "."}${frac}`);
+  };
+  const ascCard = base.formulas.find(x => x.id === "adam-spike-clip"), ascEnglish = englishFormulas["adam-spike-clip"];
+  if (!ascCard || !ascEnglish) ascFail("the card is missing in one of the two languages");
+  if (Object.hasOwn(ascEnglish, "latex")) ascFail("the English card overrides the LaTeX, so holding the German one no longer covers both readers");
+  const ascTexts = l => ascDe(l)
+    ? { expr: ascCard.expr, example: ascCard.example, pitfall: ascCard.pitfall, intuition: ascCard.intuition, dims: ascCard.dims, read: ascCard.read, answer: formulaAnswers["adam-spike-clip"] }
+    : { expr: ascEnglish.expr, example: ascEnglish.example, pitfall: ascEnglish.pitfall, intuition: ascEnglish.intuition, dims: ascEnglish.dims, read: ascEnglish.read, answer: ascEnglish.answer };
+  const ascHold = (where, l, text, tokens) => {
+    let cursor = 0;
+    for (const token of tokens) {
+      const at = text.indexOf(token, cursor);
+      if (at < 0) ascFail(`${l}: ${where} is missing "${token}" after position ${cursor}`);
+      cursor = at + token.length;
+    }
+    return tokens.length;
+  };
+  const ascCount = (where, l, text, token, expected) => {
+    const seen = text.split(token).length - 1;
+    if (seen !== expected) ascFail(`${l}: ${where} names "${token}" ${seen} times, and this block pins it at ${expected}`);
+    return 1;
+  };
+  const ascExprTokens = l => ["u₀ = (β₁ + (1−β₁)K) / √(β₂ + (1−β₂)K²) → (1−β₁)/√(1−β₂)", "v_k/s² = 1 + β₂ᵏ(1−β₂)(K²−1)", "k* = ln((1−β₂)(K²−1)) / ln(1/β₂)", ascDe(l) ? "mit Clipping: K → min(K, c/n)" : "with clipping: K → min(K, c/n)"];
+  const ascLatexTokens = () => ["u_0=\\frac{\\beta_1+(1-\\beta_1)K}{\\sqrt{\\beta_2+(1-\\beta_2)K^2}}\\to\\frac{1-\\beta_1}{\\sqrt{1-\\beta_2}}", "\\frac{v_k}{s^2}=1+\\beta_2^{k}(1-\\beta_2)(K^2-1)", "k^*=\\frac{\\ln((1-\\beta_2)(K^2-1))}{\\ln(1/\\beta_2)}"];
+  const F = ascFmt;
+  const ascExampleTokens = l => [
+    `β₁ = ${F(l, ASC_B1, 1)}`, `β₂ = ${F(l, 0.95, 2)}`, `β₂ = ${F(l, 0.999, 3)}`, `α = ${F(l, ASC_LR, 3)}`, `K = ${F(l, ASC_K, 0)}`,
+    "(1)", `α·${F(l, ASC_K, 0)} = ${F(l, ascSgd, 1)}`, F(l, ASC_LR, 3), `${F(l, ASC_K, 0)}`,
+    "(2)", `β₂ = ${F(l, 0.95, 2)}`, `u₀ = (${F(l, ASC_B1, 1)} + ${F(l, 1 - ASC_B1, 1)}·${F(l, ASC_K, 0)})/√(${F(l, 0.95, 2)} + ${F(l, 0.05, 2)}·${F(l, ASC_K, 0)}²)`,
+    `= ${F(l, ASC_B1 + (1 - ASC_B1) * ASC_K, 1)}/√${F(l, 0.95 + 0.05 * ASC_K * ASC_K, 2)} = ${F(l, ascA.closed.u0, 6)}`,
+    `${F(l, 1 - ASC_B1, 1)}/√${F(l, 0.05, 2)} = ${F(l, ascLimit(0.95), 6)}`, `β₂ = ${F(l, 0.999, 3)}`, F(l, ascB.closed.u0, 6), F(l, ascLimit(0.999), 6),
+    "(3)", F(l, ascA.closed.infl, 2), F(l, ascB.closed.infl, 3),
+    `k* = ⌈${F(l, ascA.closed.kraw, 4)}⌉ = ${F(l, ascA.closed.kstar, 0)}`, `⌈${F(l, ascB.closed.kraw, 4)}⌉ = ${F(l, ascB.closed.kstar, 0)}`,
+    "(4)", "Σ(1 − u_k)", `= ${F(l, ascA.closed.deficit, 1)}`, F(l, ascB.closed.deficit, 1),
+    `${ascLowRes.B} × ${F(l, ASC_STEPS, 0)} × ${ASC_CTX} = ${F(l, ascTokens, 0)}`, F(l, ASC_STEPS, 0), `β₂ = ${F(l, 0.999, 3)}`,
+    "(5)", `c = ${F(l, 1, 1)}`, `n = ${F(l, 0.5, 1)}`, "c/n = 2", F(l, ascHalf[0].infl, 2), F(l, ascHalf[1].infl, 3), F(l, ascHalf[0].deficit, 2), F(l, ascHalf[1].deficit, 2),
+    "(6)", "M/‖g‖", "m̂/√v̂", `${F(l, ascAltLo, 2)}`, `${F(l, ascAltHi, 1)}`, "M = 1",
+    `${F(l, (ascAltLo + ascAltHi) / 2, 3)}/√${F(l, (ascAltLo ** 2 + ascAltHi ** 2) / 2, 5)} = ${F(l, ascMeanRms, 6)}`, `${F(l, 100 * ascAltGain, 2)} %`,
+    "(7)", `${ascLowRes.B}·${ASC_CTX} = ${F(l, ascPositions, 0)}`, F(l, ascPositions, 0), `M = ${F(l, 1, 1)}`, `1/${F(l, ascPositions, 0)} = ${F(l, 1 / ascPositions, 6)}`
+  ];
+  const ascPitfallTokens = l => ["SGD", F(l, ASC_K, 0), F(l, ASC_LR, 3), "SGD", "AdamW", `${F(l, ascA.closed.kstar, 0)}`, F(l, ascB.closed.kstar, 0)];
+  const ascAnswerTokens = l => [
+    "(a)", `u₀ = (${F(l, ASC_B1, 1)} + ${F(l, 1 - ASC_B1, 1)}·${ASC_KQ})/√(${F(l, 0.95, 2)} + ${F(l, 0.05, 2)}·${ASC_KQ}²) = ${F(l, ASC_B1 + (1 - ASC_B1) * ASC_KQ, 1)}/√${F(l, ascQ.infl, 2)} = ${F(l, ascQ.u0, 6)}`,
+    `1 + ${F(l, 0.05, 2)}·${F(l, ASC_KQ * ASC_KQ - 1, 0)} = ${F(l, ascQ.infl, 2)}`,
+    `⌈ln(${F(l, ascQ.infl - 1, 2)})/ln(1/${F(l, 0.95, 2)})⌉ = ⌈${F(l, ascQ.kraw, 4)}⌉ = ${Math.ceil(ascQ.kraw)}`, F(l, ascQ.deficit, 1),
+    "(b)", "min(1, ·)", "M/‖g‖", "m̂/√v̂"
+  ];
+  for (const l of ["de", "en"]) {
+    const t = ascTexts(l);
+    ascChecks += ascHold("the expression", l, t.expr, ascExprTokens(l));
+    ascChecks += ascHold("the LaTeX", l, ascCard.latex, ascLatexTokens());
+    ascChecks += ascHold("the example", l, t.example, ascExampleTokens(l));
+    ascChecks += ascHold("the pitfall", l, t.pitfall, ascPitfallTokens(l));
+    ascChecks += ascHold("the answer key", l, t.answer, ascAnswerTokens(l));
+    // figures that recur are pinned by count, so one falsified occurrence cannot hide behind another
+    ascChecks += ascCount("the example", l, t.example, F(l, ASC_K, 0), 6);
+    ascChecks += ascCount("the example", l, t.example, F(l, ascPositions, 0), 3);
+    ascChecks += ascCount("the example", l, t.example, F(l, ascA.closed.kstar, 0), 1);
+    ascChecks += ascCount("the example", l, t.example, F(l, ascB.closed.kstar, 0), 1);
+    ascChecks += ascCount("the example", l, t.example, F(l, ascLimit(0.95), 6), 1);
+  }
+  for (const [l, mechanisms] of [["de", [/m̂ und in √v̂ steht, kürzt sich/u, /das nur langsam vergisst/u, /an K² hängt/u]], ["en", [/m̂ and in √v̂ cancels/u, /forgets only slowly/u, /hangs on K²/u]]]) {
+    for (const pattern of mechanisms) if (!pattern.test(ascTexts(l).intuition)) ascFail(`${l}: the intuition no longer says ${pattern}`);
+    ascChecks += mechanisms.length;
+  }
+  // the model's limits belong in the card: steady state, eps neglected, one K for every coordinate
+  for (const [l, limits] of [["de", ["eingeschwungener Zustand", "ε = 10⁻⁸ vernachlässigt", "denselben Faktor K", "mit ihrem eigenen K"]], ["en", ["steady state", "ε = 10⁻⁸ neglected", "the same factor K", "with its own K"]]]) {
+    for (const phrase of limits) if (!ascTexts(l).dims.includes(phrase)) ascFail(`${l}: the dimensions no longer state the model's limit "${phrase}"`);
+    ascChecks += limits.length;
+  }
+  // "does not grow with K but tends to" -- the spike step is not a bound, it approaches the limit from above
+  for (const [l, phrase] of [["de", "er wächst nicht mit K, sondern geht für große K gegen"], ["en", "it does not grow with K but tends to"]]) {
+    if (!ascTexts(l).read.includes(phrase)) ascFail(`${l}: the reading no longer says the spike step tends to its limit`);
+    ascChecks++;
+  }
+  for (const l of ["de", "en"]) {
+    const vars = ascDe(l) ? ascCard.vars : ascEnglish.vars;
+    for (const symbol of ["K", "s", "u_k", "α", "β₁, β₂", "v", "k*", "c, n"]) {
+      const entry = vars.find(([name]) => name === symbol);
+      if (!entry) ascFail(`${l}: the variable ${symbol} is not explained`);
+      if (entry[1].length < 40) ascFail(`${l}: the variable ${symbol} is explained in ${entry[1].length} characters`);
+      ascChecks++;
+    }
+    // k*'s promise: after k*, v <= 2 s^2 and m >= s, so every step is at least 1/sqrt(2)
+    if (!vars.find(([name]) => name === "k*")[1].includes("1/√2")) ascFail(`${l}: k* must say what holds after it`);
+    for (const b2 of ASC_B2S) {
+      const k = Math.ceil(ascKstar(ASC_K, b2));
+      for (let j = k; j < k + 2000; j += 97) if (ascU(j, ASC_K, b2) < 1 / Math.SQRT2 - 1e-12) ascFail(`beta2 ${b2}: a step after k* is shorter than 1/sqrt(2)`);
+    }
+    ascChecks += 2;
+  }
+  for (const term of ["adamw", "clipping", "spike", "spitze", "second moment", "zweites moment", "gradient_clipping", "sgd"]) {
+    if (!ascCard.aliases.includes(term)) ascFail(`the search aliases no longer carry "${term}"`);
+    ascChecks++;
+  }
+
+  // --- the corrections, read where the app renders them ----------------------------------------
+  const ascUi = pack.ui || {};
+  const ascGain = l => `${F(l, 100 * ascAltGain, 2)} %`;
+  const ascCorr = [
+    ["the always verdict", ascAlways.verdict,
+      ["harmlose Schritte werden künstlich aufgeblasen", "die effektive Lernrate hängt nicht mehr vom Gradienten ab"],
+      ["Unter SGD hinge die Schrittlänge damit nicht mehr vom Gradienten ab", "A1 trainiert aber mit AdamW, und dort kürzt sich ein Faktor", "m̂/√v̂", `im Verhältnis 1 : 2, sind die Schritte im Mittel ${ascGain("de")} größer`, "knapp unter M liegt"],
+      ["harmless steps are inflated artificially", "the effective learning rate no longer depends on the gradient"],
+      ["Under SGD the step length would then no longer depend on the gradient", "A1 trains with AdamW, though, and there a factor", "m̂/√v̂", `in a 1 : 2 ratio, the steps are ${ascGain("en")} larger on average`, "just under M"]],
+    ["the sum verdict", ascSum.verdict,
+      ["mit der Batchgröße, sodass dieselbe Lernrate bei anderer Batchgröße plötzlich divergiert"],
+      [`${ascLowRes.B}·${ASC_CTX} = ${F("de", ascPositions, 0)}`, "Unter SGD müsste die Lernrate dann mit der Batchgröße wandern", "A1 trainiert aber mit AdamW, das einen festen Faktor über m̂/√v̂ herausteilt", "das Testergebnis", "der geloggte Loss", "die geloggte Gradientennorm"],
+      ["by the batch size, so the same learning rate suddenly diverges at a different batch size"],
+      [`${ascLowRes.B}·${ASC_CTX} = ${F("en", ascPositions, 0)}`, "Under SGD the learning rate would then have to move with the batch size", "A1 trains with AdamW, though, which divides a fixed factor out through m̂/√v̂", "the test result", "the logged loss", "the logged gradient norm"]]
+  ];
+  for (const [where, de, deGone, dePresent, enGone, enPresent] of ascCorr) {
+    const en = ascUi[de];
+    if (typeof en !== "string") ascFail(`${where}: the English ui pack does not translate the German verdict the lab renders`);
+    for (const phrase of deGone) if (de.includes(phrase)) ascFail(`de: ${where} still says "${phrase}", which AdamW refutes`);
+    for (const phrase of dePresent) if (!de.includes(phrase)) ascFail(`de: ${where} no longer says "${phrase}"`);
+    for (const phrase of enGone) if (en.includes(phrase) || englishSource.includes(phrase)) ascFail(`en: ${where} still says "${phrase}", which AdamW refutes`);
+    for (const phrase of enPresent) if (!en.includes(phrase)) ascFail(`en: ${where} no longer says "${phrase}"`);
+    ascChecks += 1 + deGone.length + dePresent.length + enGone.length + enPresent.length;
+  }
+  for (const phrase of ["harmlose Schritte werden künstlich aufgeblasen", "plötzlich divergiert", "begrenzt die Schrittgröße auf 0,001", "keinen extrem großen Optimizer-Schritt"])
+    if (source.includes(phrase)) ascFail(`de: the app still says "${phrase}" somewhere`);
+  ascChecks += 4;
+  // the clipping concept: its "Gradient Explosion" term, its mental model, its new check
+  const ascConcept = base.concepts.find(c => c.id === "clipping");
+  const ascEnConcept = pack.conceptDetails ? pack.conceptDetails.clipping : (pack.concepts || {}).clipping;
+  if (!ascConcept || !ascEnConcept) ascFail("the clipping concept is missing in one language");
+  const ascTerm = (terms, name) => ((terms || []).find(([term]) => term === name) || [])[1] || "";
+  for (const [l, term, mental, gone, present, mentalPresent] of [
+    ["de", ascTerm(ascConcept.terms, "Gradient Explosion"), ascConcept.mental, ["begrenzt die Schrittgröße auf 0,001"],
+      [`Unter SGD löste ein Gradient der Norm ${F("de", ASC_K, 0)} bei Lernrate ${F("de", ASC_LR, 3)} einen Schritt von ${F("de", ascSgd, 1)} aus`, "teilt m̂ durch √v̂", `${F("de", ascLimit(0.95), 6)} bei β = (0,9; 0,95)`, `${ascA.closed.kstar} Schritte`, "Clipping auf c = 1,0 verhindert beides"],
+      "noch unter AdamW das zweite Moment so aufblähen"],
+    ["en", ascTerm(ascEnConcept.terms, "Gradient explosion"), ascEnConcept.mental, ["caps the step size at 0.001"],
+      [`Under SGD, a gradient of norm ${F("en", ASC_K, 0)} at learning rate ${F("en", ASC_LR, 3)} would trigger a step of ${F("en", ascSgd, 1)}`, "divides m̂ by √v̂", `${F("en", ascLimit(0.95), 6)} at β = (0.9, 0.95)`, `${ascA.closed.kstar} steps`, "Clipping to c = 1.0 prevents both"],
+      "under AdamW, inflate the second moment"]]) {
+    if (!term) ascFail(`${l}: the Gradient Explosion term is gone`);
+    for (const phrase of gone) if (term.includes(phrase)) ascFail(`${l}: the Gradient Explosion term still says "${phrase}"`);
+    ascChecks += ascHold("the Gradient Explosion term", l, term, present);
+    if (!mental.includes(mentalPresent)) ascFail(`${l}: the clipping mental model no longer names the second moment`);
+    ascChecks += 2;
+  }
+  for (const [l, checks, answers, opener] of [["de", ascConcept.checks, ascConcept.answers, "Assignment 1 (A1) trainiert mit AdamW"], ["en", ascEnConcept.checks, ascEnConcept.answers, "Assignment 1 (A1) trains with AdamW"]]) {
+    if (!checks || !answers || checks.length !== answers.length) ascFail(`${l}: clipping's checks and answers are not paired`);
+    if (checks.length !== 3 || !checks[2].startsWith(opener)) ascFail(`${l}: clipping's third check no longer asks about AdamW`);
+    ascChecks += ascHold("the concept's new answer", l, answers[2], ["m̂", "√v̂", F(l, ascLimit(0.95), 6), `β₂ = ${F(l, 0.95, 2)}`, `K = ${F(l, ASC_K, 0)}`, F(l, 0.999, 3), `${ascA.closed.kstar}`, F(l, ascB.closed.kstar, 0), "c/n"]);
+    ascChecks++;
+  }
+
+  // --- the wiring -------------------------------------------------------------------------------
+  if (JSON.stringify(ascCard.sources) !== JSON.stringify(["a1", "l02"])) ascFail(`the card cites ${JSON.stringify(ascCard.sources)} instead of A1 and lecture 2`);
+  if (ascCard.cat !== "Optimierung" || ascEnglish.cat !== "Optimization") ascFail("the card is filed outside the optimization category in one of the two languages");
+  if (ascConcept.formulas[ascConcept.formulas.length - 1] !== "adam-spike-clip" || ascConcept.formulas[0] !== "gradient-clip") ascFail("the card must sit last in clipping's ordered formula list, behind gradient-clip");
+  const ascL02 = base.lectureGuides.l02.formulas || [];
+  if (ascL02.indexOf("adam-spike-clip") !== ascL02.indexOf("sgd-lr-toy") + 1 || ascL02.indexOf("sgd-lr-toy") < 0)
+    ascFail("lecture 2 must print the card right after sgd-lr-toy, the SGD run it contrasts");
+  const ascFind = (node, id) => { if (!node || typeof node !== "object") return null; if (node.id === id) return node; for (const v of Object.values(node)) { const hit = ascFind(v, id); if (hit) return hit; } return null; };
+  const ascStep = ascFind(readConstant("QUICK_PATH"), "a1-train");
+  if (!ascStep || !(ascStep.formulas || []).includes("adam-spike-clip") || !ascStep.core.includes("gradient_clipping") || !ascStep.core.includes("adamw"))
+    ascFail("the quick-path step that carries gradient_clipping and adamw does not carry the card");
+  if (base.formulaRefs.adam_spike_clip !== "A1 S. 28–29, 31–32, 34, 40 · L2 S. 15"
+    || !englishSource.includes(`"adam_spike_clip": "A1 p. 28–29, 31–32, 34, 40 · L2 p. 15"`))
+    ascFail("the page references are missing in one language");
+  ascChecks += 5;
+
+  // --- fixtures, and a control that must stay green ---------------------------------------------
+  const ascBust = (l, key, tokens, from, to) => {
+    const text = ascTexts(l)[key];
+    if (!text.includes(from)) ascFail(`${l}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { ascHold("fixture", l, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const ascCaught = [
+    // the two beta pairs' k* swapped
+    ascBust("de", "example", ascExampleTokens("de"), `⌈${F("de", ascA.closed.kraw, 4)}⌉ = ${ascA.closed.kstar}`, `⌈${F("de", ascA.closed.kraw, 4)}⌉ = ${F("de", ascB.closed.kstar, 0)}`),
+    // the spike step given as its limit
+    ascBust("en", "example", ascExampleTokens("en"), `= ${F("en", ascA.closed.u0, 6)}`, `= ${F("en", ascLimit(0.95), 6)}`),
+    // the SGD reflex: Adam's spike step written as K normal steps
+    ascBust("de", "example", ascExampleTokens("de"), F("de", ascB.closed.u0, 6), F("de", ASC_K, 0)),
+    // answer (a) with the floor instead of the ceiling
+    ascBust("en", "answer", ascAnswerTokens("en"), `= ${Math.ceil(ascQ.kraw)}`, `= ${Math.floor(ascQ.kraw)}`),
+    // and one control that must stay green
+    !ascBust("en", "example", ascExampleTokens("en"), "A calculation in steady state", "A calculation in steady state")
+  ];
+  if (ascCaught.slice(0, 4).some(caught => !caught)) ascFail(`a fixture was not caught: ${JSON.stringify(ascCaught)}`);
+  if (!ascCaught[4]) ascFail("the control fixture fired, so this block is catching something other than the defect");
+  ascChecks += ascCaught.length;
+
+  console.log(`card adam spike clip OK: ${ascChecks} checks -- A1 trains with AdamW, and the app had explained a gradient spike in three places with SGD arithmetic. Run as A1's Algorithm 1 through a spike of K = ${ASC_K}: the spike step is ${ascA.closed.u0.toFixed(6)} normal steps at beta2 0.95 and ${ascB.closed.u0.toFixed(6)} at 0.999 (limits ${ascLimit(0.95).toFixed(6)}, ${ascLimit(0.999).toFixed(6)}), where SGD takes ${ASC_K}; v inflates ${ascA.closed.infl.toFixed(2)}- and ${ascB.closed.infl.toFixed(3)}-fold and needs ${ascA.closed.kstar} and ${ascB.closed.kstar} steps to fall below twice its normal value, ${ascA.closed.deficit.toFixed(1)} and ${ascB.closed.deficit.toFixed(1)} normal steps lost -- each matched by the run. The lab's own clipping rule turns K into c/n (1 and 2); the lab's always variant is invisible to Adam at a steady norm and steps ${(100 * ascAltGain).toFixed(2)} % larger when norms alternate 1 : 2 (mean over RMS ${ascMeanRms.toFixed(6)}, measured); a sum over A1's ${ascPositions} low-resource positions is divided out. The three SGD sentences are gone from the variant arrays the lab renders, the concept term and the English ui pack`);
+}

@@ -938,7 +938,7 @@ window.CS336_EN = Object.freeze({
       "answers": [
         "Every component of every gradient is multiplied by the same positive scalar. This changes only the length of the combined gradient vector, not the ratios between its components and therefore not its direction.",
         "First, the gradients are transformed back from Loss Scaling, then checked for non-finite values and clipped using their true global norm. Only after that may the Optimizer update the parameters.",
-        "Adam divides m̂ by √v̂, and a spike stands in both: the step in the spike does not grow with K but tends to (1−β₁)/√(1−β₂) normal steps, 0.447214 at β₂ = 0.95. Its square, however, stays in v and forgets only by β₂ per step; at K = 10,000 it takes exactly 301 or 11,508 steps with β₂ = 0.95 or 0.999 until v is back below twice its normal value, and for that long every normal gradient is divided by a too large denominator. Clipping replaces K by c/n before Adam and thereby keeps v small."
+        "Adam divides m̂ by √v̂, and a spike stands in both: the step in the spike does not grow with K but tends to (1−β₁)/√(1−β₂) normal steps, 0.447214 at β₂ = 0.95. Its square, however, stays in v and forgets only by β₂ per step; at K = 10,000 it takes, with β₂ = 0.95 or 0.999, exactly 301 or 11,508 steps until v is back below twice its normal value, and for that long every normal gradient is divided by a too large denominator. Clipping replaces K by c/n before Adam and thereby keeps v small."
       ]
     },
     "token-array-loading": {
