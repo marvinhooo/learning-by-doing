@@ -949,3 +949,20 @@
   seiner Entstehung, eine Lernratensuche finde bei vierfachem Gradienten eine viermal kleinere
   Lernrate - richtig fuer SGD, falsch fuer A5s AdamW. Eine Erklaerung, die einen Optimizer
   voraussetzt, muss den nennen, den die Aufgabe vorschreibt.
+
+## v154 - Was Clipping unter AdamW schuetzt
+
+- **Unter AdamW schuetzt Clipping das zweite Moment, nicht den Schritt.** Der Schritt in einer
+  Spitze K geht fuer grosse K gegen (1−β₁)/√(1−β₂) Normalschritte (0,447214 bei β₂ = 0,95,
+  3,162278 bei 0,999); der Schaden ist v, das um 1 + (1−β₂)(K²−1) aufgeblaeht wird und erst nach
+  k* = ln((1−β₂)(K²−1))/ln(1/β₂) Schritten wieder unter dem Doppelten liegt (K = 10.000: 301 bzw.
+  11.508). Clipping ersetzt K vor Adam durch min(K, c/n). β₂ setzt die Erholungszeit.
+- **Zwei Implementierungsfehler sind fuer einen AdamW-Lauf fast unsichtbar:** Summe statt
+  Mittelwert im Loss (fester Faktor B·T) und Clipping ohne min(1, ·) (Faktor M/‖g‖, der sich bei
+  gleichbleibender Norm kuerzt). Sichtbar sind sie nur im Test, im geloggten Loss und in der
+  geloggten bzw. geclippten Gradientennorm. Ein gesunder Lauf ist deshalb kein Beleg.
+- **SGD-Rechnungen ("Norm mal Lernrate gibt die Schrittlaenge", "effektive Lernrate",
+  "dieselbe Lernrate divergiert bei anderer Batchgroesse") gehoeren nur dorthin, wo SGD laeuft** -
+  in A1 nur `learning_rate_tuning`. Offen fuer Teil 2: die LR-Regel B/(B + B_crit) in Modus B von
+  `stability-edge`.
+

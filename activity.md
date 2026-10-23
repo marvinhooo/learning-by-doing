@@ -4,8 +4,54 @@ Iteration Counter: 34
 
 ## v154 - 2026-10-23 - was Clipping unter AdamW schuetzt (Optimizer-Annahmen-Sweep, Teil 1)
 
-- Status: in Arbeit (geplanter Lauf, Zaehler 33 -> 34), auf v153 `ea3dcd2`.
+- Status: abgeschlossen (`a5c9c0d` Inhalt, `12c991e` + `0cfc222` Guard), geplanter Lauf, Zaehler
+  33 -> 34, Branch `claude/deep-review-v154`, auf v153 `ea3dcd2`. Report:
+  `tmp/deep-review-2026-10-23-claude.md`.
+- **Sweep:** alle 417 Saetze der App mit Lernrate, Schrittweite, Divergenz, Gradientennorm oder
+  Clipping nach Skalierungsaussagen gefiltert und gegen den Optimizer gehalten, den das jeweilige
+  Assignment vorschreibt (A1 §4.3 AdamW, A1 S. 31: (0,9; 0,999) typisch, (0,9; 0,95) fuer LLMs).
+  Geprueft und in Ordnung: `microbatch-denominator` und `pruning-denominator` (v153), μP-Tabelle
+  (Adam-Tabelle, v137), Modus A von `stability-edge` (nennt AdamW selbst als Grenze), das
+  Optimizer-Lab, `gradient-clip` (spricht schon von AdamW-Momenten), die λ^L-Optionen in
+  `ablation-controls`.
+- **Drei SGD-Aussagen in A1-Kontext, korrigiert (DE/EN):**
+  - Konzept `clipping`, Begriff „Gradient Explosion“: „Norm 10.000 mal Lernrate 0,001 gibt einen
+    Schritt von 10, Clipping begrenzt die Schrittgroesse auf 0,001“. Unter AdamW geht der Schritt in
+    der Spitze gegen (1−β₁)/√(1−β₂) Normalschritte (0,447214 bei β₂ = 0,95); der Schaden sitzt in v.
+    Dazu `mental` und ein dritter Check mit Antwort („Assignment 1 (A1) trainiert mit AdamW ...“).
+  - Lab `loss-and-clip`, Variante „immer auf M skalieren“: „die effektive Lernrate haengt nicht mehr
+    vom Gradienten ab“. Unter AdamW kuerzt sich ein ueber Adams Fenster fester Faktor; umgewichtet
+    werden nur abweichende Schritte (Normen im Verhaeltnis 1 : 2 -> Schritte 5,41 % groesser).
+  - Lab `loss-and-clip`, Variante „Summe statt Mittelwert“: „dieselbe Lernrate divergiert bei
+    anderer Batchgroesse“. AdamW teilt den festen Faktor 32·256 = 8.192 heraus; falsch bleiben
+    Test, geloggter Loss (keine Nats pro Token, exp keine Perplexity) und geloggte Norm, an der das
+    Clipping dann praktisch in jedem Schritt greift.
+- **Neue Formelkarte `adam-spike-clip`** (DE/EN, Antwortschluessel, Kategorie Optimierung, Quellen
+  A1 und L2; Seiten A1 S. 28–29, 31–32, 34, 40 · L2 S. 15), im eingeschwungenen Zustand an A1s
+  Zahlen: Spitze K = 10.000 (Norm 10.000 gegen sonst 1), α = 0,001. Unter SGD 10.000
+  Normalschritte; unter AdamW u₀ = 0,447616 (β₂ = 0,95, weniger als ein normaler Schritt) bzw.
+  3,165108 (β₂ = 0,999). v blaeht sich um 5.000.000,95 bzw. 100.000,999 auf und braucht
+  k* = 301 bzw. 11.508 Schritte zurueck unter das Doppelte; Fehlbetrag 268,4 bzw. 10.096,6
+  Normalschritte - mit β₂ = 0,999 dauert die Erholung laenger als A1s Low-Resource-Lauf
+  (32 × 5.000 × 256 = 40.960.000 Tokens, 5.000 Schritte). Clipping ersetzt K vor Adam durch
+  min(K, c/n): bei c = 1 und n = 1 nichts, bei n = 0,5 K = 2 (v 1,15- bzw. 1,003-fach, 0,47 bzw.
+  0,50 Normalschritte). Verdrahtet: Konzept `clipping` (am Ende), Lecture 2 direkt hinter
+  `sgd-lr-toy`, Station `a1-train`.
+- **Guard `card adam spike clip` (311 Pruefungen):** faehrt A1s Algorithmus 1 (Bias-Korrektur in
+  α_t, ε = 1e-8) durch die Spitze und haelt alle geschlossenen Formeln gegen den Lauf; Clipping mit
+  der Regel des Labs (`CLIP_EPS` aus der App), die Variante „always“ ueber `clipResult` des Labs,
+  der Summenfaktor aus `SE_BATCHES` (B = 32) mal 256; die drei SGD-Saetze als verschwunden gehalten,
+  dort gelesen, wo die App sie rendert (Variantenarrays, Konzeptbegriff, EN-`ui`).
+  **Mutationstest 70 / 68 gefangen / 2 Kontrollen gruen / 0 entkommen / 0 inert.** Der erste Lauf
+  liess eine echte Luecke durch: die Alias-Pruefung fand „spitze“ in „gradientenspitze“ - jetzt
+  ganze Woerter. Volle Suite gruen (112 Bloecke). Headless-Render DE/EN von Karte, Konzept,
+  Lecture 2, Lab und `gradient-clip` ohne Befund (die vier „NaN“ sind Prosa: „NaN oder Unendlich“).
+- **Naechster Kandidat (Teil 2 des Sweeps):** Modus B von `stability-edge` rechnet die optimale
+  Lernrate als B/(B + B_crit) - McCandlishs Regel fuer SGD - und druckt daraus exakte Faktoren
+  (85,6667 bei B = 1, 2,4 bei B = 1024), ohne den Optimizer zu nennen; A1s batch_size_experiment
+  laeuft mit AdamW. Quelle fuer Adams Regel noetig, bevor etwas geaendert wird.
 - Cache-Bump auf **v132** (sw.js zweimal, index.html, README), README 106 Formeln.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v153 - 2026-10-22 - was beim Pruning im Nenner bleibt (Handout-Abgleich A5 §5.4)
 
