@@ -966,3 +966,21 @@
   in A1 nur `learning_rate_tuning`. Offen fuer Teil 2: die LR-Regel B/(B + B_crit) in Modus B von
   `stability-edge`.
 
+
+## v155 - Welcher Optimizer hinter der Lernratenregel steht
+
+- **Die Lernratenregel der kritischen Batchgroesse ist optimizerabhaengig, die Hyperbel nicht.**
+  McCandlish et al. 2018 (L1s Quelle fuer B_crit): ε_opt = ε_max/(1 + B_noise/B) ist §2.2 fuer
+  reines SGD; fuer Adam/RMSProp messen sie (B/(B + B*))^α mit 0,5 < α < 1 (§3.1, Anhang A.2), die
+  Saettigung liegt etwas unter dem Rauschmass. Die Hyperbel (S/S_min − 1)(E/E_min − 1) = 1 haben sie
+  dagegen an SGD-, Momentum-, Adam- und RMSProp-Laeufen gefittet; B_crit ist durch den Fit an sie
+  definiert (§2.3), nicht umgekehrt.
+- **α = 0,5 ist herleitbar:** derselbe erwartete Loss nach einem verrauschten Schritt (Kruemmung 1,
+  σ²/G² = B_crit je Koordinate) mit Adams Nenner √v = √(G² + σ²/B) macht den Preis B-unabhaengig und
+  laesst G²/√(G² + σ²/B) ∝ (B/(B + B_crit))^0,5. Ein grosses β₂ (0,999, Fenster ~1000 Schritte)
+  schiebt α Richtung 1. Fuer A1s batch_size_experiment heisst das: das Nachtunen bei B = 1 sucht in
+  einem Band (bei Tuning an B = 128 und B_crit = 256: 9,2556- bis 85,6667-mal kleiner,
+  3,2103 Verdopplungen), nicht an einem Punkt.
+- **Gleichungsnummern im deutschen Text als Abschnittsverweis (§2.2) schreiben:** der
+  Panel-Dezimal-Guard und der Inhalts-Dezimal-Guard lesen „Gl. 2.6“ als deutschen Dezimalpunkt;
+  § ist die strukturelle Referenzklasse, die beide kennen.

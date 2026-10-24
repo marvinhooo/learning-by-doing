@@ -4,8 +4,8 @@ Iteration Counter: 35
 
 ## v155 - 2026-10-24 - welcher Optimizer hinter der Lernratenregel steht (Optimizer-Annahmen-Sweep, Teil 2)
 
-- Status: Inhalt und Guard fertig, geplanter Lauf, Zaehler 34 -> 35, Branch
-  `claude/deep-review-v155`, auf v154 `ac3f9a4`. Report: `tmp/deep-review-2026-10-24-claude.md`.
+- Status: abgeschlossen (`72e435e` Inhalt, `1faa712` Guard), geplanter Lauf, Zaehler 34 -> 35,
+  Branch `claude/deep-review-v155`, auf v154 `ac3f9a4`. Report: `tmp/deep-review-2026-10-24-claude.md`.
 - **Quelle beschafft** (der v154-Kandidat verlangte sie, bevor etwas geaendert wird): McCandlish
   et al. 2018 (arXiv 1812.06162, die Arbeit, die L1 fuer die kritische Batchgroesse nennt). §2.2
   Gl. 2.6 leitet ε_opt = ε_max/(1 + B_noise/B) fuer reines SGD her; §3.1: „For Adam and RMSProp
@@ -39,6 +39,23 @@ Iteration Counter: 35
 - Gleichungsnummern stehen als Abschnittsverweise (§2.2, §2.3, §3.1, Anhang E.2) im sichtbaren
   Text: der Panel-Dezimal-Guard liest „Gl. 2.6“ als deutschen Dezimalpunkt, und § ist die Klasse,
   die er als Quellverweis kennt. Den Guard aufzuweichen war nicht noetig.
+- **Guard `stability-edge` erweitert (283 statt 191 Werte):** beide Exponenten als Minimierer
+  derselben Formel fuer den erwarteten Loss (P = 1 gegen P = 1/√v, fuenf ungleiche Koordinaten, also
+  braucht der Exponent nur σ²/G² = B_crit je Koordinate); Band und Breite gegen diesen zweiten
+  Rechenweg; Spalten, Ledger und Prosa beider Reglerzustaende in DE und EN gerendert; Regler
+  vorhanden, auf SGD vorgewaehlt, gebunden und bis `renderStabilityBatch` durchgereicht; Metadaten
+  und Glossar mit gerechneten statt getippten Zahlen; die SGD-Saetze als verschwunden gehalten.
+  **Mutationstest 62 / 62 gefangen / 2 Kontrollen gruen / 0 entkommen / 0 inert** (Schlankfassung
+  Setup + Block). Der erste Lauf liess eine Mutation durch: der englische Satz zur umgekehrten
+  Herleitung war ungeprueft - geschlossen. Volle Suite gruen (112 Bloecke, Lab-Render-Sweep 1374
+  Renders). Headless-Render aller 24 Modus-B-Zustaende je Sprache mit echter de-DE-Locale: kein
+  NaN/undefined, kein Dezimalpunkt in den deutschen, kein Komma in den englischen Bandzeilen, kein
+  Deutsch im Englischen.
+- **Naechster Kandidat:** Teil 3 des Sweeps waere A3/A5: steht irgendwo eine weitere
+  Skalierungsregel (LR gegen Breite, LR gegen Batch in A3s Konfigurationsraum, A5s Lernrate gegen
+  Gruppengroesse), deren Herleitung einen anderen Optimizer voraussetzt als das Handout? Erster
+  Pruefling: A3s Hinweis, die Lernrate je Modellgroesse zu waehlen, gegen die μP-Karten (Adam-Tabelle,
+  v137) und `scaling-transfer`.
 - Cache-Bump auf **v133** (sw.js zweimal, index.html, README).
 - Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
