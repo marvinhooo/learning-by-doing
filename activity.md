@@ -1,6 +1,46 @@
 # Activity
 
-Iteration Counter: 34
+Iteration Counter: 35
+
+## v155 - 2026-10-24 - welcher Optimizer hinter der Lernratenregel steht (Optimizer-Annahmen-Sweep, Teil 2)
+
+- Status: Inhalt und Guard fertig, geplanter Lauf, Zaehler 34 -> 35, Branch
+  `claude/deep-review-v155`, auf v154 `ac3f9a4`. Report: `tmp/deep-review-2026-10-24-claude.md`.
+- **Quelle beschafft** (der v154-Kandidat verlangte sie, bevor etwas geaendert wird): McCandlish
+  et al. 2018 (arXiv 1812.06162, die Arbeit, die L1 fuer die kritische Batchgroesse nennt). §2.2
+  Gl. 2.6 leitet ε_opt = ε_max/(1 + B_noise/B) fuer reines SGD her; §3.1: „For Adam and RMSProp
+  the optimal learning rate initially obeys a power law ε(B) ∝ B^α with α between 0.5 and 1.0“;
+  Anhang A.2 Gl. A.3 (B/(B + B*))^α als Zentrum der Rastersuche, α = 1 fuer SGD/Momentum,
+  0,5 < α < 1 fuer Adam; Anhang E.2 motiviert α = 0,5 aus Adams √v, ein grosses β₂ (0,999)
+  schiebt α Richtung 1. L9 und A1 nennen keine Regel; A1 trainiert mit AdamW.
+- **Lab `stability-edge` Modus B:** neuer Regler „Welcher Optimizer die Lernratenregel bestimmt“
+  (SGD oder Momentum α = 1, Default; AdamW mit schnellem zweitem Moment α = 0,5). Spalten und
+  Ledger folgen α: bei B = 1 liegt die fuer B = 128 getunte LR unter SGD 85,6667-fach, unter
+  AdamW an der Wurzelgrenze 9,2556-fach ueber dem eigenen Optimum (B = 1024: 2,4 bzw. 1,5492
+  darunter). Zwei neue Ledgerzeilen, unabhaengig vom Regler: das AdamW-Band gegenueber B = 128
+  (bei B = 1 9,2556- bis 85,6667-mal kleiner) und seine Breite (3,2103 Verdopplungen, vier
+  Rasterpunkte in Zweierschritten; bei B = 1024 0,6315, einer). Neuer Kasten „Warum Adam die
+  Wurzel zieht“: derselbe erwartete Loss nach einem verrauschten Schritt wie bei McCandlish,
+  Gewinn η·G², Preis ½η²(G² + σ²/B); SGD ergibt G²/(G² + σ²/B) = B/(B + B_crit), Adam teilt durch
+  √v = √(G² + σ²/B), der Preis wird ½η² und es bleibt G²/√(G² + σ²/B) ∝ (B/(B + B_crit))^0,5.
+- **Prosa korrigiert (DE/EN):** „Warum ein Batchsweep bei fester Lernrate keiner ist“ nennt SGD
+  und die AdamW-Werte; „Was dieser Modus nicht behauptet“ trennt die Hyperbel (an SGD, Momentum,
+  Adam, RMSProp gefittet) von der optimizerabhaengigen LR-Regel und nennt B* = B_crit als zweite
+  Vereinfachung; Symboltabelle `(B/(B + B_crit))^α`, `formula`, `observe` (letzter Schritt:
+  Optimizer auf AdamW) und Transferantwort („mindestens neunmal“ statt „fast zwei
+  Groessenordnungen“, Raster ueber 3,2103 Verdopplungen). Nebenbefund im selben Modus: „Daraus
+  folgen die beiden Beziehungen“ drehte die Herleitung um - McCandlish leiten die Hyperbel aus dem
+  Rauschmodell her (§2.3) und definieren B_crit durch einen Fit an sie.
+- **Nebenbefund Glossar `scaling-practice`:** „Kritische Schrittzahl-Skalierung“ versprach ohne
+  Bedingung, ein 7B-Modell trainiere mit 4-facher Batchgroesse in einem Viertel der Schritte ohne
+  Verlust. Auf der Hyperbel gilt das nur weit unterhalb von B_crit; an B_crit braucht die
+  Vervierfachung 62,5 % der Schritte und das 2,5-Fache der Tokens. Neu geschrieben (DE/EN), mit
+  L9s „The smaller the loss target, the bigger the batch“.
+- Gleichungsnummern stehen als Abschnittsverweise (§2.2, §2.3, §3.1, Anhang E.2) im sichtbaren
+  Text: der Panel-Dezimal-Guard liest „Gl. 2.6“ als deutschen Dezimalpunkt, und § ist die Klasse,
+  die er als Quellverweis kennt. Den Guard aufzuweichen war nicht noetig.
+- Cache-Bump auf **v133** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v154 - 2026-10-23 - was Clipping unter AdamW schuetzt (Optimizer-Annahmen-Sweep, Teil 1)
 

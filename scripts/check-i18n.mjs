@@ -5154,7 +5154,7 @@ console.log(`pipeline-yield OK: ${fcValues} values, A4's breakdown deliverable r
 const seNames = ["SE_SPECTRA", "SE_PROBES", "SE_SWEEP", "SE_OVERSHOOTS", "SE_GROWTH_TARGET",
   "SE_S_MIN", "SE_E_MIN", "SE_BATCHES", "SE_TUNING", "SE_TUNE_REF", "seEtaDiv", "seEtaOpt",
   "seFactor", "seWorst", "seProbeEta", "seStepsToGrow", "seStepsToShrink", "seBCrit",
-  "seSteps", "seExamples", "seLrFraction"];
+  "seSteps", "seExamples", "seLrFraction", "SE_OPTIMIZERS", "seAdamBand"];
 const seRenderNames = ["seNum", "seInt", "seSci", "sePct", "renderStabilityThreshold",
   "renderStabilityBatch", "stabilityEdgeSuccessMarkup"];
 const seStubs = `
@@ -5251,7 +5251,7 @@ for (const entry of seApi.SE_BATCHES) {
   const hyperbola = (refSteps / seApi.SE_S_MIN - 1) * (refExamples / seApi.SE_E_MIN - 1);
   if (Math.abs(hyperbola - 1) > 1e-12)
     throw new Error(`stability-edge: B = ${B} does not sit on (S/S_min - 1)(E/E_min - 1) = 1`);
-  if (Math.abs(seApi.seLrFraction(B) - B / (B + seBCritRef)) > 1e-15)
+  if (Math.abs(seApi.seLrFraction(B, 1) - B / (B + seBCritRef)) > 1e-15)
     throw new Error(`stability-edge: B = ${B} optimal learning rate fraction is not B/(B+B_crit)`);
   seValues += 5;
 }
@@ -5279,8 +5279,8 @@ if (Math.abs(seHigh.s - 0.9) > 1e-12 || Math.abs(seHigh.e - 1.8) > 1e-12)
   throw new Error("stability-edge: the prose claims 1024 -> 2048 costs 90 % steps at 180 % examples");
 seValues += 4;
 // The confound: a learning rate tuned at one batch size and held fixed.
-const seRefFraction = seApi.seLrFraction(seApi.SE_TUNE_REF);
-const seMismatch = B => seRefFraction / seApi.seLrFraction(B);
+const seRefFraction = seApi.seLrFraction(seApi.SE_TUNE_REF, 1);
+const seMismatch = B => seRefFraction / seApi.seLrFraction(B, 1);
 if (Math.abs(seMismatch(1) - 257 / 3) > 1e-12)
   throw new Error("stability-edge: at B = 1 the fixed learning rate must sit 257/3 above its own optimum");
 if (Math.abs(1 / seMismatch(1024) - 2.4) > 1e-12)
@@ -5297,6 +5297,70 @@ for (const entry of seApi.SE_BATCHES) {
 }
 seValues += 3;
 
+// --- the learning-rate rule belongs to the optimizer ---------------------------------
+// McCandlish+ 2018 derive B/(B + B_crit) for plain SGD (Eq. 2.6) and measure
+// (B/(B + B*))^alpha with 0.5 < alpha < 1 for Adam and RMSProp (Sec. 3.1, Eq. A.3);
+// Appendix E.2 gets alpha = 0.5 from Adam's sqrt(v). A1 trains with AdamW, and until v155
+// the lab printed only the SGD rule, with exact factors and no optimizer named.
+const seOpt = Object.fromEntries(seApi.SE_OPTIMIZERS.map(entry => [entry.key, entry]));
+if (seApi.SE_OPTIMIZERS.length !== 2 || seOpt.sgd?.alpha !== 1 || seOpt.adam?.alpha !== 0.5)
+  throw new Error("stability-edge: the optimizer choice must be exactly SGD with alpha = 1 and Adam with alpha = 0.5");
+// SGD stays the default: it is the derived case, and the observe text switches to AdamW last.
+if (seApi.SE_OPTIMIZERS[0].key !== "sgd")
+  throw new Error("stability-edge: SGD must stay the default optimizer, the prose quotes its numbers first");
+if (!/^SGD oder Momentum\b/.test(seOpt.sgd.label) || !seOpt.sgd.label.includes("§2.2")
+  || !/^AdamW\b/.test(seOpt.adam.label) || !seOpt.adam.label.includes("Anhang E.2"))
+  throw new Error("stability-edge: each optimizer label must name its optimizer and where in McCandlish+ 2018 its exponent comes from");
+seValues += 4;
+// A second way to the same exponents: the expected loss after one noisy, preconditioned step
+// on a quadratic with curvature 1 in every direction (McCandlish's B_simple setting),
+//   E[L(theta - eta*P*g)] - L(theta) = -eta * sum P_i G_i^2 + 1/2 eta^2 * sum P_i^2 (G_i^2 + S_i/B),
+// minimised by eta* = sum P_i G_i^2 / sum P_i^2 (G_i^2 + S_i/B). SGD is P_i = 1, Adam with a
+// v that tracks its expectation is P_i = 1/sqrt(G_i^2 + S_i/B). The coordinates differ on
+// purpose: the exponent needs only S_i/G_i^2 = B_crit in each of them, not equal gradients.
+const seCoords = [0.3, -1.7, 2.2, 0.05, -0.9];
+function seEtaStar(B, adam) {
+  let gain = 0, price = 0;
+  for (const G of seCoords) {
+    const meanSquare = G * G + (Number.isFinite(B) ? seBCritRef * G * G / B : 0);
+    const P = adam ? 1 / Math.sqrt(meanSquare) : 1;
+    gain += P * G * G;
+    price += P * P * meanSquare;
+  }
+  return gain / price;
+}
+for (const entry of seApi.SE_BATCHES) {
+  const B = entry.B;
+  const sgdRef = seEtaStar(B, false) / seEtaStar(Infinity, false);
+  const adamRef = seEtaStar(B, true) / seEtaStar(Infinity, true);
+  if (Math.abs(seApi.seLrFraction(B, seOpt.sgd.alpha) / sgdRef - 1) > 1e-12)
+    throw new Error(`stability-edge: at B = ${B} the SGD rule must be the minimiser of the expected loss with P = 1`);
+  if (Math.abs(seApi.seLrFraction(B, seOpt.adam.alpha) / adamRef - 1) > 1e-12)
+    throw new Error(`stability-edge: at B = ${B} the Adam rule must be the minimiser of the expected loss with P = 1/sqrt(v)`);
+  // The two rules must not coincide anywhere the table shows them, or the switch shows nothing.
+  if (Math.abs(sgdRef - adamRef) < 0.05)
+    throw new Error(`stability-edge: at B = ${B} the SGD and the Adam rule coincide, so the optimizer switch is blind there`);
+  seValues += 3;
+}
+// The band between the two exponents, relative to the tuning point, and its width.
+const seAdamMismatch = B => seEtaStar(seApi.SE_TUNE_REF, true) / seEtaStar(B, true);
+for (const entry of seApi.SE_BATCHES) {
+  const B = entry.B, band = seApi.seAdamBand(B);
+  const hiRef = 1 / seMismatch(B), loRef = 1 / seAdamMismatch(B);
+  if (Math.abs(band.hi - hiRef) > 1e-12 || Math.abs(band.lo - loRef) > 1e-12)
+    throw new Error(`stability-edge: at B = ${B} the AdamW band must run from the alpha = 0.5 to the alpha = 1 ratio`);
+  if (Math.abs(band.width - Math.abs(Math.log2(hiRef / loRef))) > 1e-12)
+    throw new Error(`stability-edge: at B = ${B} the band width must be the distance of its two ends in doublings`);
+  seValues += 2;
+}
+if (Math.abs(seAdamMismatch(1) - Math.sqrt(257 / 3)) > 1e-12 || Math.abs(1 / seAdamMismatch(1024) - Math.sqrt(2.4)) > 1e-12)
+  throw new Error("stability-edge: under Adam the fixed learning rate must sit sqrt(257/3) above and sqrt(2.4) below the optimum");
+const seWidth1 = seApi.seAdamBand(1).width, seWidth1024 = seApi.seAdamBand(1024).width;
+// The prose counts grid points in steps of two: ceil(width) of them cover the band.
+if (Math.ceil(seWidth1) !== 4 || Math.ceil(seWidth1024) !== 1)
+  throw new Error("stability-edge: the prose says a factor-two grid needs four points at B = 1 and one at B = 1024");
+seValues += 2;
+
 // --- the numbers the prose quotes have to be the numbers the tables render --------
 // Prose numerals are their own failure mode: they do not move when the code does.
 const seRatioText = {};
@@ -5308,7 +5372,12 @@ if (seRatioText.iso !== "50.0000 %" || seRatioText.mild !== "90.9091 %"
   throw new Error("stability-edge: the four ratios the prose quotes must be what sePct renders");
 seValues += 4;
 const seThresholdHtml = seApi.renderStabilityThreshold("ill", "over");
-const seBatchHtml = seApi.renderStabilityBatch("b1", "fixed");
+const seBatchHtml = seApi.renderStabilityBatch("b1", "fixed", "sgd");
+const seBatchAdamHtml = seApi.renderStabilityBatch("b1", "fixed", "adam");
+// Without an optimizer the lab must fall back to SGD, the case its default prose quotes.
+if (seApi.renderStabilityBatch("b1", "fixed") !== seBatchHtml)
+  throw new Error("stability-edge: mode B without an optimizer must render the SGD default");
+seValues++;
 for (const needle of ["99.0099 %", "50.0000 %", "90.9091 %", "99.9001 %", "349"]) {
   if (!seThresholdHtml.includes(needle))
     throw new Error(`stability-edge: mode A must render ${needle}, which its prose quotes`);
@@ -5319,6 +5388,27 @@ for (const needle of ["85.6667", "2.4000", "256", "4,000", "1,024,000", "512,000
     throw new Error(`stability-edge: mode B must render ${needle}, which its prose quotes`);
   seValues++;
 }
+// The optimizer switch has to reach what the reader sees: the fraction column, the
+// mismatch column and the ledger, and the band rows have to stay the same in both states.
+const seCell = (html, attr) => (html.match(new RegExp(`data-${attr}="1">([^<]*)<`)) || [])[1];
+const seCellB = (html, attr, B) => (html.match(new RegExp(`data-${attr}="${B}">([^<]*)<`)) || [])[1];
+if (seCellB(seBatchHtml, "frac", 1) !== "0.003891" || seCellB(seBatchAdamHtml, "frac", 1) !== "0.062378")
+  throw new Error("stability-edge: the fraction column must follow the optimizer, 0.003891 under SGD and 0.062378 under Adam at B = 1");
+if (seCellB(seBatchHtml, "mismatch", 1) !== "Faktor 85.6667 zu groß" || seCellB(seBatchAdamHtml, "mismatch", 1) !== "Faktor 9.2556 zu groß"
+  || seCellB(seBatchAdamHtml, "mismatch", 1024) !== "Faktor 1.5492 zu klein")
+  throw new Error("stability-edge: the mismatch column must follow the optimizer, 85.6667 against 9.2556 at B = 1 and 1.5492 at B = 1024 under Adam");
+for (const html of [seBatchHtml, seBatchAdamHtml]) {
+  if (seCell(html, "adamband") !== "Faktor 9.2556 bis 85.6667 kleiner" || seCell(html, "adamwidth") !== "3.2103 Verdopplungen")
+    throw new Error("stability-edge: at B = 1 the ledger must show the AdamW band 9.2556 to 85.6667 smaller, 3.2103 doublings wide, whichever optimizer is selected");
+  seValues++;
+}
+const seBatchHigh = seApi.renderStabilityBatch("b1024", "retuned", "sgd"), seBatchRef = seApi.renderStabilityBatch("b128", "retuned", "adam");
+if (seCell(seBatchHigh, "adamband") !== "Faktor 1.5492 bis 2.4000 größer" || seCell(seBatchHigh, "adamwidth") !== "0.6315 Verdopplungen")
+  throw new Error("stability-edge: at B = 1024 the band must read 1.5492 to 2.4000 larger, 0.6315 doublings wide");
+if (seCell(seBatchRef, "adamband") !== "gleich" || seCell(seBatchRef, "adamwidth") !== "0.0000 Verdopplungen")
+  throw new Error("stability-edge: at the tuning point itself the band must collapse to equal, zero doublings");
+seValues += 4;
+
 // The honest paragraph has to stay: both modes are models, not measurements.
 if (!seThresholdHtml.includes("keine Vorhersage f\u00fcr deinen Lauf"))
   throw new Error("stability-edge: mode A must keep saying that 2/lambda_max is no prediction");
@@ -5376,6 +5466,15 @@ const seProse = [
   [seBatchHtml, `fallen die Schritte nur noch auf ${(100 * seHigh.s).toFixed(0)} %, die Beispiele steigen aber auf ${(100 * seHigh.e).toFixed(0)} %`],
   [seBatchHtml, `um den Faktor ${seDe(seMismatch(1).toFixed(4))} über seiner eigenen optimalen Lernrate`],
   [seBatchHtml, `B = 1024 um den Faktor ${seDe((1 / seMismatch(1024)).toFixed(1))} darunter`],
+  [seBatchHtml, `unter SGD (α = 1) der Lauf bei B = 1 um den Faktor ${seDe(seMismatch(1).toFixed(4))}`],
+  [seBatchHtml, `an der Wurzelgrenze α = 0,5 werden daraus ${seDe(seAdamMismatch(1).toFixed(4))} und ${seDe((1 / seAdamMismatch(1024)).toFixed(4))}`],
+  [seBatchHtml, `Auch ein Faktor ${Math.floor(seAdamMismatch(1))} ist weit jenseits davon`],
+  [seBatchHtml, `in einem Band zwischen ${seDe(seAdamMismatch(1).toFixed(4))}- und ${seDe(seMismatch(1).toFixed(4))}-mal kleiner, ${seDe(seWidth1.toFixed(4))} Verdopplungen breit`],
+  [seBatchHtml, `bei B = 1024 mit ${seDe(seWidth1024.toFixed(4))} Verdopplungen reicht einer`],
+  [seBatchHtml, "η_opt = G²/(G² + σ²/B)"],
+  [seBatchHtml, "η_opt = G²/√(G² + σ²/B), also proportional zu (B/(B + B_crit))^0,5"],
+  [seBatchHtml, "B/(B + B_crit) ist ihre Regel für reines SGD aus §2.2, für Adam messen sie in §3.1 (B/(B + B*))^α mit 0,5 &lt; α &lt; 1"],
+  [seBatchHtml, "Die beiden Beziehungen dazu folgen nicht aus der Definition, sondern umgekehrt"],
 ];
 for (const [html, needle] of seProse) {
   if (!html.includes(needle))
@@ -5390,6 +5489,71 @@ if (!seMildNote.includes("10/11 der Schwelle"))
 if (!seIllNote.includes("100/101 der Schwelle"))
   throw new Error("stability-edge: the kappa = 100 note must quote 100/101, the value kappa/(kappa+1) takes there");
 seValues += 2;
+// The SGD-only sentences of mode B, gone from what the reader sees.
+for (const stale of ["Sie ist nicht konstant, sondern wächst mit B/(B + B_crit)", "Auch die Regel B/(B + B_crit) für die optimale Lernrate",
+  "Daraus folgen die beiden Beziehungen", "Ein Faktor 85 ist weit jenseits davon"]) {
+  if (seBatchHtml.includes(stale) || seBatchAdamHtml.includes(stale))
+    throw new Error(`stability-edge: mode B still renders the SGD-only sentence ${JSON.stringify(stale)}`);
+  seValues++;
+}
+// The same render in English: the numbers have to survive the translation, in both states.
+const seEnApi = runInNewContext(`${seStubs.replace("const localizedUi = value => String(value);", "const localizedUi = value => (ui[value] ?? String(value));")}${seAll.map(name => sliceDeclaration(source, name)).join("\n")}; ({renderStabilityBatch})`, { ui: pack.ui });
+const seEnSgd = seEnApi.renderStabilityBatch("b1", "fixed", "sgd"), seEnAdam = seEnApi.renderStabilityBatch("b1", "fixed", "adam");
+for (const needle of ["at the square-root edge α = 0.5 these become 9.2556 and 1.5492", "Even a factor of 9 is far beyond that",
+  "in a band between 9.2556 and 85.6667 times smaller, 3.2103 doublings wide", "at B = 1024, with 0.6315 doublings, one is enough",
+  "η_opt = G²/√(G² + σ²/B), hence proportional to (B/(B + B_crit))^0.5", "B/(B + B_crit) is their rule for plain SGD from §2.2",
+  "factor 9.2556 to 85.6667 smaller", "3.2103 doublings", "Where B/(B + B_crit) comes from"]) {
+  if (!seEnSgd.includes(needle))
+    throw new Error(`stability-edge: the English mode B must render ${JSON.stringify(needle)}`);
+  seValues++;
+}
+if (!seEnAdam.includes("Adam divides every gradient by √v") || !seEnAdam.includes("factor 9.2556 too large"))
+  throw new Error("stability-edge: the English Adam state must render its note and the factor 9.2556");
+seValues++;
+for (const html of [seEnSgd, seEnAdam])
+  for (const german of ["Verdopplungen", "kleiner", "Unter AdamW", "Warum Adam", "Anhang E.2"])
+    if (html.includes(german)) throw new Error(`stability-edge: the English mode B still shows German ${JSON.stringify(german)}`);
+seValues++;
+// The lab's own texts quote the same numbers, in both languages, computed rather than typed.
+const seLabDe = base.labs.find(entry => entry.id === "stability-edge"), seLabEn = pack.labs["stability-edge"];
+const seN = { m1: seMismatch(1).toFixed(4), a1: seAdamMismatch(1).toFixed(4), a1024: (1 / seAdamMismatch(1024)).toFixed(4),
+  s1024: (1 / seMismatch(1024)).toFixed(1), w1: seWidth1.toFixed(4) };
+if (Math.floor(seAdamMismatch(1)) !== 9)
+  throw new Error("stability-edge: the transfer answer says at least nine times too large, which needs floor(sqrt(257/3)) = 9");
+for (const [field, de, en] of [
+  ["observe", `aus ${seDe(seN.m1)} wird ${seDe(seN.a1)}, aus ${seDe(seN.s1024)} wird ${seDe(seN.a1024)}, und der Ledger zeigt bei B = 1 ein Suchband von ${seDe(seN.w1)} Verdopplungen`,
+    `${seN.m1} becomes ${seN.a1}, ${seN.s1024} becomes ${seN.a1024}, and the ledger shows a search band of ${seN.w1} doublings at B = 1`],
+  ["transferAnswer", `zwischen ${seDe(seN.a1)} (α = 0,5) und ${seDe(seN.m1)} (α = 1)`, `between ${seN.a1} (α = 0.5) and ${seN.m1} (α = 1)`],
+  ["transferAnswer", "mindestens neunmal zu groß", "at least nine times too large"],
+  ["transferAnswer", `${seDe(seN.a1024)}- bis ${seDe(seN.s1024)}-fach (AdamW)`, `${seN.a1024}- to ${seN.s1024}-fold (AdamW)`],
+  ["transferAnswer", `bei B = 1 also ${seDe(seN.w1)} Verdopplungen`, `at B = 1 that is ${seN.w1} doublings`],
+  ["formula", "η_opt ∝ (B/(B + B_crit))^α, α = 1 (SGD), α = 0,5 (Adam", "η_opt ∝ (B/(B + B_crit))^α, α = 1 (SGD), α = 0.5 (Adam"]]) {
+  if (!seLabDe[field].includes(de)) throw new Error(`stability-edge: labs.${field} (German) must quote ${JSON.stringify(de)}`);
+  if (!seLabEn[field].includes(en)) throw new Error(`stability-edge: labs.${field} (English) must quote ${JSON.stringify(en)}`);
+  seValues += 2;
+}
+if (/fast zwei Größenordnungen/.test(seLabDe.transferAnswer) || /almost two orders of magnitude/.test(seLabEn.transferAnswer))
+  throw new Error("stability-edge: the transfer answer must not call the B = 1 error two orders of magnitude again -- under AdamW it can be 9.2556");
+const seSymDe = seLabDe.symbols.find(pair => pair[0].includes("B_crit))^α")), seSymEn = seLabEn.symbols.find(pair => pair[0].includes("B_crit))^α"));
+if (!seSymDe || !seSymEn || seLabDe.symbols.some(pair => pair[0] === "B/(B + B_crit)") || seLabEn.symbols.some(pair => pair[0] === "B/(B + B_crit)"))
+  throw new Error("stability-edge: the symbol table must carry the rule with its exponent, not the bare SGD rule");
+if (!seSymDe[1].includes("1 für SGD und Momentum, für Adam gemessen zwischen 0,5 und 1") || !seSymEn[1].includes("1 for SGD and momentum, measured between 0.5 and 1 for Adam"))
+  throw new Error("stability-edge: the symbol entry must say which exponent belongs to which optimizer");
+seValues += 4;
+// Side finding of v155: the scaling-practice glossary promised a lossless 4x batch at a quarter
+// of the steps, unconditionally. On the hyperbola that only holds far below B_crit.
+const seTermDe = base.concepts.find(c => c.id === "scaling-practice").terms.find(t => t[0] === "Kritische Schrittzahl-Skalierung");
+const seTermEn = pack.concepts["scaling-practice"].terms.find(t => t[0] === "Critical step count scaling");
+const seAtCrit = { s: 100 * seApi.seSteps(4 * seBCritRef) / seApi.seSteps(seBCritRef), e: seApi.seExamples(4 * seBCritRef) / seApi.seExamples(seBCritRef) };
+if (!seTermDe || !seTermEn) throw new Error("stability-edge: the critical-step-count term of scaling-practice is gone");
+if (!seTermDe[1].includes(`genau an B_crit braucht sie noch ${seDe(seAtCrit.s.toFixed(1))} % der Schritte und das ${seDe(seAtCrit.e.toFixed(1))}-Fache der Tokens`)
+  || !seTermEn[1].includes(`right at B_crit it still needs ${seAtCrit.s.toFixed(1)} % of the steps and ${seAtCrit.e.toFixed(1)} times the tokens`))
+  throw new Error("stability-edge: the glossary term must quote what a 4x batch costs at B_crit, from S/S_min = 1 + B_crit/B");
+if (/ohne an Generalisierung einzubüßen|7B-Modell/.test(seTermDe[1]) || /without sacrificing|7B model/.test(seTermEn[1]))
+  throw new Error("stability-edge: the glossary term promises the unconditional quarter of the steps again");
+if (!seTermDe[1].includes("weit unterhalb von B_crit") || !seTermEn[1].includes("only far below B_crit"))
+  throw new Error("stability-edge: the glossary term must state the condition under which the trade is lossless");
+seValues += 3;
 
 
 // --- registration -----------------------------------------------------------------
@@ -5441,7 +5605,7 @@ for (const problem of ["learning_rate", "batch_size_experiment"]) {
     throw new Error(`stability-edge: the control panel must name the handout problem ${problem}`);
 }
 
-console.log(`stability-edge OK: ${seValues} values, the folk wisdom from A1 (b) resolved into kappa/(kappa+1) -- ${seRatioText.iso} at kappa = 1 against ${seRatioText.extreme} at kappa = 1000 -- a run 1 % past the threshold staying invisible for ${seGrowRef[1.01]} steps against ${seGrowRef[2]} at twice the threshold, and L9's critical batch size of ${seBCritRef} costing exactly twice both minima while one doubling moves from ${(100 * seLow.s).toFixed(0)} %/${(100 * seLow.e).toFixed(0)} % steps-per-examples at 64 to ${(100 * seHigh.s).toFixed(0)} %/${(100 * seHigh.e).toFixed(0)} % at 1024, and a learning rate tuned once at B = ${seApi.SE_TUNE_REF} sitting ${seMismatch(1).toFixed(4)}x too high at B = 1`);
+console.log(`stability-edge OK: ${seValues} values, the folk wisdom from A1 (b) resolved into kappa/(kappa+1) -- ${seRatioText.iso} at kappa = 1 against ${seRatioText.extreme} at kappa = 1000 -- a run 1 % past the threshold staying invisible for ${seGrowRef[1.01]} steps against ${seGrowRef[2]} at twice the threshold, and L9's critical batch size of ${seBCritRef} costing exactly twice both minima while one doubling moves from ${(100 * seLow.s).toFixed(0)} %/${(100 * seLow.e).toFixed(0)} % steps-per-examples at 64 to ${(100 * seHigh.s).toFixed(0)} %/${(100 * seHigh.e).toFixed(0)} % at 1024, and a learning rate tuned once at B = ${seApi.SE_TUNE_REF} sitting ${seMismatch(1).toFixed(4)}x too high at B = 1 under SGD and ${seAdamMismatch(1).toFixed(4)}x under Adam's square-root rule -- both exponents recovered as the minimiser of one expected-loss formula with P = 1 and P = 1/sqrt(v) on five unequal coordinates -- so the AdamW grid at B = 1 has to span a band ${seWidth1.toFixed(4)} doublings wide (${Math.ceil(seWidth1)} points in steps of two), rendered in German and English`);
 
 // ---- decay-horizon -----------------------------------------------------------
 // A1 4.4 gives the cosine schedule five parameters and three branches; A1 §5 adds
