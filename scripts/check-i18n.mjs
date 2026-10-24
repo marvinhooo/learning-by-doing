@@ -5360,6 +5360,15 @@ const seWidth1 = seApi.seAdamBand(1).width, seWidth1024 = seApi.seAdamBand(1024)
 if (Math.ceil(seWidth1) !== 4 || Math.ceil(seWidth1024) !== 1)
   throw new Error("stability-edge: the prose says a factor-two grid needs four points at B = 1 and one at B = 1024");
 seValues += 2;
+// A renderer can render and still never be called with the switch: the control has to exist,
+// start on SGD, be bound, and have its value reach renderStabilityBatch.
+if (!source.includes('id="seOptimizer">${SE_OPTIMIZERS.map((entry,index)=>`<option value="${entry.key}" ${index===0?"selected":""}>'))
+  throw new Error("stability-edge: the optimizer control must list SE_OPTIMIZERS and preselect the first, SGD");
+if (!source.includes('["seMode","seSpectrum","seProbe","seBatch","seTuning","seOptimizer"].forEach(x=>document.getElementById(x).oninput=updateStabilityEdge)'))
+  throw new Error("stability-edge: the optimizer control must be bound to updateStabilityEdge");
+if (!source.includes('renderStabilityBatch(document.getElementById("seBatch").value,document.getElementById("seTuning").value,document.getElementById("seOptimizer").value)'))
+  throw new Error("stability-edge: updateStabilityEdge must hand the selected optimizer to renderStabilityBatch");
+seValues += 3;
 
 // --- the numbers the prose quotes have to be the numbers the tables render --------
 // Prose numerals are their own failure mode: they do not move when the code does.
@@ -5471,6 +5480,9 @@ const seProse = [
   [seBatchHtml, `Auch ein Faktor ${Math.floor(seAdamMismatch(1))} ist weit jenseits davon`],
   [seBatchHtml, `in einem Band zwischen ${seDe(seAdamMismatch(1).toFixed(4))}- und ${seDe(seMismatch(1).toFixed(4))}-mal kleiner, ${seDe(seWidth1.toFixed(4))} Verdopplungen breit`],
   [seBatchHtml, `bei B = 1024 mit ${seDe(seWidth1024.toFixed(4))} Verdopplungen reicht einer`],
+  [seBatchHtml, `Ein Raster in Zweierschritten braucht dort ${["null", "einen", "zwei", "drei", "vier", "fünf"][Math.ceil(seWidth1)]} Punkte`],
+  // McCandlish's footnote 16: with beta2 = 0.999 the accumulator needs of order 1/(1 - beta2) steps.
+  [seBatchHtml, `Mit β₂ = ${seDe(String(0.999))}, A1s typischem Wert, mittelt v über rund ${Math.round(1 / (1 - 0.999)) === 1000 ? "tausend" : "?"} Schritte`],
   [seBatchHtml, "η_opt = G²/(G² + σ²/B)"],
   [seBatchHtml, "η_opt = G²/√(G² + σ²/B), also proportional zu (B/(B + B_crit))^0,5"],
   [seBatchHtml, "B/(B + B_crit) ist ihre Regel für reines SGD aus §2.2, für Adam messen sie in §3.1 (B/(B + B*))^α mit 0,5 &lt; α &lt; 1"],
@@ -5502,7 +5514,8 @@ const seEnSgd = seEnApi.renderStabilityBatch("b1", "fixed", "sgd"), seEnAdam = s
 for (const needle of ["at the square-root edge α = 0.5 these become 9.2556 and 1.5492", "Even a factor of 9 is far beyond that",
   "in a band between 9.2556 and 85.6667 times smaller, 3.2103 doublings wide", "at B = 1024, with 0.6315 doublings, one is enough",
   "η_opt = G²/√(G² + σ²/B), hence proportional to (B/(B + B_crit))^0.5", "B/(B + B_crit) is their rule for plain SGD from §2.2",
-  "factor 9.2556 to 85.6667 smaller", "3.2103 doublings", "Where B/(B + B_crit) comes from"]) {
+  "factor 9.2556 to 85.6667 smaller", "3.2103 doublings", "Where B/(B + B_crit) comes from",
+  "The two relations do not follow from the definition but the other way round"]) {
   if (!seEnSgd.includes(needle))
     throw new Error(`stability-edge: the English mode B must render ${JSON.stringify(needle)}`);
   seValues++;
