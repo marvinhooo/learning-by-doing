@@ -4,8 +4,8 @@ Iteration Counter: 36
 
 ## v156 - 2026-10-26 - welche Lernrate zu der eingereichten Breite gehoert (Optimizer-Annahmen-Sweep, Teil 3)
 
-- Status: abgeschlossen, geplanter Lauf, Zaehler 35 -> 36, Branch `claude/deep-review-v156`, auf
-  v155 `b9d7695`. Der zugewiesene Worktree stand auf v136 (`781cdad`); die Ahnenpruefung ueber
+- Status: abgeschlossen (`fc379ac` Inhalt, Guard und Zustandsdateien in einem Commit), geplanter
+  Lauf, Zaehler 35 -> 36, Branch `claude/deep-review-v156`, auf v155 `b9d7695`. Der zugewiesene Worktree stand auf v136 (`781cdad`); die Ahnenpruefung ueber
   alle Branch-Spitzen fand vor und nach dem Lauf keinen verlorenen Zweig, und kein Zweig ist
   Nachkomme des Kettenkopfs. Report: `tmp/deep-review-2026-10-26-claude.md`.
 - **Hebel aus v155** (Teil 3 des Sweeps: steht in A3/A5 eine Skalierungsregel, deren Herleitung
