@@ -81,7 +81,9 @@ Iteration Counter: 36
   NaN/undefined/uninterpoliertes Template, kein Dezimalpunkt in den deutschen und kein
   Dezimalkomma in den englischen Zellen. Die volle Suite rendert den Modus zusaetzlich im
   Render-Coverage-Sweep (33.007 Zustaende, dreifacher Moduszaehler) und im Lab-Render-Sweep in
-  beiden Sprachen.
+  beiden Sprachen. Die volle Suite laeuft damit 161 s statt 93 s; das Kreuzprodukt wurde bewusst
+  nicht beschnitten, weil die Pruefung „der Render bewegt sich nicht mit einem versteckten Regler"
+  die versteckten Regler variierend braucht.
 - Zwei Prosakorrekturen aus dem eigenen Render: „das Embedding ist das einzige, dessen Fan-in
   nicht mitwaechst“ gilt nur bei mitgewachsenem `intermediate_size` (praezisiert), und die
   Markierung der Spitzenzeilen hing vorher an einem ulp, weil unter SGD mit stehengelassenem

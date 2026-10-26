@@ -153,8 +153,9 @@ den deutschen und kein Dezimalkomma in den englischen Zellen. Die volle Suite re
 zusaetzlich im Render-Coverage-Sweep (33.007 Zustaende, vorher 9.700 — der Moduszaehler
 verdreifacht das Kreuzprodukt des Labs) und im Lab-Render-Sweep in beiden Sprachen.
 
-Laufzeit der vollen Suite: 93 s → etwa 130 s, allein durch das vollstaendige Kreuzprodukt des
-Render-Coverage-Sweeps. Das Kreuzprodukt wurde bewusst nicht beschnitten: die Pruefung „der Render
+Laufzeit der vollen Suite: 93 s → 161 s (gemessen am Endstand), ueberwiegend durch das
+vollstaendige Kreuzprodukt des Render-Coverage-Sweeps. Das Kreuzprodukt wurde bewusst nicht
+beschnitten: die Pruefung „der Render
 bewegt sich nicht mit einem Regler, den dieser Modus nicht zeigt" braucht die versteckten Regler
 variierend, und eine Beschneidung haette genau diese Zusicherung geschwaecht.
 
