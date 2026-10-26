@@ -1,6 +1,98 @@
 # Activity
 
-Iteration Counter: 35
+Iteration Counter: 36
+
+## v156 - 2026-10-26 - welche Lernrate zu der eingereichten Breite gehoert (Optimizer-Annahmen-Sweep, Teil 3)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 35 -> 36, Branch `claude/deep-review-v156`, auf
+  v155 `b9d7695`. Der zugewiesene Worktree stand auf v136 (`781cdad`); die Ahnenpruefung ueber
+  alle Branch-Spitzen fand vor und nach dem Lauf keinen verlorenen Zweig, und kein Zweig ist
+  Nachkomme des Kettenkopfs. Report: `tmp/deep-review-2026-10-26-claude.md`.
+- **Hebel aus v155** (Teil 3 des Sweeps: steht in A3/A5 eine Skalierungsregel, deren Herleitung
+  einen anderen Optimizer voraussetzt als das Handout?). Der Prueffling war A3s Hinweis, die
+  Lernrate je Modellgroesse zu waehlen. Befund ist schaerfer als erwartet: **A3 §3.3 endet mit
+  „If you were to train a model with your predicted optimal number of parameters, what
+  hyperparameters would you use?“, und `target-config` zitierte diese Frage woertlich, beantwortete
+  aber nur die Haelfte, die in `architecture_config` steht** - n_layer, d_model, head_dim,
+  total_train_tokens. Die Lernrate, fuer die A3 den dritten Eintrag seiner eigenen Bibliographie
+  mitbringt (Yang et al., Tensor Programs V), wurde nirgends in der App gerechnet, und A3s
+  gedrucktes `peak_value` 3e-4 bei hidden_size 448 (§3.2) kam in `index.html` ueberhaupt nicht
+  vor - das einzige 3e-4 war A5s GSPO-Cliprange. `mup-transfer` und `mup-derivation` trugen die
+  Rollentabelle in abstrakten r-Faktoren und hoerten dort auf.
+- **Lab `target-config`, neuer Modus C** „welche Lernrate zu dieser Breite gehoert“, mit vier
+  Reglern (Einreichung aus denselben drei Ecken wie Modus B, `optimizer_config` AdamW oder SGD,
+  `intermediate_size` mitgewachsen oder stehengelassen, `tie_word_embeddings`). Basis sind A3s
+  eigene gedruckte Zahlen, und vier der fuenf werden aus `run-budget-ledger`s `RB_ARCHS[0]`
+  gelesen statt neu getippt, damit die beiden Labs nicht auseinanderlaufen koennen.
+  - r = 2048/448 = 4,571429. Die Tabelle gibt je Rolle den Faktor und die Lernrate daraus:
+    Embedding bleibt bei 3,000000e-4, Attention, beide MLP-Matrizen und Readout fallen auf
+    6,562500e-5. Unter SGD steigt das Embedding auf 1,371429e-3, Attention und MLP bleiben
+    stehen, der Readout faellt genauso - **die beiden Regeln stimmen genau in den Rollen
+    ueberein, deren Fan-out sich nicht bewegt**, und das ist bei festem `vocab_size` immer der
+    Readout. Das ist die Antwort auf `mup-derivation`s eigene Pruefrage (b), an A3s Zahlen statt
+    am r = 4 der Karte.
+  - **Der eigentliche Fund:** A3 §3.2 listet die Felder von `architecture_config` vollstaendig
+    auf, und keines davon ist eine Initialisierung; `optimizer_config` traegt genau ein
+    `peak_value`. Die Rollentabelle ist also gar nicht einreichbar. Die Spanne zwischen
+    groesstem und kleinstem Faktor ist damit keine Zahl, die man abschickt, sondern der Faktor,
+    den die Einreichung nicht ausdruecken kann - und er haengt am Optimizer, nicht an der
+    Architektur: **r = 4,571429 unter AdamW, r² = 20,897959 unter SGD**. `tie_word_embeddings`
+    ist dasselbe Statement an zwei benannten Rollen und steht als Feld direkt daneben.
+  - **Die Regel liest hidden_size, nicht N.** Zwei der drei einreichbaren Ecken haben dasselbe
+    d_model und unterscheiden sich nur in n_layer: ihre Parameterzahlen liegen 5,882353 %
+    auseinander und sie bekommen dieselbe Lernrate. Eine Skalierung ueber N liefert dort zwei
+    verschiedene Werte und liegt an der naechstgelegenen Ecke um den Faktor 8,634921 daneben;
+    eine Wurzel statt der Breite um 2,138090.
+  - **Was der Modus nicht behauptet:** dass A3s Modell in μP parametrisiert sei. A3 §3.1 verweist
+    auf Assignment 1, A1 §3.3.1 schreibt σ² = 2/(d_in+d_out) vor - Standardparametrisierung, und
+    die API hat ohnehin kein Feld dafuer. Die Faktoren sind Richtung und Groessenordnung, nicht
+    Garantie: dieselbe Rechnung sagt fuer die Standardparametrisierung, dass eine Aktivierung je
+    Schritt um etwa η·n_in waechst, die an 448 getunte Lernrate an 2048 also um etwa r zu heiss
+    ist. Dazu: die Batchachse bleibt auf A3s 128 und hat ihre eigene, ebenfalls
+    optimizerabhaengige Regel (`stability-edge`, v155); die Herleitung kennt keine Tiefe; und ein
+    proportional mitgewachsenes `intermediate_size` ist in der Regel keine ganze Zahl, waehrend
+    das Feld eine sein muss.
+- Lab-Eintrag in beiden Sprachen nachgezogen: `desc`, `mental`, `formula` (die beiden
+  Lernratenregeln), drei neue Symbole (η₀, r, n_in/n_out), ein `observe`-Schritt fuer Modus C und
+  ein dritter Punkt in `misconception`.
+- **Guard `target-config/lr` (neu, Suite 112 -> 113 Bloecke, 541 Werte):** beide Lernratenregeln
+  werden **gemessen statt getippt** - ein echtes Update der Form, die die Herleitung annimmt, auf
+  eine echte Matrix angewandt und aus einem echten Forward Pass ausgelesen, reproduziert
+  η = Θ(1/n_in) fuer Adam und Θ(n_out/n_in) fuer SGD ueber 30 Formpaare auf Maschinengenauigkeit.
+  Drei falsche Regeln (Adam liest den Fan-out, SGD nur den Fan-in, Faktor auf dem Kopf) muessen
+  denselben Vergleich bei jedem Lauf reissen. Jede Zeile wird gegen das Feldpaar gehalten, das sie
+  selbst druckt (`hidden_size → intermediate_size`), weil Adam einen falschen Fan-out gar nicht
+  sieht. Spanne, Tying-Abstand, Ober- und Untergrenze der Tabelle gegen die Regel; kein Faktor
+  darf am Vokabular haengen, in beide Richtungen geprueft; Basis gegen `RB_ARCHS[0]` und gegen
+  A3s eigene Kopfzahl-Bedingung; die beiden Zahlen, die der Modus in Prosa schreibt statt zu
+  rechnen, werden **in genau diesem Absatz** in beiden Sprachen verlangt - der ganze Pack haette
+  nichts geprueft, weil 21.676.032 auch andere Labs drucken.
+- **Mutationstest:** 41 Mutationen, **38 gefangen, 0 entkommen**, 3 Kontrollen inert, 0 Kontrollen
+  faelschlich gefangen, Kontrolle vor und nach gruen (Schlankfassung Setup + Block, 0,35 s je Lauf).
+  Der erste Lauf liess drei durch, alle drei echte Luecken: ein falscher Fan-out des MLP-Eingangs
+  (unsichtbar fuer die Adam-Spalte), eine englische Prosazahl (die Pruefung suchte im ganzen Pack
+  statt im Absatz) und eine aufgeweichte Markierungstoleranz. Die erste wurde durch die
+  Feldpaar-Pruefung geschlossen, die zweite durch Verankerung am Satz. Die dritte ist ein
+  **aequivalenter Mutant**: der naechste Faktor unter der Spitze liegt gemessene 78,13 % weg, jede
+  Toleranz unter ~0,78 markiert dieselben Zeilen. Der Guard misst diesen Abstand jetzt und faengt
+  eine Toleranz jenseits davon (0,9) - die Schlaffheit ist damit gemessen statt stillschweigend.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: alle 24 Modus-C-Zustaende je Sprache headless
+  gerendert (8054 und 7735 Zeichen im laengsten Zustand), Tags ausbalanciert, kein
+  NaN/undefined/uninterpoliertes Template, kein Dezimalpunkt in den deutschen und kein
+  Dezimalkomma in den englischen Zellen. Die volle Suite rendert den Modus zusaetzlich im
+  Render-Coverage-Sweep (33.007 Zustaende, dreifacher Moduszaehler) und im Lab-Render-Sweep in
+  beiden Sprachen.
+- Zwei Prosakorrekturen aus dem eigenen Render: „das Embedding ist das einzige, dessen Fan-in
+  nicht mitwaechst“ gilt nur bei mitgewachsenem `intermediate_size` (praezisiert), und die
+  Markierung der Spitzenzeilen hing vorher an einem ulp, weil unter SGD mit stehengelassenem
+  `intermediate_size` zwei Rollen mathematisch gleich liegen (Toleranz statt Gleichheit).
+- Cache-Bump auf **v134** (sw.js zweimal, index.html, README).
+- **Naechster Kandidat:** Teil 4 waere A5: `scaling-transfer`s μP-Rollen und die neue
+  Modus-C-Tabelle treffen in A5 auf eine Lernrate, die gegen die Gruppengroesse skaliert wird
+  (§4.2.4 normalisiert ueber B oder Z, v153). Steht dort eine Regel, die eine Batch- oder
+  Gruppenabhaengigkeit der Lernrate unterstellt, und mit welchem Optimizer? Erster Prueffling:
+  A5s eigene Lernraten in SFT und GRPO gegen `microbatch-denominator` und `seed-variance`.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v155 - 2026-10-24 - welcher Optimizer hinter der Lernratenregel steht (Optimizer-Annahmen-Sweep, Teil 2)
 

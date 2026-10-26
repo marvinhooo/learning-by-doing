@@ -984,3 +984,40 @@
 - **Gleichungsnummern im deutschen Text als Abschnittsverweis (§2.2) schreiben:** der
   Panel-Dezimal-Guard und der Inhalts-Dezimal-Guard lesen „Gl. 2.6“ als deutschen Dezimalpunkt;
   § ist die strukturelle Referenzklasse, die beide kennen.
+
+## v156 - Welche Lernrate zu der eingereichten Breite gehoert
+
+- **Eine zitierte Frage ist noch keine beantwortete.** `target-config` druckte A3 §3.3s
+  Schlussfrage „what hyperparameters would you use?" woertlich und rechnete nur die Haelfte, die
+  in `architecture_config` steht. Die Lernrate, fuer die A3 den dritten Eintrag seiner eigenen
+  Bibliographie mitbringt (Yang et al., Tensor Programs V), kam in der ganzen App nicht vor, und
+  A3s gedrucktes `peak_value` 3e-4 bei hidden_size 448 (§3.2) stand nirgends - das einzige 3e-4
+  war A5s GSPO-Cliprange. Wer prueft, ob eine Frage beantwortet ist, liest ihre Felder, nicht
+  ihren Wortlaut.
+- **Die Feldliste des Handouts ist ein Befund, nicht nur eine Schnittstelle.** A3 §3.2 zaehlt die
+  Felder von `architecture_config` vollstaendig auf, und keines ist eine Initialisierung;
+  `optimizer_config` traegt genau ein `peak_value`. Die μP-Rollentabelle ist damit grundsaetzlich
+  nicht einreichbar. Die Spanne ihrer Faktoren ist deshalb keine Zahl, die man abschickt, sondern
+  der Faktor, den die Einreichung nicht ausdruecken kann - und er haengt am Optimizer, nicht an der
+  Architektur: r unter AdamW, r² unter SGD (bei r = 2048/448 also 4,571429 gegen 20,897959).
+  `tie_word_embeddings` ist dasselbe Statement an zwei benannten Rollen und steht als Feld daneben.
+- **Zwei Regeln, die sich genau an einer Stelle unterscheiden.** Adam liest den Fan-in allein, SGD
+  das Verhaeltnis von Fan-out zu Fan-in. Sie stimmen deshalb exakt in den Rollen ueberein, deren
+  Fan-out stillsteht - bei festem `vocab_size` immer der Readout. Die Folge fuer Guards: ein
+  falscher Fan-out ist fuer die Adam-Spalte vollstaendig unsichtbar, also muss jede Rolle gegen
+  das Feldpaar gehalten werden, das sie selbst anzeigt, nicht gegen die Faktoren, die sie liefert.
+- **Eine Lernratenregel liest einen Fan-in, nicht eine Parameterzahl.** Zwei einreichbare Ecken mit
+  demselben d_model und verschiedenem n_layer liegen 5,882353 % in N auseinander und bekommen
+  dieselbe Lernrate. Eine Skalierung ueber N liefert dort zwei Werte, wo die Regel einen liefert,
+  und liegt an der naechstgelegenen Ecke um 8,634921 daneben; eine Wurzel statt der Breite um
+  2,138090. „Groesseres Modell, kleinere Lernrate" ist deshalb keine Regel, sondern eine Richtung.
+- **Eine Regel kann man messen statt sie zu tippen.** η = Θ(1/n_in) und Θ(n_out/n_in) wurden im
+  Guard nicht als Tabelle hinterlegt, sondern aus einem echten Update der Form, die die Herleitung
+  annimmt, an einer echten Matrix und einem echten Forward Pass gewonnen - 30 Formpaare auf
+  Maschinengenauigkeit, und drei falsche Regeln muessen denselben Vergleich reissen. Das ist der
+  zweite Rechenweg fuer eine Aussage, die vorher nur eine Folie war.
+- **A3s Modell ist nicht in μP parametrisiert**, und die Faktoren sind deshalb Richtung und
+  Groessenordnung statt Garantie: §3.1 verweist auf Assignment 1, A1 §3.3.1 schreibt
+  σ² = 2/(d_in+d_out) vor, und die API hat kein Feld fuer eine Initialisierung. Dieselbe Rechnung
+  sagt fuer die Standardparametrisierung, dass eine Aktivierung je Schritt um etwa η·n_in waechst -
+  die an 448 getunte Lernrate ist an 2048 also um etwa r zu heiss.

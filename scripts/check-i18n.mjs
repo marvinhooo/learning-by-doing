@@ -6474,6 +6474,346 @@ if (!(tcSpread > 2.5))
 console.log(`target-config OK: ${tcValues} values, A3 §3.3's closing question made computable -- the inverse of 12 n_layer d_model^2 reproduces N exactly while the grid it lands on never does (nearest corner 0.16 % to 2.93 % off over 18 combinations, worst corner 24.90 %, and 11 of 18 nearest corners mixed so no rounding rule predicts them), head_dim thins the reachable set in ${tcThinned} of the 9 target/shape pairs without appearing in the formula and leaves ${tcPrimeHeads} shapes with a prime head count and no grouped-query option, and a left-over D carries the N deviation one-for-one into wall clock (${fixedNumber(tcKeepShare.get("high"), 4)} h against the recomputed 48) while the token grid the API actually checks costs under ${fixedNumber(tcTokenLoss * 1e6, 2)} parts per million`);
 
 
+// ---- target-config mode C: the learning rate A3 asks for -----------------------------
+// A3 §3.3 ends on "If you were to train a model with your predicted optimal number of
+// parameters, what hyperparameters would you use?" and the lab answered only the half that
+// lives in architecture_config: n_layer, d_model, head_dim, total_train_tokens. The
+// learning rate -- the hyperparameter A3's own bibliography carries a reference for (Yang
+// et al., Tensor Programs V, entry [3]) -- was computed nowhere in the app, and A3's own
+// printed peak_value (3e-4 at hidden_size 448, §3.2) did not occur in index.html at all:
+// its only 3e-4 was A5's GSPO cliprange. `mup-transfer` and `mup-derivation` carried the
+// role table in abstract factors of r and stopped there; nobody carried them to a width
+// the reader actually submits.
+//
+// Three properties carry mode C, and all three are exact:
+//   A. The two learning-rate rules are rules, not a typed table. eta = Theta(1/n_in) for
+//      Adam and Theta(n_out/n_in) for SGD are each *measured* here: a real matrix, a real
+//      update of the shape the derivation assumes (Adam gives every coordinate magnitude
+//      eta, SGD scales with the gradient), a real forward pass, and the eta that holds the
+//      activation change at one. tcLrFactor has to reproduce the ratio of those two etas.
+//   B. The API cannot express the table. A3 §3.2 lists architecture_config's keys
+//      exhaustively and none of them is an initialization, and optimizer_config carries a
+//      single peak_value. So the spread across the roles is not a number you submit but
+//      the factor your submission cannot express -- and that spread is r under AdamW and
+//      r^2 under SGD, a property of the optimizer and not of the architecture.
+//   C. The rule reads n_in, so it reads hidden_size -- not N. Two of the three submittable
+//      corners share d_model and differ only in n_layer, so they take the identical rate
+//      while a rule scaling by the parameter count hands them two different ones.
+const tcLrNames = ["RB_VOCAB", "RB_ARCHS", "TC_HANDOUT_N", "TC_PICK_TARGET", "TC_PICKS",
+  "tcPick", "TC_BASE_ARCH", "TC_BASE_WIDTH", "TC_BASE_FFN", "TC_BASE_LAYERS", "TC_VOCAB",
+  "TC_BASE_LR", "TC_OPTIMIZERS", "TC_FFN_RULES", "TC_TIES", "TC_ROLES", "tcOptimizer",
+  "tcFfnRule", "tcTie", "TC_BASE_SHAPE", "tcTargetShape", "tcLrFactor", "tcLrPlan"];
+const tcLrApi = runInNewContext(`${numberPrelude}${tcLrNames.map(name => sliceDeclaration(source, name)).join("\n")}; ({${tcLrNames.join(",")}})`, {});
+let tcLrValues = 0, tcLrMargin = Infinity;
+
+// --- the base model is A3's printed request, and not a second typing of it ------------
+// Four of the five numbers already stood in run-budget-ledger, which renders the same
+// request. Reading them from there rather than retyping them is what makes a drift between
+// the two labs impossible instead of merely unlikely.
+if (tcLrApi.TC_BASE_ARCH !== tcLrApi.RB_ARCHS[0] || tcLrApi.TC_BASE_ARCH.key !== "example")
+  throw new Error("target-config/lr: the base model has to be run-budget-ledger's own entry for A3 §3.2's example request");
+if (!/A3 §3\.2/.test(tcLrApi.TC_BASE_ARCH.label))
+  throw new Error("target-config/lr: the base entry no longer says it is A3 §3.2's request, so nothing ties these widths to the handout");
+for (const [name, value, want] of [["TC_BASE_WIDTH", tcLrApi.TC_BASE_WIDTH, 448],
+  ["TC_BASE_FFN", tcLrApi.TC_BASE_FFN, 1280], ["TC_BASE_LAYERS", tcLrApi.TC_BASE_LAYERS, 9],
+  ["TC_VOCAB", tcLrApi.TC_VOCAB, 32000], ["TC_BASE_LR", tcLrApi.TC_BASE_LR, 3e-4]])
+  if (value !== want) throw new Error(`target-config/lr: ${name} is ${value}, A3 §3.2 prints ${want}`);
+// hidden_size = num_attention_heads * head_dim is the condition A3 names, and 448 is the
+// one width that satisfies it for the printed head count -- so the base is not a round
+// number somebody chose.
+if (tcLrApi.TC_BASE_ARCH.heads * tcLrApi.TC_BASE_ARCH.headDim !== tcLrApi.TC_BASE_WIDTH)
+  throw new Error("target-config/lr: the base width has to be the one A3's own head count forces");
+// The lecture derives the table at d_ff = 4 d_model. A3's own request does not, and that is
+// exactly why the FFN rule is a control rather than an assumption.
+if (tcLrApi.TC_BASE_FFN === 4 * tcLrApi.TC_BASE_WIDTH)
+  throw new Error("target-config/lr: if A3's example had d_ff = 4 d_model, the FFN control would have nothing to show");
+
+// --- property A: the two rules, measured rather than typed ----------------------------
+// One linear layer W (n_out x n_in), the input h the derivation assumes (norm sqrt(n_in)),
+// and the upstream gradient u whose coordinates fall like 1/n_out because the loss averages
+// over the outputs. The update is applied to W and the activation change is read out of a
+// real forward pass, so a transposed fan-in or a dropped factor cannot survive.
+function tcLrMeasuredEta(optKey, nIn, nOut, seed) {
+  let state = seed;
+  const rand = () => { state = (state * 1103515245 + 12345) % 2147483648; return state / 2147483648; };
+  const h = Array.from({ length: nIn }, () => (rand() < 0.5 ? -1 : 1));
+  const u = Array.from({ length: nOut }, () => (rand() < 0.5 ? -1 : 1) / nOut);
+  const w = Array.from({ length: nOut }, () => Array.from({ length: nIn }, () => rand() - 0.5));
+  const forward = matrix => matrix.map(row => row.reduce((sum, value, index) => sum + value * h[index], 0));
+  const before = forward(w);
+  // eta = 1 first; the activation change is linear in eta, so one step fixes the scale.
+  const stepped = w.map((row, i) => row.map((value, j) =>
+    value - (optKey === "sgd" ? u[i] * h[j] : Math.sign(u[i] * h[j]))));
+  const after = forward(stepped);
+  const change = Math.sqrt(after.reduce((sum, value, index) => sum + (value - before[index]) ** 2, 0) / nOut);
+  if (!(change > 0)) throw new Error("target-config/lr: the measured step moved no activation at all");
+  return 1 / change;
+}
+// Surrogate shapes small enough to materialise, chosen so that both asymmetries occur:
+// fan-in below, equal to and above fan-out, which is the only thing that separates the two
+// rules from each other.
+const tcLrShapes = [{ nIn: 16, nOut: 16 }, { nIn: 16, nOut: 64 }, { nIn: 64, nOut: 16 },
+  { nIn: 48, nOut: 12 }, { nIn: 12, nOut: 48 }, { nIn: 32, nOut: 96 }];
+// The comparison is a function so that the same 30 shape pairs can be run against a
+// deliberately wrong rule. A guard that only ever sees the right answer is not shown to be
+// looking, so three wrong rules are required to fail here on every run while the real one
+// is required to pass: Adam reading the fan-out, SGD reading the fan-in alone, and a factor
+// turned upside down.
+const tcLrRole = { nIn: shape => shape.nIn, nOut: shape => shape.nOut };
+function tcLrRuleHolds(factorFn, count = false) {
+  for (const optimizer of tcLrApi.TC_OPTIMIZERS) for (const from of tcLrShapes) for (const to of tcLrShapes) {
+    if (from === to) continue;
+    const measured = tcLrMeasuredEta(optimizer.key, to.nIn, to.nOut, 7) / tcLrMeasuredEta(optimizer.key, from.nIn, from.nOut, 7);
+    const closed = factorFn(optimizer.key, tcLrRole, to, from);
+    if (!(Math.abs(measured / closed - 1) <= 1e-12)) return false;
+    // The two rules are different functions in a precise place: Adam reads the fan-in
+    // alone, SGD reads both, so they agree exactly when the fan-out does not move. Held in
+    // both directions -- the "they differ" half is what makes the selector worth showing,
+    // the "they agree" half is why one role is immune to the choice.
+    if (optimizer.key === "sgd") {
+      const adam = factorFn("adamw", tcLrRole, to, from);
+      if ((Math.abs(adam / closed - 1) < 1e-12) !== (to.nOut === from.nOut)) return false;
+    }
+    if (count) tcLrValues += 2;
+  }
+  return true;
+}
+if (!tcLrRuleHolds(tcLrApi.tcLrFactor, true))
+  throw new Error("target-config/lr: the measured step does not reproduce tcLrFactor -- either the rule or the simulation of it is wrong");
+const tcLrFixtures = [
+  ["Adam reading the fan-out", (key, role, to, from) => (key === "sgd"
+    ? (role.nOut(to) / role.nIn(to)) / (role.nOut(from) / role.nIn(from)) : role.nOut(from) / role.nOut(to))],
+  ["SGD reading the fan-in alone", (key, role, to, from) => role.nIn(from) / role.nIn(to)],
+  ["the factor upside down", (key, role, to, from) => 1 / tcLrApi.tcLrFactor(key, role, to, from)]
+];
+for (const [name, wrong] of tcLrFixtures) {
+  if (tcLrRuleHolds(wrong))
+    throw new Error(`target-config/lr: the fixture "${name}" passes, so this comparison proves nothing`);
+  tcLrValues++;
+}
+// Each row prints the two API fields it maps between ("hidden_size -> intermediate_size"),
+// and that label is the only thing the reader has to check the row against. So the label is
+// the expectation here rather than a second table: the accessors have to read exactly the
+// shape members the row names, which fails whether the accessor moves or the label does.
+// Without this, the MLP input could claim a fan-out of hidden_size and every factor in the
+// AdamW column would still be right -- Adam never looks at a fan-out.
+const tcLrFields = { vocab_size: "vocab", hidden_size: "width", intermediate_size: "ffn" };
+for (const role of tcLrApi.TC_ROLES) {
+  const parts = role.field.split(" → ");
+  if (parts.length !== 2 || parts.some(part => !Object.hasOwn(tcLrFields, part)))
+    throw new Error(`target-config/lr: role ${role.key} names "${role.field}", which is not a pair of architecture_config fields`);
+  const shape = { vocab: 32000, width: 2048, ffn: 5851 };
+  for (const [side, accessor] of [[0, role.nIn], [1, role.nOut]])
+    if (accessor(shape) !== shape[tcLrFields[parts[side]]])
+      throw new Error(`target-config/lr: role ${role.key} says it reads ${parts[side]} but its accessor returns ${accessor(shape)}`);
+  tcLrValues += 2;
+}
+// The five roles have to be five different field pairs, or two rows of the table are the
+// same row printed twice.
+if (new Set(tcLrApi.TC_ROLES.map(role => role.field)).size !== tcLrApi.TC_ROLES.length)
+  throw new Error("target-config/lr: two roles map between the same pair of fields");
+
+// The vocabulary is fixed while the width grows -- that is the reading mup-derivation's
+// pitfall insists on, and it means no factor may depend on its value. Held in both
+// directions: a changed vocabulary moves nothing, a changed width moves the two roles that
+// touch it.
+for (const optimizer of tcLrApi.TC_OPTIMIZERS) for (const role of tcLrApi.TC_ROLES) {
+  const base = { width: 448, ffn: 1280, vocab: 32000 }, target = { width: 2048, ffn: 5851.428571428571, vocab: 32000 };
+  const other = value => ({ ...value, vocab: 50257 });
+  if (tcLrApi.tcLrFactor(optimizer.key, role, target, base) !== tcLrApi.tcLrFactor(optimizer.key, role, other(target), other(base)))
+    throw new Error(`target-config/lr: ${optimizer.key}/${role.key} depends on the vocabulary, which the table's reading forbids`);
+  // A factor moves with the width exactly when the quantity its own rule reads moves --
+  // Adam's is the fan-in, SGD's the fan-out over the fan-in. That is why the embedding is
+  // immune under Adam (its fan-in is the fixed vocabulary) and the attention matrices are
+  // immune under SGD (their ratio is 1 at every width), and a role reading the wrong width
+  // would break it in one direction or the other.
+  const wide = { ...target, width: 4096, ffn: 2 * target.ffn };
+  const moved = tcLrApi.tcLrFactor(optimizer.key, role, wide, base) !== tcLrApi.tcLrFactor(optimizer.key, role, target, base);
+  const argument = shape => (optimizer.key === "sgd" ? role.nOut(shape) / role.nIn(shape) : role.nIn(shape));
+  if (moved !== (argument(wide) !== argument(target)))
+    throw new Error(`target-config/lr: ${optimizer.key}/${role.key} moves with the width although the quantity its rule reads does not, or the other way round`);
+  tcLrValues += 2;
+}
+
+// --- property B: what the submission cannot express -----------------------------------
+for (const pick of tcLrApi.TC_PICKS) for (const ffn of tcLrApi.TC_FFN_RULES) for (const tie of tcLrApi.TC_TIES) {
+  const ratio = pick.width / tcLrApi.TC_BASE_WIDTH;
+  for (const optimizer of tcLrApi.TC_OPTIMIZERS) {
+    const plan = tcLrApi.tcLrPlan(pick.key, optimizer.key, ffn.key, tie.key);
+    if (plan.rows.length !== 5)
+      throw new Error("target-config/lr: the model has five matrix roles and the table has to carry all five");
+    // Every row is the rule at the role's own fan-in and fan-out, read off the shapes the
+    // lab builds -- not a column of literals.
+    for (const row of plan.rows) {
+      const want = tcLrApi.tcLrFactor(optimizer.key, row.role, plan.target, plan.base);
+      if (row.factor !== want || row.rate !== tcLrApi.TC_BASE_LR * want)
+        throw new Error(`target-config/lr: row ${row.role.key} prints ${row.factor} where the rule gives ${want}`);
+      if (!(row.rate > 0) || !Number.isFinite(row.rate))
+        throw new Error(`target-config/lr: row ${row.role.key} has no finite learning rate`);
+      tcLrValues++;
+    }
+    // The spread is the whole claim of the mode, and it is r or r^2 -- nothing in between.
+    const want = optimizer.key === "sgd" ? ratio * ratio : ratio;
+    if (Math.abs(plan.spread / want - 1) > 1e-12)
+      throw new Error(`target-config/lr: the spread at ${pick.key}/${optimizer.key}/${ffn.key} is ${plan.spread}, the rule gives ${want}`);
+    // Tying is the same statement about two named roles rather than about the extremes.
+    const tied = plan.rows.find(row => row.role.key === "emb").factor / plan.rows.find(row => row.role.key === "readout").factor;
+    if (plan.tied !== tied || Math.abs(tied / want - 1) > 1e-12)
+      throw new Error(`target-config/lr: the embedding-to-readout distance at ${pick.key}/${optimizer.key} is ${plan.tied}, not ${want}`);
+    // The two ends of the table are not observations but the rule itself: the smallest
+    // factor is 1/r under either optimizer, the largest is 1 under Adam and r under SGD.
+    // Several roles can sit at an end -- a held intermediate_size puts the MLP output
+    // there -- so the mark is a tolerance and the set of marked rows is checked, not one
+    // row picked by an ulp.
+    if (Math.abs(plan.bottom * ratio - 1) > 1e-12)
+      throw new Error(`target-config/lr: the smallest factor has to be 1/r, found ${plan.bottom}`);
+    if (Math.abs(plan.top / (optimizer.key === "sgd" ? ratio : 1) - 1) > 1e-12)
+      throw new Error(`target-config/lr: the largest factor at ${optimizer.key} has to be ${optimizer.key === "sgd" ? "r" : "1"}, found ${plan.top}`);
+    const marked = plan.rows.filter(row => row.atTop).map(row => row.role.key);
+    if (!marked.length || marked.some(key => Math.abs(plan.rows.find(row => row.role.key === key).factor / plan.top - 1) > 1e-12))
+      throw new Error("target-config/lr: the marked rows have to be exactly the rows at the largest factor");
+    if (!marked.includes("emb"))
+      throw new Error(`target-config/lr: the embedding is at the top under either rule and is not marked at ${pick.key}/${optimizer.key}/${ffn.key}`);
+    if (marked.includes("ffnOut") !== (ffn.key === "fixed"))
+      throw new Error(`target-config/lr: the MLP output joins the top exactly when intermediate_size is held, which failed at ${pick.key}/${optimizer.key}/${ffn.key}`);
+    if (plan.rows.filter(row => !row.atTop).length < 1)
+      throw new Error("target-config/lr: a table whose every row is marked marks nothing");
+    // The mark's 1e-12 is knowingly slack rather than silently so: the nearest factor below
+    // the top sits a measured distance away, and any tolerance below that distance marks
+    // the same rows. Without this line the tolerance would be an untested constant.
+    const below = Math.max(...plan.rows.filter(row => !row.atTop).map(row => row.factor));
+    if (!(1 - below / plan.top > 0.5))
+      throw new Error(`target-config/lr: the nearest factor below the top is only ${1 - below / plan.top} away, so the mark's tolerance would start to matter`);
+    tcLrMargin = Math.min(tcLrMargin, 1 - below / plan.top);
+    // Which rows the choice of optimizer leaves alone is not a matter of taste: exactly
+    // those whose fan-out does not move. The readout is always one of them -- vocab_size is
+    // fixed -- which is the answer to mup-derivation's own check (b) at A3's numbers rather
+    // than at the card's r = 4, and with a held intermediate_size the MLP input joins it.
+    const twin = tcLrApi.tcLrPlan(pick.key, optimizer.key === "sgd" ? "adamw" : "sgd", ffn.key, tie.key);
+    for (const row of plan.rows) {
+      const agrees = row.factor === twin.rows.find(other => other.role.key === row.role.key).factor;
+      if (agrees !== (row.nOut === row.nOut0))
+        throw new Error(`target-config/lr: ${row.role.key} at ${pick.key}/${ffn.key} agrees across the optimizers although its fan-out moved from ${row.nOut0} to ${row.nOut}`);
+      tcLrValues++;
+    }
+    const readout = plan.rows.find(row => row.role.key === "readout");
+    if (readout.nOut !== readout.nOut0 || readout.nOut !== tcLrApi.TC_VOCAB)
+      throw new Error("target-config/lr: the readout's fan-out is vocab_size and has to stand still");
+    if (Math.abs(readout.factor * ratio - 1) > 1e-12)
+      throw new Error(`target-config/lr: the readout factor has to be 1/r, found ${readout.factor}`);
+    // ...and somewhere the two have to part, or the control is dead at this setting.
+    if (!plan.rows.some(row => row.factor !== twin.rows.find(other => other.role.key === row.role.key).factor))
+      throw new Error(`target-config/lr: the two optimizers return an identical table at ${pick.key}/${ffn.key}`);
+    tcLrValues += 4;
+  }
+  // The FFN rule has to move the MLP output row, and only through the fan-in it changes.
+  const held = tcLrApi.tcLrPlan(pick.key, "adamw", "fixed", tie.key), grown = tcLrApi.tcLrPlan(pick.key, "adamw", "prop", tie.key);
+  if (held.target.ffn !== tcLrApi.TC_BASE_FFN || Math.abs(grown.target.ffn / (tcLrApi.TC_BASE_FFN * ratio) - 1) > 1e-12)
+    throw new Error("target-config/lr: the FFN control has to be exactly 'held' against 'grown with the width'");
+  const row = key => [held, grown].map(plan => plan.rows.find(entry => entry.role.key === key).factor);
+  const [heldOut, grownOut] = row("ffnOut");
+  if (heldOut === grownOut)
+    throw new Error("target-config/lr: a held intermediate_size has to leave the MLP output rate where it was");
+  if (row("attn")[0] !== row("attn")[1] || row("emb")[0] !== row("emb")[1] || row("readout")[0] !== row("readout")[1])
+    throw new Error("target-config/lr: the FFN rule must not move a role whose fan-in it does not touch");
+  tcLrValues += 2;
+}
+
+// --- property C: the rule reads hidden_size, not N ------------------------------------
+// This is a property of A3's own reachable grid: exactly two of the three corners share a
+// width. Without that pair the claim would have no example, so it is required rather than
+// observed.
+const tcLrWidths = tcLrApi.TC_PICKS.map(pick => pick.width);
+const tcLrShared = tcLrApi.TC_PICKS.filter(pick => tcLrWidths.filter(width => width === pick.width).length > 1);
+if (tcLrShared.length !== 2)
+  throw new Error(`target-config/lr: the claim needs exactly two corners with one width, found ${tcLrShared.length}`);
+{
+  const [first, second] = tcLrShared.map(pick => tcLrApi.tcLrPlan(pick.key, "adamw", "prop", "untied"));
+  if (first.rows.some((row, index) => row.factor !== second.rows[index].factor))
+    throw new Error("target-config/lr: two corners of the same width have to take the identical table");
+  if (first.params === second.params)
+    throw new Error("target-config/lr: the two corners have to differ in N, or the point is empty");
+  if (first.byParams === second.byParams)
+    throw new Error("target-config/lr: a rule scaling by N has to hand the two corners different rates");
+  // The share the prose names.
+  const gap = Math.min(first.params, second.params) / Math.max(first.params, second.params) - 1;
+  if (fixedNumber(Math.abs(gap) * 100, 6) !== "5.882353")
+    throw new Error(`target-config/lr: the prose says the two corners sit 5.882353 % apart, measured ${fixedNumber(Math.abs(gap) * 100, 6)}`);
+  // The parameter count the prose quotes is A3's own count of A3's own example.
+  if (first.baseParams !== tcLrApi.TC_HANDOUT_N(tcLrApi.TC_BASE_LAYERS, tcLrApi.TC_BASE_WIDTH) || first.baseParams !== 21676032)
+    throw new Error(`target-config/lr: the base parameter count has to be 12 * 9 * 448^2 = 21676032, found ${first.baseParams}`);
+  tcLrValues += 5;
+}
+// The two figures the mode writes into prose instead of computing have to be the computed
+// ones, in both locales -- a guard that only checks its own arithmetic would certify a
+// paragraph that has drifted away from it. Both are derived here rather than typed, so the
+// German thousands dot and the English comma are each held against the same number.
+{
+  const germanProse = source.slice(source.indexOf("function renderTargetLr"), source.indexOf("function tcStageMarkup"));
+  const plan = tcLrApi.tcLrPlan("near", "adamw", "prop", "untied");
+  const [shared, other] = tcLrShared.map(pick => tcLrApi.TC_HANDOUT_N(pick.layers, pick.width));
+  const gap = Math.abs(Math.min(shared, other) / Math.max(shared, other) - 1) * 100;
+  // The paragraph is looked up by its own first clause and then held as one string in each
+  // language. Searching the whole pack would be no check at all: 21,676,032 is A3's example
+  // model and other labs print it too, so a drift inside this one sentence would hide
+  // behind a match somewhere else.
+  const tcLrOpening = "Zwei der drei einreichbaren Ecken aus Modus B";
+  const tcLrSentence = (germanProse.match(/tr\("(Zwei der drei einreichbaren Ecken aus Modus B[^"]*)"\)/) || [])[1];
+  if (!tcLrSentence || !tcLrSentence.startsWith(tcLrOpening))
+    throw new Error("target-config/lr: the paragraph that carries the width-against-N claim is not in the render any more");
+  const tcLrEnglish = pack.ui[tcLrSentence];
+  if (typeof tcLrEnglish !== "string" || !tcLrEnglish.trim())
+    throw new Error("target-config/lr: that paragraph has no English entry, so an English reader loses the claim");
+  const locales = [["de-DE", tcLrSentence, "the German paragraph"], ["en-US", tcLrEnglish, "its English entry"]];
+  for (const [locale, text, where] of locales) {
+    for (const figure of [plan.baseParams.toLocaleString(locale),
+      gap.toLocaleString(locale, { minimumFractionDigits: 6, maximumFractionDigits: 6 }),
+      tcLrShared[0].width.toLocaleString(locale)]) {
+      if (!text.includes(figure))
+        throw new Error(`target-config/lr: ${where} does not carry the computed figure ${figure}, so its prose has drifted from the calculation`);
+      tcLrValues++;
+    }
+  }
+  // ...and the two corner shapes the paragraph names by hand are the two it is about.
+  for (const pick of tcLrShared)
+    if (!tcLrSentence.includes(`${pick.width.toLocaleString("de-DE")} × ${pick.layers}`))
+      throw new Error(`target-config/lr: the paragraph does not name the corner ${pick.width} x ${pick.layers} it draws its claim from`);
+  tcLrValues += tcLrShared.length;
+}
+
+// The three wrong rules the mode shows have to be wrong, and by the factors it prints.
+for (const pick of tcLrApi.TC_PICKS) {
+  const plan = tcLrApi.tcLrPlan(pick.key, "adamw", "prop", "untied");
+  const hidden = plan.rows.find(row => row.role.key === "attn").rate;
+  if (plan.byWidth !== hidden)
+    throw new Error("target-config/lr: the width rule has to be the rate the hidden row already prints");
+  if (!(plan.byParams < plan.byWidth) || !(plan.bySqrt > plan.byWidth))
+    throw new Error(`target-config/lr: scaling by N has to land below and a square root above the rule at ${pick.key}`);
+  if (Math.abs(plan.byWidth / plan.byParams / (plan.paramRatio / plan.ratio) - 1) > 1e-12)
+    throw new Error("target-config/lr: the gap to the N rule has to be the ratio of the two ratios");
+  if (Math.abs(plan.bySqrt / plan.byWidth / Math.sqrt(plan.ratio) - 1) > 1e-12)
+    throw new Error(`target-config/lr: the square-root rule has to sit sqrt(r) above the rule, measured ${plan.bySqrt / plan.byWidth} against ${Math.sqrt(plan.ratio)}`);
+  tcLrValues += 4;
+}
+// Nothing in this mode may be idle: the width really moves, and every control really
+// changes the table somewhere.
+if (tcLrApi.TC_PICKS.every(pick => pick.width === tcLrApi.TC_BASE_WIDTH))
+  throw new Error("target-config/lr: at r = 1 every rule returns 1 and the mode teaches nothing");
+for (const [name, states] of [["tcOpt", tcLrApi.TC_OPTIMIZERS], ["tcFfn", tcLrApi.TC_FFN_RULES], ["tcTie", tcLrApi.TC_TIES]]) {
+  const seen = new Set(states.map(state => JSON.stringify(tcLrApi.tcLrPlan("near",
+    name === "tcOpt" ? state.key : "adamw", name === "tcFfn" ? state.key : "prop",
+    name === "tcTie" ? state.key : "untied").rows.map(row => row.factor).concat([
+      name === "tcTie" ? state.key : ""]))));
+  if (seen.size !== states.length)
+    throw new Error(`target-config/lr: ${name} has settings this mode cannot tell apart`);
+  tcLrValues++;
+}
+
+const tcLrNear = tcLrApi.tcLrPlan("near", "adamw", "prop", "untied");
+const tcLrNearSgd = tcLrApi.tcLrPlan("near", "sgd", "prop", "untied");
+console.log(`target-config/lr OK: ${tcLrValues} values, the other half of A3 §3.3's closing question -- the handout's own peak_value 3e-4 at hidden_size ${tcLrApi.TC_BASE_WIDTH}, read with run-budget-ledger out of one shared entry, carried to the width actually submitted (r = ${fixedNumber(tcLrNear.ratio, 6)}). Both learning-rate rules are measured rather than typed: a real update of the shape the derivation assumes, applied to a real matrix and read out of a real forward pass, reproduces eta = Theta(1/n_in) for Adam and Theta(n_out/n_in) for SGD over 30 shape pairs to machine precision, while three wrong rules -- Adam reading the fan-out, SGD reading the fan-in alone, a factor upside down -- are required to fail the same comparison on every run. The two rules are shown to agree exactly when a fan-out stands still, which is why one row of the table is immune to the choice and the rest are not. The table is then exact arithmetic: the hidden rate falls to ${tcLrNear.byWidth.toExponential(6)} while the embedding stays at ${tcLrApi.TC_BASE_LR.toExponential(6)}, the readout reads exactly 1/r under either rule because vocab_size does not move, and the spread the single peak_value cannot express is r = ${fixedNumber(tcLrNear.spread, 6)} under AdamW against r^2 = ${fixedNumber(tcLrNearSgd.spread, 6)} under SGD -- so tie_word_embeddings closes a gap that is itself a property of the optimizer. No factor may depend on the vocabulary and none does, both directions checked. And the rule reads hidden_size, not N: the two corners sharing d_model = 2048 differ by 5.882353 % in parameters, take the identical table, and are handed two different rates by a rule scaling over N, which misses by ${fixedNumber(tcLrNear.paramRatio / tcLrNear.ratio, 6)} at the nearest corner. Each row's two accessors are held against the pair of architecture_config fields the row itself prints, and both figures the mode writes into prose rather than computing are required inside that one paragraph in both languages, never merely somewhere in the pack. The mark on the top rows uses a tolerance, because a held intermediate_size puts two roles there at a one-ulp distance; the nearest factor below the top is a measured ${fixedNumber(tcLrMargin * 100, 2)} % away, so the tolerance is slack by design and not by luck`);
+
+
 
 // ---- run-plan --------------------------------------------------------------------------
 // A3 §3.3 opens its write-up checklist with "Given your fixed scaling laws budget of 12
@@ -7984,41 +8324,47 @@ const renderLabs = [
       "tcHeadDim", "tcContinuousShape", "tcCandidates", "tcHeadDivisors", "TC_THROUGHPUTS",
       "TC_PICK_TARGET", "TC_PICKS", "TC_RULES", "tcThroughput", "tcPick", "tcRule",
       "tcSnapTokens", "tcPlan", "tcInt", "tcSci", "tcSigned", "tcRead",
-      "renderTargetShape", "renderTargetBudget", "tcStageMarkup"],
+      "RB_VOCAB", "RB_ARCHS", "TC_BASE_ARCH", "TC_BASE_WIDTH", "TC_BASE_FFN",
+      "TC_BASE_LAYERS", "TC_BASE_LR", "TC_VOCAB",
+      "TC_OPTIMIZERS", "TC_FFN_RULES", "TC_TIES", "TC_ROLES", "tcOptimizer", "tcFfnRule",
+      "tcTie", "TC_BASE_SHAPE", "tcTargetShape", "tcLrFactor", "tcLrPlan",
+      "renderTargetShape", "renderTargetBudget", "renderTargetLr", "tcStageMarkup"],
     options: {
-      tcMode: ["shape", "budget"], tcTarget: "TC_TARGETS", tcRho: "TC_RHOS",
+      tcMode: ["shape", "budget", "lr"], tcTarget: "TC_TARGETS", tcRho: "TC_RHOS",
       tcHeadDim: "TC_HEAD_DIMS", tcPick: "TC_PICKS", tcRule: "TC_RULES",
-      tcThroughput: "TC_THROUGHPUTS"
+      tcThroughput: "TC_THROUGHPUTS", tcLrPick: "TC_PICKS", tcOpt: "TC_OPTIMIZERS",
+      tcFfn: "TC_FFN_RULES", tcTie: "TC_TIES"
     },
     // mode A turns N into a shape, mode B turns the shape back into a token count; the
     // fit's prediction and the measured throughput never belong to the same question
     controls: {
       tcTarget: ["shape"], tcRho: ["shape"], tcHeadDim: ["shape"],
-      tcPick: ["budget"], tcRule: ["budget"], tcThroughput: ["budget"]
+      tcPick: ["budget"], tcRule: ["budget"], tcThroughput: ["budget"],
+      tcLrPick: ["lr"], tcOpt: ["lr"], tcFfn: ["lr"], tcTie: ["lr"]
     },
     anchors: [
-      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5" },
+      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
         '<strong data-tccont="1">d_model = (128 · 850,000,000 / 12)^(1/3) = 2,085.207 · n_layer = 2,085.207 / 128 = 16.291</strong>',
         "the continuous solution is the whole subject of mode A and has to be on the screen, not just used"],
-      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5" },
+      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
         '<td data-tcparams="2048-17">855,638,016</td>',
         "the nearest reachable N is the number the reader carries into mode B"],
-      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5" },
+      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
         '<strong data-tcdivisors="1">1 · 2 · 4 · 8 · 16 · 32</strong>',
         "the legal num_key_value_heads follow from a head count the reader never chose"],
       // A prime head count is the case the grouped-query row exists for. It has to reach
       // the screen as a verdict, not only as a divisor list of length two.
-      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r64", tcHeadDim: "h128", tcPick: "near", tcRule: "keep", tcThroughput: "t5" },
+      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r64", tcHeadDim: "h128", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
         '<strong data-tcdivisors="1">1 · 13</strong>',
         "a prime head count leaves exactly two divisors"],
-      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r64", tcHeadDim: "h128", tcPick: "near", tcRule: "keep", tcThroughput: "t5" },
+      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r64", tcHeadDim: "h128", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
         "die Kopfzahl ist prim",
         "and the row has to say what that means, or the divisor list is a number without a consequence"],
       // head_dim does not appear in 12 L d^2; the render still has to follow it.
-      [{ tcMode: "shape", tcTarget: "n1400", tcRho: "r256", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5" },
+      [{ tcMode: "shape", tcTarget: "n1400", tcRho: "r256", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
         '<td data-tcparams="3136-12">1,416,167,424</td>',
         "at head_dim 64 the width axis steps in 64s and 3,136 is reachable"],
-      [{ tcMode: "shape", tcTarget: "n1400", tcRho: "r256", tcHeadDim: "h128", tcPick: "near", tcRule: "keep", tcThroughput: "t5" },
+      [{ tcMode: "shape", tcTarget: "n1400", tcRho: "r256", tcHeadDim: "h128", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
         '<td data-tcparams="3072-12">1,358,954,496</td>',
         "at head_dim 128 it is not, and a different corner becomes the nearest one"],
       // Mode B: the two rules have to print different token counts and different verdicts.
@@ -8026,38 +8372,50 @@ const renderLabs = [
       // moves the render -- the deviation next to it keeps changing -- so only reading the
       // number itself back catches a row that quietly reports the prediction instead of the
       // configuration being submitted.
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "keep", tcThroughput: "t5" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
         '<strong data-tcnfinal="1">909,950,976 · 1.070531 × N_pred · +7.0531 %</strong>',
         "the submitted N and its deviation have to be the same configuration's numbers"],
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "low", tcRule: "keep", tcThroughput: "t5" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "low", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
         '<strong data-tcnfinal="1">805,306,368 · 0.947419 × N_pred · −5.2581 %</strong>',
         "and they have to follow the pick, not stay on the prediction"],
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "keep", tcThroughput: "t5" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
         '<strong data-tctokens="1">total_train_tokens = 16,941,121,536 = 258,501 · 65,536</strong>',
         "a left-over D is the token count computed for N_pred, not for the model being submitted"],
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "keep", tcThroughput: "t5" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
         "51.3853",
         "and it turns the 7.05 % parameter overshoot into 3.39 hours past a budget that truncates"],
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "keep", tcThroughput: "t5" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
         "Dieser Lauf passt nicht in das Budget.",
         "the verdict has to follow the number, not the chosen pick"],
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "rederive", tcThroughput: "t5" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "rederive", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
         '<strong data-tctokens="1">total_train_tokens = 15,824,977,920 = 241,470 · 65,536</strong>',
         "recomputing D from the submitted N is the one keystroke that fixes it"],
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "rederive", tcThroughput: "t5" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "rederive", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
         "Dieser Lauf passt in das Budget.",
         "and the verdict has to flip with it"],
       // The throughput table is the lab's own evidence that a better measurement does not
       // repair a left-over D: its last column stands still while the others move.
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "rederive", tcThroughput: "t3" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "rederive", tcThroughput: "t3", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
         '<td data-tcdriftperparam="t3">11.8014</td>',
         "tokens per parameter at the lowest throughput"],
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "rederive", tcThroughput: "t3" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "rederive", tcThroughput: "t3", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
         '<td data-tcdriftperparam="t8">31.4704</td>',
         "and at the highest, in the same render -- the sweep is on the screen at every throughput"],
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "rederive", tcThroughput: "t3" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "rederive", tcThroughput: "t3", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
         '<td data-tcdriftkeep="t3">48.3184 h</td>',
-        "while the left-over-D column barely moves across the same three throughputs"]
+        "while the left-over-D column barely moves across the same three throughputs"],
+      // Mode C: the API carries one peak_value and no initialization field, so the spread
+      // across the roles is the part of the muP table the submission cannot express -- and
+      // that spread is a property of the optimizer, not of the architecture.
+      [{ tcMode: "lr", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+        '<strong data-tclrspread="1">4.571429 \u00d7',
+        "under AdamW only the fan-in counts, so the spread is r"],
+      [{ tcMode: "lr", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "sgd", tcFfn: "prop", tcTie: "untied" },
+        '<strong data-tclrspread="1">20.897959 \u00d7',
+        "under SGD the embedding rises while the readout falls, so the same collapse costs r squared"],
+      [{ tcMode: "lr", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "sgd", tcFfn: "prop", tcTie: "untied" },
+        'data-tclrrate="readout">6.562500e-5',
+        "the readout is the one role both rules agree on, so it has to read the same rate under either optimizer"]
     ]
   },
   {
