@@ -4,7 +4,8 @@ Iteration Counter: 37
 
 ## v157 - 2026-10-27 - die Lernrate, die §6.4 festhaelt, waehrend es den Batch durch 32 teilt (Optimizer-Annahmen-Sweep, Teil 4)
 
-- Status: abgeschlossen, geplanter Lauf, Zaehler 36 -> 37, Branch `claude/deep-review-v157`, auf
+- Status: abgeschlossen (`d052190` Inhalt, Guard und Zustandsdateien; Guard-Nachschaerfungen und
+  Report als Folgecommit), geplanter Lauf, Zaehler 36 -> 37, Branch `claude/deep-review-v157`, auf
   dem Kettenkopf v156 (`0573619`). Der zugewiesene Worktree stand auf v136 (`781cdad`) und wurde
   per `git merge --ff-only` aufgeholt; die Ahnenpruefung ueber alle Branch-Spitzen **und
   Remote-Refs** fand vor dem Lauf keinen verlorenen Zweig, kein Deep-Review-Branch trug
@@ -52,7 +53,7 @@ Iteration Counter: 37
   beiden Sprachen nachgezogen: `desc`, `mental`, `formula` (die Regel mit ihrem α), drei neue
   Symbole (B_crit, α, max_grad_norm), ein `observe`-Schritt fuer Modus C und ein vierter Punkt
   in `misconception`.
-- **Guard `offpolicy lr` (neu, Suite 113 -> 114 Bloecke, 4.522 Pruefungen):** die Gestalt der
+- **Guard `offpolicy lr` (neu, Suite 113 -> 114 Bloecke, 5.003 Pruefungen):** die Gestalt der
   Regel wird **gemessen statt getippt** - eine quadratische Zielfunktion mit bekannter Hesse-
   Matrix und bekanntem Gradientenrauschen hat eine exakt optimale Einzelschritt-Lernrate, und
   deren Minimierung liefert η_opt(B) = 0,390955 · B/(B + 201,8447), also die Regel mit α = 1,
@@ -65,7 +66,27 @@ Iteration Counter: 37
   die Dateninvarianz in beide Richtungen; 160 gerenderte Zustaende in beiden Sprachen Zelle fuer
   Zelle zurueckgelesen; die vier Regler je einzeln bewegt, damit kein Regler Dekoration ist; und
   die zwei Prosazahlen **in ihrem eigenen Satz** verlangt, weil 32 und 51.200 auch andere Labs
-  drucken.
+  drucken. Der englische Durchlauf rendert englische Prosa (`localizedUi` an den echten
+  Sprachpack gebunden) und muss das beweisen; der Dezimaltrenner wird ueber die Zellen **und**
+  ueber den ganzen Render geprueft.
+- **Mutationstest:** 56 Mutationen (52 an `index.html`, 4 an `i18n-en.js`), **0 entkommen,
+  0 inert**: alle 52 Defektmutationen von `offpolicy lr` selbst gefangen, alle 4 Kontrollen
+  gruen, Kontrolle vor und nach dem Lauf gruen. Schlankfassung 11,5 s je Lauf statt 172 s.
+  Drei echte Luecken, alle geschlossen: (1) der Anker `<option value="lr">` war **nicht
+  eindeutig** - `target-config` traegt seit v156 eine Option mit demselben Wert, die Pruefung
+  „Modus C ist waehlbar" war also von einem **anderen Lab** verbuergt; jetzt in
+  `rlvrSystemMarkup`s eigenem `rsMode`-Select und mit genau drei Modi. (2) Der
+  Trennzeichentest las nur die Zellen - ein englisches **Label** mit deutschem Komma kam
+  durch, weil es im Untertitel steht; jetzt der ganze Render, mit strukturellem Abzug fuer
+  `§6.4` und Tausendergruppen. (3) Drei Faenge gehoerten zunaechst anderen Bloecken (rohes
+  `toFixed`, entferntes Symbol, deutsche Untertitelzahl); mit neutralisierten
+  Vorgaengerpruefungen faengt der neue Block alle drei selbst, der Fang ist damit belegt und
+  nicht geliehen.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: alle 80 Modus-C-Zustaende je Sprache headless
+  gerendert (4.728 bis 5.159 Zeichen), Tags ausbalanciert, kein NaN/undefined/uninterpoliertes
+  Template/Infinity, kein Dezimalpunkt im deutschen und kein Dezimalkomma im englischen Render.
+  Die volle Suite rendert den Modus zusaetzlich im Render-Coverage-Sweep und im
+  Lab-Render-Sweep in beiden Sprachen; sie laeuft damit 172 s statt 161 s.
 - Cache-Bump auf **v135** (sw.js zweimal, index.html, README).
 - **Naechster Kandidat:** Teil 5 waere die Gegenrichtung desselben Sweeps - A2. `offpolicy-clip`,
   `microbatch-denominator` und der neue Modus C sprechen jetzt alle ueber AdamW; A2s

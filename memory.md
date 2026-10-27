@@ -1021,3 +1021,31 @@
   σ² = 2/(d_in+d_out) vor, und die API hat kein Feld fuer eine Initialisierung. Dieselbe Rechnung
   sagt fuer die Standardparametrisierung, dass eine Aktivierung je Schritt um etwa η·n_in waechst -
   die an 448 getunte Lernrate ist an 2048 also um etwa r zu heiss.
+
+- **Ein Handout kann eine Regel durch Schweigen unterstellen.** A5 nennt nirgends eine Batch- oder
+  Gruppenabhaengigkeit der Lernrate - und genau das ist der Befund: §6.4 teilt `train_batch_size`
+  durch 32 (256 -> 8, 32 Optimizer-Schritte je Inferenzbatch statt einem), schreibt „Please keep
+  hyperparameters fixed", und `grpo_experiments_off_policy` fragt im selben Problem nach Stabilitaet
+  und Varianz zwischen Laeufen. Nach McCandlishs Regel ist die bei 256 getunte Lernrate 1e-5 bei
+  B_crit = 256 unter AdamW 4,062019-mal und unter SGD 16,500000-mal zu heiss - **der eine Faktor ist
+  exakt das Quadrat des anderen**, weil α nur 0,5 oder 1 ist, dieselbe Gestalt wie r gegen r² bei
+  μP. Ein Teil dessen, was als Instabilitaet der Off-Policy-Methode gemessen wird, ist damit ein
+  Hyperparameter, der nicht mitgewandert ist. Die untere Schranke, die A5 fuer eine schlechter
+  getunte neue Methode reklamiert, gilt fuer die Rangfolge, nicht fuer die Stabilitaetsfrage.
+- **Batchgroesse ist nicht Gradientenskala.** Ein fester Faktor im Nenner wird von AdamW ueber m̂/√v̂
+  herausgeteilt (`microbatch-denominator`, `pruning-denominator`); ein kleinerer Batch aendert
+  dagegen das **Rauschen**, und das teilt kein Optimizer heraus. Deshalb gilt hier eine andere
+  Regel als bei der Normalisierung, und `max_grad_norm = 1,0`, das A5 ausdruecklich festhaelt,
+  trifft bei §6.4s Vorgabe auf einen um √(256/8) = 5,656854 groesseren Rauschanteil der Norm.
+- **Eine Regel aus der Literatur kann man an einer eigenen Zielfunktion messen.** Statt
+  B/(B + B_crit) als Tabelle zu hinterlegen, folgt sie aus der Minimierung des erwarteten
+  Einzelschritt-Verlusts einer Quadratik mit bekannter Hesse-Matrix und bekanntem
+  Gradientenrauschen: η_opt(B) = (θ'H²θ)/(θ'H³θ + tr(HΣ)/B), also die Regel mit α = 1 und
+  B_crit = tr(HΣ)/(θ'H³θ). Zweiter Weg: Ternaersuche ueber η, die die geschlossene Form nie
+  benutzt. Beim Eichen der Konstanten darauf achten, dass das gemessene B_crit **in der Spanne
+  liegt, die das Lab anbietet** - sonst beweist die Messung nichts ueber diese Einstellungen.
+- **Konstanten, die zwei Labs teilen, werden gelesen statt getippt.** Modus C von
+  `rlvr-system-transfer` liest beide α aus `stability-edge`s `SE_OPTIMIZERS`, wo sie ihre Quelle
+  (McCandlish §2.2 bzw. Anhang E.2) tragen. Der Guard haelt zusaetzlich jedes gedruckte α des
+  Labels gegen den gelesenen Wert - ein Label, das ueber seinen eigenen Exponenten luegt, ist
+  sonst unsichtbar.

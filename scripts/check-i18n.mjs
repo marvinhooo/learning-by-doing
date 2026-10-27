@@ -14016,7 +14016,11 @@ ${sliceDeclaration(source, "piiCountTrap")}
     "rsAdvantages", "rsPlan", "rsClip", "rsBatchMean", "SE_OPTIMIZERS", "RS_LR", "RS_BETAS",
     "RS_MAX_GRAD_NORM", "rsAlpha", "RS_LR_OPTIMIZERS", "RS_LR_CRITS", "RS_LR_POLICIES",
     "rsLrShare", "rsLrPlan", "rsRead", "rsStageMarkup"];
-  const olPrelude = locale => `const localeCode = () => "${locale}";\n${sliceDeclaration(source, "fixedNum")}\n${sliceDeclaration(source, "expNum")}\nconst esc=value=>String(value);const localizedUi=value=>value;`
+  // The English pass renders the English prose, not the German one with English numerals: a
+  // readback that leaves localizedUi as the identity would check the decimal separator of
+  // sentences the reader never sees.
+  const olUi = JSON.stringify(pack.ui);
+  const olPrelude = locale => `const localeCode = () => "${locale}";\n${sliceDeclaration(source, "fixedNum")}\n${sliceDeclaration(source, "expNum")}\nconst esc=value=>String(value);const olPack=${locale === "en-US" ? olUi : "{}"};const localizedUi=value=>Object.prototype.hasOwnProperty.call(olPack,value)?olPack[value]:value;`
     + olNames.map(name => sliceDeclaration(source, name)).join("\n") + "\n";
   const ol = runInNewContext(`${olPrelude("en-US")}; ({RS_ROLLOUT, RS_ROLLOUT_STEPS, SE_OPTIMIZERS, RS_LR, RS_BETAS, RS_MAX_GRAD_NORM, RS_TRAIN, RS_LR_OPTIMIZERS, RS_LR_CRITS, RS_LR_POLICIES, rsLrShare, rsLrPlan})`, {});
   const olRender = (binding, locale) => runInNewContext(`${olPrelude(locale)}; rsStageMarkup(${JSON.stringify(binding)})`, {});
@@ -14248,10 +14252,22 @@ ${sliceDeclaration(source, "piiCountTrap")}
       olChecks += 2;
       // The handout's own literal, and the decimal separator of this locale.
       if (!html.includes("learning_rate = 1e-5")) olFail(`${locale}: the subtitle has to print A5's own learning_rate literally`);
+      // The English pass has to have actually translated: a missing entry would leave German
+      // prose standing with English numerals, and the separator check below would prove nothing.
+      if (de !== /Welche Lernrate zu diesem Plan|Was exakt feststeht/.test(html))
+        olFail(`${locale} ${JSON.stringify(binding)}: the ${de ? "German" : "English"} render carries the ${de ? "English" : "German"} prose`);
+      olChecks += 1;
+      // The ledger cells, and then the whole render: a label or a subtitle carries numbers too,
+      // and a check that only reads the cells is blind to an English label that kept a German
+      // comma. Section references (§6.4) and grouped thousands are stripped structurally,
+      // because both are digit-separator-digit without being decimals.
+      const olStrip = text => text.replace(/§[0-9.]+/g, "§").replace(/\d{1,3}([.,]\d{3})+/g, "0");
       const numerals = [...html.matchAll(/data-rslr="[^"]+"[^>]*>([\s\S]*?)<\/strong>/g)].map(match => match[1]).join(" | ");
-      if (de && /\d\.\d/.test(numerals.replace(/\d{1,3}(\.\d{3})+/g, ""))) olFail(`de: a decimal point reached a German cell: ${numerals}`);
-      if (!de && /\d,\d/.test(numerals.replace(/\d{1,3}(,\d{3})+/g, ""))) olFail(`en: a decimal comma reached an English cell: ${numerals}`);
-      olChecks += 2;
+      for (const [where, text] of [["cell", numerals], ["render", html]]) {
+        if (de && /\d\.\d/.test(olStrip(text))) olFail(`de: a decimal point reached a German ${where}: ${/.{0,60}\d\.\d.{0,60}/.exec(olStrip(text))[0]}`);
+        if (!de && /\d,\d/.test(olStrip(text))) olFail(`en: a decimal comma reached an English ${where}: ${/.{0,60}\d,\d.{0,60}/.exec(olStrip(text))[0]}`);
+        olChecks += 2;
+      }
       // The idle callout exactly where the mode is idle, and the §6.4 callout everywhere else.
       const idleSaid = /this mode is idle|dieser Modus leer/.test(html);
       olEq(idleSaid, train.tb === ol.RS_ROLLOUT, `${locale} ${JSON.stringify(binding)}: the idle callout`);
@@ -14283,7 +14299,13 @@ ${sliceDeclaration(source, "piiCountTrap")}
     olFail("mode C's controls are not shown exactly in mode C");
   if (!/document\.getElementById\("rsClipFields"\)\.hidden = mode !== "clip"/.test(source))
     olFail("mode B's controls are still shown by the two-mode rule, so mode C would show them too");
-  if (!/<option value="lr">/.test(source)) olFail("mode C cannot be selected");
+  // The option has to sit in *this* lab's own mode select: `target-config` already offers an
+  // <option value="lr">, so a check anchored on that string alone is vouched for by another lab.
+  const olMarkup = sliceDeclaration(source, "rlvrSystemMarkup");
+  const olSelect = /<select class="select" id="rsMode">([\s\S]*?)<\/select>/.exec(olMarkup);
+  if (!olSelect) olFail("rlvr-system-transfer's own mode select is gone");
+  if (!/<option value="lr">/.test(olSelect[1])) olFail("mode C cannot be selected in this lab's own mode select");
+  olEq((olSelect[1].match(/<option /g) || []).length, 3, "the lab offers exactly three modes");
   olChecks += 3;
 
   // --- the lab copy, in both languages ---------------------------------------------------------
