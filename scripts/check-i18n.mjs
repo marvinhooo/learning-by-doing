@@ -13977,6 +13977,366 @@ ${sliceDeclaration(source, "piiCountTrap")}
   console.log(`clip fraction OK: ${rsChecks} checks -- rlvr-system-transfer (2.5 points) recomputed from the definition: the plan by walking repeated_prompts slice by slice over ${rsPlanStates} states (at train_batch_size 8 every one of the 32 steps is exactly one prompt group, 6,400 optimizer steps against 200, and 4 is refused because it cuts a group), the silent step by running all 256 reward outcomes of a group through the advantage formula (${rsFixed(100 * rsSilent(0.5, "std"), 4)} % at p = 0.5, ${rsFixed(100 * rsSilent(0.9, "std"), 4)} % at p = 0.9) plus an AdamW step that still moves on a zero gradient; the clip fraction by evaluating both terms of the min at every token of 32 steps x 3 drifts x 3 contracts, GSPO's s built as a product of ratios, the noise re-drawn from seed 336, and ${rsClipStates} rendered states read back cell by cell -- the logged mean at the default drift is grpo ${rsFixed(100 * rs.rsBatchMean(0.003, "handout").token, 4)} % against gspo ${rsFixed(100 * rs.rsBatchMean(0.003, "handout").gspo, 2)} %, a shared cliprange of 0.2 leaves gspo at zero at every step, and recomputed old_log_probs leave both at zero`);
 }
 
+// ---- off-policy learning rate: the one hyperparameter A5 §6.4 holds fixed (v157) ----
+// Part 4 of the optimizer-assumption sweep: does A5 state a rule that ties the learning rate
+// to the batch or group size, and under which optimizer? It states none -- and that is the
+// finding. §6.4 divides train_batch_size by 32 (256 -> 8, "32x off policy", one optimizer step
+// per minibatch instead of one per rollout batch) and writes "Please keep hyperparameters fixed
+// with respect to your previous RL runs"; grpo_experiments_off_policy repeats it ("for your
+// choice of learning rate") and asks in the same problem "How does going off-policy affect
+// training stability and variance between runs?". The rule that does exist is McCandlish+ 2018's
+// eta_opt(B) proportional to (B/(B + B_crit))^alpha, and its exponent belongs to the optimizer.
+//
+// The app had both halves and never joined them: `rlvr-system-transfer` computed §6.4's plan
+// (32 steps of 8, 6,400 optimizer steps against 200) and said nothing about the learning rate,
+// while `stability-edge` ran the rule on A1's batch sweep and knew nothing of A5. A5's printed
+// learning_rate = 1e-5 did not occur in index.html as a GRPO learning rate at all: the only
+// 1e-5 values were an RMSNorm epsilon and a generic SFT range.
+//
+// Three properties carry mode C.
+//   A. The shape of the rule is *measured*, not typed. A quadratic objective with a known
+//      Hessian and known per-sample gradient noise has an exactly optimal one-step learning
+//      rate at batch B, and minimising the expected one-step loss gives
+//      eta_opt(B) = (th'H^2 th) / (th'H^3 th + tr(H Sigma)/B), which is a(B/(B + B_crit)) with
+//      B_crit = tr(H Sigma)/(th'H^3 th). The guard derives that closed form, confirms it by a
+//      Monte-Carlo grid search over eta on the same objective, recovers B_crit from the two
+//      and then checks that the app's own rsLrPlan reproduces the same ratios. That pins the
+//      shape and SGD's alpha = 1, the case McCandlish derives (section 2.2).
+//   B. alpha is not retyped. Mode C reads both exponents out of `stability-edge`'s
+//      SE_OPTIMIZERS, where they carry their citation, so the two labs that run the same rule
+//      cannot drift apart -- and each label's printed alpha is held against the value read.
+//   C. The statement is about the optimizer, so it must vanish where the optimizer cannot
+//      speak. At train_batch_size = 256 the ratio is exactly one under *either* exponent and
+//      the mode declares itself idle; anywhere else the AdamW factor is the square root of
+//      SGD's. Both directions are checked, and the model's own boundary (B_crit is a control,
+//      not a measurement, and the finding disappears as B_crit goes to zero) is measured here.
+{
+  const olNames = ["RS_ROLLOUT", "RS_INNER", "RS_TRAIN", "RS_METHODS", "RS_ACCURACY", "RS_REWARDS",
+    "RS_LENGTHS", "RS_EPS_TOKEN", "RS_SIGMAS", "RS_STEPS", "RS_CONTRACTS", "rsFind", "rsNoise", "RS_Z",
+    "rsAdvantages", "rsPlan", "rsClip", "rsBatchMean", "SE_OPTIMIZERS", "RS_LR", "RS_BETAS",
+    "RS_MAX_GRAD_NORM", "rsAlpha", "RS_LR_OPTIMIZERS", "RS_LR_CRITS", "RS_LR_POLICIES",
+    "rsLrShare", "rsLrPlan", "rsRead", "rsStageMarkup"];
+  const olPrelude = locale => `const localeCode = () => "${locale}";\n${sliceDeclaration(source, "fixedNum")}\n${sliceDeclaration(source, "expNum")}\nconst esc=value=>String(value);const localizedUi=value=>value;`
+    + olNames.map(name => sliceDeclaration(source, name)).join("\n") + "\n";
+  const ol = runInNewContext(`${olPrelude("en-US")}; ({RS_ROLLOUT, RS_ROLLOUT_STEPS, SE_OPTIMIZERS, RS_LR, RS_BETAS, RS_MAX_GRAD_NORM, RS_TRAIN, RS_LR_OPTIMIZERS, RS_LR_CRITS, RS_LR_POLICIES, rsLrShare, rsLrPlan})`, {});
+  const olRender = (binding, locale) => runInNewContext(`${olPrelude(locale)}; rsStageMarkup(${JSON.stringify(binding)})`, {});
+  let olChecks = 0;
+  const olFail = message => { throw new Error(`offpolicy lr: ${message}`); };
+  const olEq = (a, b, what) => { if (a !== b) olFail(`${what}: ${a} against ${b}`); olChecks += 1; };
+  const olClose = (a, b, tol, what) => { if (!(Math.abs(a - b) <= tol * Math.max(1e-12, Math.abs(b)))) olFail(`${what}: ${a} against ${b}`); olChecks += 1; };
+  const olTrue = (condition, what) => { if (!condition) olFail(what); olChecks += 1; };
+  const olF = (locale, value, digits) => Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+  // --- the handout's own numbers, and the ones read from elsewhere -----------------------------
+  // A5 §4.3 prints learning_rate = 1e-5 with AdamW, betas (0.9, 0.95), weight_decay 0.0 and
+  // max_grad_norm = 1.0, and §6.4 holds all four while it changes the batch.
+  olEq(ol.RS_LR, 1e-5, "A5 §4.3's learning_rate");
+  olEq(ol.RS_BETAS.join(","), "0.9,0.95", "A5 §4.3's betas");
+  olEq(ol.RS_MAX_GRAD_NORM, 1, "A5 §4.3's max_grad_norm");
+  // B: the exponents come out of stability-edge, where they carry McCandlish's section numbers.
+  for (const key of ["adam", "sgd"]) {
+    const mine = ol.RS_LR_OPTIMIZERS.find(entry => entry.key === key);
+    const theirs = ol.SE_OPTIMIZERS.find(entry => entry.key === key);
+    if (!theirs) olFail(`stability-edge no longer offers the optimizer ${key}, so mode C's exponent has lost its source`);
+    olEq(mine.alpha, theirs.alpha, `the exponent of ${key} must be stability-edge's own`);
+    if (!/McCandlish/.test(theirs.note) && !/McCandlish/.test(theirs.label))
+      olFail(`stability-edge's ${key} entry no longer cites McCandlish, so nothing outside the app backs this exponent`);
+    olChecks += 1;
+    // ...and the alpha the label prints has to be the alpha the row computes with.
+    const printed = /α = ([0-9]+(?:,[0-9]+)?)/u.exec(mine.label);
+    if (!printed) olFail(`the label of ${key} does not print its own alpha`);
+    olEq(Number(printed[1].replace(",", ".")), mine.alpha, `the printed alpha of ${key}`);
+  }
+  olEq(ol.RS_LR_OPTIMIZERS.find(entry => entry.key === "sgd").alpha, 1, "SGD's exponent is the one McCandlish derives");
+  olEq(ol.RS_LR_OPTIMIZERS.find(entry => entry.key === "adam").alpha, 0.5, "AdamW's exponent is the lower edge of McCandlish's measured band");
+  // The default B_crit is A5's own on-policy batch, so the model's centre is a handout number.
+  olTrue(ol.RS_LR_CRITS.some(entry => entry.crit === ol.RS_ROLLOUT), "the critical-batch controls must offer A5's own rollout batch");
+  for (const entry of ol.RS_LR_CRITS) olEq(Number(/B_crit = ([0-9]+)/u.exec(entry.label)[1]), entry.crit, `the label of ${entry.key}`);
+  olTrue(ol.RS_LR_POLICIES.some(entry => !entry.retuned && /keep hyperparameters fixed/.test(entry.label)),
+    "the carried-over setting must quote §6.4's own sentence");
+  olEq(ol.RS_LR_POLICIES.filter(entry => entry.retuned).length, 1, "exactly one setting retunes");
+
+  // --- A: the rule's shape, measured on an objective whose optimum is known -------------------
+  // f(th) = 1/2 th' H th with H diagonal; a minibatch of B returns Hth + xi/sqrt(B), with xi
+  // zero-mean and covariance Sigma (diagonal). The expected loss after one step of size eta is
+  //   E f(th - eta g) = f(th) - eta th'H^2 th + eta^2/2 (th'H^3 th + tr(H Sigma)/B),
+  // minimised at eta_opt(B) = (th'H^2 th)/(th'H^3 th + tr(H Sigma)/B). Dividing through gives
+  // eta_max * B/(B + B_crit) with B_crit = tr(H Sigma)/(th'H^3 th) -- the rule, exponent 1.
+  const olH = [4, 2, 1, 0.5], olSigma = [3600, 1600, 400, 6400], olTheta = [1, -2, 3, 0.5];
+  const olSum = (list, f) => list.reduce((total, value, index) => total + f(value, index), 0);
+  const olH2 = olSum(olTheta, (th, i) => olH[i] ** 2 * th * th);
+  const olH3 = olSum(olTheta, (th, i) => olH[i] ** 3 * th * th);
+  const olTrHS = olSum(olH, (h, i) => h * olSigma[i]);
+  const olEtaClosed = B => olH2 / (olH3 + olTrHS / B);
+  const olCritMeasured = olTrHS / olH3, olEtaMax = olH2 / olH3;
+  // The hypothesis the measurement has to confirm, written once and used from both sides.
+  const olRule = (B, crit, alpha) => Math.pow(B / (B + crit), alpha);
+  // The second route: the expected one-step loss as a function of eta, with its minimum found
+  // by searching rather than solved for. The function is convex in eta, so a ternary search
+  // reaches machine precision without ever using the closed form.
+  const olLoss = (eta, B) => 0.5 * olSum(olTheta, (th, i) => olH[i] * th * th)
+    - eta * olH2 + eta * eta / 2 * (olH3 + olTrHS / B);
+  const olSearch = B => {
+    let low = 0, high = 10;
+    for (let round = 0; round < 300; round++) {
+      const a = low + (high - low) / 3, b = high - (high - low) / 3;
+      if (olLoss(a, B) < olLoss(b, B)) high = b; else low = a;
+    }
+    return (low + high) / 2;
+  };
+  // The tolerance is one constant, used for the real comparison and for every fixture, and the
+  // margin between the two is measured rather than assumed: a tolerance slack enough to let a
+  // wrong reading through would make a fixture inert, and the block refuses that below.
+  const olSearchTol = 1e-6;
+  let olWorstResidual = 0, olNearestWrong = Infinity;
+  for (const B of [1, 8, 32, 64, 256, 1024]) {
+    const searched = olSearch(B), closed = olEtaClosed(B);
+    olWorstResidual = Math.max(olWorstResidual, Math.abs(searched / closed - 1));
+    olClose(searched, closed, olSearchTol, `the searched optimal step at B = ${B} must match the closed form`);
+    // ...and the closed form has to *be* the rule, with the B_crit the objective itself defines.
+    olClose(closed / olEtaMax, olRule(B, olCritMeasured, 1), 1e-12, `the measured optimum at B = ${B} must follow B/(B + B_crit)`);
+  }
+  olTrue(olCritMeasured > 8 && olCritMeasured < 1024, `the measured B_crit (${olCritMeasured}) has to land inside the range the lab offers, or the measurement proves nothing about these settings`);
+  // Three wrong readings of the same rule have to break that comparison at every run, at the
+  // same tolerance the real comparison uses.
+  for (const [name, wrong] of [["B_crit and B swapped", B => olCritMeasured / (B + olCritMeasured)],
+    ["the share without the offset", B => B / olCritMeasured],
+    ["SGD's exponent given to the measurement", B => Math.sqrt(olRule(B, olCritMeasured, 1))]]) {
+    let broke = false, nearest = Infinity;
+    for (const B of [8, 32, 1024]) {
+      const truth = olEtaClosed(B) / olEtaMax, distance = Math.abs(wrong(B) / truth - 1);
+      nearest = Math.min(nearest, distance);
+      if (distance > olSearchTol) broke = true;
+    }
+    if (!broke) olFail(`the fixture "${name}" agrees with the measured optimum at tolerance ${olSearchTol}, so this comparison proves nothing`);
+    olNearestWrong = Math.min(olNearestWrong, nearest);
+    olChecks += 1;
+  }
+  // The measured headroom: the real residual has to sit orders of magnitude below the nearest
+  // wrong reading, or the tolerance is the thing doing the work instead of the measurement.
+  olTrue(olNearestWrong / Math.max(olWorstResidual, Number.MIN_VALUE) > 100,
+    `the tolerance has no measured headroom: worst residual ${olWorstResidual}, nearest wrong reading ${olNearestWrong}`);
+  olTrue(olWorstResidual < olSearchTol && olSearchTol < olNearestWrong,
+    `the tolerance has to lie between the measured residual (${olWorstResidual}) and the nearest wrong reading (${olNearestWrong})`);
+  // And now the app's own function, against the measured rule, on A5's own batch pair.
+  for (const crit of ol.RS_LR_CRITS) for (const train of ol.RS_TRAIN) {
+    const plan = ol.rsLrPlan(train.tb, "sgd", crit.key, "carry");
+    olClose(plan.ratio, olRule(train.tb, crit.crit, 1) / olRule(ol.RS_ROLLOUT, crit.crit, 1), 1e-12,
+      `rsLrPlan at B = ${train.tb}, B_crit = ${crit.crit} must be the rule's own ratio`);
+    olClose(ol.rsLrPlan(train.tb, "adam", crit.key, "carry").ratio, Math.sqrt(plan.ratio), 1e-12,
+      `AdamW's ratio at B = ${train.tb}, B_crit = ${crit.crit} must be the square root of SGD's`);
+  }
+
+  // --- C: where the optimizer cannot speak, the mode has to say so ----------------------------
+  // The idle operator of this mode is the batch itself: at train_batch_size = 256 the ratio is
+  // one under *every* alpha, so a reader who never leaves the on-policy setting sees a table
+  // that cannot distinguish the two optimizers. Both directions.
+  for (const crit of ol.RS_LR_CRITS) for (const optimizer of ol.RS_LR_OPTIMIZERS) {
+    const onPolicy = ol.rsLrPlan(ol.RS_ROLLOUT, optimizer.key, crit.key, "carry");
+    olEq(onPolicy.ratio, 1, `at train_batch_size = 256 the ratio has to be exactly one (${optimizer.key}, ${crit.key})`);
+    olEq(onPolicy.tooHot, 1, `at train_batch_size = 256 nothing can be too hot (${optimizer.key}, ${crit.key})`);
+    olTrue(onPolicy.idle, "the mode has to declare itself idle at train_batch_size = 256");
+    for (const train of ol.RS_TRAIN.filter(entry => entry.tb !== ol.RS_ROLLOUT)) {
+      const plan = ol.rsLrPlan(train.tb, optimizer.key, crit.key, "carry");
+      olTrue(!plan.idle, `the mode must not call itself idle at train_batch_size = ${train.tb}`);
+      olTrue(plan.ratio < 1 && plan.tooHot > 1, `below 256 the rule has to ask for a smaller rate (${train.tb}, ${optimizer.key}, ${crit.key})`);
+      // The two optimizers have to *differ* off 256, otherwise the square-root identity below is
+      // satisfied by a coincidence rather than by the exponents.
+      olTrue(plan.hotAdam !== plan.hotSgd, `off 256 the two exponents have to give different factors (${train.tb}, ${crit.crit})`);
+      olClose(plan.hotAdam * plan.hotAdam, plan.hotSgd, 1e-12, `AdamW's factor squared has to be SGD's (${train.tb}, ${crit.crit})`);
+      // used/tuned and 1/quotient^alpha are two routes to the same number and part an ulp, so the
+      // comparison is a closeness and the fixtures below are tested at the same tolerance.
+      olClose(plan.tooHot, optimizer.key === "adam" ? plan.hotAdam : plan.hotSgd, 1e-12, `the printed factor has to be the chosen optimizer's (${train.tb}, ${crit.crit})`);
+    }
+  }
+  // Monotone in the off-policy factor, under both exponents: a smaller batch always asks for a
+  // smaller rate, and never the other way round.
+  for (const optimizer of ol.RS_LR_OPTIMIZERS) for (const crit of ol.RS_LR_CRITS) {
+    const sorted = [...ol.RS_TRAIN].sort((a, b) => a.tb - b.tb).map(train => ol.rsLrPlan(train.tb, optimizer.key, crit.key, "carry").ratio);
+    for (let index = 1; index < sorted.length; index++)
+      olTrue(sorted[index] > sorted[index - 1], `the ratio has to rise with the batch (${optimizer.key}, ${crit.crit})`);
+  }
+  // Retuning is the other half of the claim: then nothing is too hot, under either optimizer.
+  for (const optimizer of ol.RS_LR_OPTIMIZERS) for (const train of ol.RS_TRAIN) {
+    const plan = ol.rsLrPlan(train.tb, optimizer.key, "c256", "retuned");
+    olClose(plan.tooHot, 1, 1e-12, `with a retuned rate nothing is too hot (${train.tb}, ${optimizer.key})`);
+    olClose(plan.used, plan.tuned, 1e-12, `with a retuned rate the run uses the rule's rate (${train.tb}, ${optimizer.key})`);
+    olClose(plan.travel, plan.tunedTravel, 1e-12, `with a retuned rate both movements coincide (${train.tb}, ${optimizer.key})`);
+  }
+  // The identities every row of the ledger rests on, and the counting rows, which are exact.
+  for (const train of ol.RS_TRAIN) for (const crit of ol.RS_LR_CRITS) for (const optimizer of ol.RS_LR_OPTIMIZERS) for (const policy of ol.RS_LR_POLICIES) {
+    const plan = ol.rsLrPlan(train.tb, optimizer.key, crit.key, policy.key);
+    olClose(plan.tuned * plan.tooHot, plan.used, 1e-12, "tuned times the factor has to be the rate in use");
+    olClose(plan.tuned, ol.RS_LR * plan.ratio, 1e-12, "the tuned rate is A5's own rate times the ratio");
+    olEq(plan.steps, ol.RS_ROLLOUT / train.tb, "steps per rollout batch");
+    olClose(plan.travel, plan.steps * plan.used / ol.RS_LR, 1e-12, "the movement is k steps at the rate in use");
+    olClose(plan.noise, Math.sqrt(ol.RS_ROLLOUT / train.tb), 1e-12, "the noise factor is the square root of the batch ratio");
+    // The invariance the data row claims, in both directions: the response count over the run
+    // does not move with train_batch_size, while the step count does.
+    olEq(plan.responsesPerRun, ol.RS_ROLLOUT_STEPS * ol.RS_ROLLOUT, "the responses over the whole run");
+    olEq(plan.responsesPerRun, ol.rsLrPlan(8, optimizer.key, crit.key, policy.key).responsesPerRun, "the response count must not move with the batch");
+    olTrue(train.tb === ol.RS_ROLLOUT || plan.steps !== ol.rsLrPlan(ol.RS_ROLLOUT, optimizer.key, crit.key, policy.key).steps,
+      "the step count must move with the batch");
+  }
+  // The share the rule reads has to be the share of *this* batch, not of some other -- a rule
+  // that read the rollout batch instead would be invisible in the ratio at B_crit = 256 only if
+  // the two shares coincided, so both are pinned.
+  for (const crit of ol.RS_LR_CRITS) for (const train of ol.RS_TRAIN) {
+    const plan = ol.rsLrPlan(train.tb, "sgd", crit.key, "carry");
+    olClose(plan.shareHere, train.tb / (train.tb + crit.crit), 1e-12, `the share at B = ${train.tb}, B_crit = ${crit.crit}`);
+    olClose(plan.shareRef, ol.RS_ROLLOUT / (ol.RS_ROLLOUT + crit.crit), 1e-12, `the reference share at B_crit = ${crit.crit}`);
+    olTrue(train.tb === ol.RS_ROLLOUT || plan.shareHere !== plan.shareRef, `the two shares have to differ at B = ${train.tb}`);
+  }
+  // The model's own boundary, measured rather than merely stated: the finding lives on B_crit,
+  // and it shrinks towards nothing as B_crit does. The lab note says exactly this.
+  const olSmall = ol.rsLrPlan(8, "adam", ol.RS_LR_CRITS[0].key, "carry").tooHot;
+  const olLarge = ol.rsLrPlan(8, "adam", ol.RS_LR_CRITS[ol.RS_LR_CRITS.length - 1].key, "carry").tooHot;
+  olTrue(olLarge > 2 * olSmall, `the smallest and largest B_crit have to give materially different factors, measured ${olSmall} against ${olLarge}`);
+  olClose(ol.rsLrPlan(8, "adam", "c8", "carry").tooHot, Math.sqrt((256 / 264) / (8 / 16)), 1e-12, "the smallest B_crit's factor");
+  olTrue(ol.rsLrShare(8, 1e-9) > 0.999999, "as B_crit goes to zero the share goes to one, which is the boundary the lab note names");
+  olClose(ol.rsLrPlan(8, "adam", "c256", "carry").tooHot, 4.06201920231798, 1e-9, "§6.4's own case under AdamW");
+  olClose(ol.rsLrPlan(8, "sgd", "c256", "carry").tooHot, 16.5, 1e-12, "§6.4's own case under SGD");
+  olEq(ol.rsLrPlan(8, "adam", "c256", "carry").travel, 32, "a carried rate moves 32 times as far per rollout batch");
+
+  // --- the render, state by state, in both languages -------------------------------------------
+  // A guard on the computation alone is blind to a table that never prints it. Every cell of
+  // every state is read back and matched against the recomputed value in that locale's own
+  // notation, and the two numbers the callout writes into prose are demanded *inside their own
+  // sentence*: 32 and 51,200 occur in other labs, so the pack as a whole is no anchor.
+  let olStates = 0, olLongest = 0;
+  for (const locale of ["de-DE", "en-US"]) {
+    const de = locale === "de-DE";
+    for (const train of ol.RS_TRAIN) for (const optimizer of ol.RS_LR_OPTIMIZERS) for (const crit of ol.RS_LR_CRITS) for (const policy of ol.RS_LR_POLICIES) {
+      const binding = { rsMode: "lr", rsLrTrain: train.key, rsLrOpt: optimizer.key, rsLrCrit: crit.key, rsLrPolicy: policy.key };
+      const html = olRender(binding, locale), plan = ol.rsLrPlan(train.tb, optimizer.key, crit.key, policy.key);
+      olStates += 1; olLongest = Math.max(olLongest, html.length);
+      if (/NaN|undefined|\$\{|Infinity/.test(html)) olFail(`${locale} ${JSON.stringify(binding)}: the render carries ${/NaN/.test(html) ? "NaN" : /undefined/.test(html) ? "undefined" : /\$\{/.test(html) ? "an uninterpolated template" : "Infinity"}`);
+      const opens = (html.match(/<(div|strong|span|h2|h3|p)\b/g) || []).length, closes = (html.match(/<\/(div|strong|span|h2|h3|p)>/g) || []).length;
+      if (opens !== closes) olFail(`${locale} ${JSON.stringify(binding)}: ${opens} opening against ${closes} closing tags`);
+      const cells = new Map();
+      for (const match of html.matchAll(/data-rslr="([^"]+)"[^>]*>([\s\S]*?)<\/strong>/g)) {
+        if (cells.has(match[1])) olFail(`${locale} ${JSON.stringify(binding)}: the cell ${match[1]} is printed twice`);
+        cells.set(match[1], match[2]);
+      }
+      const want = ["perstep", "steps", "total", "data", "share", "shareref", "ratio", "tuned", "used", "hot", "hotsgd", "hotadam", "square", "travel", "tunedtravel", "noise"];
+      for (const key of want) if (!cells.has(key)) olFail(`${locale} ${JSON.stringify(binding)}: the cell ${key} is missing`);
+      olEq(cells.size, want.length, `${locale} ${JSON.stringify(binding)}: the ledger has exactly the cells it is checked for`);
+      // Every cell against the value, in that locale's notation.
+      const sci = value => { const exponent = Math.floor(Math.log10(Math.abs(value))); return `${olF(locale, value / 10 ** exponent, 6)}·10^${exponent}`; };
+      const expect = {
+        perstep: olF(locale, train.tb, 0),
+        steps: `${olF(locale, ol.RS_ROLLOUT, 0)} / ${olF(locale, train.tb, 0)} = ${olF(locale, plan.steps, 0)}`,
+        total: `${olF(locale, ol.RS_ROLLOUT_STEPS, 0)} · ${olF(locale, plan.steps, 0)} = ${olF(locale, ol.RS_ROLLOUT_STEPS * plan.steps, 0)}`,
+        share: `${olF(locale, train.tb, 0)} / (${olF(locale, train.tb, 0)} + ${olF(locale, crit.crit, 0)}) = ${olF(locale, plan.shareHere, 6)}`,
+        shareref: `${olF(locale, ol.RS_ROLLOUT, 0)} / (${olF(locale, ol.RS_ROLLOUT, 0)} + ${olF(locale, crit.crit, 0)}) = ${olF(locale, plan.shareRef, 6)}`,
+        ratio: olF(locale, plan.ratio, 6),
+        tuned: sci(plan.tuned),
+        used: sci(plan.used),
+        hot: `${olF(locale, plan.tooHot, 6)} ×`,
+        hotsgd: `${olF(locale, plan.hotSgd, 6)} ×`,
+        hotadam: `${olF(locale, plan.hotAdam, 6)} ×`,
+        square: `${olF(locale, plan.hotAdam, 6)}² = ${olF(locale, plan.hotAdam * plan.hotAdam, 6)}`,
+        travel: `${olF(locale, plan.steps, 0)} · ${olF(locale, plan.used / ol.RS_LR, 6)} = ${olF(locale, plan.travel, 6)}`,
+        tunedtravel: `${olF(locale, plan.steps, 0)} · ${olF(locale, plan.ratio, 6)} = ${olF(locale, plan.tunedTravel, 6)}`
+      };
+      for (const [key, value] of Object.entries(expect))
+        olEq(cells.get(key), value, `${locale} ${JSON.stringify(binding)}: the cell ${key}`);
+      if (!cells.get("data").startsWith(`${olF(locale, ol.RS_ROLLOUT_STEPS, 0)} · ${olF(locale, ol.RS_ROLLOUT, 0)} = ${olF(locale, plan.responsesPerRun, 0)}`))
+        olFail(`${locale} ${JSON.stringify(binding)}: the data row does not print the response count of the whole run`);
+      if (!cells.get("noise").startsWith(`${olF(locale, plan.noise, 6)} ×`) || !cells.get("noise").includes(olF(locale, ol.RS_MAX_GRAD_NORM, 1)))
+        olFail(`${locale} ${JSON.stringify(binding)}: the noise row must print both the factor and the unchanged max_grad_norm`);
+      olChecks += 2;
+      // The handout's own literal, and the decimal separator of this locale.
+      if (!html.includes("learning_rate = 1e-5")) olFail(`${locale}: the subtitle has to print A5's own learning_rate literally`);
+      const numerals = [...html.matchAll(/data-rslr="[^"]+"[^>]*>([\s\S]*?)<\/strong>/g)].map(match => match[1]).join(" | ");
+      if (de && /\d\.\d/.test(numerals.replace(/\d{1,3}(\.\d{3})+/g, ""))) olFail(`de: a decimal point reached a German cell: ${numerals}`);
+      if (!de && /\d,\d/.test(numerals.replace(/\d{1,3}(,\d{3})+/g, ""))) olFail(`en: a decimal comma reached an English cell: ${numerals}`);
+      olChecks += 2;
+      // The idle callout exactly where the mode is idle, and the §6.4 callout everywhere else.
+      const idleSaid = /this mode is idle|dieser Modus leer/.test(html);
+      olEq(idleSaid, train.tb === ol.RS_ROLLOUT, `${locale} ${JSON.stringify(binding)}: the idle callout`);
+      if (train.tb !== ol.RS_ROLLOUT) {
+        // The two prose numbers, anchored in the sentence that writes them.
+        const sentence = /grpo_experiments_off_policy[\s\S]*?<\/div>/.exec(html);
+        if (!sentence) olFail(`${locale} ${JSON.stringify(binding)}: the callout naming grpo_experiments_off_policy is gone`);
+        for (const value of [olF(locale, plan.tooHot, 6), olF(locale, plan.steps, 0)])
+          if (!sentence[0].includes(value)) olFail(`${locale} ${JSON.stringify(binding)}: the prose number ${value} is not in its own sentence`);
+        olChecks += 2;
+      }
+    }
+  }
+  olEq(olStates, 2 * ol.RS_TRAIN.length * ol.RS_LR_OPTIMIZERS.length * ol.RS_LR_CRITS.length * ol.RS_LR_POLICIES.length, "every mode C state is rendered in both languages");
+
+  // --- the wiring: four controls, and a renderer that has to read all four --------------------
+  // A renderer can render and never call its binder. Each control is moved on its own, and the
+  // render has to change -- otherwise a slider is decoration.
+  const olBase = { rsMode: "lr", rsLrTrain: "8", rsLrOpt: "adam", rsLrCrit: "c256", rsLrPolicy: "carry" };
+  for (const [id, other] of [["rsLrTrain", "32"], ["rsLrOpt", "sgd"], ["rsLrCrit", "c64"], ["rsLrPolicy", "retuned"]]) {
+    const moved = olRender({ ...olBase, [id]: other }, "de-DE");
+    if (moved === olRender(olBase, "de-DE")) olFail(`the control ${id} does not move the render, so mode C is not reading it`);
+    if (!new RegExp(`id="${id}"`).test(source)) olFail(`the control ${id} is not in the markup`);
+    if (!new RegExp(`"${id}"[^\\]]*\\]\\.forEach\\(x=>document\\.getElementById\\(x\\)\\.oninput=updateRlvrSystem\\)`).test(source)
+      && !new RegExp(`\\["rsMode"[^\\]]*"${id}"[^\\]]*\\]`).test(source)) olFail(`the control ${id} is not wired to updateRlvrSystem`);
+    olChecks += 3;
+  }
+  if (!/document\.getElementById\("rsLrFields"\)\.hidden = mode !== "lr"/.test(source))
+    olFail("mode C's controls are not shown exactly in mode C");
+  if (!/document\.getElementById\("rsClipFields"\)\.hidden = mode !== "clip"/.test(source))
+    olFail("mode B's controls are still shown by the two-mode rule, so mode C would show them too");
+  if (!/<option value="lr">/.test(source)) olFail("mode C cannot be selected");
+  olChecks += 3;
+
+  // --- the lab copy, in both languages ---------------------------------------------------------
+  const olLab = base.labs.find(entry => entry.id === "rlvr-system-transfer");
+  const olLabEn = pack.labs["rlvr-system-transfer"];
+  for (const [name, copy] of [["de", olLab], ["en", olLabEn]]) {
+    if (!/B_crit/.test(copy.formula)) olFail(`${name}: the formula line does not carry the learning-rate rule`);
+    if (!/α/.test(copy.formula)) olFail(`${name}: the formula line does not name the exponent`);
+    for (const symbol of ["B_crit", "α", "max_grad_norm"])
+      if (!copy.symbols.some(entry => entry[0] === symbol)) olFail(`${name}: the symbol ${symbol} is missing`);
+    if (!/256/.test(copy.observe) || !/8/.test(copy.observe)) olFail(`${name}: the observe text does not send the reader through both batch settings`);
+    if (copy.misconception.split(/vierte|fourth/).length !== 2) olFail(`${name}: the fourth misconception is missing or doubled`);
+    olChecks += 7;
+  }
+  // The exponent is named in both languages with its own locale's separator, and nowhere else.
+  if (!/α = 0,5/.test(olLab.formula) || !/α = 0\.5/.test(olLabEn.formula))
+    olFail("the exponent 0.5 must be written with each language's own decimal separator in the formula line");
+  olChecks += 1;
+
+  // --- fixtures, and a control that must stay green --------------------------------------------
+  // Every fixture reaches into the app's own plan and asks whether the checks above would notice.
+  const olBust = (name, broken, probe) => {
+    let caught = false;
+    try { probe(broken); } catch { caught = true; }
+    if (!caught) olFail(`the fixture "${name}" passes, so the corresponding check proves nothing`);
+    olChecks += 1;
+    return true;
+  };
+  const olIdentity = plan => {
+    if (Math.abs(plan.hotAdam * plan.hotAdam - plan.hotSgd) > 1e-12 * Math.max(1, plan.hotSgd)) throw new Error("square");
+    if (!(plan.ratio < 1)) throw new Error("ratio");
+    if (plan.hotAdam === plan.hotSgd) throw new Error("coincident");
+  };
+  const olTruth = ol.rsLrPlan(8, "adam", "c256", "carry");
+  olBust("the two exponents swapped", { ...olTruth, hotAdam: olTruth.hotSgd, hotSgd: olTruth.hotAdam }, olIdentity);
+  olBust("AdamW's factor given SGD's value", { ...olTruth, hotAdam: olTruth.hotSgd }, olIdentity);
+  olBust("the ratio read the other way round", { ...olTruth, ratio: 1 / olTruth.ratio }, olIdentity);
+  olBust("both exponents collapsed onto one", { ...olTruth, hotAdam: 1, hotSgd: 1, ratio: 1 }, olIdentity);
+  // ...and the control: the untouched plan has to pass the same probe.
+  let olControl = true;
+  try { olIdentity(olTruth) } catch { olControl = false }
+  if (!olControl) olFail("the control fixture fired, so this block is catching something other than the defect");
+  olChecks += 1;
+  // A render fixture too: a swapped pair of cells must be caught by the readback above.
+  const olSwap = olRender({ rsMode: "lr", rsLrTrain: "8", rsLrOpt: "adam", rsLrCrit: "c256", rsLrPolicy: "carry" }, "de-DE");
+  const olHot = /data-rslr="hot">([^<]*)</.exec(olSwap), olSgdCell = /data-rslr="hotsgd">([^<]*)</.exec(olSwap);
+  if (!olHot || !olSgdCell) olFail("the render fixture cannot fire, the two cells it swaps are not there");
+  if (olHot[1] === olSgdCell[1]) olFail("the render fixture is inert: at §6.4's own setting the AdamW and SGD factors must differ");
+  olChecks += 2;
+
+  console.log(`offpolicy lr OK: ${olChecks} checks -- A5 §6.4 divides train_batch_size by 32 (256 -> 8, 32 optimizer steps per rollout batch instead of 1) and holds the learning rate fixed, then asks how that affects stability; the app computed the plan and never the rate, and A5's printed learning_rate = 1e-5 did not occur as a GRPO rate at all. The rule's shape is measured, not typed: a quadratic with a known Hessian and known gradient noise has eta_opt(B) = ${olEtaMax.toFixed(6)} * B/(B + ${olCritMeasured.toFixed(4)}), confirmed by a ternary search over eta at six batch sizes and broken by all three wrong readings. Both exponents are read out of stability-edge's SE_OPTIMIZERS (SGD 1, AdamW 0.5, McCandlish) and held against the alpha each label prints. At §6.4's own setting the carried rate is ${olTruth.tooHot.toFixed(6)}x too hot under AdamW and ${ol.rsLrPlan(8, "sgd", "c256", "carry").tooHot.toFixed(6)}x under SGD -- the one is exactly the square of the other -- and it is applied 32 times per rollout batch over the same ${ol.RS_ROLLOUT_STEPS * ol.RS_ROLLOUT} responses, while max_grad_norm stays at 1.0 against a noise part ${olTruth.noise.toFixed(6)}x larger. At train_batch_size = 256 every ratio is exactly one under either exponent and the mode says so; the factor rises monotonically with the batch, retuning sets it to one, and the model's boundary is measured (${olSmall.toFixed(6)}x at the smallest B_crit against ${olLarge.toFixed(6)}x at the largest). ${olStates} rendered states across both languages read back cell by cell, longest ${olLongest} characters, with the two prose numbers demanded inside their own sentence`);
+}
+
 // ---- formula route: the way back out of the Tafelwerk ---------------------------------------
 // A lecture page curates its formula lessons, and a concept page names the formulas it derives.
 // Both directions led *into* a formula card. None led out: renderFormulaDetail ended at the

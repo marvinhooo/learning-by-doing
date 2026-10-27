@@ -1,6 +1,79 @@
 # Activity
 
-Iteration Counter: 36
+Iteration Counter: 37
+
+## v157 - 2026-10-27 - die Lernrate, die §6.4 festhaelt, waehrend es den Batch durch 32 teilt (Optimizer-Annahmen-Sweep, Teil 4)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 36 -> 37, Branch `claude/deep-review-v157`, auf
+  dem Kettenkopf v156 (`0573619`). Der zugewiesene Worktree stand auf v136 (`781cdad`) und wurde
+  per `git merge --ff-only` aufgeholt; die Ahnenpruefung ueber alle Branch-Spitzen **und
+  Remote-Refs** fand vor dem Lauf keinen verlorenen Zweig, kein Deep-Review-Branch trug
+  uncommittete Arbeit, und der Kettenkopf-Worktree `wt156` war sauber (letzter Touch 2026-10-26
+  08:29). Report: `tmp/deep-review-2026-10-27-claude.md`.
+- **Hebel aus v156** (Teil 4 des Sweeps: unterstellt A5 irgendwo eine Batch- oder
+  Gruppenabhaengigkeit der Lernrate, und mit welchem Optimizer?). Antwort: **A5 unterstellt
+  nichts - und genau das ist der Befund.** §4.3 druckt `learning_rate = 1e-5` mit AdamW,
+  `betas = (0,9; 0,95)`, `weight_decay = 0,0` und `max_grad_norm = 1,0`. §6.4 teilt dann
+  `train_batch_size` durch 32 (256 -> 8, `gradient_accumulation_steps = 1`, „32x off policy",
+  also 32 Optimizer-Schritte je Inferenzbatch statt einem) und schreibt dazu „Please keep
+  hyperparameters fixed with respect to your previous RL runs"; `grpo_experiments_off_policy`
+  (10 Punkte) wiederholt es („for your choice of learning rate") und fragt im selben Problem
+  „How does going off-policy affect training stability and variance between runs?".
+- **Die App hatte beide Haelften und hat sie nie verbunden.** `rlvr-system-transfer` rechnete
+  §6.4s Plan (32 Schritte zu je 8, 6.400 Optimizer-Schritte statt 200) und sagte zur Lernrate
+  nichts; `stability-edge` fuhr McCandlishs Regel η_opt(B) ∝ (B/(B + B_crit))^α auf A1s
+  Batchsweep und wusste von A5 nichts. A5s gedrucktes `learning_rate = 1e-5` kam in
+  `index.html` als GRPO-Lernrate **gar nicht** vor: die einzigen 1e-5 waren ein
+  RMSNorm-Epsilon und eine allgemeine SFT-Spanne.
+- **Lab `rlvr-system-transfer`, neuer Modus C** „welche Lernrate zu diesem Plan gehoert", mit
+  vier Reglern (`train_batch_size` aus derselben Liste wie Modus A, Optimizer samt α,
+  B_crit, und ob die Lernrate festgehalten oder neu getunt wird).
+  - Exakt und modellfrei: 51.200 Antworten ueber den ganzen Lauf, **bei jedem
+    train_batch_size dieselbe Zahl** - Off-Policy kauft Schritte, keine Daten.
+  - Mit B_crit = 256 (A5s eigener On-Policy-Batch): die weitergereichte Lernrate ist unter
+    AdamW **4,062019-mal** zu heiss und unter SGD **16,500000-mal** - und der eine Faktor ist
+    exakt das Quadrat des anderen, weil α nur 0,5 oder 1 ist. Dieselbe Gestalt wie r gegen r²
+    in v156s `target-config`. Angewandt wird sie 32-mal je Rollout-Batch statt einmal.
+  - **Der Leerlauf des Modus ist der Batch selbst:** bei `train_batch_size = 256` ist das
+    Verhaeltnis exakt eins, und zwar unter **jedem** α. Wer den On-Policy-Lauf nicht verlaesst,
+    sieht eine Tabelle, die die beiden Optimizer nicht unterscheiden kann; der Modus sagt das
+    dort selbst.
+  - Daneben: `max_grad_norm = 1,0` bleibt stehen, waehrend der Rauschanteil der gemessenen
+    Norm mit √(256/B) waechst - bei §6.4s Vorgabe um 5,656854. Der eine Hyperparameter, den
+    A5 festhaelt, und der eine, den es aendert, greifen ineinander.
+  - **Was der Modus nicht behauptet:** dass B_crit fuer einen GRPO-Lauf auf GSM8K bekannt sei -
+    A5 misst sie nirgends, deshalb ist sie ein Regler, und fuer kleines B_crit verschwindet der
+    ganze Befund (1,392621 beim kleinsten gegen 5,079370 beim groessten Kandidaten, gemessen).
+    McCandlish et al. messen fuer Adam 0,5 < α < 1; α = 0,5 ist die eine Grenze dieses Bandes.
+    Und die Regel spricht ueber den rauschbegrenzten Teil, nicht ueber Staleness - die ist der
+    andere Unterschied, den §6.4 einfuehrt, und sie steht in Modus B.
+- Die beiden α werden aus `stability-edge`s `SE_OPTIMIZERS` **gelesen** statt neu getippt, damit
+  die zwei Labs, die dieselbe Regel fahren, nicht auseinanderlaufen koennen. Lab-Eintrag in
+  beiden Sprachen nachgezogen: `desc`, `mental`, `formula` (die Regel mit ihrem α), drei neue
+  Symbole (B_crit, α, max_grad_norm), ein `observe`-Schritt fuer Modus C und ein vierter Punkt
+  in `misconception`.
+- **Guard `offpolicy lr` (neu, Suite 113 -> 114 Bloecke, 4.522 Pruefungen):** die Gestalt der
+  Regel wird **gemessen statt getippt** - eine quadratische Zielfunktion mit bekannter Hesse-
+  Matrix und bekanntem Gradientenrauschen hat eine exakt optimale Einzelschritt-Lernrate, und
+  deren Minimierung liefert η_opt(B) = 0,390955 · B/(B + 201,8447), also die Regel mit α = 1,
+  den Fall, den McCandlish herleitet. Bestaetigt auf einem zweiten Weg (Ternaersuche ueber η an
+  sechs Batchgroessen) und von allen drei falschen Lesungen gerissen (B und B_crit getauscht,
+  Anteil ohne Offset, Wurzel statt Linearitaet). Die Toleranz ist **eine** Konstante fuer
+  Vergleich und Fixtures, und ihr Spielraum ist gemessen statt angenommen. Dazu: α gegen
+  `SE_OPTIMIZERS` und gegen die α, die jedes Label selbst druckt; der Leerlauf in beide
+  Richtungen; hotAdam² = hotSgd **und** hotAdam ≠ hotSgd ausserhalb von 256; Monotonie im Batch;
+  die Dateninvarianz in beide Richtungen; 160 gerenderte Zustaende in beiden Sprachen Zelle fuer
+  Zelle zurueckgelesen; die vier Regler je einzeln bewegt, damit kein Regler Dekoration ist; und
+  die zwei Prosazahlen **in ihrem eigenen Satz** verlangt, weil 32 und 51.200 auch andere Labs
+  drucken.
+- Cache-Bump auf **v135** (sw.js zweimal, index.html, README).
+- **Naechster Kandidat:** Teil 5 waere die Gegenrichtung desselben Sweeps - A2. `offpolicy-clip`,
+  `microbatch-denominator` und der neue Modus C sprechen jetzt alle ueber AdamW; A2s
+  `optimizer_state_sharding` und `ddp_overlap_individual_parameters` rechnen dagegen mit
+  Optimizer-**Speicher** und Kommunikation. Erster Prueffling: ob die App irgendwo eine
+  Zustandsgroesse oder eine Reduktionsmenge nennt, die stillschweigend SGD (ein Moment) oder
+  Adam (zwei) unterstellt, und ob A2s eigene Zahlen dieselbe Annahme tragen.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v156 - 2026-10-26 - welche Lernrate zu der eingereichten Breite gehoert (Optimizer-Annahmen-Sweep, Teil 3)
 
