@@ -4,7 +4,8 @@ Iteration Counter: 38
 
 ## v158 - 2026-10-28 - wie viele Zustandstensoren der gewrappte Optimizer fuehrt (Optimizer-Annahmen-Sweep, Teil 5)
 
-- Status: abgeschlossen, geplanter Lauf, Zaehler 37 -> 38, Branch `claude/deep-review-v158`, auf dem
+- Status: abgeschlossen (`bb11bec`, Inhalt, Guard und Zustandsdateien in einem Commit), geplanter
+  Lauf, Zaehler 37 -> 38, Branch `claude/deep-review-v158`, auf dem
   Kettenkopf v157 (`a1a9ed6`). Der zugewiesene Worktree stand auf v136 (`781cdad` = `origin/main`)
   und `git switch` war gesperrt; gearbeitet wurde in einem eigenen Worktree per
   `git worktree add -b ... a1a9ed6` im Scratchpad. Die Ahnenpruefung ueber alle Branch-Spitzen fand
