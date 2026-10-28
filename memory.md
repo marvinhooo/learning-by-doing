@@ -1049,3 +1049,39 @@
   (McCandlish §2.2 bzw. Anhang E.2) tragen. Der Guard haelt zusaetzlich jedes gedruckte α des
   Labels gegen den gelesenen Wert - ein Label, das ueber seinen eigenen Exponenten luegt, ist
   sonst unsichtbar.
+
+## Der gewrappte Optimizer als Regler (v158)
+
+- **Produktentscheidung: `shard-ledger` hat einen dritten Modus** „Wechselkurs - welcher Optimizer
+  gewrappt wird" (zwei Regler: World Size und gewrappter Optimizer; vier Eintraege mit
+  k = 0, 1, 2, 3). Standard bleibt `optim.AdamW` (k = 2), damit alle drei Modi auf demselben
+  Optimizer aufgehen. Die Praezision ist in diesem Modus **ausgeblendet**, weil sie keine Zahl
+  bewegt.
+- **Eine Schnittstelle, die den Optimizer offen laesst, macht jede Zahl darueber zu einem
+  Beispiel.** A2 §6 schreibt „the AdamW optimizer maintains two floats per parameter" als Tatsache
+  hin und verlangt im selben Abschnitt eine Klasse, die „an arbitrary input PyTorch
+  `optim.Optimizer`" wrappt und ihre `**kwargs` an `optimizer_cls` weiterreicht. Der schaerfste
+  Gegenfall kommt deshalb nicht von einem anderen Optimizer, sondern **durch dieselbe
+  Schnittstelle**: `optim.AdamW(amsgrad = True)` ist derselbe `optimizer_cls` mit k = 3. Vgl.
+  [[cs336-optimizer-assumption]].
+- **Ein Wechselkurs ist pruefbarer als zwei Betraege.** Speicherersparnis und zusaetzliche Bytes
+  haengen beide am Ringfaktor (W−1)/W; ihr **Quotient** kuerzt ihn weg und ist exakt k - nicht N,
+  nicht W, nicht die Praezision. Eine Groesse, die ueber das ganze Kreuzprodukt konstant bleibt,
+  ist ein viel schaerferer Anker als die beiden Betraege, aus denen sie entsteht, weil jede falsche
+  Modellierung einer Seite sie sofort bewegt.
+- **Eine Leerlaufaussage ueber einen Regler verlangt, dass der Regler verschwindet.** Die
+  Praezision bewegt in Modus C keine Zahl. Der Render-Coverage-Sweep besteht darauf, dass ein in
+  einem Modus inerter Regler dort auch ausgeblendet wird („a control that goes inert in some mode
+  has to be one the panel hides there") - und das ist die bessere Regel: ein toter Knopf lehrt, die
+  Praezision sei **ueberall** ohne Wirkung, was in den beiden anderen Modi falsch ist. Zur Pruefung
+  gehoeren beide Richtungen: Modus C darf sich nicht bewegen, FSDPs Zeile in Modus A muss.
+- **Ein Lab ohne Binding-Parameter ist fuer jeden Guard unsichtbar.** `shard-ledger` las seine
+  Regler in allen drei Stage-Funktionen selbst aus dem DOM; deshalb hatte kein Guard es je
+  gerendert, obwohl seine Arithmetik seit v57 gehalten war. Die Umstellung auf das
+  `shardRead(id,binding)`-Muster der uebrigen Labs und die Aufnahme in `renderLabs` fand sofort
+  einen echten Defekt: eine `0,00` als **Stringliteral** in der DDP-Zeile, die im englischen Render
+  als „saved 0,00" erschien - dieselbe Klasse, die `scientific notation` fuer dieses Lab schon
+  einmal gepinnt hatte. Vgl. [[cs336-mutation-test-blind-spots]].
+- **Das Wort `undefined` ist in englischer Prosa eine Falle.** Die Markup-Gesundheitspruefung sucht
+  `NaN|undefined|${|Infinity` im Render; „the exchange rate is undefined" liess den Block sofort
+  rot laufen. Englische Prosa in gerenderten Zustaenden schreibt „not defined".

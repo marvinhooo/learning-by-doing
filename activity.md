@@ -1,6 +1,92 @@
 # Activity
 
-Iteration Counter: 37
+Iteration Counter: 38
+
+## v158 - 2026-10-28 - wie viele Zustandstensoren der gewrappte Optimizer fuehrt (Optimizer-Annahmen-Sweep, Teil 5)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 37 -> 38, Branch `claude/deep-review-v158`, auf dem
+  Kettenkopf v157 (`a1a9ed6`). Der zugewiesene Worktree stand auf v136 (`781cdad` = `origin/main`)
+  und `git switch` war gesperrt; gearbeitet wurde in einem eigenen Worktree per
+  `git worktree add -b ... a1a9ed6` im Scratchpad. Die Ahnenpruefung ueber alle Branch-Spitzen fand
+  genau einen Kettenkopf (`a1a9ed6` liegt auf `claude/deep-review-v157` **und**
+  `claude/affectionate-vaughan-3d2da2`, alles andere ist Vorfahr); das Haupt-Checkout ist seit dem
+  Leseposition-Merge unveraendert (letzter Touch an `index.html` 2026-10-05 21:09), also keine
+  laufende Parallelsession. Report: `tmp/deep-review-2026-10-28-claude.md`.
+- **Hebel aus v157** (Teil 5, die Gegenrichtung der Teile 2 bis 4: nennt die App eine
+  Zustandsgroesse oder Reduktionsmenge, die stillschweigend SGDs ein Moment oder Adams zwei
+  unterstellt?). Antwort: ja, und **A2 sagt es selbst in einem Satz**. S. 37 (§6):
+  „For example, the AdamW optimizer maintains two floats per parameter, meaning that it consumes
+  twice as much memory as the model weights" - als Tatsache hingeschrieben. Die Klasse, die das
+  unmittelbar folgende Problem verlangt, ist aber optimizerfrei: „The class should wrap an
+  arbitrary input PyTorch `optim.Optimizer`", `optimizer_cls` „(e.g., `optim.AdamW`)", und „any
+  remaining keyword arguments are forwarded to the constructor of the `optimizer_cls`". Die Zwei
+  ist ein **Beispiel**, und `optimizer_state_sharding_accounting` (a), (b) und (c) werden alle drei
+  dagegen gestellt.
+- **Die App trug das Beispiel als Konstante.** `SHARD_O = 8*SHARD_PARAMS` fest verdrahtet, der
+  `observe`-Text ueber „Faktor vier", der Transfer-Kurzcheck ueber „die Haelfte der Haelfte ist ein
+  Viertel", der zweite `misconception`-Punkt ueber dasselbe Viertel - und `optimizer_cls`,
+  `momentum_buffer`, `amsgrad`, `optim.SGD` sowie „arbitrary input PyTorch" kamen in `index.html`
+  **gar nicht** vor (je 0 Treffer gegen `a1a9ed6` geprueft).
+- **Lab `shard-ledger`, neuer Modus C** „Wechselkurs - welcher Optimizer gewrappt wird", zwei
+  Regler (World Size wie in den Modi A und B, plus der gewrappte Optimizer). Vier Eintraege, alle
+  durch A2s eigene Schnittstelle erreichbar: `optim.SGD` k = 0, mit `momentum = 0,9` k = 1,
+  `optim.AdamW` k = 2 (A2s Beispiel), `optim.AdamW(amsgrad = True)` k = 3 - der letzte ist der
+  schaerfste, weil `amsgrad` genau durch die `**kwargs` laeuft, die A2s eigene `__init__`-Signatur
+  an `optimizer_cls` weiterreicht.
+  - **Teil (a) ist nicht drei Zahlen, sondern 4N, 8N und (8+4k)N**, Faktor letzter zu erster exakt
+    **2 + k**: 2 bei k = 0 (12.995,95 / 25.991,89 / **25.991,89** MiB - der dritte Zeitpunkt *ist*
+    der zweite), 3 bei k = 1, **4 bei k = 2** (die Zahl, die das Lab bisher druckte), 5 bei k = 3.
+  - **Der eigentliche Fund: der Wechselkurs ist k und sonst nichts.** Gespart wird O·(W−1)/W,
+    zusaetzlich gesendet P·(W−1)/W - ein Ringdurchlauf mehr als DDPs All-Reduce. Der Ringfaktor
+    steht in beiden Zaehlern und kuerzt sich weg: gespart je zusaetzlich gesendetem Byte ist
+    O/P = k. Nicht N, nicht W, nicht die Praezision. Gemessen ueber alle fuenf World Sizes und
+    beide Praezisionen: AdamW 2,000000, SGD mit Momentum 1,000000, amsgrad 3,000000, SGD ohne
+    Momentum 0,000000. Das ist die Antwort auf (b): ob die Verlangsamung die Ersparnis wert ist,
+    hat ohne k keine Antwort, und bei k = 0 lautet sie nein.
+  - **ZeRO-1 ist bei jedem k umsonst**: kein zusaetzliches Byte (0,00 MiB bei jedem W und jedem k)
+    bei derselben Ersparnis. Teil (c) als Zahl, und die einzige Aussage dieses Abschnitts, die
+    nicht am gewrappten Optimizer haengt.
+  - **Zwei Leerlaufachsen, beide vom Modus selbst benannt und beide zugleich moeglich:** bei k = 0
+    faellt der dritte Zeitpunkt auf den zweiten, die Ersparnis ist null, und der Aufpreis bleibt
+    stehen - bei W = 2 sind das 6.497,97 MiB, genau so viel wie bei AdamW, denn der Aufpreis kennt
+    k nicht. Bei
+    W = 1 ist nichts zu sharden und nichts zu senden.
+  - **Was der Modus nicht behauptet** (im Render, nicht nur im Kommentar): gezaehlt werden
+    Zustandstensoren in Parameterform und in FP32 - Adams Schrittzaehler faellt heraus, Adafactors
+    faktorisierter zweiter Moment ist in diesem Modell nicht darstellbar, und dass A2s Tests mit
+    allen vier Aufrufen durchlaufen, behauptet der Modus nicht. Die Praezision ist in Modus C
+    **gar nicht einstellbar**, weil sie keine Zahl bewegen wuerde (Masterparameter und
+    Optimizer-State bleiben in beiden Einstellungen FP32).
+- Lab-Eintrag in beiden Sprachen nachgezogen: `desc`, `formula` (O = 4kN und der Wechselkurs), ein
+  neues Symbol `k` (das A2s Schnittstelle beim Namen nennt), vier Saetze im `observe`, ein fuenfter
+  `misconception`-Punkt. 31 neue `ui`-Eintraege.
+- **Guard `optimizer state exchange` (neu, Suite 114 -> 115 Bloecke, 1.736 Pruefungen):** k wird
+  **gemessen statt getippt** - die vier Optimizer stehen als Update-Regeln im Guard, legen ihre
+  Puffer traege an, und die Puffer in Parameterform werden nach dem Konstruktor (0 bei allen vier),
+  nach dem ersten Schritt (0, 1, 2, 3) und nach dem zweiten (unveraendert) gezaehlt; jede Regel
+  muss die Parameter dabei auch bewegen. `SHARD_O` muss exakt die k = 2-Zeile sein, sonst reden der
+  neue Modus und die beiden alten ueber denselben Optimizer verschieden. Der Wechselkurs als
+  Identitaet gegen ein hier neu hergeleitetes Ringmodell, ueber alle Zustaende, und drei falsche
+  Modelle desselben Handels muessen sie reissen. Praezisions-Leerlauf in beide Richtungen (Modus C
+  darf sich nicht bewegen, FSDPs Zeile in Modus A muss), beide Leerlaufachsen in beide Richtungen,
+  80 gerenderte Zustaende in beiden Sprachen Zelle fuer Zelle zurueckgelesen, die Modellgrenze im
+  Render verlangt, die Verdrahtung samt DOM-gegen-Binding-Gleichheit, und vier eingebaute Fixtures
+  plus eine Kontrolle, die gruen bleiben muss.
+- **Struktureller Nebeneffekt: `shard-ledger` ist jetzt renderbar.** Die drei Stage-Funktionen
+  lasen ihre Regler selbst aus dem DOM, deshalb hatte **kein** Guard dieses Lab je gerendert - nur
+  die Arithmetik darunter war gehalten. Alle drei nehmen jetzt das optionale Binding (ueber
+  `shardRead`, nach dem Muster der uebrigen 16 Labs), und das Lab ist in `renderLabs` aufgenommen:
+  `render coverage` 16 -> **17 Labs**, 33.007 -> **33.487 Zustaende**, acht Anker ueber alle drei
+  Modi. Dabei fiel sofort ein Defekt derselben Klasse auf, die `scientific notation` fuer dieses
+  Lab schon einmal gepinnt hatte: die DDP-Zeile des neuen Modus druckte `0,00` als
+  **Stringliteral**, im englischen Render also „saved 0,00". Jetzt durch `shardNumber(0)`.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: alle 40 Modus-C-Zustaende je Sprache headless
+  gerendert, Tags ausbalanciert, kein NaN/undefined/uninterpoliertes Template/Infinity, kein
+  Dezimalpunkt im deutschen und kein Dezimalkomma im englischen Render. Die volle Suite rendert
+  `shard-ledger` zusaetzlich im Render-Coverage-Sweep in allen drei Modi; sie laeuft damit 181 s
+  statt 172 s.
+- Cache-Bump auf **v136** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v157 - 2026-10-27 - die Lernrate, die §6.4 festhaelt, waehrend es den Batch durch 32 teilt (Optimizer-Annahmen-Sweep, Teil 4)
 

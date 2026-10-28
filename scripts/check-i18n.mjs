@@ -1899,7 +1899,7 @@ if (shardPeakNone.share.toFixed(1) !== "15.2") throw new Error(`shard-ledger: th
 if (shardPeakCkpt.share.toFixed(1) !== "44.1") throw new Error(`shard-ledger: the misconception claims 44.1 % of the peak with one level, got ${shardPeakCkpt.share.toFixed(1)}`);
 
 // Renderer: computing a number is not displaying it. These demand the concrete display expressions.
-const shardLedgerRenderer = source.slice(source.indexOf("function shardLedgerStage()"), source.indexOf("function shardCommStage()"));
+const shardLedgerRenderer = source.slice(source.indexOf("function shardLedgerStage(binding)"), source.indexOf("function shardCommStage(binding)"));
 if (shardLedgerRenderer.length < 400) throw new Error("shard-ledger: the ledger renderer was not found, this guard would otherwise pass vacuously");
 if (!/rows\.map\(row\s*=>/.test(shardLedgerRenderer)) throw new Error("shard-ledger: every strategy row must be rendered from the computed table, not written out");
 if (!shardLedgerRenderer.includes("shardNumber(shardMib(l.total))")) throw new Error("shard-ledger: the renderer must display each strategy's total, not only compute it");
@@ -1908,7 +1908,7 @@ if (!shardLedgerRenderer.includes("shardNumber(naive)")) throw new Error("shard-
 if (!/shardShare\(floorShare\)/.test(shardLedgerRenderer)) throw new Error("shard-ledger: the renderer must display the buffer's share of the rank total");
 if (!/SHARD_ACTIVATIONS\.map\(/.test(shardLedgerRenderer)) throw new Error("shard-ledger: the peak comparison must be rendered from both activation budgets");
 if (!/shardShare\(saved\s*\/\s*ddpPeak\s*\*\s*100\)/.test(shardLedgerRenderer)) throw new Error("shard-ledger: the peak section must display the saved share, which is the answer fsdp_accounting (a) asks for");
-const shardCommRenderer = source.slice(source.indexOf("function shardCommStage()"), source.indexOf("function shardStageMarkup()"));
+const shardCommRenderer = source.slice(source.indexOf("function shardCommStage(binding)"), source.indexOf("function shardOptimizerStage(binding)"));
 if (shardCommRenderer.length < 300) throw new Error("shard-ledger: the communication renderer was not found");
 if (!shardCommRenderer.includes("fixedNum(ratio,3)")) throw new Error("shard-ledger: the communication renderer must display the ratio against DDP, the 1.500 and 0.750 are the whole comparison");
 if (!/result\.parts\.map\(/.test(shardCommRenderer)) throw new Error("shard-ledger: each strategy's collectives must be listed from its own definition");
@@ -1917,7 +1917,9 @@ if (!/memoryRows/.test(shardCommRenderer)) throw new Error("shard-ledger: the co
 const shardControls = source.slice(source.indexOf('if(id==="shard-ledger") return `'), source.indexOf('if(id==="checkpoint-segments") return `'));
 if (shardControls.length < 200) throw new Error("shard-ledger: the control markup was not found");
 if (!/<div id="shardMomentFields">/.test(shardControls)) throw new Error("shard-ledger: shardMomentFields must be a plain div, hidden has no effect on a .field");
-for (const control of ["shardMode", "shardMoment", "shardWorld", "shardPrecision"])
+if (!/<div id="shardOptimizerFields" hidden>/.test(shardControls)) throw new Error("shard-ledger: shardOptimizerFields must be a plain div, hidden has no effect on a .field");
+if (!/<div id="shardPrecisionFields">/.test(shardControls)) throw new Error("shard-ledger: shardPrecisionFields must be a plain div, hidden has no effect on a .field");
+for (const control of ["shardMode", "shardMoment", "shardWorld", "shardPrecision", "shardOptimizer"])
   if (!new RegExp(`id="${control}"`).test(shardControls)) throw new Error(`shard-ledger: the ${control} control must exist`);
 
 // Prose: the claims that make the lab an argument rather than a table.
@@ -7832,6 +7834,77 @@ function panelGroupControls(group) {
 }
 
 const renderLabs = [
+  {
+    // shard-ledger joined this sweep with mode C (v158). Its three stage functions read the DOM
+    // themselves until then, so no guard in this file had ever rendered the lab that answers
+    // a2:optimizer_state_sharding_accounting -- only the arithmetic underneath it was held.
+    id: "shard-ledger", entry: "shardStageMarkup", mode: "shardMode", update: "updateShardLedger",
+    names: ["CKPT_BLOCK_RESIDUAL", "CKPT_BOUNDARY", "SHARD_D", "SHARD_DFF", "SHARD_LAYERS",
+      "SHARD_VOCAB", "SHARD_BLOCK_LINEAR", "SHARD_PARAMS", "SHARD_LARGEST_MODULE",
+      "SHARD_INFLIGHT", "SHARD_MIB", "SHARD_P", "SHARD_G", "SHARD_O", "SHARD_OPTIMIZERS",
+      "SHARD_OPT_DEFAULT", "SHARD_MOMENTS", "SHARD_STRATEGIES", "SHARD_WORLDS",
+      "SHARD_PRECISIONS", "SHARD_ACTIVATIONS", "shardFind", "shardRead", "shardSetup",
+      "shardLedger", "shardRing", "shardComm", "shardMib", "shardNumber", "shardShare",
+      "shardCollectiveLabel", "shardWhatLabel", "shardLedgerStage", "shardCommStage",
+      "shardOptimizerStage", "shardStageMarkup"],
+    options: {
+      shardMode: ["ledger", "comm", "optimizer"], shardMoment: "SHARD_MOMENTS",
+      shardWorld: "SHARD_WORLDS", shardPrecision: "SHARD_PRECISIONS",
+      shardOptimizer: "SHARD_OPTIMIZERS"
+    },
+    // Mode A is the only one that measures at a single moment; mode B sums over a whole step and
+    // mode C prints all three moments at once, so neither may read the moment control. The
+    // optimizer belongs to mode C alone, and the precision is inert there because master
+    // weights and optimizer state are FP32 under either setting -- which is why the panel hides
+    // it in that mode.
+    controls: {
+      shardMoment: ["ledger"], shardWorld: ["ledger", "comm", "optimizer"],
+      shardPrecision: ["ledger", "comm"], shardOptimizer: ["optimizer"]
+    },
+    // No state of this lab divides by zero: W = 1 makes the ring factor zero, not the divisor.
+    nan: () => false,
+    anchors: [
+      // Mode A, the handout's own configuration: the factor of four between the constructor and
+      // the first completed step is the lab's central claim, and it has to be on the screen.
+      [{ shardMode: "ledger", shardMoment: "init", shardWorld: "2", shardPrecision: "fp32", shardOptimizer: "adamw" },
+        "P 12,995.95 · G <span class=\"muted\">—</span> · O <span class=\"muted\">—</span>",
+        "after the constructor neither gradients nor optimizer state exist, and the row has to say so with a dash rather than a zero"],
+      [{ shardMode: "ledger", shardMoment: "firstPost", shardWorld: "2", shardPrecision: "fp32", shardOptimizer: "adamw" },
+        "→ 51,983.79 MiB",
+        "the DDP row after the first step is the number every saving in this lab is quoted against"],
+      [{ shardMode: "ledger", shardMoment: "steadyPre", shardWorld: "32", shardPrecision: "fp32", shardOptimizer: "adamw" },
+        "300.00 MiB, bei jeder World Size dieselbe Zahl.",
+        "the all-gather buffer is the floor the lab calls a floor, and it has to print as the same number at W = 32"],
+      // Mode B, part (c): ZeRO-1 moves exactly as many bytes as DDP and the own sharding half as
+      // many again. Both ratios, or the comparison is half read.
+      [{ shardMode: "comm", shardMoment: "steadyPre", shardWorld: "2", shardPrecision: "fp32", shardOptimizer: "adamw" },
+        "= 1.000 × DDP",
+        "ZeRO-1's volume has to print as exactly one times DDP, that is the answer to part (c)"],
+      [{ shardMode: "comm", shardMoment: "steadyPre", shardWorld: "2", shardPrecision: "fp32", shardOptimizer: "adamw" },
+        "= 1.500 × DDP",
+        "and the own sharding's as one and a half, the price it pays for the same saving"],
+      // Mode C: the exchange rate, and the one case that makes it legible as a rate.
+      [{ shardMode: "optimizer", shardMoment: "steadyPre", shardWorld: "2", shardPrecision: "fp32", shardOptimizer: "adamw" },
+        "· Wechselkurs 2.000000",
+        "AdamW's exchange rate is the number the whole mode exists for"],
+      [{ shardMode: "optimizer", shardMoment: "steadyPre", shardWorld: "32", shardPrecision: "fp32", shardOptimizer: "adamw" },
+        "· Wechselkurs 2.000000",
+        "and it may not move with the world size, or the reader would read it as a property of the cluster"],
+      [{ shardMode: "optimizer", shardMoment: "steadyPre", shardWorld: "2", shardPrecision: "fp32", shardOptimizer: "sgd" },
+        "· Wechselkurs 0.000000",
+        "a stateless optimizer buys nothing for the same extra bytes -- the finding of this mode"]
+    ],
+    forbid: [
+      // The optimizer knob may not leak into the two older modes: their numbers are A2 §6's
+      // AdamW example and are quoted as such in the lab's observe text and short check.
+      [{ shardMode: "ledger", shardMoment: "steadyPre", shardWorld: "2", shardPrecision: "fp32", shardOptimizer: "sgd" },
+        "Wechselkurs",
+        "mode A must not show the exchange rate"],
+      [{ shardMode: "comm", shardMoment: "init", shardWorld: "2", shardPrecision: "fp32", shardOptimizer: "sgd" },
+        "nach der Initialisierung",
+        "mode B sums over a whole step and must not quote a single moment"]
+    ]
+  },
   {
     id: "sft-packing", entry: "spStageMarkup", mode: "spMode", update: "updateSftPacking",
     names: ["SP_TEMPLATES", "SP_CORPORA", "SP_SEQS", "SP_TRIMS", "spTemplateOf", "spCorpusOf",
@@ -24987,4 +25060,386 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   ascChecks += ascCaught.length;
 
   console.log(`card adam spike clip OK: ${ascChecks} checks -- A1 trains with AdamW, and the app had explained a gradient spike in three places with SGD arithmetic. Run as A1's Algorithm 1 through a spike of K = ${ASC_K}: the spike step is ${ascA.closed.u0.toFixed(6)} normal steps at beta2 0.95 and ${ascB.closed.u0.toFixed(6)} at 0.999 (limits ${ascLimit(0.95).toFixed(6)}, ${ascLimit(0.999).toFixed(6)}), where SGD takes ${ASC_K}; v inflates ${ascA.closed.infl.toFixed(2)}- and ${ascB.closed.infl.toFixed(3)}-fold and needs ${ascA.closed.kstar} and ${ascB.closed.kstar} steps to fall below twice its normal value, ${ascA.closed.deficit.toFixed(1)} and ${ascB.closed.deficit.toFixed(1)} normal steps lost -- each matched by the run. The lab's own clipping rule turns K into c/n (1 and 2); the lab's always variant is invisible to Adam at a steady norm and steps ${(100 * ascAltGain).toFixed(2)} % larger when norms alternate 1 : 2 (mean over RMS ${ascMeanRms.toFixed(6)}, measured); a sum over A1's ${ascPositions} low-resource positions is divided out. The three SGD sentences are gone from the variant arrays the lab renders, the concept term and the English ui pack`);
+}
+
+// ---- optimizer state exchange (v158) ----
+// Part 5 of the optimizer-assumption sweep, and the reverse direction of parts 2-4: those asked
+// which optimizer a *learning-rate* claim assumes. This one asks whether a state size or a
+// reduction volume silently assumes one. A2 p. 36 (§6) answers for itself:
+//   "For example, the AdamW optimizer maintains two floats per parameter, meaning that it
+//    consumes twice as much memory as the model weights."
+// -- written as a fact, in the paragraph that motivates the whole section. The class the very
+// next problem demands is optimizer-agnostic: "The class should wrap an arbitrary input PyTorch
+// optim.Optimizer", optimizer_cls "specifies the type of optimizer to be wrapped (e.g.,
+// optim.AdamW)", and "any remaining keyword arguments are forwarded to the constructor of the
+// optimizer_cls". So "two" is an example, not a property of the mechanism -- and A2's own
+// accounting problem (a), its timing problem (b) and its ZeRO-1 comparison (c) are all quoted
+// against that example.
+//
+// The app carried the example as a constant. SHARD_O = 8N is hard-wired, the lab's observe text,
+// its short check and its misconception all quote the factor of four and the "one quarter", and
+// `optimizer_cls`, `momentum_buffer` and `amsgrad` occurred nowhere in index.html at all. So the
+// platform could not say what the whole of §6 is worth under an optimizer with one state tensor,
+// or with none.
+//
+// Mode C computes it, and three properties carry the block.
+//   A. k is MEASURED, not typed. The four optimizers are implemented here as update rules --
+//      SGD, SGD with momentum, A1 §4.3 Algorithm 1 (AdamW) and amsgrad -- each allocating its
+//      buffers lazily the way PyTorch does. The guard counts the parameter-shaped buffers that
+//      exist after the constructor (zero, for all four) and after the first step (0, 1, 2, 3),
+//      checks the count does not grow at the second step, and holds those measured counts
+//      against SHARD_OPTIMIZERS. The lazy allocation is the reason A2 (a) asks about three
+//      moments instead of one, so it is measured here rather than asserted.
+//   B. The exchange rate is an identity, and it is checked as one. The own sharding saves
+//      O(W-1)/W bytes and sends P(W-1)/W extra -- one ring phase more than the all-reduce DDP
+//      runs anyway. The ring factor cancels, so memory saved per extra byte sent is O/P = k:
+//      not N, not W, not the precision. Three wrong models of the same trade (the extra bytes
+//      counted without the ring factor, counted as an all-reduce, and the saving taken as all
+//      of O) have to break that identity at every run.
+//   C. Both idle axes are checked in both directions. At k = 0 the item O does not exist: the
+//      third moment falls onto the second, the saving is zero and the extra all-gather is paid
+//      in full. At W = 1 nothing is sharded and nothing is sent. Each callout has to appear
+//      exactly where its axis is idle and nowhere else.
+//
+// And the structural half: `shard-ledger` was one of the labs whose stage functions read the DOM
+// themselves, so no guard in this file had ever rendered it. All three modes now take the
+// optional binding, and this block reads every mode-C cell back out of the markup in both
+// languages.
+{
+  const oxNames = ["SHARD_D", "SHARD_DFF", "SHARD_LAYERS", "SHARD_VOCAB", "SHARD_BLOCK_LINEAR",
+    "SHARD_PARAMS", "SHARD_LARGEST_MODULE", "SHARD_INFLIGHT", "SHARD_MIB", "SHARD_P", "SHARD_G",
+    "SHARD_O", "SHARD_OPTIMIZERS", "SHARD_OPT_DEFAULT", "SHARD_MOMENTS", "SHARD_STRATEGIES",
+    "SHARD_WORLDS", "SHARD_PRECISIONS", "SHARD_ACTIVATIONS", "shardFind", "shardRead", "shardSetup",
+    "shardLedger", "shardRing", "shardComm", "shardMib", "shardNumber", "shardShare",
+    "shardCollectiveLabel", "shardWhatLabel", "shardLedgerStage", "shardCommStage",
+    "shardOptimizerStage", "shardStageMarkup"];
+  // The English pass has to render English prose: a readback with localizedUi as the identity
+  // would be checking the separator of sentences no reader ever sees.
+  const oxUi = JSON.stringify(pack.ui);
+  const oxPrelude = locale => `const localeCode = () => "${locale}";\n${sliceDeclaration(source, "fixedNum")}\n`
+    + `const esc = value => String(value);const oxPack=${locale === "en-US" ? oxUi : "{}"};`
+    + `const localizedUi=value=>Object.prototype.hasOwnProperty.call(oxPack,value)?oxPack[value]:value;\n`
+    + `const CKPT_BLOCK_RESIDUAL = ${14605.25 / 4}, CKPT_BOUNDARY = ${(4 * 2048 * 2560 * 4) / (1024 * 1024)};\n`
+    + oxNames.map(name => sliceDeclaration(source, name)).join("\n") + "\n";
+  const ox = runInNewContext(`${oxPrelude("en-US")}; ({SHARD_PARAMS,SHARD_P,SHARD_G,SHARD_O,SHARD_OPTIMIZERS,SHARD_OPT_DEFAULT,SHARD_MOMENTS,SHARD_STRATEGIES,SHARD_WORLDS,SHARD_PRECISIONS,shardLedger,shardComm,shardMib})`, { Math });
+  const oxRender = (binding, locale) => runInNewContext(`${oxPrelude(locale)}; shardStageMarkup(${JSON.stringify(binding)})`, { Math });
+  let oxChecks = 0;
+  const oxFail = message => { throw new Error(`optimizer state exchange: ${message}`); };
+  const oxEq = (a, b, what) => { if (a !== b) oxFail(`${what}: ${a} against ${b}`); oxChecks += 1; };
+  const oxClose = (a, b, tol, what) => { if (!(Math.abs(a - b) <= tol * Math.max(1e-12, Math.abs(b)))) oxFail(`${what}: ${a} against ${b}`); oxChecks += 1; };
+  const oxTrue = (condition, what) => { if (!condition) oxFail(what); oxChecks += 1; };
+  const oxF = (locale, value, digits) => Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+  // --- A: k measured from the update rules, not read off a table ------------------------------
+  // Each optimizer is its own step function over a parameter vector, and its buffers are created
+  // on first use -- that is what PyTorch does, and it is the reason the three moments differ.
+  // The counter asks only one thing of a buffer: is it an array as long as the parameters.
+  const oxRules = {
+    sgd: (p, g, state, lr) => { for (let i = 0; i < p.length; i++) p[i] -= lr * g[i]; },
+    sgdm: (p, g, state, lr) => {
+      if (!state.momentum_buffer) state.momentum_buffer = new Float64Array(p.length);
+      for (let i = 0; i < p.length; i++) { state.momentum_buffer[i] = 0.9 * state.momentum_buffer[i] + g[i]; p[i] -= lr * state.momentum_buffer[i]; }
+    },
+    // A1 §4.3 Algorithm 1: m and v, bias correction folded into the step size.
+    adamw: (p, g, state, lr) => {
+      if (!state.exp_avg) { state.exp_avg = new Float64Array(p.length); state.exp_avg_sq = new Float64Array(p.length); }
+      state.step = (state.step || 0) + 1;
+      const b1 = 0.9, b2 = 0.999, eps = 1e-8;
+      const alpha = lr * Math.sqrt(1 - Math.pow(b2, state.step)) / (1 - Math.pow(b1, state.step));
+      for (let i = 0; i < p.length; i++) {
+        state.exp_avg[i] = b1 * state.exp_avg[i] + (1 - b1) * g[i];
+        state.exp_avg_sq[i] = b2 * state.exp_avg_sq[i] + (1 - b2) * g[i] * g[i];
+        p[i] -= alpha * state.exp_avg[i] / (Math.sqrt(state.exp_avg_sq[i]) + eps);
+      }
+    },
+    amsgrad: (p, g, state, lr) => {
+      if (!state.exp_avg) { state.exp_avg = new Float64Array(p.length); state.exp_avg_sq = new Float64Array(p.length); state.max_exp_avg_sq = new Float64Array(p.length); }
+      state.step = (state.step || 0) + 1;
+      const b1 = 0.9, b2 = 0.999, eps = 1e-8;
+      const alpha = lr * Math.sqrt(1 - Math.pow(b2, state.step)) / (1 - Math.pow(b1, state.step));
+      for (let i = 0; i < p.length; i++) {
+        state.exp_avg[i] = b1 * state.exp_avg[i] + (1 - b1) * g[i];
+        state.exp_avg_sq[i] = b2 * state.exp_avg_sq[i] + (1 - b2) * g[i] * g[i];
+        state.max_exp_avg_sq[i] = Math.max(state.max_exp_avg_sq[i], state.exp_avg_sq[i]);
+        p[i] -= alpha * state.exp_avg[i] / (Math.sqrt(state.max_exp_avg_sq[i]) + eps);
+      }
+    }
+  };
+  const oxWidth = 7;
+  const oxCountBuffers = state => Object.values(state).filter(value => value && value.length === oxWidth).length;
+  const oxMeasured = new Map();
+  for (const [key, rule] of Object.entries(oxRules)) {
+    const parameters = Float64Array.from({ length: oxWidth }, (unused, index) => 0.1 * (index + 1));
+    const gradients = Float64Array.from({ length: oxWidth }, (unused, index) => 0.3 - 0.07 * index);
+    const state = {};
+    // After the constructor: nothing. This is A2 (a)'s first moment, and it is the claim the
+    // misconception rests on -- a profile taken here sees no optimizer at all.
+    oxEq(oxCountBuffers(state), 0, `${key} allocates nothing before the first step`);
+    const before = parameters.slice();
+    rule(parameters, gradients, state, 1e-3);
+    const measured = oxCountBuffers(state);
+    oxMeasured.set(key, measured);
+    // ...and the rule has to be a rule: a step that moves no parameter would let any buffer
+    // count through.
+    oxTrue(parameters.some((value, index) => value !== before[index]), `${key} has to move the parameters, or the state count is of a dead rule`);
+    rule(parameters, gradients, state, 1e-3);
+    oxEq(oxCountBuffers(state), measured, `${key} must not grow its state after the first step -- that is why firstPost and steadyPre coincide`);
+  }
+  oxEq([...oxMeasured.values()].join(","), "0,1,2,3", `the measured state counts, got ${[...oxMeasured.entries()].map(([k, v]) => `${k}=${v}`).join(" ")}`);
+  // The table has to carry what was measured, in the order the panel offers.
+  oxEq(ox.SHARD_OPTIMIZERS.length, 4, "the mode offers exactly four optimizers");
+  oxEq(ox.SHARD_OPTIMIZERS.map(entry => entry.key).join(","), "sgd,sgdm,adamw,amsgrad", "the four keys, in rising state count");
+  for (const entry of ox.SHARD_OPTIMIZERS) {
+    oxEq(entry.k, oxMeasured.get(entry.key), `the k of ${entry.key} must be the measured buffer count`);
+    // The label has to name the call it stands for, or the reader cannot reproduce it.
+    oxTrue(/^optim\.(SGD|AdamW)\b/.test(entry.label), `the label of ${entry.key} must name the torch.optim class it wraps`);
+    oxChecks += 1;
+  }
+  oxEq(ox.SHARD_OPTIMIZERS[ox.SHARD_OPT_DEFAULT].key, "adamw", "the default has to be A2's own example, so the other two modes and this one open on the same optimizer");
+  // A2 §6's sentence, as a number: two floats per parameter is twice the weights. The hard-wired
+  // constant the other two modes run on has to be exactly the k = 2 row of this table, or the
+  // new mode and the old ones would disagree about the same optimizer.
+  const oxAdam = ox.SHARD_OPTIMIZERS.find(entry => entry.key === "adamw");
+  oxEq(ox.SHARD_O, 4 * oxAdam.k * ox.SHARD_PARAMS, "SHARD_O has to be the k = 2 row, that is A2 §6's sentence");
+  oxEq(ox.SHARD_O, 2 * ox.SHARD_P, "two floats per parameter is twice the weights, A2 §6's own wording");
+  // optim.SGD without momentum has no state at all -- the case that makes §6's example an
+  // example. If the table ever lost it, the finding would have no idle case left.
+  oxTrue(ox.SHARD_OPTIMIZERS.some(entry => entry.k === 0), "the mode has to offer a stateless optimizer, or there is no idle case");
+  oxTrue(ox.SHARD_OPTIMIZERS.some(entry => entry.k > oxAdam.k), "the mode has to offer an optimizer with more state than AdamW, or k reads as an upper bound");
+  // amsgrad reaches the wrapped class through the **kwargs A2's own interface forwards; the
+  // label has to say so, because that is what makes k = 3 a case of A2 and not an invention.
+  oxTrue(/amsgrad = True/.test(ox.SHARD_OPTIMIZERS.find(entry => entry.k === 3).label), "the k = 3 entry has to name the keyword argument that produces it");
+
+  // --- B: the exchange rate, as an identity ---------------------------------------------------
+  const oxState = k => 4 * k * ox.SHARD_PARAMS;
+  const oxMomentOf = key => ox.SHARD_MOMENTS.find(entry => entry.key === key);
+  const [oxDdp, oxOwn, oxZero, oxFsdp] = ox.SHARD_STRATEGIES;
+  oxEq(oxOwn.key, "osd", "the second strategy is the handout's own sharding");
+  oxEq(oxZero.key, "zero1", "the third strategy is ZeRO-1");
+  const oxTrade = (k, world, precision) => {
+    const steady = ox.shardLedger(oxDdp, oxMomentOf("steadyPre"), world, precision, oxState(k)).total;
+    const own = ox.shardLedger(oxOwn, oxMomentOf("steadyPre"), world, precision, oxState(k)).total;
+    const zero = ox.shardLedger(oxZero, oxMomentOf("steadyPre"), world, precision, oxState(k)).total;
+    const base = ox.shardComm(oxDdp, world, precision).total;
+    return { steady, own, zero, saved: steady - own, extra: ox.shardComm(oxOwn, world, precision).total - base, extraZero: ox.shardComm(oxZero, world, precision).total - base };
+  };
+  const oxRing = world => world <= 1 ? 0 : (world - 1) / world;
+  for (const precision of ox.SHARD_PRECISIONS) for (const world of ox.SHARD_WORLDS) for (const entry of ox.SHARD_OPTIMIZERS) {
+    const trade = oxTrade(entry.k, world, precision);
+    // The two sides, each against a reference re-derived here from the ring model.
+    oxClose(trade.saved, oxState(entry.k) * oxRing(world), 1e-9, `the saving at k = ${entry.k}, W = ${world}`);
+    oxClose(trade.extra, ox.SHARD_P * oxRing(world), 1e-9, `the extra bytes at k = ${entry.k}, W = ${world}`);
+    // ZeRO-1 saves the same and sends nothing extra -- that is the answer to part (c), and it
+    // holds at every k. Both directions: the own sharding does send extra wherever W > 1.
+    oxEq(trade.zero, trade.own, `ZeRO-1 and the own sharding have to need the same memory at k = ${entry.k}, W = ${world}`);
+    oxEq(trade.extraZero, 0, `ZeRO-1 must send no extra byte at k = ${entry.k}, W = ${world}`);
+    oxTrue(world === 1 || trade.extra > 0, `the own sharding has to send extra bytes at W = ${world}`);
+    // And the identity itself.
+    if (world > 1) oxClose(trade.saved / trade.extra, entry.k, 1e-12, `the exchange rate at k = ${entry.k}, W = ${world} has to be k`);
+    else oxEq(trade.extra, 0, `at W = 1 nothing is sent (k = ${entry.k})`);
+  }
+  // Precision is idle in this mode, and that claim is checked in both directions: mode C's
+  // numbers must not move with it, while mode A's FSDP row must -- otherwise the idleness would
+  // be a property of the control rather than of this mode.
+  const [oxFp32, oxMixed] = [ox.SHARD_PRECISIONS[0], ox.SHARD_PRECISIONS[1]];
+  oxEq(oxFp32.key, "fp32", "FP32 is the first precision");
+  for (const world of ox.SHARD_WORLDS) for (const entry of ox.SHARD_OPTIMIZERS) {
+    const a = oxTrade(entry.k, world, oxFp32), b = oxTrade(entry.k, world, oxMixed);
+    oxEq(JSON.stringify(a), JSON.stringify(b), `the trade at k = ${entry.k}, W = ${world} must not move with the precision`);
+  }
+  oxTrue(ox.SHARD_WORLDS.filter(value => value > 1).every(world =>
+    ox.shardLedger(oxFsdp, oxMomentOf("steadyPre"), world, oxFp32).total !== ox.shardLedger(oxFsdp, oxMomentOf("steadyPre"), world, oxMixed).total),
+    "the precision control has to move FSDP's row, or its idleness in mode C says nothing");
+  // Three wrong models of the same trade. Each has to disagree with k somewhere in the range the
+  // panel actually offers, or the identity above would hold for the wrong reason.
+  for (const [name, wrong] of [
+    ["the extra bytes counted without the ring factor", (k, world) => oxState(k) * oxRing(world) / ox.SHARD_P],
+    ["the extra all-gather counted as an all-reduce", (k, world) => k / 2],
+    ["the whole of O taken as the saving", (k, world) => oxState(k) / (ox.SHARD_P * oxRing(world))]]) {
+    let broke = false;
+    for (const world of ox.SHARD_WORLDS.filter(value => value > 1)) for (const entry of ox.SHARD_OPTIMIZERS.filter(e => e.k > 0))
+      if (Math.abs(wrong(entry.k, world) - entry.k) > 1e-9 * entry.k) broke = true;
+    oxTrue(broke, `the wrong model "${name}" agrees with k everywhere the panel can go, so the identity proves nothing`);
+  }
+  // --- the three moments, and the factor 2 + k ------------------------------------------------
+  for (const entry of ox.SHARD_OPTIMIZERS) {
+    const at = key => ox.shardLedger(oxDdp, oxMomentOf(key), 2, oxFp32, oxState(entry.k)).total;
+    oxEq(at("init"), ox.SHARD_P, `after the constructor only the parameters exist (k = ${entry.k})`);
+    oxEq(at("firstPre"), ox.SHARD_P + ox.SHARD_G, `before the first step the optimizer state is still absent (k = ${entry.k})`);
+    oxEq(at("firstPost"), ox.SHARD_P + ox.SHARD_G + oxState(entry.k), `after the first step the state is there (k = ${entry.k})`);
+    oxEq(at("steadyPre"), at("firstPost"), `the steady state equals the first completed step (k = ${entry.k})`);
+    oxClose(at("firstPost") / at("init"), 2 + entry.k, 1e-12, `the factor between the first and third moment has to be 2 + k (k = ${entry.k})`);
+    // Both directions of the idle claim: the third moment coincides with the second exactly
+    // when the optimizer has no state.
+    oxEq(at("firstPost") === at("firstPre"), entry.k === 0, `the third moment coincides with the second exactly at k = 0 (k = ${entry.k})`);
+  }
+  // The handout's own setting, as the numbers the lab prints.
+  oxClose(ox.shardMib(oxTrade(2, 2, oxFp32).saved), 12995.9533, 1e-4, "AdamW at two ranks saves a quarter of 51,983.79 MiB");
+  oxClose(oxTrade(2, 2, oxFp32).saved / oxTrade(2, 2, oxFp32).steady, 0.25, 1e-12, "that quarter, as a share");
+  oxClose(oxTrade(1 * 0 + 1, 2, oxFp32).saved / oxTrade(1, 2, oxFp32).steady, 1 / 6, 1e-12, "with one state tensor the same sharding saves a sixth, not a quarter");
+  oxEq(oxTrade(0, 2, oxFp32).saved, 0, "with no state tensor it saves nothing");
+  oxTrue(oxTrade(0, 2, oxFp32).extra === oxTrade(2, 2, oxFp32).extra, "and it pays exactly the same extra bytes as AdamW -- the surcharge does not know about k");
+
+  // --- the render, state by state, in both languages ------------------------------------------
+  // A guard on the computation is blind to a table that never prints it; `shard-ledger` had no
+  // render guard at all until this block. Every mode-C state is rendered and every cell read
+  // back against the recomputed value in that locale's own notation.
+  let oxStates = 0, oxLongest = 0;
+  const oxBinding = over => ({ shardMode: "optimizer", shardMoment: "steadyPre", shardWorld: "2", shardPrecision: "fp32", shardOptimizer: "adamw", ...over });
+  for (const locale of ["de-DE", "en-US"]) {
+    const de = locale === "de-DE";
+    for (const world of ox.SHARD_WORLDS) for (const precision of ox.SHARD_PRECISIONS) for (const entry of ox.SHARD_OPTIMIZERS) {
+      const binding = oxBinding({ shardWorld: String(world), shardPrecision: precision.key, shardOptimizer: entry.key });
+      const html = oxRender(binding, locale), trade = oxTrade(entry.k, world, precision);
+      oxStates += 1; oxLongest = Math.max(oxLongest, html.length);
+      if (/NaN|undefined|\$\{|Infinity/.test(html)) oxFail(`${locale} ${JSON.stringify(binding)}: the render carries ${/NaN/.test(html) ? "NaN" : /undefined/.test(html) ? "undefined" : /\$\{/.test(html) ? "an uninterpolated template" : "Infinity"}`);
+      const opens = (html.match(/<(div|strong|span|h2|h3|p)\b/g) || []).length, closes = (html.match(/<\/(div|strong|span|h2|h3|p)>/g) || []).length;
+      if (opens !== closes) oxFail(`${locale} ${JSON.stringify(binding)}: ${opens} opening against ${closes} closing tags`);
+      const cells = new Map();
+      for (const match of html.matchAll(/data-shardopt="([^"]+)"[^>]*>([\s\S]*?)<\/strong>/g)) {
+        if (cells.has(match[1])) oxFail(`${locale} ${JSON.stringify(binding)}: the cell ${match[1]} is printed twice`);
+        cells.set(match[1], match[2]);
+      }
+      const mib = value => `${oxF(locale, ox.shardMib(value), 2)} ${de ? "MiB" : pack.ui.MiB}`;
+      const saved = de ? "gespart" : pack.ui.gespart, sent = de ? "zusätzlich gesendet" : pack.ui["zusätzlich gesendet"];
+      const share = value => `${oxF(locale, trade.steady ? value / trade.steady * 100 : 0, 2)} %`;
+      const at = key => ox.shardLedger(oxDdp, oxMomentOf(key), world, precision, oxState(entry.k)).total;
+      const want = {
+        state: mib(oxState(entry.k)),
+        "m:init": mib(at("init")),
+        "m:firstPre": mib(at("firstPre")),
+        "m:firstPost": mib(at("firstPost")),
+        factor: `${oxF(locale, (2 + entry.k), 6)} · ${de ? "wer nach der Initialisierung misst, sieht" : pack.ui["wer nach der Initialisierung misst, sieht"]} ${oxF(locale, at("init") / at("firstPost") * 100, 2)} %`,
+        ddp: `${mib(trade.steady)} · ${saved} ${oxF(locale, 0, 2)} · ${sent} ${mib(0)}`,
+        own: `${mib(trade.own)} · ${saved} ${oxF(locale, ox.shardMib(trade.saved), 2)} (${share(trade.saved)}) · ${sent} ${mib(trade.extra)} · ${de ? "Wechselkurs" : pack.ui.Wechselkurs} ${trade.extra > 0 ? oxF(locale, entry.k, 6) : (de ? "nicht definiert" : pack.ui["nicht definiert"])}`,
+        zero1: `${mib(trade.zero)} · ${saved} ${oxF(locale, ox.shardMib(trade.steady - trade.zero), 2)} (${share(trade.steady - trade.zero)}) · ${sent} ${mib(trade.extraZero)} · ${de ? "umsonst" : pack.ui.umsonst}`
+      };
+      oxEq(cells.size, Object.keys(want).length, `${locale} ${JSON.stringify(binding)}: the mode has exactly the cells it is checked for`);
+      for (const [key, value] of Object.entries(want)) oxEq(cells.get(key), value, `${locale} ${JSON.stringify(binding)}: the cell ${key}`);
+      // The English pass really translated -- otherwise the separator check below is vacuous.
+      if (de !== /Was das Sharding kostet|Der Wechselkurs ist k/.test(html))
+        oxFail(`${locale} ${JSON.stringify(binding)}: the ${de ? "German" : "English"} render carries the ${de ? "English" : "German"} prose`);
+      oxChecks += 1;
+      // The separator over the cells *and* over the whole render: a label or a subtitle carries
+      // numbers too. Grouped thousands are digit-separator-digit without being decimals, and
+      // "A2 (a)" style references are stripped structurally.
+      const strip = text => text.replace(/§[0-9.]+/g, "§").replace(/\d{1,3}([.,]\d{3})+/g, "0");
+      for (const [where, text] of [["cell", [...cells.values()].join(" | ")], ["render", html]]) {
+        if (de && /\d\.\d/.test(strip(text))) oxFail(`de: a decimal point reached a German ${where}: ${/.{0,60}\d\.\d.{0,60}/.exec(strip(text))[0]}`);
+        if (!de && /\d,\d/.test(strip(text))) oxFail(`en: a decimal comma reached an English ${where}: ${/.{0,60}\d,\d.{0,60}/.exec(strip(text))[0]}`);
+        oxChecks += 2;
+      }
+      // C: each idle callout exactly where its own axis is idle, and nowhere else.
+      oxEq(/Der Leerlauf dieses Modus|The idle case of this mode/.test(html), entry.k === 0, `${locale} ${JSON.stringify(binding)}: the k = 0 callout`);
+      oxEq(/Der zweite Leerlauf dieses Modus|The second idle case of this mode/.test(html), world === 1, `${locale} ${JSON.stringify(binding)}: the W = 1 callout`);
+      // The boundary of the model belongs on the screen, not only in this comment.
+      oxTrue(/Adafactor/.test(html) && /optimizer_cls/.test(html), `${locale} ${JSON.stringify(binding)}: the mode has to print what it does not claim`);
+    }
+  }
+  oxEq(oxStates, 2 * ox.SHARD_WORLDS.length * ox.SHARD_PRECISIONS.length * ox.SHARD_OPTIMIZERS.length, "every mode C state is rendered in both languages");
+
+  // --- the wiring: the lab's own select, and a control that has to move the render -------------
+  const oxMarkup = /if\(id==="shard-ledger"\) return `([\s\S]*?)`;/.exec(source);
+  if (!oxMarkup) oxFail("shard-ledger's own panel markup is gone");
+  const oxModeSelect = /<select class="select" id="shardMode">([\s\S]*?)<\/select>/.exec(oxMarkup[1]);
+  if (!oxModeSelect) oxFail("shard-ledger's own mode select is gone");
+  if (!/<option value="optimizer">/.test(oxModeSelect[1])) oxFail("mode C cannot be selected in this lab's own mode select");
+  oxEq((oxModeSelect[1].match(/<option /g) || []).length, 3, "the lab offers exactly three modes");
+  const oxOptSelect = /<select class="select" id="shardOptimizer">([\s\S]*?)<\/select>/.exec(oxMarkup[1]);
+  if (!oxOptSelect) oxFail("the optimizer control is not in this lab's own markup");
+  if (!/SHARD_OPTIMIZERS\.map/.test(oxOptSelect[1])) oxFail("the optimizer options are typed instead of generated from the table, so the panel can drift from the model");
+  if (!/k = \$\{entry\.k\}/.test(oxOptSelect[1])) oxFail("each option has to print its own k, or the reader cannot tell the four apart by the quantity that decides everything");
+  oxChecks += 3;
+  for (const [id, other] of [["shardWorld", "32"], ["shardOptimizer", "sgd"]]) {
+    if (oxRender(oxBinding({ [id]: other }), "de-DE") === oxRender(oxBinding({}), "de-DE"))
+      oxFail(`the control ${id} does not move mode C, so the mode is not reading it`);
+    if (!new RegExp(`"${id}"`).test(source)) oxFail(`the control ${id} is not in the markup`);
+    if (!/\["shardMode","shardMoment","shardWorld","shardPrecision","shardOptimizer"\]\.forEach\(x=>document\.getElementById\(x\)\.oninput=updateShardLedger\)/.test(source))
+      oxFail("the five controls are not all wired to updateShardLedger");
+    oxChecks += 3;
+  }
+  // Each mode's own fields, shown exactly in that mode.
+  if (!/document\.getElementById\("shardOptimizerFields"\)\.hidden=mode!=="optimizer"/.test(source))
+    oxFail("mode C's control is not shown exactly in mode C");
+  if (!/document\.getElementById\("shardMomentFields"\)\.hidden=mode!=="ledger"/.test(source))
+    oxFail("the moment control is still shown by the two-mode rule, so mode C would show it too");
+  // The precision control is inert in mode C -- that is the claim the loop above measures -- so
+  // the panel has to hide it there. An inert control the reader can still turn teaches that the
+  // precision has no effect anywhere, which is false in the other two modes.
+  if (!/document\.getElementById\("shardPrecisionFields"\)\.hidden=mode==="optimizer"/.test(source))
+    oxFail("the precision control is inert in mode C but the panel still shows it there");
+  oxChecks += 1;
+  // The binding path and the DOM path have to print the same markup -- the app still calls the
+  // stage without an argument.
+  for (const entry of ox.SHARD_OPTIMIZERS) {
+    const state = oxBinding({ shardOptimizer: entry.key });
+    const domApi = runInNewContext(`${oxPrelude("de-DE")}; shardStageMarkup()`, {
+      Math,
+      document: { getElementById(id) { if (!(id in state)) throw new Error(`the renderer reads ${id}, which is not a control of this lab`); return { value: state[id] }; } }
+    });
+    oxEq(domApi, oxRender(state, "de-DE"), `reading the DOM and reading the binding have to agree (${entry.key})`);
+  }
+  oxChecks += 2;
+
+  // --- the lab copy, in both languages ---------------------------------------------------------
+  const oxLab = base.labs.find(entry => entry.id === "shard-ledger");
+  const oxLabEn = pack.labs["shard-ledger"];
+  for (const [name, copy] of [["de", oxLab], ["en", oxLabEn]]) {
+    if (!/O = 4kN/.test(copy.formula)) oxFail(`${name}: the formula line does not carry O = 4kN`);
+    if (!/O\/P = k/.test(copy.formula)) oxFail(`${name}: the formula line does not carry the exchange rate`);
+    if (!copy.symbols.some(entry => entry[0] === "k")) oxFail(`${name}: the symbol k is missing`);
+    const k = copy.symbols.find(entry => entry[0] === "k")[1];
+    for (const needle of ["optim.Optimizer", "optimizer_cls", "amsgrad"])
+      if (!k.includes(needle)) oxFail(`${name}: the symbol k does not name ${needle}, so nothing says k is a control of A2's own interface`);
+    if (copy.misconception.split(/fünfte|fifth/).length !== 2) oxFail(`${name}: the fifth misconception is missing or doubled`);
+    if (!/optim\.SGD/.test(copy.observe)) oxFail(`${name}: the observe text does not send the reader to the stateless optimizer`);
+    if (!/amsgrad/.test(copy.observe)) oxFail(`${name}: the observe text does not send the reader to the three-tensor case`);
+    oxChecks += 8;
+  }
+  // The four numbers the observe text quotes, each in its own language's notation and demanded
+  // inside the observe text itself -- 25,991.89 and 6,497.97 occur elsewhere in this lab, so the
+  // lab entry as a whole would be no anchor if they were sought anywhere in it.
+  for (const [name, copy, locale] of [["de", oxLab, "de-DE"], ["en", oxLabEn, "en-US"]])
+    for (const value of [oxF(locale, 2, 6), oxF(locale, 3, 6), oxF(locale, ox.shardMib(ox.SHARD_P + ox.SHARD_G), 2), oxF(locale, ox.shardMib(ox.SHARD_P * 0.5), 2)])
+      if (!copy.observe.includes(value)) oxFail(`${name}: the observe text does not quote ${value}, the number the reader is sent to`);
+  oxChecks += 8;
+
+  // --- fixtures: a defect that must be caught, and a control that must stay green ---------------
+  // Every fixture reaches into the app's own numbers and asks whether the checks above notice.
+  // Without them a block that silently stopped seeing anything would still report green.
+  const oxBust = (name, probe) => { try { probe(); return false; } catch (error) { return true; } };
+  const oxCaught = [
+    // the two moments confused: the optimizer state present before the first step
+    oxBust("state before the first step", () => {
+      const moment = { ...oxMomentOf("firstPre"), o: true };
+      const got = ox.shardLedger(oxDdp, moment, 2, oxFp32, oxState(2)).total;
+      if (got !== ox.SHARD_P + ox.SHARD_G) throw new Error("caught");
+    }),
+    // the exchange rate read as k/W, the reflex that more ranks make the trade better
+    oxBust("the rate divided by W", () => {
+      for (const world of ox.SHARD_WORLDS.filter(value => value > 1)) {
+        const trade = oxTrade(2, world, oxFp32);
+        if (Math.abs(trade.saved / trade.extra - 2 / world) > 1e-12) throw new Error("caught");
+      }
+    }),
+    // ZeRO-1 charged for the extra all-gather, which would make part (c) say the opposite
+    oxBust("ZeRO-1 charged extra", () => {
+      const trade = oxTrade(2, 2, oxFp32);
+      if (trade.extraZero !== trade.extra) throw new Error("caught");
+    }),
+    // the stateless case given AdamW's saving
+    oxBust("the stateless case given a saving", () => { if (oxTrade(0, 8, oxFp32).saved !== oxTrade(2, 8, oxFp32).saved) throw new Error("caught"); }),
+    // and one control that must stay green: the identity the block actually asserts
+    !oxBust("control", () => {
+      for (const world of ox.SHARD_WORLDS.filter(value => value > 1)) for (const entry of ox.SHARD_OPTIMIZERS) {
+        const trade = oxTrade(entry.k, world, oxFp32);
+        if (Math.abs(trade.saved / trade.extra - entry.k) > 1e-12) throw new Error("caught");
+      }
+    })
+  ];
+  if (oxCaught.slice(0, 4).some(caught => !caught)) oxFail(`a fixture was not caught: ${JSON.stringify(oxCaught)}`);
+  if (!oxCaught[4]) oxFail("the control fixture fired, so this block is measuring something other than the identity");
+  oxChecks += oxCaught.length;
+
+  console.log(`optimizer state exchange OK: ${oxChecks} checks -- A2 §6 writes "the AdamW optimizer maintains two floats per parameter" as a fact and in the same section demands a class wrapping "an arbitrary input PyTorch optim.Optimizer" with **kwargs forwarded to optimizer_cls, so the two is an example; the app had SHARD_O = 8N hard-wired and no occurrence of optimizer_cls, momentum_buffer or amsgrad at all. k is measured, not typed: the four update rules are run here with lazily allocated buffers and the parameter-shaped buffers counted after the constructor (0 for all four) and after the first step (${[...oxMeasured.values()].join(", ")}), with no growth at the second. The trade is then an identity -- the own sharding saves O(W−1)/W and sends P(W−1)/W extra, the ring factor cancels, and memory saved per extra byte sent is O/P = k at every world size and either precision (AdamW 2, SGD+momentum 1, amsgrad 3, plain SGD 0), while ZeRO-1 saves the same and sends no extra byte at any k. Three wrong models of the same trade break it. Both idle axes hold in both directions: at k = 0 the third moment falls onto the second (both ${ox.shardMib(ox.SHARD_P + ox.SHARD_G).toFixed(2)} MiB) and the full ${ox.shardMib(oxTrade(0, 2, oxFp32).extra).toFixed(2)} MiB surcharge is still paid, at W = 1 nothing moves. ${oxStates} rendered states across both languages read back cell by cell, longest ${oxLongest} characters -- shard-ledger could not be rendered by any guard before this block`);
 }
