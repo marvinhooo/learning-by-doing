@@ -1,8 +1,8 @@
-const CACHE_NAME = "cs336-shell-v136";
+const CACHE_NAME = "cs336-shell-v137";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./i18n-en.js?v=136",
+  "./i18n-en.js?v=137",
   "./config.js",
   "./manifest.webmanifest",
   "./vendor/supabase.js",

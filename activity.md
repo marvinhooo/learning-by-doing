@@ -1,6 +1,74 @@
 # Activity
 
-Iteration Counter: 38
+Iteration Counter: 39
+
+## v159 - 2026-10-29 - was der Lauf von deinen Tokens überhaupt liest (Optimizer-Annahmen-Sweep, Teil 6)
+
+- Status: abgeschlossen, geplanter Lauf, Zähler 38 -> 39, Branch `claude/deep-review-v159`, gebaut auf
+  dem Kettenkopf v158 (`b5efafc`). Der zugewiesene Worktree stand auf v136 (`781cdad` = `origin/main`);
+  gearbeitet wurde per `git worktree add -b ... claude/deep-review-v158` im Scratchpad. Die
+  Ahnenprüfung über alle `refs/heads` und `refs/remotes` fand **keine** Spitze außerhalb des Kopfs,
+  und das Kettenkopf-Worktree war seit 2026-10-28 07:50 unberührt, also keine laufende Parallelsession.
+- **Hebel aus v158** (Teil 6, der Abschluss des Sweeps an A4): unterstellt eine Aussage über
+  Tokenmengen oder Epochen stillschweigend einen Optimizer? Antwort an A4: **nein, und genau das ist
+  der Punkt.** A4 nennt in der ganzen Aufgabe keinen Optimizer (geprüft: 0 Treffer für `adam`,
+  `optimiz*` außer „optimization steps“ und „optimization procedure“, `learning rate`) und fixiert
+  statt Epochen die **Schritte**: 8 B200-GPUs, Batch 128 je Gerät, Kontextlänge 512, 16.384
+  Optimierungsschritte, also „about 2³³ = 8.6B training tokens sampled during training“. Wie oft ein
+  Token gesehen wird, ist damit keine Einstellung, sondern der Quotient 2³³/S – entschieden allein
+  vom Filter des Studenten.
+- **Die Lücke.** Die App hatte beide Hälften und hat sie nie multipliziert: `cascade-yield` rechnet
+  Dokumente hinein und Dokumente heraus, `batch-windows` zieht Fenster mit Zurücklegen nach A1s
+  `data_loading` – aber „16.384 Optimierungsschritte“, 2³³, 8.589.934.592 und „C = W“ kamen in
+  `index.html` **null Mal** vor (je gegen `b5efafc` geprüft). Damit gab es keine Zahl für die Frage,
+  wie oft der Lauf die eigenen Tokens anfasst – obwohl die Schnellpfad-Station
+  „Tokenisieren & Datenqualität messen“ (`tokenize_data · train_model`) genau verlangt, „das
+  Tokenbudget vor dem Vergleich zu definieren“.
+- **Neue Formelkarte `budget-coverage`** (DE/EN, Antwortschlüssel, Quellen `a4` und `a1`), kuratiert am
+  Ende von `data-pipeline`. Modell: C = W·b·m·T = 2³³, E = C/S, nie gezogen ≈ e^(−E), und
+  **ν = (1 − e^(−E))/E** als Anteil des Budgets, der auf ein noch nicht gesehenes Token fällt.
+  - **ν ist der scharfe Anker**, weil es allein an E hängt: über acht E-Werte mal 17 Skalen
+    (S von 2²⁰ bis 2³⁶, C mitgezogen) bitgleich konstant, während beide Beträge um Zehnerpotenzen
+    laufen. Drei falsche Modelle desselben Handels reißen es.
+  - Drei Filterstärken auf S_roh = 2³⁵: E = 0,250000 / 1,000000 / 4,000000, nie gezogen 77,8801 % /
+    36,7879 % / 1,8316 %, distinkte Tokens 7.600.347.221 / 5.429.874.255 / 2.108.151.113. Die
+    Sättigung ist in beide Richtungen geprüft: distinkt steigt streng mit S, bleibt über
+    S = 2²⁸..2⁵⁰ stets unter C und erreicht bei 2⁵⁰ 99,9996 % davon.
+  - **Der Drehpunkt ist bewiesen, nicht behauptet:** min(1, E) − (1 − e^(−E)), der Abstand der beiden
+    Lesarten von „sampled“, hat sein Maximum exakt bei E = 1 und beträgt dort e^(−1) = 0,367879 –
+    3.160.060.337 gefilterte und tokenisierte, aber nie trainierte Tokens.
+  - **Die Chinchilla-Falle.** C/N = 8.589.934.592/430.000.000 = 19,9766, nur 0,1170 % neben Hoffmanns
+    20, die das Glossar als Empfehlung führt – und unter AdamW gefittet sind. C ist dagegen ein
+    Produkt aus vier Zeitplanzahlen: alle drei Filterstärken haben dieselbe C/N, und E ist darin
+    unsichtbar. Beide Richtungen im Guard.
+  - **Zwei Koinzidenzen machen den mittleren Fall blind**, und die Karte schreibt sie selbst aus:
+    ν und der gesehene Anteil fallen bei E = 1 auf dieselbe 0,632121 zusammen (und nur dort), und
+    E = 1 ist sein eigener Kehrwert – wer C/S und S/C vertauscht, vertauscht genau den lockeren mit
+    dem strengen Filter. Deshalb rechnet die Karte drei Fälle statt einen.
+- **Ein echter Textdefekt derselben Klasse**, beim Schreiben gefunden: die Station nannte als **erste
+  Spur** für einen besseren Loss „mehr Tokens“ – eine Ursache, die A4s festes Budget ausschließt.
+  Jetzt „mehr distinkten Tokens“ plus dem Satz, dass jede Datenvariante auf denselben 2³³ Tokens
+  trainiert, in beiden Sprachen; der Guard verlangt beide Richtungen.
+- **Guard `card budget coverage` (neu, Suite 115 -> 116 Blöcke, 826 Prüfungen):** A4s vier Zahlen
+  nachgerechnet (1.024 Sequenzen, 524.288 Tokens je Schritt, 16.777.216 Fenster, C = 2³³), die
+  Identität S·(1 − e^(−E)) = ν·C, beide Monotonien, die Decke in beide Richtungen, der Drehpunkt
+  als Maximum über 200.000 Werte, beide Koinzidenzen samt Eindeutigkeit, die Modellgrenze im Render
+  verlangt (gleichverteilt, mit Zurücklegen, Blockabhängigkeit, die m Randpositionen, Qualität
+  außerhalb), die Verdrahtung und die Station in beiden Sprachen. `bcHold` prüft zusätzlich beide
+  Zifferränder, damit eine angehängte Stelle nicht durchgeht.
+- **Mutationstest:** 33 Mutationen, **0 entkommen, 0 inert** (keine von einem anderen Block gefangen),
+  zwei Kontrollmutationen grün. Der erste Durchgang ließ eine durch – „Drehpunkt E = 1“ auf „E = 2“
+  geändert –, weil der Block den Satz des Drehpunkts selbst nicht verankert hatte; die Prüfung steht
+  jetzt darin. Gearbeitet mit der Schlankfassung (Setup bis `englishFormulas` plus nur dem neuen
+  Block, 0,26 s statt 181 s).
+- **Ein bestehender Block fand einen echten Defekt:** `card numerals` färbte die volle Suite rot, weil
+  der deutsche `vars`-Eintrag A4s Satz wörtlich zitierte — „about 2³³ = 8.6B training tokens sampled
+  during training“ — und „8.6“ für einen deutschen Leser ein Dezimalpunkt ist. Ein englisches
+  Originalzitat ist also dieselbe Kollisionsquelle wie eine eigene Zahl. Beide Sprachen zitieren jetzt
+  nur noch „training tokens sampled during training“.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: headless Render der Karte in beiden Sprachen.
+- Cache-Bump auf **v137** (sw.js zweimal, index.html, README); README 106 -> 107 Formeln.
+- Der Iteration Counter wurde erhöht, da der Run über einen Scheduled Task startete.
 
 ## v158 - 2026-10-28 - wie viele Zustandstensoren der gewrappte Optimizer fuehrt (Optimizer-Annahmen-Sweep, Teil 5)
 

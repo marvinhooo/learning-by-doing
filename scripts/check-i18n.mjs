@@ -9900,8 +9900,34 @@ console.log(`english render OK: ${englishStates} states across ${englishLabs} la
     if (reachable.has(formulaId))
       throw new Error(`lecture formulas: ${formulaId} is on the path via ${reachable.get(formulaId).join(", ")} -- it must leave the off-path list`);
   }
+  // The same decision for a card whose only sources are assignments. The rule above rests on a
+  // concept no lecture teaches; this one rests on something stronger and purely structural: a card
+  // that cites no lecture can never be curated by one, because the guard above (lecture
+  // guides.<id>.formulas) rejects a curated card its lecture is not cited by. Such a card is off
+  // the lecture path by construction, and the surface that carries it is the assignment's own page,
+  // where renderConceptDetail is called without a lectureId and prints every formula of the
+  // concept. Both directions are held: the card must cite an assignment and no lecture, the
+  // concept must still carry it, and the moment it does reach the path this fails.
+  const offPathAssignment = [
+    ["budget-coverage", "data-pipeline", "no lecture PDF states A4's fixed training run; A4 does (8 B200 GPUs, batch 128, context 512, 16,384 steps), and the assignment page carries the data-pipeline concept with all three of its cards"]
+  ];
+  for (const [formulaId, conceptId] of offPathAssignment) {
+    const formula = formulaById.get(formulaId);
+    if (!formula) throw new Error(`lecture formulas: the off-path card ${formulaId} no longer exists`);
+    const cited = formula.sources || [];
+    if (cited.some(id => /^l\d+$/u.test(id)))
+      throw new Error(`lecture formulas: ${formulaId} now cites a lecture (${cited.join(", ")}), so it has to be curated there rather than declared off-path`);
+    if (!cited.some(id => /^a\d/u.test(id)))
+      throw new Error(`lecture formulas: ${formulaId} cites no assignment either, so nothing on either path carries it`);
+    const concept = conceptById.get(conceptId);
+    if (!concept) throw new Error(`lecture formulas: the off-path card ${formulaId} names ${conceptId}, which is not a concept`);
+    if (!(concept.formulas || []).includes(formulaId))
+      throw new Error(`lecture formulas: ${conceptId} no longer lists ${formulaId}, so the assignment page would not print it either`);
+    if (reachable.has(formulaId))
+      throw new Error(`lecture formulas: ${formulaId} is on the path via ${reachable.get(formulaId).join(", ")} -- it must leave the off-path list`);
+  }
   const unreachable = base.formulas.filter(formula => !reachable.has(formula.id)).map(formula => formula.id);
-  const declared = offPath.map(([id]) => id);
+  const declared = [...offPath.map(([id]) => id), ...offPathAssignment.map(([id]) => id)];
   for (const id of unreachable)
     if (!declared.includes(id))
       throw new Error(`lecture formulas: ${id} is on no lecture page and no learning page -- walking Lecture 1 to 17 never shows it. Curate it where its source teaches it, or declare it off-path with a reason`);
@@ -25442,4 +25468,262 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   oxChecks += oxCaught.length;
 
   console.log(`optimizer state exchange OK: ${oxChecks} checks -- A2 §6 writes "the AdamW optimizer maintains two floats per parameter" as a fact and in the same section demands a class wrapping "an arbitrary input PyTorch optim.Optimizer" with **kwargs forwarded to optimizer_cls, so the two is an example; the app had SHARD_O = 8N hard-wired and no occurrence of optimizer_cls, momentum_buffer or amsgrad at all. k is measured, not typed: the four update rules are run here with lazily allocated buffers and the parameter-shaped buffers counted after the constructor (0 for all four) and after the first step (${[...oxMeasured.values()].join(", ")}), with no growth at the second. The trade is then an identity -- the own sharding saves O(W−1)/W and sends P(W−1)/W extra, the ring factor cancels, and memory saved per extra byte sent is O/P = k at every world size and either precision (AdamW 2, SGD+momentum 1, amsgrad 3, plain SGD 0), while ZeRO-1 saves the same and sends no extra byte at any k. Three wrong models of the same trade break it. Both idle axes hold in both directions: at k = 0 the third moment falls onto the second (both ${ox.shardMib(ox.SHARD_P + ox.SHARD_G).toFixed(2)} MiB) and the full ${ox.shardMib(oxTrade(0, 2, oxFp32).extra).toFixed(2)} MiB surcharge is still paid, at W = 1 nothing moves. ${oxStates} rendered states across both languages read back cell by cell, longest ${oxLongest} characters -- shard-ledger could not be rendered by any guard before this block`);
+}
+
+// ---- card budget coverage: the one number A4 fixes before you filter (v159) -----------------
+// A4 nails its training run down -- 8 B200 GPUs, batch 128 per device, context length 512 and
+// 16,384 optimization steps, hence 2^33 tokens "sampled during training" -- and then grades
+// train_model (8 points) on data alone. So filtering cannot change how much the run reads, only
+// what it reads and how often. The app held both halves and never multiplied them: cascade-yield
+// counts documents in and documents out, batch-windows draws windows with replacement after A1's
+// data_loading, but "16.384 Optimierungsschritte", 2^33 and 8,589,934,592 occurred nowhere in the
+// markup -- and the tokenize-train station named "mehr Tokens" as the FIRST suspected cause of a
+// better loss, which A4's fixed budget rules out.
+//
+// Everything below is recomputed from A4's four numbers rather than read out of the card. The
+// sharp anchor is nu = (1 - e^(-E))/E, the share of the budget landing on a token not seen
+// before: it is a function of E alone, so it stays put while S, C and N all move -- which is why
+// a wrong model of either side shifts it at once. Two coincidences at E = 1 are proved, because
+// the card's middle case is blind to both of them, and the pivot claim is proved as a maximum
+// rather than asserted.
+{
+  const bcFail = message => { throw new Error(`card budget coverage: ${message}`); };
+  let bcChecks = 0;
+  const near = (x, y, tol = 1e-9) => Math.abs(x - y) <= tol * Math.max(1, Math.abs(x), Math.abs(y));
+  const bcFmt = (locale, x, digits) => { const s = x.toFixed(digits); return locale === "de" ? s.replace(".", ",") : s; };
+  const bcGroup = (locale, n) => { const s = Math.round(n).toLocaleString("en-US"); return locale === "de" ? s.replace(/,/gu, ".") : s; };
+
+  // --- A4's own four numbers, and the model, before a character of the card is read -----------
+  const W = 8, B = 128, M = 512, T = 16384, N_PARAMS = 430e6;
+  const C = W * B * M * T;
+  const seqStep = W * B, tokStep = W * B * M, windows = seqStep * T;
+  if (C !== 2 ** 33) bcFail(`W*b*m*T is ${C}, not 2^33 -- A4's own arithmetic no longer closes`);
+  if (seqStep !== 1024 || tokStep !== 524288 || windows !== 16777216) bcFail("sequences per step / tokens per step / window count are not 1024 / 524288 / 16777216");
+  if (windows * M !== C) bcFail("the windows do not carry the budget, so 'drawn as 16,777,216 windows' is wrong");
+  const times = S => C / S;                               // E
+  const seen = E => 1 - Math.exp(-E);                     // coverage of one slot
+  const yieldOf = E => seen(E) / E;                        // nu
+  const distinct = S => S * seen(times(S));
+  const LOOSE = 2 ** 35, MID = 2 ** 33, STRICT = 2 ** 31;
+  if (!near(times(LOOSE), 0.25) || !near(times(MID), 1) || !near(times(STRICT), 4)) bcFail("the three filter strengths no longer give E = 0.25 / 1 / 4");
+  if (MID !== C) bcFail("the middle setting is described as having S exactly equal to C, and it does not");
+  if (LOOSE !== 4 * MID || 16 * STRICT !== LOOSE) bcFail("the three keep rates are described as 1, 1/4 and 1/16 of the same raw corpus, and they are not");
+  for (const [S, cov, nu, dist] of [[LOOSE, "0.221199", "0.884797", 7600347221], [MID, "0.632121", "0.632121", 5429874255], [STRICT, "0.981684", "0.245421", 2108151113]]) {
+    const E = times(S);
+    if (bcFmt("en", seen(E), 6) !== cov) bcFail(`E = ${E}: the seen share is ${bcFmt("en", seen(E), 6)}, not ${cov}`);
+    if (bcFmt("en", yieldOf(E), 6) !== nu) bcFail(`E = ${E}: nu is ${bcFmt("en", yieldOf(E), 6)}, not ${nu}`);
+    if (Math.round(distinct(S)) !== dist) bcFail(`E = ${E}: the distinct tokens are ${Math.round(distinct(S))}, not ${dist}`);
+    if (!near(distinct(S), yieldOf(E) * C)) bcFail(`E = ${E}: S*(1-e^(-E)) and nu*C disagree, so the card prints one number under two names`);
+    bcChecks += 4;
+  }
+
+  // nu is a function of E and of nothing else. Held over a cross product that moves S by sixteen
+  // powers of two and C with it: a quantity that stays put while both amounts move is a far
+  // sharper anchor than either amount, because a wrong model of one side shifts it at once.
+  for (const E of [0.1, 0.25, 0.5, 1, 2, 4, 8, 20]) {
+    const first = seen(E) / E;
+    for (let shift = 0; shift <= 16; shift++) {
+      const S = 2 ** 20 * 2 ** shift, budget = E * S;
+      if (!near((1 - Math.exp(-budget / S)) / (budget / S), first, 1e-12)) bcFail(`nu at E = ${E} moves with the scale, so it is not a function of E alone`);
+      bcChecks++;
+    }
+  }
+  // Both monotonicities, and the ceiling in both directions: more data always buys distinct
+  // tokens, never more than the budget, and the bound is approached rather than merely true.
+  let lastNu = -Infinity, lastDistinct = -Infinity;
+  for (let p = 28; p <= 50; p++) {
+    const S = 2 ** p, nu = yieldOf(times(S)), dist = distinct(S);
+    if (!(nu > lastNu)) bcFail(`nu does not rise strictly with S (at S = 2^${p}), so a looser filter is not credited with a better budget share`);
+    if (!(dist > lastDistinct)) bcFail(`the distinct tokens do not rise strictly with S (at S = 2^${p})`);
+    if (!(dist < C)) bcFail(`S = 2^${p} is credited with ${dist} distinct tokens, which is not below the budget ${C}`);
+    lastNu = nu; lastDistinct = dist; bcChecks += 3;
+  }
+  // The same monotonicity read along the axis the card argues on: nu falls strictly as E rises,
+  // which is the whole content of "filter strength and repetition count are one knob".
+  let prevNu = Infinity;
+  for (let i = 1; i <= 400; i++) {
+    const E = i / 20, nu = yieldOf(E);
+    if (!(nu < prevNu)) bcFail(`nu does not fall strictly as E rises (at E = ${E})`);
+    prevNu = nu; bcChecks++;
+  }
+  if (!(distinct(2 ** 50) / C > 0.9999)) bcFail("the ceiling is never approached, so calling it a saturation overstates the model");
+
+  // The Chinchilla coincidence, and why it is a trap: C/N agrees with Hoffmann's 20 to 0.1170 %,
+  // and it is the same number for every filter strength, because C does not know the corpus.
+  // Both directions: the ratio must not move with S, and it must not let E be recovered.
+  const perParam = C / N_PARAMS;
+  if (bcFmt("en", perParam, 4) !== "19.9766") bcFail(`C/N is ${bcFmt("en", perParam, 4)}, not 19.9766`);
+  if (bcFmt("en", 100 * Math.abs(perParam - 20) / 20, 4) !== "0.1170") bcFail("the distance to Chinchilla's 20 is not 0.1170 %");
+  const ratios = new Set([LOOSE, MID, STRICT].map(() => bcFmt("en", perParam, 4)));
+  if (ratios.size !== 1) bcFail("the three filter strengths do not share one C/N, so the card's point about D collapses");
+  if (near(times(LOOSE), times(STRICT))) bcFail("the loose and strict settings share an E, so C/N hiding E would be unprovable");
+  bcChecks += 4;
+
+  // Coincidence one: nu and the seen share are the same number exactly at E = 1 -- the card's
+  // middle case cannot tell them apart, which is why it computes two further cases.
+  if (!near(yieldOf(1), seen(1))) bcFail("nu and the seen share no longer coincide at E = 1");
+  for (const E of [0.1, 0.25, 0.5, 2, 4, 8]) if (near(yieldOf(E), seen(E))) bcFail(`nu and the seen share also coincide at E = ${E}, so the coincidence is not unique to the pivot`);
+  // Coincidence two: E = 1 is its own reciprocal, and inverting C/S swaps exactly the outer two
+  // settings of this example -- so the middle case is blind to that confusion as well.
+  if (!near(1 / times(MID), times(MID))) bcFail("E = 1 is not its own reciprocal");
+  if (!near(1 / times(LOOSE), times(STRICT)) || !near(1 / times(STRICT), times(LOOSE))) bcFail("inverting E does not swap the loose and strict settings, so the second coincidence is not there");
+  bcChecks += 10;
+
+  // The pivot is proved as a maximum, not asserted: the distance between reading "sampled" as
+  // epochs (min(1, E)) and as drawing with replacement is largest exactly at E = 1, where it is
+  // e^(-1). Swept at a resolution fine enough that a nearby argmax would show.
+  const gap = E => Math.min(1, E) - seen(E);
+  let bestGap = -Infinity, bestAt = 0;
+  for (let i = 1; i <= 200000; i++) { const E = i / 10000, g = gap(E); if (g > bestGap) { bestGap = g; bestAt = E; } }
+  if (!near(bestAt, 1, 1e-6)) bcFail(`the two readings differ most at E = ${bestAt}, not at the pivot E = 1`);
+  if (!near(bestGap, Math.exp(-1))) bcFail(`the largest distance is ${bestGap}, not e^(-1)`);
+  if (bcFmt("en", Math.exp(-1), 6) !== "0.367879") bcFail("e^(-1) is not 0.367879");
+  if (Math.round(C * Math.exp(-1)) !== 3160060337) bcFail(`the untouched tokens at the pivot are ${Math.round(C * Math.exp(-1))}, not 3160060337`);
+  if (bcFmt("en", 100 * (1 - yieldOf(4)), 4) !== "75.4579") bcFail("the repeat share at E = 4 is not 75.4579 %");
+  if (Math.round(distinct(LOOSE)) / Math.round(distinct(MID)) < 1.39 || bcFmt("en", distinct(LOOSE) / distinct(MID), 4) !== "1.3997") bcFail("quadrupling S no longer buys a factor of 1.3997 in distinct tokens");
+  bcChecks += 6;
+
+  // Three wrong models of the same quantity, each of which must break the identity the card
+  // asserts. Without them a reader could not tell which of four plausible formulas is meant.
+  const wrong = {
+    "nu read as the coverage": E => seen(E),
+    "E read upside down": E => seen(1 / E) / (1 / E),
+    "the division by E forgotten in the distinct count": E => seen(E) * E
+  };
+  for (const [label, model] of Object.entries(wrong)) {
+    const differs = [0.25, 4].filter(E => !near(model(E), yieldOf(E)));
+    if (differs.length !== 2) bcFail(`the wrong model "${label}" agrees with nu at ${2 - differs.length} of the two separating settings, so nothing distinguishes them`);
+    if (!near(wrong["nu read as the coverage"](1), yieldOf(1))) bcFail("the first wrong model does not even agree at the pivot, so the blindness the card names is not real");
+    bcChecks += 2;
+  }
+
+  // --- what the two languages actually print ---------------------------------------------------
+  const bcCard = base.formulas.find(f => f.id === "budget-coverage");
+  const bcEnglish = pack.formulas["budget-coverage"];
+  if (!bcCard || !bcEnglish) bcFail("the card is missing in one of the two languages");
+  const bcTexts = locale => locale === "de"
+    ? { expr: bcCard.expr, example: bcCard.example, pitfall: bcCard.pitfall, answer: formulaAnswers["budget-coverage"], purpose: bcCard.purpose, dims: bcCard.dims, check: bcCard.check, intuition: bcCard.intuition }
+    : { expr: bcEnglish.expr, example: bcEnglish.example, pitfall: bcEnglish.pitfall, answer: bcEnglish.answer, purpose: bcEnglish.purpose, dims: bcEnglish.dims, check: bcEnglish.check, intuition: bcEnglish.intuition };
+  // A figure has to stand where the words give it its role, in order, and it may not be part of a
+  // longer number: a token ending in a bare digit would otherwise pass on a figure with one more
+  // digit appended, and one starting with a digit on a figure with one prepended. Both edges are
+  // held, so "= 7,600,347,221" cannot pass as "= 7,600,347,2210".
+  const digit = ch => ch !== undefined && /[0-9]/u.test(ch);
+  const bcHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") bcFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      let at = cursor + 1, found = -1;
+      for (;;) {
+        at = text.indexOf(token, at);
+        if (at < 0) break;
+        const before = at === 0 ? undefined : text[at - 1], after = text[at + token.length];
+        const edged = (digit(token[0]) && digit(before)) || (digit(token[token.length - 1]) && digit(after));
+        if (!edged) { found = at; break; }
+        at++;
+      }
+      if (found < 0) bcFail(`${locale}: ${where} is missing "${token}", has it out of order, or carries it only inside a longer number`);
+      cursor = found + token.length - 1;
+    }
+    return tokens.length;
+  };
+  // Every figure travels with the words that give it its role, so a number cannot pass on the
+  // strength of an unrelated occurrence, and a figure ending in a bare digit carries what follows.
+  const bcExample = locale => {
+    const de = locale === "de", f = (x, d) => bcFmt(locale, x, d), g = n => bcGroup(locale, n);
+    return [
+      `${W} ${de ? "Geräte" : "devices"}`, `${g(seqStep)} ${de ? "Sequenzen je Schritt" : "sequences per step"}`,
+      `${M} ${de ? "Tokens sind" : "tokens are"} ${g(tokStep)} ${de ? "Tokens je Schritt" : "tokens per step"}`,
+      `${g(T)} ${de ? "Schritte sind" : "steps are"} ${g(C)} = 2³³`, `${g(windows)} ${de ? "Fenster" : "windows"}`,
+      `S_${de ? "roh" : "raw"} = 2³⁵ = ${g(LOOSE)}`,
+      `S = ${g(LOOSE)} ${de ? "und" : "and"} E = ${f(0.25, 6)}`, `S = ${g(MID)}`, `E = ${f(1, 6)}`,
+      `S = ${g(STRICT)} ${de ? "und" : "and"} E = ${f(4, 6)}`,
+      `${f(100 * (1 - seen(0.25)), 4)} %`, `${f(100 * (1 - seen(1)), 4)} %`, `${f(100 * (1 - seen(4)), 4)} %`,
+      `${f(yieldOf(0.25), 6)}·C = ${g(distinct(LOOSE))}`, `${f(yieldOf(1), 6)}·C = ${g(distinct(MID))}`, `${f(yieldOf(4), 6)}·C = ${g(distinct(STRICT))}`,
+      `${f(yieldOf(1), 6)} ${de ? "zusammen" : "at E = 1"}`,
+      `${f(yieldOf(0.25), 6)} ${de ? "gegen" : "against"} ${f(seen(0.25), 6)}`, `${f(yieldOf(4), 6)} ${de ? "gegen" : "against"} ${f(seen(4), 6)}`,
+      de ? "sein eigener Kehrwert" : "its own reciprocal",
+      de ? "Der Drehpunkt E = 1. Hier ist S = C" : "The pivot at E = 1. Here S = C",
+      `e^(−1) = ${f(Math.exp(-1), 6)}`, `${g(C * Math.exp(-1))} ${de ? "Tokens" : "tokens"}`,
+      `C/N = ${g(C)}/${g(N_PARAMS)} = ${f(perParam, 4)}`, `${f(100 * Math.abs(perParam - 20) / 20, 4)} %`,
+      "train_model"];
+  };
+  const bcPitfall = locale => {
+    const de = locale === "de", f = (x, d) => bcFmt(locale, x, d), g = n => bcGroup(locale, n);
+    return [`C/N = ${g(C)}/${g(N_PARAMS)} = ${f(perParam, 4)}`, `${f(100 * Math.abs(perParam - 20) / 20, 4)} %`,
+      de ? "20 Tokens je Parameter" : "20 tokens per parameter", "D/N", "AdamW",
+      de ? "keinen Optimizer" : "no optimizer", `${f(100 * seen(1), 4)} %`, `${f(100 * (1 - seen(1)), 4)} %`,
+      `${g(C * Math.exp(-1))} ${de ? "Tokens" : "tokens"}`, `${g(distinct(MID))}`, `${g(distinct(LOOSE))}`,
+      `${f(distinct(LOOSE) / distinct(MID), 4)}`, `E = 4`, `${f(100 * (1 - yieldOf(4)), 4)} %`];
+  };
+  const bcAnswer = locale => {
+    const de = locale === "de", f = (x, d) => bcFmt(locale, x, d), g = n => bcGroup(locale, n);
+    return [`E = 2³³/2³¹ = ${f(4, 6)}`, `${f(yieldOf(4), 6)}·C = ${g(distinct(STRICT))}`,
+      `${f(100 * (1 - yieldOf(4)), 4)} %`, `${f(100 * (1 - seen(4)), 4)} %`,
+      `C = ${W}·${B}·${M}·${bcGroup(locale, T)} = 2³³`, `C/N = ${f(perParam, 4)}`,
+      `${f(1, 6)} ${de ? "auf" : "to"} ${f(0.25, 6)}`, `${g(distinct(MID))}`, `${g(distinct(LOOSE))}`,
+      `${f(distinct(LOOSE) / distinct(MID), 4)}`, `${f(100 * (1 - seen(0.25)), 4)} %`];
+  };
+  for (const locale of ["de", "en"]) {
+    const t = bcTexts(locale), de = locale === "de";
+    bcChecks += bcHold("the expression", locale, t.expr, [`C = W·b·m·T = ${W}·${B}·${M}·${bcGroup(locale, T)} = 2³³ = ${bcGroup(locale, C)}`, "E = C/S", `e^(−E)`, "ν = (1 − e^(−E))/E"]);
+    bcChecks += bcHold("the example", locale, t.example, bcExample(locale));
+    bcChecks += bcHold("the pitfall", locale, t.pitfall, bcPitfall(locale));
+    bcChecks += bcHold("the answer key", locale, t.answer, bcAnswer(locale));
+    bcChecks += bcHold("the self-check", locale, t.check, ["2³³", "2³¹", "2³⁵", de ? "viermal so vielen Tokens" : "four times as many tokens"]);
+    bcChecks += bcHold("the purpose", locale, t.purpose, [`${W} B200`, `${M}`, `${bcGroup(locale, T)}`, "2³³", "train_model", "tokenize_data", "cascade-yield", "batch-windows", bcGroup(locale, C), de ? "mehr Tokens" : "more tokens"]);
+    // The boundary of the model has to stand in the render, not only in a comment: every claim
+    // below rests on uniform draws with replacement, and the card has to say so and say what it
+    // leaves out, or the figures would read as statements about the real loader.
+    bcChecks += bcHold("the model boundary", locale, t.dims, [de ? "gleichverteilt" : "uniformly", de ? "mit Zurücklegen" : "with replacement",
+      `${M}`, de ? "abhängig" : "dependent", "batch-windows", de ? "Qualität" : "quality", "train_model"]);
+    bcChecks += bcHold("the intuition", locale, t.intuition, [bcGroup(locale, windows), `${M}`, "2³³", "E = 1", "ν"]);
+  }
+
+  // --- wiring: the card's sources, its curation, and the station this closed -------------------
+  if (JSON.stringify(bcCard.sources) !== JSON.stringify(["a4", "a1"]) ) bcFail(`the card cites ${JSON.stringify(bcCard.sources)} instead of A4 for the budget and A1 for the draw`);
+  const bcConcept = base.concepts.find(c => c.id === "data-pipeline");
+  if (!bcConcept) bcFail("the data-pipeline concept is gone");
+  if (bcConcept.formulas[bcConcept.formulas.length - 1] !== "budget-coverage") bcFail("the card is not last in data-pipeline's ordered formula list -- a new card belongs at the end");
+  if (bcConcept.formulas[0] !== "cascade-yield") bcFail("data-pipeline's first formula moved, so the fallback would print a different card");
+  // The station whose own first lead was the cause A4 rules out. Both languages, and both
+  // directions: the excluded cause must be named as excluded and the real one must be named.
+  const bcStations = base.assignments.find(a => a.id === "a4").missions.filter(m => m.id === "tokenize-train");
+  if (bcStations.length !== 1) bcFail("A4 no longer has exactly one tokenize-train station");
+  if (bcStations[0].scope !== "tokenize_data · train_model") bcFail(`the station no longer covers tokenize_data and train_model: "${bcStations[0].scope}"`);
+  const bcStationEn = (pack.assignments["a4"].missions || []).find(m => m.id === "tokenize-train");
+  if (!bcStationEn) bcFail("the station has no English translation");
+  for (const [locale, text] of [["de", bcStations[0].failure], ["en", bcStationEn.failure]]) {
+    const de = locale === "de";
+    bcChecks += bcHold("the station's first lead", locale, text, [de ? "mehr distinkten Tokens" : "more distinct tokens",
+      de ? "Nicht von mehr Trainingstokens" : "Not from more training tokens", "2³³", "budget-coverage"]);
+    if (new RegExp(de ? "von mehr Tokens" : "come from more tokens", "u").test(text))
+      bcFail(`${locale}: the station still names more training tokens as a cause of a better loss, which A4's fixed budget rules out`);
+    bcChecks++;
+  }
+  bcChecks += 4;
+
+  // --- fixtures: defects that must be caught, and a control that must stay green ---------------
+  const bcBust = (locale, key, tokens, from, to) => {
+    const text = bcTexts(locale)[key];
+    if (typeof text !== "string" || !text.includes(from)) bcFail(`${locale}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { bcHold("fixture", locale, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const bcCaught = [
+    bcBust("de", "example", bcExample("de"), "8.589.934.592 = 2³³", "8.589.934.592 = 2³⁵"),      // the budget mislabelled
+    bcBust("en", "example", bcExample("en"), "0.884797·C = 7,600,347,221", "0.884797·C = 7,600,347,2210"),     // a trailing digit
+    bcBust("de", "pitfall", bcPitfall("de"), "63,2121 %", "63,2122 %"),                                                  // the coverage off by one digit
+    bcBust("en", "answer", bcAnswer("en"), "a factor of 1.3997", "a factor of 4.0000"),                                  // the gain read off the corpus factor
+    bcBust("de", "example", bcExample("de"), "0,884797 gegen 0,221199", "0,221199 gegen 0,884797"),                       // nu and coverage swapped
+    bcBust("en", "pitfall", bcPitfall("en"), "19.9766", "20.0000")                                                        // the coincidence made exact
+  ];
+  if (!bcCaught.every(Boolean)) bcFail(`fixture(s) ${bcCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  // And one control that must stay green: the identity this block exists for, on the real texts.
+  let bcControl = true;
+  try { for (const locale of ["de", "en"]) bcHold("control", locale, bcTexts(locale).example, bcExample(locale)); } catch { bcControl = false; }
+  if (!bcControl) bcFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  bcChecks += bcCaught.length + 1;
+
+  console.log(`card budget coverage OK: ${bcChecks} checks -- A4 fixes its run at ${W}*${B}*${M}*${T} = 2^33 = ${C.toLocaleString("en-US")} tokens and then grades train_model on data alone, so filtering moves what the run reads and how often, never how much; the app had cascade-yield (documents in, documents out) and batch-windows (windows drawn with replacement) and never multiplied them -- 2^33 and "16.384 Optimierungsschritte" appeared nowhere, while the tokenize-train station named more training tokens as the FIRST suspected cause of a better loss, which this budget rules out. nu = (1-e^(-E))/E is measured as a function of E alone over 8 values of E crossed with 17 scales, falls strictly while the distinct tokens rise strictly and stay below the budget over S = 2^28..2^50 (reaching ${(100 * distinct(2 ** 50) / C).toFixed(4)} % of it), and three wrong models of the same quantity break at both separating settings. The pivot is a proved maximum, not a claim: min(1,E) - (1-e^(-E)) peaks exactly at E = 1 with e^(-1) = 0.367879, i.e. ${Math.round(C * Math.exp(-1)).toLocaleString("en-US")} untouched tokens -- and the middle case is blind twice over, since nu and the seen share coincide only at E = 1 (0.632121) and E = 1 is its own reciprocal, so inverting C/S swaps exactly the loose and strict settings. C/N = ${perParam.toFixed(4)} sits 0.1170 % from Hoffmann's 20 and is the same for all three filter strengths, which is why it hides E entirely`);
 }

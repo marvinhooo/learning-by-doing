@@ -1050,6 +1050,50 @@
   Labels gegen den gelesenen Wert - ein Label, das ueber seinen eigenen Exponenten luegt, ist
   sonst unsichtbar.
 
+## A4s festes Tokenbudget und die Decke der distinkten Tokens (v159)
+
+- **Produktentscheidung: neue Formelkarte `budget-coverage`** (Quellen `a4` und `a1`), am Ende von
+  `data-pipeline` kuratiert. C = W·b·m·T = 8·128·512·16.384 = 2³³ = 8.589.934.592,
+  E = C/S, nie gezogen ≈ e^(−E), ν = (1 − e^(−E))/E.
+- **Eine Aussage über Tokenmengen, die in Schritten statt in Epochen steht, hat keinen Optimizer
+  darin – und genau deshalb ist sie ein Budget und keine Empfehlung.** A4 nennt in der ganzen
+  Aufgabe keinen Optimizer und fixiert 16.384 Optimierungsschritte; wie oft ein Token gesehen wird,
+  ist damit kein Hyperparameter, sondern der Quotient 2³³/S. Chinchillas D/N = 20 ist die andere
+  Art von Aussage: ein unter AdamW gefitteter Optimalwert. Vgl. [[cs336-optimizer-assumption]].
+- **Die Koinzidenz ist die Falle:** C/N = 19,9766 liegt 0,1170 % neben 20. Wer A4s Budget deshalb
+  für eine Chinchilla-Wahl liest, glaubt, Filtern verschiebe D/N. Tut es nicht – C kennt den
+  Korpus nicht, alle Filterstärken haben dieselbe C/N, und E ist darin unsichtbar. Vgl.
+  [[cs336-metric-is-a-suspicion]].
+- **Filterstärke und Wiederholungszahl sind ein und derselbe Regler**, und seine Kennzahl ist ν,
+  der Anteil des Budgets, der auf ein noch nicht gesehenes Token fällt. ν hängt allein an E –
+  nicht an S, nicht an C, nicht an N –, deshalb ist es ein viel schärferer Anker als die beiden
+  Beträge (über 8 E-Werte mal 17 Skalen bitgleich). Die distinkten Tokens steigen streng mit S,
+  bleiben aber stets unter C: **dieser Lauf kann dem Modell nie mehr als 2³³ verschiedene Tokens
+  zeigen**, wie locker man auch filtert (2³³ → 2³⁵ kauft Faktor 1,3997 für den vierfachen Korpus).
+  Vgl. [[cs336-tile-order-perimeter-area]] fuer dieselbe Form von Argument.
+- **Ein Drehpunkt gehoert als Maximum bewiesen, nicht behauptet.** Der Abstand der beiden Lesarten
+  von A4s Wort „sampled“ – Epoche min(1, E) gegen Ziehen mit Zurücklegen 1 − e^(−E) – hat sein
+  Maximum exakt bei E = 1 und ist dort e^(−1) = 0,367879. Ein Sweep über 200.000 Werte belegt den
+  Argmax; eine bloße Behauptung „genau hier am weitesten“ wäre ungeprüft gewesen.
+- **Zwei Koinzidenzen am selben Beispielfall, und beide am Pivot:** ν und der gesehene Anteil sind
+  bei E = 1 dieselbe Zahl (0,632121) und nur dort, und E = 1 ist sein eigener Kehrwert, sodass das
+  Vertauschen von C/S und S/C genau die beiden äußeren Fälle tauscht. Ein Beispiel mit nur dem
+  mittleren Fall wäre gegen zwei verschiedene Verwechslungen blind; die Karte schreibt beide aus.
+  Vgl. [[cs336-mutation-test-blind-spots]].
+- **Eine Ursachenliste kann eine Ursache nennen, die das Handout ausschließt.** Die Station
+  „Tokenisieren & Datenqualität messen“ führte „mehr Tokens“ als **erste Spur** für einen besseren
+  Loss – unter A4s festem Budget unmöglich, da jede Datenvariante auf denselben 2³³ Tokens
+  trainiert. Richtig ist „mehr **distinkte** Tokens“. Prüffrage für künftige Blöcke: nennt eine
+  Fehlersuchliste eine Ursache, die der vorgeschriebene Lauf gar nicht zulässt?
+- **Ein wörtliches englisches Zitat in deutscher Prosa ist dieselbe Kollisionsquelle wie eine eigene
+  Zahl.** A4s Satz „about 2³³ = 8.6B training tokens sampled during training“ in einem deutschen
+  `vars`-Eintrag ließ `card numerals` rot laufen, weil „8.6“ für einen deutschen Leser ein
+  Dezimalpunkt ist. Zitiere die Wörter, auf die es ankommt, und setze die Zahl in der eigenen
+  Schreibweise daneben. Vgl. [[cs336-german-decimal-sweep]].
+- **Ein Guard-Token, das auf eine Ziffer endet, muss beide Zifferränder prüfen.** Die erste Fassung
+  ließ „7.600.347.2210“ als „7.600.347.221“ durch. `bcHold` verlangt jetzt, dass das Zeichen vor
+  und nach dem Treffer keine Ziffer ist, statt die Nachbarwörter von Hand anzuhängen.
+
 ## Der gewrappte Optimizer als Regler (v158)
 
 - **Produktentscheidung: `shard-ledger` hat einen dritten Modus** „Wechselkurs - welcher Optimizer
