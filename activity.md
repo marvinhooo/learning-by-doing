@@ -4,7 +4,8 @@ Iteration Counter: 39
 
 ## v159 - 2026-10-29 - was der Lauf von deinen Tokens überhaupt liest (Optimizer-Annahmen-Sweep, Teil 6)
 
-- Status: abgeschlossen, geplanter Lauf, Zähler 38 -> 39, Branch `claude/deep-review-v159`, gebaut auf
+- Status: abgeschlossen (`bce6c8e`, Inhalt, Guard und Zustandsdateien in einem Commit), geplanter Lauf,
+  Zähler 38 -> 39, Branch `claude/deep-review-v159`, gebaut auf
   dem Kettenkopf v158 (`b5efafc`). Der zugewiesene Worktree stand auf v136 (`781cdad` = `origin/main`);
   gearbeitet wurde per `git worktree add -b ... claude/deep-review-v158` im Scratchpad. Die
   Ahnenprüfung über alle `refs/heads` und `refs/remotes` fand **keine** Spitze außerhalb des Kopfs,
