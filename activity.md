@@ -4,7 +4,7 @@ Iteration Counter: 40
 
 ## v160 - 2026-10-30 - was 48 B200-Stunden in FLOPs sind (die Hardware-Aussagen)
 
-- Status: abgeschlossen (Inhalt, Guard und Zustandsdateien in einem Commit), geplanter Lauf,
+- Status: abgeschlossen (`7c94cc4`, Inhalt, Guard und Zustandsdateien in einem Commit), geplanter Lauf,
   Zähler 39 -> 40, Branch `claude/deep-review-v160`, gebaut auf dem Kettenkopf v159 (`e378f3b`).
   Der zugewiesene Worktree stand auf v136 (`781cdad` = `origin/main`); `git switch -c` in den
   Kettenkopf war hier erlaubt, ein eigener Scratchpad-Worktree also nicht nötig. Das
