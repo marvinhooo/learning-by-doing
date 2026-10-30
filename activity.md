@@ -1,6 +1,113 @@
 # Activity
 
-Iteration Counter: 39
+Iteration Counter: 40
+
+## v160 - 2026-10-30 - was 48 B200-Stunden in FLOPs sind (die Hardware-Aussagen)
+
+- Status: abgeschlossen (Inhalt, Guard und Zustandsdateien in einem Commit), geplanter Lauf,
+  Zähler 39 -> 40, Branch `claude/deep-review-v160`, gebaut auf dem Kettenkopf v159 (`e378f3b`).
+  Der zugewiesene Worktree stand auf v136 (`781cdad` = `origin/main`); `git switch -c` in den
+  Kettenkopf war hier erlaubt, ein eigener Scratchpad-Worktree also nicht nötig. Das
+  Haupt-Checkout trägt seit dem Leseposition-Merge unveränderte uncommittete Arbeit (letzter
+  Touch an `index.html` 2026-10-05 21:09, an `activity.md` 2026-10-06 23:48), also keine laufende
+  Parallelsession. Report: `tmp/deep-review-2026-10-30-claude.md`.
+- **Hebel aus v159**: die Hardware-Aussagen, konkret A4s zwei Stunden auf 8 B200 gegen 6ND/t.
+  A3 nennt sein Ziel in Wall-Clock-Zeit (48 B200-Stunden), während jede Scaling Law in FLOPs
+  rechnet, und `eval-overhead` (v157) benannte die Brücke schon: der gemessene Durchsatz.
+  **Was fehlte, war eine Zahl.** Gegen `e378f3b` geprüft: `2,25` (der dichte BF16-Peak einer
+  B200) kam null Mal vor, ebenso `2250`, `2.250`, `3.888` und `10²⁰`; keine MFU eines
+  Assignment-Laufs war ausgerechnet, und keine Karte sagte, wo A3s 48 Stunden auf der
+  FLOPs-Achse landen - während `10²³` und `10²⁴` 26 Mal dastehen, überall dort, wo die
+  Extrapolation besprochen wird.
+- **Der eigentliche Defekt war ein Lab.** Das `scaling`-Lab rechnet `C = h*3600*pf*1e15`, also
+  genau A3s Brücke, und ließ „Effektive PFLOP/s pro GPU" zwischen 0,05 und 1,50 schieben -
+  ohne ein Wort darüber, welcher Anteil einer B200 das ist, mit einem Standardwert von 0,40 und
+  einem Stundendefault von 1000 statt A3s 48. Der Regler erlaubt damit 2,2222 % bis 66,6667 %
+  MFU, ohne den Peak zu nennen, gegen den das gemessen wäre.
+- **Neue Formelkarte `wallclock-bridge`** (DE/EN, Antwortschlüssel, Quellen `a4`, `a3`, `l02`),
+  kuratiert auf Lecture 2 (deren Trace FLOP/s misst und die MFU definiert) sowie am Ende von
+  `resource-accounting` und `isoflops`. Modell: R = 6ND/(G·t), MFU = R/P_peak,
+  C(H) = H·3600·R ≤ H·3600·P_peak.
+  - **A4 liefert die einzige vollständig angegebene Messung des Kurses**: 8 B200, 2:00 Stunden,
+    rund 430 Mio. Parameter, 2³³ Tokens. Daraus 6ND = 2,2162·10¹⁹ FLOPs, 57.600 Gerätesekunden,
+    **R = 384,7575 TFLOP/s je Gerät** und 3,0781 PFLOP/s aggregiert, also **MFU 17,1003 %** des
+    dichten BF16-Peaks (2,25 PFLOP/s) - etwa ein Drittel der 0,5, die Lecture 2 „quite good"
+    nennt. Mit dem Sparsity-Peak wären es exakt die Hälfte, 8,5502 %; Lecture 2 schreibt denselben
+    Fallstrick für die H100 als „1979 teraFLOP/s with sparsity, 50% without" hin.
+  - **Der Maßstab ist eine Zeile**: A4s Lauf kostet 8·2 = **16 B200-Stunden**, genau ein Drittel
+    von A3s benoteten 48 und das 1,3333-fache von A3s *ganzem* Suchbudget von 12. A4s Lauf wäre
+    in A3s Suchbudget nicht ein einziges Mal bezahlbar; A3s Ziellauf ist drei A4-Läufe.
+  - **A3s eigene 25-%-Behauptung ist jetzt nachgerechnet.** Das Handout nennt das Suchbudget
+    „25% of our big run FLOPs budget" und gibt beide Budgets in Stunden an. 12 B200-Stunden sind
+    1,6622·10¹⁹ FLOPs, 48 sind 6,6486·10¹⁹, das Verhältnis 25,0000 % - die Behauptung gilt, weil
+    *eine* Rate beide Zeilen trägt. Der Guard hält das als Identität über 200 Raten und bricht sie
+    an vier Raten, die für die beiden Zeilen verschieden sind.
+  - **Die Decke ist der scharfe Anker**, weil in H·3600·P_peak kein N vorkommt: 48 B200-Stunden
+    kaufen höchstens 3,8880·10²⁰ FLOPs, egal wie effizient gerechnet wird. Im Guard über fünf
+    Parameterzahlen als invariant bewiesen, während das gemessene Budget bei jeder einzelnen
+    wandert - beide Richtungen.
+  - **Die Decke falsifiziert den Aggregatfehler.** Wer 3,0781 PFLOP/s für die Rate je Gerät nimmt,
+    erhält 5,3189·10²⁰ und damit das 1,3680-fache der Decke: unmöglich, allein daran erkennbar.
+    Beide Übergangspunkte sind auf 1e-9 gemessen, die zwei Robustheitsklauseln der Karte sind also
+    Grenzen und keine Dekoration: der Test trägt für **jeden Peak unter 3,0781 PFLOP/s** und für
+    **jedes N über 314,3214 Mio.**
+  - **Die Nutzlast: wo das benotete Ziel wirklich liegt.** 6,6486·10¹⁹ ist das 11,0810-fache von
+    A3s kleinstem abgedrucktem Profilbudget 6·10¹⁸, also **1,0446 Dekaden** darüber -
+    `isoflops-extrapolation` misst den Hebelarm bis 10²³ dagegen mit 4,2218 Dekaden. 10²³ ist das
+    1.504,0739-fache des benoteten Ziels und selbst das 257,2016-fache der Decke, liegt also
+    2,4103 Dekaden jenseits des physisch Möglichen; es bräuchte 72.195,5484 B200-Stunden bei A4s
+    Rate und 12.345,6790 selbst am dichten Peak. Wer Suchbudget für mehr Fitspannweite ausgibt,
+    um einen Arm von fünf Dekaden zu bändigen, bändigt einen Arm, den die benotete Zahl nicht hat.
+    Das zitierte 4,2218 wird im Guard aus `isoflops-extrapolation` **zurückgelesen** statt ein
+    zweites Mal getippt - in beiden Sprachen.
+  - Bei r = D/N = 20 gibt das Zielbudget N = 744,3459 Mio. Parameter und an der Decke genau
+    1.800,0000 Mio.: die Größenordnung von A4s eigenen 430 Mio., nicht die eines Frontier-Modells.
+  - **Der Lab-Regler ist jetzt verankert** (DE und EN, ein UI-Schlüssel): A3s benotetes Budget sind
+    48 GPU-Stunden, und die 0,40 PFLOP/s sind kein Hardware-Peak, sondern 17,7778 % des dichten
+    BF16-Peaks und damit das 1,0396-fache von A4s gemessenen 384,7575 TFLOP/s. Der Guard liest
+    `min`, `max` und `value` des Reglers **aus dem Markup** und `C=h*3600*pf*1e15` aus der
+    Lab-Funktion, prüft, dass 48 im Reglerbereich liegt und nicht schon der Default ist, und hält
+    die Notiz in beiden Sprachen und beiden Richtungen.
+- **Guard `card wallclock bridge` (neu, Suite 116 -> 117 Blöcke, 546 Prüfungen):** alle Beträge aus
+  A4s vier Zahlen und dem Datenblatt nachgerechnet; die Halbierung der MFU am Sparsity-Peak und die
+  Verdopplung der Decke als Identitäten statt als zwei getippte Zahlen; die 25-%-Identität in beide
+  Richtungen; die N-Unabhängigkeit der Decke in beide Richtungen; beide Übergangspunkte der
+  Falsifikation; die Modellgrenze im Render verlangt (`total_budget_seconds` = 43.200 gegen „12
+  B200-hours", die 96 B200-Stunden bei acht Geräten, Peak als Datenblattwert, t trägt die
+  Evaluationen) - inklusive der Richtung, dass R und MFU **untere** Schranken sind, mit gepinnter
+  Anzahl zwei, weil der Satz die Wendung zweimal trägt und eine dritte Nennung die fehlende
+  decken würde.
+- **Drei Richtungen, die keine Zahl tragen, sind eigens gehalten**, weil die Figurenlisten für sie
+  blind sind: die Pointe von Antwort (b) („verletzt ist *keine* der beiden Schranken", „die Decke
+  ist eine Möglichkeits- und keine Plausibilitätsgrenze", „nicht unplausibel, sondern unmöglich")
+  und die Unmöglichkeitsaussagen in den Fallstricken.
+- **Mutationstest:** 42 Mutationen, **0 entkommen, 0 inert**, zwei Kontrollmutationen grün
+  (eine fremde Karte und ein nicht tokenisiertes Wort in der neuen Karte).
+  - Der erste Durchgang ließ **eine** durch: „R is therefore a lower bound on the true compute
+    rate" auf „a fair estimate of" geändert blieb ungesehen, weil derselbe Satz „lower bound"
+    noch ein zweites Mal trägt (für die MFU) und die lose Regex davon lebte. Jetzt stehen beide
+    Rollen als eigene Anker *und* die Anzahl ist auf zwei gepinnt.
+  - Eine Mutation war **inert**: das Streichen von `l02` aus den `sources` fängt bereits der
+    Setup-Guard `lecture formulas`. Ersetzt durch eine, die nur dieser Block sieht - dieselben
+    drei Quellen in anderer Reihenfolge.
+- **Drei bestehende Guards umgeschrieben, nicht gelockert.** `card isoflops extrapolation`,
+  `card validation noise`, `card seed replication` und `card eval overhead` pinnten ihre Position
+  als Index *vom Ende* der Formelliste ihres Konzepts. Das prüft zwei Dinge auf einmal: die
+  Reihenfolge, die ihre Kommentare begründen, und zusätzlich, dass nichts angehängt werden darf -
+  was die Regel „neue Karte ans Ende" direkt verbietet. Sie prüfen jetzt die Nachbarschaft
+  (`indexOf` plus direkter Vorgänger beziehungsweise Nachfolger) und zusätzlich, dass die Karte
+  nicht an Position null steht, was die Kommentare tatsächlich behaupten. Das zusammenhängende
+  Tripel `isoflops-extrapolation` -> `validation-noise` -> `seed-replication` bleibt damit
+  erzwungen.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: headless Render der Karte in beiden Sprachen über
+  dieselbe Sandbox, die `render coverage` für Labs benutzt, erweitert um `renderFormulaDetail`,
+  `formulaAccordion` und `activateCourseLanguage`. Ergebnis: Detail 16.986 Zeichen DE und 16.291 EN,
+  Akkordeon 16.650 und 15.933, jede der 26 geprüften Figuren je Sprache vorhanden, kein
+  `undefined`, `NaN` oder `[object Object]`, keine Sprachvermischung in beide Richtungen.
+- Cache-Bump auf **v138** (sw.js zweimal, index.html, README); README 107 -> 108 Formeln, und die
+  drei von `accordion route` nachgerechneten Kommentarzahlen mitgezogen (108 Detailseiten, 338
+  Instanzen in der Aufteilung 108/100/130, 341 im Maximum).
+- Der Iteration Counter wurde erhöht, da der Run über einen Scheduled Task startete.
 
 ## v159 - 2026-10-29 - was der Lauf von deinen Tokens überhaupt liest (Optimizer-Annahmen-Sweep, Teil 6)
 

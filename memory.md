@@ -1129,3 +1129,44 @@
 - **Das Wort `undefined` ist in englischer Prosa eine Falle.** Die Markup-Gesundheitspruefung sucht
   `NaN|undefined|${|Infinity` im Render; „the exchange rate is undefined" liess den Block sofort
   rot laufen. Englische Prosa in gerenderten Zustaenden schreibt „not defined".
+
+- **Wall-Clock ist eine Waehrung, die FLOPs sind eine andere, und der Kurs gibt genau einen
+  Wechselkurs her.** A3 nennt sein Ziel in B200-Stunden, jede Scaling Law rechnet in FLOPs, und die
+  einzige vollstaendig angegebene Messung des ganzen Kursmaterials ist A4s Lauf: 8 B200, 2:00
+  Stunden, rund 430 Mio. Parameter, 2³³ Tokens. Daraus R = 6ND/(G·t) = 384,7575 TFLOP/s je Gerät,
+  MFU 17,1003 % des dichten BF16-Peaks von 2,25 PFLOP/s - ein Drittel der 0,5, die Lecture 2
+  „quite good" nennt. Der Lauf kostet 16 B200-Stunden, also genau ein Drittel von A3s benoteten 48
+  und mehr als A3s ganzes Suchbudget von 12.
+- **Eine Schranke ohne N schlaegt jede Schaetzung mit N.** H·3600·P_peak haengt nur an Stunden und
+  Datenblatt, also kauft 48 B200-Stunden hoechstens 3,8880·10²⁰ FLOPs, egal wie effizient gerechnet
+  wird. Diese Decke widerlegt die haeufigste Verwechslung - Aggregat statt Rate je Gerät - ohne
+  Zusatzwissen: 5,3189·10²⁰ ist das 1,3680-fache der Decke. Eine Decke ist eine
+  Moeglichkeits- und keine Plausibilitaetsgrenze; die Gegenrichtung (66,6667 % MFU am
+  Reglermaximum) verletzt sie nicht und ist trotzdem das 3,8986-fache des einzigen gemessenen
+  Werts. Vgl. [[cs336-metric-is-a-suspicion]].
+- **Ein Deliverable-Budget ist nicht das benotete Budget.** A3s `chinchilla_isoflops` verlangt die
+  Vorhersage bei 10²³ und 10²⁴ FLOPs, benotet aber den Lauf ueber 48 B200-Stunden - und der liegt
+  bei 6,6486·10¹⁹, nur 1,0446 Dekaden ueber dem kleinsten abgedruckten Profil 6·10¹⁸ statt der
+  4,2218 Dekaden bis 10²³. 10²³ ist das 257,2016-fache selbst der Decke, also 2,4103 Dekaden
+  jenseits des Moeglichen. Wer vor einer Aussage ueber Extrapolation nicht nachrechnet, wo das
+  benotete Ziel auf der Achse liegt, optimiert einen Hebelarm, den die Note nicht hat. Vgl.
+  [[cs336-extrapolation-lever-arm]].
+- **Ein Lab, das eine Groesse frei einstellen laesst, muss sagen, gegen welchen festen Wert sie
+  gemessen waere.** Das `scaling`-Lab rechnet genau A3s Bruecke (`C = h*3600*pf*1e15`) und liess
+  „Effektive PFLOP/s pro GPU" von 0,05 bis 1,50 schieben, ohne je den Peak zu nennen - der Regler
+  spannt damit 2,2222 % bis 66,6667 % MFU auf, und der Standardwert 0,40 traf A4s gemessene Rate
+  auf 3,9616 % genau, ohne dass irgendwo stand, dass es diese Rate ist. Ein Guard muss `min`, `max`
+  und `value` aus dem Markup lesen und die Formel aus der Lab-Funktion, nicht beides tippen. Vgl.
+  [[cs336-guard-verification-lessons]].
+- **Eine Wendung, die ein Satz zweimal traegt, ist ein Anker fuer nichts.** „R is therefore a lower
+  bound ... and the MFU a lower bound ..." - eine Regex auf „lower bound" liess die Mutation der
+  ersten Rolle durch, weil die zweite fuer sie buergte. Beide Rollen als eigene Anker *und* die
+  Anzahl der Wendung pinnen. Und: Richtungen ohne Zahl („verletzt ist *keine* der beiden
+  Schranken", „nicht unplausibel, sondern unmoeglich") sind fuer jede Figurenliste unsichtbar und
+  brauchen eigene Anker. Vgl. [[cs336-mutation-test-blind-spots]].
+- **Ein Guard, der seine Position als Index vom Ende pinnt, verbietet die Regel „neue Karte ans
+  Ende".** Vier Blöcke (`card isoflops extrapolation`, `card validation noise`,
+  `card seed replication`, `card eval overhead`) prueften `formulas.length - 1` beziehungsweise
+  `- 2`, obwohl ihre Kommentare nur Nachbarschaft und „nicht an Position null" begruenden. Die
+  richtige Form ist `indexOf` plus direkter Vorgaenger/Nachfolger; das erzwingt dasselbe Tripel und
+  laesst Anhaengen zu.

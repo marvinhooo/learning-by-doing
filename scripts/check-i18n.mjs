@@ -23254,9 +23254,9 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
     if (at < 1) ieFail(`the card sits at index ${at} of the isoflops concept's ordered formula list, and anything but a later position makes it the concept's primer`);
     if (at !== ieConcept.formulas.lastIndexOf("scaling-optimal-fit") + 1)
       ieFail("the card must follow scaling-optimal-fit, whose line it measures the lever arm of");
-    const after = ieConcept.formulas.slice(at + 1);
+    const after = ieConcept.formulas.slice(at + 1, at + 3);
     if (JSON.stringify(after) !== JSON.stringify(["validation-noise", "seed-replication"]))
-      ieFail(`the cards behind it are ${JSON.stringify(after)}, and this check is written against ["validation-noise","seed-replication"]`);
+      ieFail(`the two cards directly behind it are ${JSON.stringify(after)}, and this check is written against ["validation-noise","seed-replication"]`);
     ieChecks += 3;
   }
   const ieL09 = base.lectureGuides.l09.formulas || [];
@@ -23609,12 +23609,13 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   if (vnCard.cat !== "Scaling" || vnEnglish.cat !== "Scaling") vnFail("the card is filed outside the Scaling category in one of the two languages");
   const vnConcept = base.concepts.find(c => c.id === "isoflops");
   if (!vnConcept) vnFail("the isoflops concept is gone");
-  if (vnConcept.formulas[vnConcept.formulas.length - 2] !== "validation-noise")
-    vnFail("the card must sit second to last in the isoflops concept's ordered formula list, since that order decides which card a lecture prints as its primer");
-  if (vnConcept.formulas[vnConcept.formulas.length - 1] !== "seed-replication")
-    vnFail("the card must be followed by seed-replication, which reuses its sigma_set as the share averaging cannot touch");
-  if (vnConcept.formulas[vnConcept.formulas.length - 3] !== "isoflops-extrapolation")
-    vnFail("the card must follow isoflops-extrapolation, whose level error step (8) refers to");
+  const vnAt = vnConcept.formulas.indexOf("validation-noise");
+  if (vnAt < 1)
+    vnFail("the card must not open the isoflops concept's ordered formula list, since that order decides which card a lecture prints as its primer");
+  if (vnConcept.formulas[vnAt + 1] !== "seed-replication")
+    vnFail("the card must be followed directly by seed-replication, which reuses its sigma_set as the share averaging cannot touch");
+  if (vnConcept.formulas[vnAt - 1] !== "isoflops-extrapolation")
+    vnFail("the card must follow isoflops-extrapolation directly, whose level error step (8) refers to");
   const vnL09 = base.lectureGuides.l09.formulas || [];
   if (vnL09.indexOf("validation-noise") !== vnL09.indexOf("isoflops-extrapolation") + 1 || vnL09.indexOf("isoflops-extrapolation") < 0)
     vnFail("lecture 9 must print the card right after isoflops-extrapolation");
@@ -23929,8 +23930,9 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   if (eoCard.cat !== "Ressourcen" || eoEnglish.cat !== "Resources") eoFail("the card is filed outside the resources category in one of the two languages");
   const eoConcept = base.concepts.find(c => c.id === "resource-accounting");
   if (!eoConcept) eoFail("the resource-accounting concept is gone");
-  if (eoConcept.formulas[eoConcept.formulas.length - 1] !== "eval-overhead" || eoConcept.formulas[eoConcept.formulas.length - 2] !== "mfu")
-    eoFail("the card must sit last in resource-accounting's ordered formula list, right after mfu, since that order decides a lecture's primer");
+  const eoAt = eoConcept.formulas.indexOf("eval-overhead");
+  if (eoAt < 1 || eoConcept.formulas[eoAt - 1] !== "mfu")
+    eoFail("the card must sit directly after mfu in resource-accounting's ordered formula list, and never first, since that order decides a lecture's primer");
   if (eoConcept.formulas[0] !== "transformer-params") eoFail("resource-accounting's first card moved, which changes the worked example of every page that curates none of its cards");
   const eoL02 = base.lectureGuides.l02.formulas || [];
   if (eoL02.indexOf("eval-overhead") !== eoL02.indexOf("mfu") + 1 || eoL02.indexOf("mfu") < 0)
@@ -24297,8 +24299,9 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   if (srCard.cat !== "Scaling" || srEnglish.cat !== "Scaling") srFail("the card is filed outside the scaling category in one of the two languages");
   const srConcept = base.concepts.find(c => c.id === "isoflops");
   if (!srConcept) srFail("the isoflops concept is gone");
-  if (srConcept.formulas[srConcept.formulas.length - 1] !== "seed-replication" || srConcept.formulas[srConcept.formulas.length - 2] !== "validation-noise")
-    srFail("the card must sit last in the isoflops concept's ordered formula list, right after validation-noise, since that order decides a lecture's primer");
+  const srAt = srConcept.formulas.indexOf("seed-replication");
+  if (srAt < 1 || srConcept.formulas[srAt - 1] !== "validation-noise")
+    srFail("the card must sit directly after validation-noise in the isoflops concept's ordered formula list, and never first, since that order decides a lecture's primer");
   const srL09 = base.lectureGuides.l09.formulas || [];
   if (srL09.indexOf("seed-replication") !== srL09.indexOf("validation-noise") + 1 || srL09.indexOf("validation-noise") < 0)
     srFail("lecture 9 must print the card right after validation-noise, whose sigma_set it reuses as the share averaging cannot touch");
@@ -25726,4 +25729,360 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   bcChecks += bcCaught.length + 1;
 
   console.log(`card budget coverage OK: ${bcChecks} checks -- A4 fixes its run at ${W}*${B}*${M}*${T} = 2^33 = ${C.toLocaleString("en-US")} tokens and then grades train_model on data alone, so filtering moves what the run reads and how often, never how much; the app had cascade-yield (documents in, documents out) and batch-windows (windows drawn with replacement) and never multiplied them -- 2^33 and "16.384 Optimierungsschritte" appeared nowhere, while the tokenize-train station named more training tokens as the FIRST suspected cause of a better loss, which this budget rules out. nu = (1-e^(-E))/E is measured as a function of E alone over 8 values of E crossed with 17 scales, falls strictly while the distinct tokens rise strictly and stay below the budget over S = 2^28..2^50 (reaching ${(100 * distinct(2 ** 50) / C).toFixed(4)} % of it), and three wrong models of the same quantity break at both separating settings. The pivot is a proved maximum, not a claim: min(1,E) - (1-e^(-E)) peaks exactly at E = 1 with e^(-1) = 0.367879, i.e. ${Math.round(C * Math.exp(-1)).toLocaleString("en-US")} untouched tokens -- and the middle case is blind twice over, since nu and the seen share coincide only at E = 1 (0.632121) and E = 1 is its own reciprocal, so inverting C/S swaps exactly the loose and strict settings. C/N = ${perParam.toFixed(4)} sits 0.1170 % from Hoffmann's 20 and is the same for all three filter strengths, which is why it hides E entirely`);
+}
+
+// ---- card wallclock bridge: what 48 B200-hours are, in FLOPs (v160) ------------------------
+// A3 states its target in wall-clock time -- 48 B200-hours -- while C = 6ND counts FLOPs, and
+// eval-overhead (v157) already named the bridge: your own measured throughput. What was missing
+// was a number. No B200 peak stood anywhere in the markup, no assignment run's MFU had been
+// worked out, and nothing said where 48 B200-hours land on the FLOPs axis -- while 10^23 and
+// 10^24, the two budgets A3's chinchilla_isoflops asks about, stand at every place the
+// extrapolation is discussed. The scaling lab meanwhile let the reader drag "Effektive PFLOP/s
+// pro GPU" from 0.05 to 1.50 with a default of 0.40 and no statement of what share of a B200
+// that is.
+//
+// A4 supplies the one fully specified measurement of the course: 8 B200 GPUs, 2:00 hours, about
+// 430M parameters, 2^33 tokens. Everything below is recomputed from those four numbers and the
+// data-sheet peak, never read out of the card. Two claims are proved rather than asserted: the
+// ceiling H*3600*P_peak does not depend on N while the measured budget does, and the aggregate
+// misreading exceeds that ceiling -- with both crossing points measured, so the card's two
+// robustness clauses ("for every peak below 3.0781 PFLOP/s", "for every N above 314.3214M") are
+// boundaries and not decoration.
+{
+  const wbFail = message => { throw new Error(`card wallclock bridge: ${message}`); };
+  let wbChecks = 0;
+  const wbNear = (x, y, tol = 1e-9) => Math.abs(x - y) <= tol * Math.max(1, Math.abs(x), Math.abs(y));
+  const wbFmt = (locale, x, digits) => { const s = x.toFixed(digits); return locale === "de" ? s.replace(".", ",") : s; };
+  const wbGroup = (locale, n) => { const s = Math.round(n).toLocaleString("en-US"); return locale === "de" ? s.replace(/,/gu, ".") : s; };
+  const wbGroupFixed = (locale, x, digits) => {
+    const s = x.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    return locale === "de" ? s.replace(/,/gu, "\u0001").replace(".", ",").replace(/\u0001/gu, ".") : s;
+  };
+  const wbSup = n => String(n).replace(/[0-9]/gu, d => "⁰¹²³⁴⁵⁶⁷⁸⁹"[+d]);
+  const wbExp = (locale, x, digits) => {
+    const [mantissa, exponent] = x.toExponential(digits).split("e");
+    return `${wbFmt(locale, Number(mantissa), digits)}·10${wbSup(Number(exponent))}`;
+  };
+
+  // --- A4's four numbers, the data sheet, and the model, before a character of the card is read
+  const WB_G = 8, WB_T = 7200, WB_N = 430e6, WB_D = 2 ** 33;
+  const WB_PEAK = 2.25e15, WB_PEAK_SPARSE = 4.5e15;
+  const work = (n, d) => 6 * n * d;
+  const perDevice = (n, d, g, t) => work(n, d) / (g * t);
+  const budgetAt = (hours, r) => hours * 3600 * r;
+  const R = perDevice(WB_N, WB_D, WB_G, WB_T);
+  const AGG = R * WB_G;
+  const deviceSeconds = WB_G * WB_T, deviceHours = deviceSeconds / 3600;
+  if (WB_D !== 2 ** 33) wbFail("A4's token budget is no longer 2^33");
+  if (deviceSeconds !== 57600 || deviceHours !== 16) wbFail(`the run costs ${deviceSeconds} device-seconds and ${deviceHours} B200-hours, not 57600 and 16`);
+  if (48 / deviceHours !== 3) wbFail("A3's graded 48 B200-hours are no longer exactly three A4 runs");
+  if (!wbNear(deviceHours / 12, 4 / 3)) wbFail("the A4 run is no longer 4/3 of A3's 12-hour search budget");
+  if (!(deviceHours > 12)) wbFail("the A4 run would fit inside A3's search budget, which is the whole point of the intuition");
+  if (wbFmt("en", work(WB_N, WB_D) / 1e19, 4) !== "2.2162") wbFail(`6ND is ${work(WB_N, WB_D).toExponential(4)}, not 2.2162e19`);
+  if (wbFmt("en", R / 1e12, 4) !== "384.7575") wbFail(`R is ${wbFmt("en", R / 1e12, 4)} TFLOP/s, not 384.7575`);
+  if (wbFmt("en", AGG / 1e15, 4) !== "3.0781") wbFail(`the aggregate is ${wbFmt("en", AGG / 1e15, 4)} PFLOP/s, not 3.0781`);
+  wbChecks += 7;
+
+  // The MFU, and the sparsity trap as an exact identity rather than two typed numbers.
+  const mfu = p => R / p;
+  if (wbFmt("en", 100 * mfu(WB_PEAK), 4) !== "17.1003") wbFail(`the MFU is ${wbFmt("en", 100 * mfu(WB_PEAK), 4)} %, not 17.1003 %`);
+  if (wbFmt("en", 100 * mfu(WB_PEAK_SPARSE), 4) !== "8.5502") wbFail(`the sparsity MFU is ${wbFmt("en", 100 * mfu(WB_PEAK_SPARSE), 4)} %, not 8.5502 %`);
+  if (!wbNear(mfu(WB_PEAK_SPARSE) * 2, mfu(WB_PEAK))) wbFail("the sparsity peak no longer halves the MFU exactly, so the trap would be a coincidence");
+  if (!wbNear(WB_PEAK_SPARSE, 2 * WB_PEAK)) wbFail("the two data-sheet figures are described as one being twice the other, and they are not");
+  if (!(mfu(WB_PEAK) < 0.5)) wbFail("A4's run no longer sits below Lecture 2's 'quite good' 0.5, which pitfall (4) rests on");
+  wbChecks += 5;
+
+  // --- the two budgets, and A3's own 25 % claim held in both directions ------------------------
+  const C48 = budgetAt(48, R), C12 = budgetAt(12, R);
+  const ceiling = hours => budgetAt(hours, WB_PEAK);
+  if (wbExp("en", C48, 4) !== `6.6486·10${wbSup(19)}`) wbFail(`48 B200-hours buy ${wbExp("en", C48, 4)}, not 6.6486e19`);
+  if (wbExp("en", C12, 4) !== `1.6622·10${wbSup(19)}`) wbFail(`12 B200-hours buy ${wbExp("en", C12, 4)}, not 1.6622e19`);
+  if (wbExp("en", ceiling(48), 4) !== `3.8880·10${wbSup(20)}`) wbFail(`the ceiling is ${wbExp("en", ceiling(48), 4)}, not 3.8880e20`);
+  if (wbExp("en", budgetAt(48, WB_PEAK_SPARSE), 4) !== `7.7760·10${wbSup(20)}`) wbFail("the sparsity ceiling is not 7.7760e20");
+  if (wbExp("en", ceiling(12), 4) !== `9.7200·10${wbSup(19)}`) wbFail(`the 12-hour ceiling is ${wbExp("en", ceiling(12), 4)}, not 9.7200e19`);
+  // A3 calls the search budget "25% of our big run FLOPs budget" while stating both budgets in
+  // hours. That is only true if one rate serves both lines -- so it must hold for every rate,
+  // and it must break the moment the two lines are read at different rates.
+  for (let i = 1; i <= 200; i++) {
+    const r = 1e12 * i;
+    if (!wbNear(budgetAt(12, r) / budgetAt(48, r), 0.25, 1e-12)) wbFail(`the 25 % claim fails at rate ${r}, so it is not an identity in the hours`);
+    wbChecks++;
+  }
+  for (const k of [0.5, 0.8, 1.25, 2]) {
+    if (wbNear(budgetAt(12, R * k) / budgetAt(48, R), 0.25, 1e-12)) wbFail(`reading the two budgets at rates a factor ${k} apart still returns 25 %, so the claim would not depend on one rate`);
+    wbChecks++;
+  }
+  if (wbFmt("en", 100 * C12 / C48, 4) !== "25.0000") wbFail("the share printed by the card is not 25.0000 %");
+  wbChecks += 6;
+
+  // --- the ceiling does not know N; the measured budget does -----------------------------------
+  const ceilings = new Set(), budgets = new Set();
+  for (const n of [314.3214e6, 430e6, 744.3459e6, 1.8e9, 70e9]) {
+    ceilings.add(ceiling(48).toExponential(12));
+    budgets.add(budgetAt(48, perDevice(n, WB_D, WB_G, WB_T)).toExponential(12));
+    wbChecks++;
+  }
+  if (ceilings.size !== 1) wbFail("the ceiling moved with N, so 'N does not occur in it at all' is wrong");
+  if (budgets.size !== 5) wbFail("the measured budget did not move with N, so the two bounds are not the different things the card says they are");
+  wbChecks += 2;
+
+  // --- the aggregate misreading, and both crossing points of its refutation --------------------
+  const aggBudget = budgetAt(48, AGG);
+  if (wbExp("en", aggBudget, 4) !== `5.3189·10${wbSup(20)}`) wbFail(`the aggregate reading gives ${wbExp("en", aggBudget, 4)}, not 5.3189e20`);
+  if (wbFmt("en", aggBudget / ceiling(48), 4) !== "1.3680") wbFail(`the aggregate reading is ${wbFmt("en", aggBudget / ceiling(48), 4)} times the ceiling, not 1.3680`);
+  if (!(aggBudget > ceiling(48))) wbFail("the aggregate reading no longer exceeds the ceiling, so the card's falsification does not fire");
+  // "for every peak below 3.0781 PFLOP/s": the crossing is exactly the aggregate itself.
+  const refutes = (peak, n) => budgetAt(48, perDevice(n, WB_D, WB_G, WB_T) * WB_G) > budgetAt(48, peak);
+  if (!refutes(AGG * (1 - 1e-9), WB_N)) wbFail("a peak just below the aggregate does not refute the misreading, so the stated bound is wrong");
+  if (refutes(AGG * (1 + 1e-9), WB_N)) wbFail("a peak just above the aggregate still refutes the misreading, so the bound is not the crossing point");
+  if (wbFmt("en", AGG / 1e15, 4) !== "3.0781") wbFail("the peak bound printed by the card is not the aggregate");
+  // "for every N above 314.3214M": the crossing in N, at the dense peak.
+  const nCross = WB_PEAK * WB_T / (6 * WB_D);
+  if (wbFmt("en", nCross / 1e6, 4) !== "314.3214") wbFail(`the N crossing is ${wbFmt("en", nCross / 1e6, 4)}M, not 314.3214M`);
+  if (!refutes(WB_PEAK, nCross * (1 + 1e-9))) wbFail("an N just above the crossing does not refute the misreading");
+  if (refutes(WB_PEAK, nCross * (1 - 1e-9))) wbFail("an N just below the crossing still refutes the misreading, so the bound is not the crossing point");
+  if (!(WB_N > nCross)) wbFail("A4's own N is not above the crossing, so the refutation would not apply to A4's run");
+  wbChecks += 8;
+
+  // --- where the graded target sits, against the two budgets A3 asks about ---------------------
+  const SMALLEST_PROFILE = 6e18, decades = (a, b) => Math.log10(a / b);
+  if (wbFmt("en", C48 / SMALLEST_PROFILE, 4) !== "11.0810") wbFail(`the target is ${wbFmt("en", C48 / SMALLEST_PROFILE, 4)} times the smallest printed profile, not 11.0810`);
+  if (wbFmt("en", decades(C48, SMALLEST_PROFILE), 4) !== "1.0446") wbFail(`the lever arm to the graded target is ${wbFmt("en", decades(C48, SMALLEST_PROFILE), 4)} decades, not 1.0446`);
+  if (wbFmt("en", decades(1e23, SMALLEST_PROFILE), 4) !== "4.2218") wbFail("the lever arm to 10^23 is not 4.2218 decades");
+  if (wbGroupFixed("en", 1e23 / C48, 4) !== "1,504.0739") wbFail(`10^23 is ${wbGroupFixed("en", 1e23 / C48, 4)} times the target, not 1,504.0739`);
+  if (wbFmt("en", 1e23 / ceiling(48), 4) !== "257.2016") wbFail(`10^23 is ${wbFmt("en", 1e23 / ceiling(48), 4)} times the ceiling, not 257.2016`);
+  if (wbFmt("en", decades(1e23, ceiling(48)), 4) !== "2.4103") wbFail(`10^23 sits ${wbFmt("en", decades(1e23, ceiling(48)), 4)} decades above the ceiling, not 2.4103`);
+  if (!(1e23 > ceiling(48))) wbFail("10^23 no longer exceeds what 48 B200-hours can buy at all, which is pitfall (3)");
+  if (!(decades(C48, SMALLEST_PROFILE) < decades(1e23, SMALLEST_PROFILE))) wbFail("the graded target is not closer to the fitted range than 10^23, so the whole point of pitfall (3) is gone");
+  if (wbGroupFixed("en", 1e23 / R / 3600, 4) !== "72,195.5484") wbFail(`10^23 needs ${wbGroupFixed("en", 1e23 / R / 3600, 4)} B200-hours at A4's rate, not 72,195.5484`);
+  if (wbGroupFixed("en", 1e23 / WB_PEAK / 3600, 4) !== "12,345.6790") wbFail("10^23 does not need 12,345.6790 B200-hours even at the dense peak");
+  wbChecks += 10;
+  // The 4.2218 is not typed twice: isoflops-extrapolation prints the same lever arm, and this
+  // card's pitfall (3) quotes it. Both languages, so a translation cannot drift from the source.
+  {
+    const ieCardDe = base.formulas.find(f => f.id === "isoflops-extrapolation");
+    const ieCardEn = pack.formulas["isoflops-extrapolation"];
+    if (!ieCardDe || !ieCardEn) wbFail("isoflops-extrapolation is gone in one language, so the quoted lever arm has no source");
+    for (const [locale, text] of [["de", ieCardDe.example], ["en", ieCardEn.example]]) {
+      const token = `${wbFmt(locale, decades(1e23, SMALLEST_PROFILE), 4)} `;
+      if (!text.includes(token)) wbFail(`${locale}: isoflops-extrapolation no longer prints ${token.trim()} decades, which this card quotes as its contrast`);
+      wbChecks++;
+    }
+  }
+
+  // --- the target configuration the two bounds imply ------------------------------------------
+  const nOpt = (c, r) => Math.sqrt(c / (6 * r));
+  if (wbFmt("en", nOpt(C48, 20) / 1e6, 4) !== "744.3459") wbFail(`the target N at r = 20 is ${wbFmt("en", nOpt(C48, 20) / 1e6, 4)}M, not 744.3459M`);
+  if (wbGroupFixed("en", nOpt(ceiling(48), 20) / 1e6, 4) !== "1,800.0000") wbFail(`the ceiling N at r = 20 is ${wbGroupFixed("en", nOpt(ceiling(48), 20) / 1e6, 4)}M, not 1,800.0000M`);
+  if (!wbNear(nOpt(ceiling(48), 20), 1.8e9)) wbFail("the ceiling N is not exactly 1.8e9, so calling it a round number is wrong");
+  if (!(nOpt(C48, 20) > WB_N && nOpt(C48, 20) < 10 * WB_N)) wbFail("the target N is no longer in the order of magnitude of A4's own 430M, which step (9) claims");
+  if (wbFmt("en", work(WB_N, WB_D) / (WB_G * WB_PEAK * 0.5) / 60, 4) !== "41.0408") wbFail("the same run at MFU 0.5 does not finish in 41.0408 minutes");
+  if (wbFmt("en", work(WB_N, WB_D) / (WB_G * WB_PEAK) / 60, 4) !== "20.5204") wbFail("the same run at MFU 1 does not finish in 20.5204 minutes");
+  if (!wbNear(work(WB_N, WB_D) / (WB_G * WB_PEAK * 0.5), 2 * work(WB_N, WB_D) / (WB_G * WB_PEAK))) wbFail("halving the MFU does not double the time, so the two figures are not one model");
+  wbChecks += 7;
+
+  // --- the lab the card grounds: its slider is read out of the markup, not assumed -------------
+  const wbLab = source.slice(source.indexOf('if(id==="scaling") return'), source.indexOf('if(id==="scaling-fit") return'));
+  if (!wbLab || wbLab.length < 200) wbFail("the scaling lab's markup could not be sliced, so the figures in its note are unanchored");
+  const wbAttr = (id, name) => {
+    const at = wbLab.indexOf(`id="${id}"`);
+    if (at < 0) wbFail(`the scaling lab no longer has a control ${id}`);
+    const tag = wbLab.slice(wbLab.lastIndexOf("<", at), wbLab.indexOf(">", at));
+    const hit = new RegExp(`${name}="([^"]*)"`, "u").exec(tag);
+    if (!hit) wbFail(`${id} has no ${name}`);
+    return Number(hit[1]);
+  };
+  const pfMin = wbAttr("scalePflops", "min"), pfMax = wbAttr("scalePflops", "max"), pfValue = wbAttr("scalePflops", "value");
+  const hMin = wbAttr("scaleHours", "min"), hMax = wbAttr("scaleHours", "max"), hValue = wbAttr("scaleHours", "value");
+  if (!wbNear(pfValue, 0.4) || !wbNear(pfMin, 0.05) || !wbNear(pfMax, 1.5)) wbFail(`the throughput slider now runs ${pfMin}..${pfMax} at ${pfValue}, and the note is written for 0.05..1.50 at 0.40`);
+  if (wbFmt("en", 100 * pfValue * 1e15 / WB_PEAK, 4) !== "17.7778") wbFail(`the lab default is ${wbFmt("en", 100 * pfValue * 1e15 / WB_PEAK, 4)} % of the dense peak, not 17.7778 %`);
+  if (wbFmt("en", 100 * pfMax * 1e15 / WB_PEAK, 4) !== "66.6667") wbFail("the slider maximum is not 66.6667 % of the dense peak");
+  if (wbFmt("en", 100 * pfMin * 1e15 / WB_PEAK, 4) !== "2.2222") wbFail("the slider minimum is not 2.2222 % of the dense peak");
+  if (wbFmt("en", pfValue * 1e15 / R, 4) !== "1.0396") wbFail(`the lab default is ${wbFmt("en", pfValue * 1e15 / R, 4)} times A4's measured rate, not 1.0396`);
+  if (!(48 >= hMin && 48 <= hMax)) wbFail("48 GPU-hours cannot be set in the lab, so the note asks for something the slider cannot do");
+  if (hValue === 48) wbFail("the lab already defaults to 48 GPU-hours, so the note would state the obvious instead of a correction");
+  // The lab's own arithmetic, so the note's claim about what the slider means is the lab's claim.
+  if (!wbLab.includes("scalePflops")) wbFail("the lab note names a slider the lab does not have");
+  const wbUpdate = source.slice(source.indexOf("function updateScaling()"), source.indexOf("function updateScaling()") + 400);
+  if (!wbUpdate.includes("C=h*3600*pf*1e15")) wbFail("the lab no longer computes C as hours times 3600 times the slider, so the note's reading of the slider is wrong");
+  if (!wbNear(budgetAt(48, pfValue * 1e15) / ceiling(48), pfValue * 1e15 / WB_PEAK))
+    wbFail("the lab's budget as a share of the ceiling is not the MFU its slider assumes, so the note's reading of the slider is not the lab's");
+  wbChecks += 10;
+
+  // --- what the two languages actually print ---------------------------------------------------
+  const wbCard = base.formulas.find(f => f.id === "wallclock-bridge");
+  const wbEnglish = pack.formulas["wallclock-bridge"];
+  if (!wbCard || !wbEnglish) wbFail("the card is missing in one of the two languages");
+  const wbTexts = locale => locale === "de"
+    ? { expr: wbCard.expr, read: wbCard.read, purpose: wbCard.purpose, dims: wbCard.dims, intuition: wbCard.intuition, pitfall: wbCard.pitfall, example: wbCard.example, check: wbCard.check, answer: formulaAnswers["wallclock-bridge"] }
+    : { expr: wbEnglish.expr, read: wbEnglish.read, purpose: wbEnglish.purpose, dims: wbEnglish.dims, intuition: wbEnglish.intuition, pitfall: wbEnglish.pitfall, example: wbEnglish.example, check: wbEnglish.check, answer: wbEnglish.answer };
+  const wbDigit = ch => ch !== undefined && /[0-9]/u.test(ch);
+  const wbHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") wbFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      let at = cursor + 1, found = -1;
+      for (;;) {
+        at = text.indexOf(token, at);
+        if (at < 0) break;
+        const before = at === 0 ? undefined : text[at - 1], after = text[at + token.length];
+        const edged = (wbDigit(token[0]) && wbDigit(before)) || (wbDigit(token[token.length - 1]) && wbDigit(after));
+        if (!edged) { found = at; break; }
+        at++;
+      }
+      if (found < 0) wbFail(`${locale}: ${where} is missing "${token}", has it out of order, or carries it only inside a longer number`);
+      cursor = found + token.length - 1;
+    }
+    return tokens.length;
+  };
+  const wbExample = locale => {
+    const de = locale === "de", f = (x, d) => wbFmt(locale, x, d), g = n => wbGroup(locale, n), e = (x, d) => wbExp(locale, x, d);
+    return [
+      `N = 430${de ? " Mio." : "M"}`, `D = 2³³ = ${g(WB_D)}`,
+      `6ND = 6·${g(WB_N)}·${g(WB_D)} = ${e(work(WB_N, WB_D), 4)}`,
+      `${WB_G}·${g(WB_T)} = ${g(deviceSeconds)}`, `${deviceHours} B200-${de ? "Stunden" : "hours"}`,
+      `R = ${e(work(WB_N, WB_D), 4)}/${g(deviceSeconds)} = ${f(R / 1e12, 4)}`,
+      `${f(AGG / 1e15, 4)} PFLOP/s`,
+      `${f(R / 1e12, 4)}/${g(WB_PEAK / 1e12)} = ${f(100 * mfu(WB_PEAK), 4)} %`,
+      `${f(100 * mfu(WB_PEAK_SPARSE), 4)} %`, "50 %",
+      `${g(48 * 3600)}·${f(R / 1e12, 4)}·10${wbSup(12)} = ${e(C48, 4)}`, `${e(C12, 4)}`,
+      `${f(100 * C12 / C48, 4)} %`,
+      `${g(48 * 3600)} s`, `${f(WB_PEAK / 1e15, 2)} PFLOP/s`, `${e(ceiling(48), 4)}`, `${e(budgetAt(48, WB_PEAK_SPARSE), 4)}`,
+      `${f(AGG / 1e15, 4)} PFLOP/s`, `${e(aggBudget, 4)}`, `${f(aggBudget / ceiling(48), 4)}`,
+      `${f(AGG / 1e15, 4)} PFLOP/s`, `${f(nCross / 1e6, 4)}${de ? " Mio." : "M"}`,
+      `${e(C48, 4)}`, `${f(C48 / SMALLEST_PROFILE, 4)}`, `6·10${wbSup(18)}`, `${f(decades(C48, SMALLEST_PROFILE), 4)} ${de ? "Dekaden" : "decades"}`,
+      `10${wbSup(23)}`, `${wbGroupFixed(locale, 1e23 / C48, 4)}`, `${f(1e23 / ceiling(48), 4)}`,
+      `${wbGroupFixed(locale, 1e23 / R / 3600, 4)} B200-${de ? "Stunden" : "hours"}`, `${wbGroupFixed(locale, 1e23 / WB_PEAK / 3600, 4)}`,
+      "r = D/N = 20", `N = ${f(nOpt(C48, 20) / 1e6, 4)}${de ? " Mio." : "M"}`, `${wbGroupFixed(locale, nOpt(ceiling(48), 20) / 1e6, 4)}`,
+      `430${de ? " Mio." : "M"}`,
+      `${f(pfValue, 2)} PFLOP/s`, `${f(100 * pfValue * 1e15 / WB_PEAK, 4)} %`, `${f(pfValue * 1e15 / R, 4)}`, `${f(R / 1e12, 4)} TFLOP/s`,
+      `${f(pfMax, 2)}`, `${f(100 * pfMax * 1e15 / WB_PEAK, 4)} %`, `${f(pfMin, 2)}`, `${f(100 * pfMin * 1e15 / WB_PEAK, 4)} %`];
+  };
+  const wbPitfall = locale => {
+    const de = locale === "de", f = (x, d) => wbFmt(locale, x, d), e = (x, d) => wbExp(locale, x, d);
+    return [`${f(AGG / 1e15, 4)} PFLOP/s`, `${f(R / 1e12, 4)} TFLOP/s`, `${e(aggBudget, 4)}`,
+      `${f(aggBudget / ceiling(48), 4)}`, `${e(ceiling(48), 4)}`,
+      `${f(AGG / 1e15, 4)} PFLOP/s`, `${f(nCross / 1e6, 4)}${de ? " Mio." : "M"}`,
+      `${f(WB_PEAK_SPARSE / 1e15, 1)}`, `${f(WB_PEAK / 1e15, 2)} PFLOP/s`, `${f(100 * mfu(WB_PEAK_SPARSE), 4)} %`, `${e(budgetAt(48, WB_PEAK_SPARSE), 4)}`,
+      `10${wbSup(23)}`, "48 B200-", `${wbGroupFixed(locale, 1e23 / C48, 4)}`, `${f(1e23 / ceiling(48), 4)}`,
+      `${f(decades(1e23, ceiling(48)), 4)} ${de ? "Dekaden" : "decades"}`,
+      "isoflops-extrapolation", `${f(decades(1e23, SMALLEST_PROFILE), 4)} ${de ? "Dekaden" : "decades"}`, `${f(decades(C48, SMALLEST_PROFILE), 4)}`,
+      `${f(100 * mfu(WB_PEAK), 4)} %`, de ? "0,5" : "0.5",
+      `${f(work(WB_N, WB_D) / (WB_G * WB_PEAK * 0.5) / 60, 4)}`, `${f(work(WB_N, WB_D) / (WB_G * WB_PEAK) / 60, 4)}`,
+      `${f(R / 1e12, 4)} TFLOP/s`];
+  };
+  const wbAnswer = locale => {
+    const de = locale === "de", f = (x, d) => wbFmt(locale, x, d), g = n => wbGroup(locale, n), e = (x, d) => wbExp(locale, x, d);
+    return [`${WB_G}`, `${deviceHours} B200-${de ? "Stunden" : "hours"}`, `${f(deviceHours / 12, 4)}`,
+      `${g(12 * 3600)}·${f(R / 1e12, 4)}·10${wbSup(12)} = ${e(C12, 4)}`,
+      `${f(C12 / SMALLEST_PROFILE, 4)}`, `6·10${wbSup(18)}`,
+      `${g(12 * 3600)}·${f(WB_PEAK / 1e15, 2)}·10${wbSup(15)} = ${e(ceiling(12), 4)}`,
+      `${f(pfMax, 2)}/${f(WB_PEAK / 1e15, 2)} = ${f(100 * pfMax * 1e15 / WB_PEAK, 4)} %`,
+      `${f(pfMax * 1e15 / R, 4)}`, `${f(100 * mfu(WB_PEAK), 4)} %`, "50 %",
+      `C = ${g(48 * 3600)}·${f(pfMax, 2)}·10${wbSup(15)} = ${e(budgetAt(48, pfMax * 1e15), 4)}`,
+      `${e(budgetAt(48, pfMax * 1e15), 4)}`, `${e(ceiling(48), 4)}`, `${f(100 * pfMax * 1e15 / WB_PEAK, 4)} %`,
+      `${f(pfMax * 1e15 / R, 4)}`];
+  };
+  // The punchline of answer (b) is a direction, not a figure: the ceiling is a bound on what is
+  // possible and not on what is plausible, and the aggregate error of pitfall (1) is the mirror
+  // image. Neither claim carries a number of its own, so neither is held by the lists above.
+  const wbAnswerDirection = locale => locale === "de"
+    ? ["Verletzt ist keine der beiden Schranken", "liegt unter der Decke", "Möglichkeitsgrenze und keine Plausibilitätsgrenze", "nicht unplausibel, sondern unmöglich"]
+    : ["Neither of the two bounds is violated", "sits below the ceiling", "bound on possibility, not on plausibility", "not implausible but impossible"];
+  const wbPitfallDirection = locale => locale === "de"
+    ? ["also unmöglich", "jenseits des physisch Möglichen"]
+    : ["impossible", "beyond what is physically possible"];
+  for (const locale of ["de", "en"]) {
+    const t = wbTexts(locale), de = locale === "de";
+    wbChecks += wbHold("the expression", locale, t.expr, ["R = 6ND/(G·t)", "MFU = R/P_peak", "C(H) = H·3600 s·R ≤ H·3600 s·P_peak"]);
+    wbChecks += wbHold("the example", locale, t.example, wbExample(locale));
+    wbChecks += wbHold("the pitfall", locale, t.pitfall, wbPitfall(locale));
+    wbChecks += wbHold("the answer key", locale, t.answer, wbAnswer(locale));
+    wbChecks += wbHold("the answer key's direction", locale, t.answer, wbAnswerDirection(locale));
+    wbChecks += wbHold("the pitfall's direction", locale, t.pitfall, wbPitfallDirection(locale));
+    wbChecks += wbHold("the purpose", locale, t.purpose, ["48 B200-", "eval-overhead", `10${wbSup(23)}`, `10${wbSup(24)}`,
+      "scaling", `${wbFmt(locale, pfMin, 2)}`, `${wbFmt(locale, pfMax, 2)}`, `${WB_G} B200`, "512", wbGroup(locale, 16384), de ? "430 Mio." : "430M", "2:00 hours"]);
+    wbChecks += wbHold("the intuition", locale, t.intuition, [`${WB_G} ${de ? "Geräte" : "devices"}`, `${deviceHours} B200-${de ? "Stunden" : "hours"}`,
+      de ? "ein Drittel" : "one third", "48", `${wbFmt(locale, deviceHours / 12, 4)}`, "12", "48 B200-"]);
+    // The boundary of the model has to stand in the render: the GPU-hour identification, the peak
+    // as an external figure, and what the wall clock carries besides training.
+    wbChecks += wbHold("the model boundary", locale, t.dims, [wbGroup(locale, 43200), "12 B200-hours",
+      "B200 GPUs", wbGroup(locale, 43200), `96 B200-${de ? "Stunden" : "hours"}`,
+      `${wbFmt(locale, WB_PEAK / 1e15, 2)} PFLOP/s`, `${wbFmt(locale, WB_PEAK_SPARSE / 1e15, 1)} PFLOP/s`,
+      "1979 TFLOP/s", "eval-overhead",
+      de ? "untere Schranke für die echte Rechenrate" : "lower bound on the true compute rate",
+      de ? "untere Schranke für die echte MFU" : "lower bound on the true MFU",
+      "approximately 430M"]);
+    // Direction: both readings are LOWER bounds, and the phrase stands exactly twice -- a third
+    // mention would let one of the two roles go missing while the other vouches for it.
+    const wbBoundWord = de ? "untere Schranke" : "lower bound";
+    const wbBoundCount = t.dims.split(wbBoundWord).length - 1;
+    if (wbBoundCount !== 2)
+      wbFail(`${locale}: the dimensions say "${wbBoundWord}" ${wbBoundCount} times instead of twice, once for R and once for the MFU`);
+    wbChecks += 2;
+  }
+
+  // --- the lab note this run grounded, in both languages and in both directions ----------------
+  const wbNoteDe = "A3s benotetes Budget sind 48 GPU-Stunden, und die 0,40 PFLOP/s je GPU sind kein Hardware-Peak";
+  if (!wbLab.includes(wbNoteDe)) wbFail("the scaling lab's note no longer grounds its throughput slider");
+  const wbUi = pack.ui?.exact && typeof pack.ui.exact === "object" ? pack.ui.exact : (pack.ui || {});
+  const wbNoteFull = Object.keys(wbUi).find(key => key.includes(wbNoteDe));
+  if (!wbNoteFull) wbFail("the grounded lab note has no English translation");
+  if (!wbLab.includes(wbNoteFull)) wbFail("the ui pack's key is not the string the lab actually renders, so the English reader sees the untranslated note");
+  for (const [locale, text] of [["de", wbNoteFull], ["en", wbUi[wbNoteFull]]]) {
+    const de = locale === "de";
+    wbChecks += wbHold("the lab note", locale, text, ["48 GPU-", `${wbFmt(locale, pfValue, 2)} PFLOP/s`,
+      de ? "kein Hardware-Peak" : "not a hardware peak", `${wbFmt(locale, 100 * pfValue * 1e15 / WB_PEAK, 4)} %`,
+      `${wbFmt(locale, WB_PEAK / 1e15, 2)} PFLOP/s`, `${wbFmt(locale, R / 1e12, 4)} TFLOP/s`]);
+    if (new RegExp(de ? "ist der Hardware-Peak" : "is the hardware peak", "u").test(text))
+      wbFail(`${locale}: the note calls the slider value a hardware peak, which is the reading this run removed`);
+    wbChecks++;
+  }
+
+  // --- wiring ---------------------------------------------------------------------------------
+  if (JSON.stringify(wbCard.sources) !== JSON.stringify(["a4", "a3", "l02"]))
+    wbFail(`the card cites ${JSON.stringify(wbCard.sources)} instead of A4 for the measurement, A3 for the budget and lecture 2 for the MFU`);
+  if (wbCard.cat !== "Ressourcen" || wbEnglish.cat !== "Resources") wbFail("the card is filed outside the resources category in one of the two languages");
+  const wbRA = base.concepts.find(c => c.id === "resource-accounting");
+  if (!wbRA) wbFail("the resource-accounting concept is gone");
+  if (wbRA.formulas[wbRA.formulas.length - 1] !== "wallclock-bridge")
+    wbFail("the card is not last in resource-accounting's ordered formula list -- a new card belongs at the end");
+  if (wbRA.formulas[wbRA.formulas.length - 2] !== "eval-overhead")
+    wbFail("the card no longer follows eval-overhead, whose 6ND/t reading it supplies the number for");
+  const wbIso = base.concepts.find(c => c.id === "isoflops");
+  if (!wbIso) wbFail("the isoflops concept is gone");
+  if (wbIso.formulas[wbIso.formulas.length - 1] !== "wallclock-bridge")
+    wbFail("the card is not last in the isoflops concept's ordered formula list, so the reader of the extrapolation never meets it");
+  if (!(wbIso.formulas || []).includes("isoflops-extrapolation"))
+    wbFail("the isoflops concept no longer carries isoflops-extrapolation, whose lever arm this card contrasts");
+  const wbL02 = base.lectureGuides.l02.formulas || [];
+  if (!wbL02.includes("wallclock-bridge"))
+    wbFail("lecture 2 does not print the card, although its own trace measures FLOP/s and defines the MFU");
+  if (!wbL02.includes("mfu") || !wbL02.includes("training-flops"))
+    wbFail("lecture 2 no longer prints mfu and training-flops, the two cards this one multiplies");
+  wbChecks += 8;
+
+  // --- fixtures: defects that must be caught, and a control that must stay green ---------------
+  const wbBust = (locale, key, tokens, from, to) => {
+    const text = wbTexts(locale)[key];
+    if (typeof text !== "string" || !text.includes(from)) wbFail(`${locale}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { wbHold("fixture", locale, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const wbCaught = [
+    wbBust("de", "example", wbExample("de"), "= 384,7575 TFLOP/s", "= 348,7575 TFLOP/s"),                                // two digits of the rate swapped
+    wbBust("en", "example", wbExample("en"), "= 17.1003 %", "= 17.1004 %"),                                              // the MFU off by a digit
+    wbBust("de", "example", wbExample("de"), "3,8880·10²⁰", "3,8880·10¹⁹"),                 // the ceiling off by a decade
+    wbBust("en", "pitfall", wbPitfall("en"), "1.3680 times", "0.7310 times"),                                            // the refutation inverted
+    wbBust("de", "pitfall", wbPitfall("de"), "1,0446", "4,2218"),                                                        // the two lever arms swapped
+    wbBust("en", "answer", wbAnswer("en"), "66.6667 %", "66.6666 %"),                                                     // the assumed MFU moved
+    wbBust("de", "example", wbExample("de"), "314,3214 Mio.", "3.143.214 Mio.")                                           // the crossing mis-grouped
+  ];
+  if (!wbCaught.every(Boolean)) wbFail(`fixture(s) ${wbCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let wbControl = true;
+  try { for (const locale of ["de", "en"]) { wbHold("control", locale, wbTexts(locale).example, wbExample(locale)); wbHold("control", locale, wbTexts(locale).pitfall, wbPitfall(locale)); } } catch { wbControl = false; }
+  if (!wbControl) wbFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  wbChecks += wbCaught.length + 1;
+
+  console.log(`card wallclock bridge OK: ${wbChecks} checks -- A3 states its target as 48 B200-hours while C = 6ND counts FLOPs, and the app had no number for the bridge: no B200 peak, no assignment run's MFU, and nothing saying where 48 B200-hours land on the FLOPs axis, while 10^23 and 10^24 stand wherever the extrapolation is discussed. A4's run is the one fully specified measurement (8 B200, 2:00 h, 430M, 2^33): R = ${(R / 1e12).toFixed(4)} TFLOP/s per device, ${(AGG / 1e15).toFixed(4)} PFLOP/s aggregate, MFU ${(100 * mfu(WB_PEAK)).toFixed(4)} % of the dense BF16 peak and exactly half that against the sparsity figure, and the run costs ${deviceHours} B200-hours -- exactly a third of A3's graded 48 and 4/3 of its entire 12-hour search. A3's own "25% of our big run FLOPs budget" is held as an identity over 200 rates and broken at 4 mismatched ones. The ceiling is proved independent of N over 5 parameter counts while the measured budget moves at every one, and the aggregate misreading (${aggBudget.toExponential(4)}) exceeds it by ${(aggBudget / ceiling(48)).toFixed(4)} -- with both crossing points measured to 1e-9, so "every peak below ${(AGG / 1e15).toFixed(4)} PFLOP/s" and "every N above ${(nCross / 1e6).toFixed(4)}M" are boundaries. 10^23 is ${(1e23 / C48).toFixed(4)} times the graded target and ${(1e23 / ceiling(48)).toFixed(4)} times the ceiling, so the graded lever arm is ${Math.log10(C48 / SMALLEST_PROFILE).toFixed(4)} decades and not the ${Math.log10(1e23 / SMALLEST_PROFILE).toFixed(4)} isoflops-extrapolation prints -- that 4.2218 is read back out of that card in both languages rather than typed twice. The scaling lab's slider is read out of the markup (${pfMin}..${pfMax} at ${pfValue}, C = h*3600*pf*1e15) and its grounded note is held in both languages and both directions`);
 }
