@@ -21003,8 +21003,21 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
     klChecks += klHold("the purpose", locale, t.purpose, klPurpose(locale));
   }
   if (JSON.stringify(klCard.sources) !== JSON.stringify(["l16"])) klFail(`the card cites ${JSON.stringify(klCard.sources)} instead of lecture 16 alone`);
+  // v161 note, the same correction v160 made in four other blocks: pinning this card as the last
+  // entry of lecture 16's list checked two things at once -- the order its comment argues for, and
+  // additionally that nothing may ever be appended, which contradicts the rule "a new card belongs
+  // at the end". What the comment actually claims is the neighbourhood, so that is what is checked.
   const klL16 = base.lectureGuides.l16.formulas || [];
-  if (klL16[klL16.length - 1] !== "kimi-length-reward") klFail("lecture 16 must curate the card, after the GRPO and PPO cards it builds on");
+  const klL16At = klL16.indexOf("kimi-length-reward");
+  if (klL16At < 0) klFail("lecture 16 does not curate the card at all");
+  if (klL16At === 0) klFail("the card stands first in lecture 16's list, although it builds on the GRPO and PPO cards");
+  for (const klBefore of ["grpo-variants", "ppo-clip"]) {
+    const klBeforeAt = klL16.indexOf(klBefore);
+    if (klBeforeAt < 0) klFail(`lecture 16 no longer curates ${klBefore}, which this card builds on`);
+    if (!(klBeforeAt < klL16At)) klFail(`lecture 16 lists ${klBefore} behind the card, although the card builds on it`);
+    klChecks++;
+  }
+  klChecks += 2;
   const klConcept = base.concepts.find(c => c.id === "grpo-variants");
   // v153 appended pruning-denominator behind it; successors are allowed, but by name, so a silent
   // third card still shows up here.
@@ -26085,4 +26098,489 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   wbChecks += wbCaught.length + 1;
 
   console.log(`card wallclock bridge OK: ${wbChecks} checks -- A3 states its target as 48 B200-hours while C = 6ND counts FLOPs, and the app had no number for the bridge: no B200 peak, no assignment run's MFU, and nothing saying where 48 B200-hours land on the FLOPs axis, while 10^23 and 10^24 stand wherever the extrapolation is discussed. A4's run is the one fully specified measurement (8 B200, 2:00 h, 430M, 2^33): R = ${(R / 1e12).toFixed(4)} TFLOP/s per device, ${(AGG / 1e15).toFixed(4)} PFLOP/s aggregate, MFU ${(100 * mfu(WB_PEAK)).toFixed(4)} % of the dense BF16 peak and exactly half that against the sparsity figure, and the run costs ${deviceHours} B200-hours -- exactly a third of A3's graded 48 and 4/3 of its entire 12-hour search. A3's own "25% of our big run FLOPs budget" is held as an identity over 200 rates and broken at 4 mismatched ones. The ceiling is proved independent of N over 5 parameter counts while the measured budget moves at every one, and the aggregate misreading (${aggBudget.toExponential(4)}) exceeds it by ${(aggBudget / ceiling(48)).toFixed(4)} -- with both crossing points measured to 1e-9, so "every peak below ${(AGG / 1e15).toFixed(4)} PFLOP/s" and "every N above ${(nCross / 1e6).toFixed(4)}M" are boundaries. 10^23 is ${(1e23 / C48).toFixed(4)} times the graded target and ${(1e23 / ceiling(48)).toFixed(4)} times the ceiling, so the graded lever arm is ${Math.log10(C48 / SMALLEST_PROFILE).toFixed(4)} decades and not the ${Math.log10(1e23 / SMALLEST_PROFILE).toFixed(4)} isoflops-extrapolation prints -- that 4.2218 is read back out of that card in both languages rather than typed twice. The scaling lab's slider is read out of the markup (${pfMin}..${pfMax} at ${pfValue}, C = h*3600*pf*1e15) and its grounded note is held in both languages and both directions`);
+}
+
+// ---- card rollout cost split: the two kinds of work in a rollout step ----------------------
+// v160 closed the bridge from B200-hours to FLOPs and named this as the next lever: does any
+// statement about RL cost name a time, a budget or a hardware without saying which share of it
+// is generation (forward passes with a KV cache) and which is gradient work? The answer for A5
+// was yes, everywhere. Lecture 16's RL-Infra slide gives the reason RL is hard to make efficient
+// as "On policy = rollouts, which means (slow) inference", A5 §6 asks "Does making training
+// off-policy actually make it faster, and to what extent", the `off-policy` concept answered with
+// "sparen Inferenz" and "Um Inferenzzeit zu sparen" -- two sentences without a number -- and the
+// offpolicy-clip lab priced the extra old_log_probs forward at "+33,33 % Rechenzeit im Training",
+// a share of the training step while the generation of the same 256 responses had no price in any
+// row. `2ND` stood exactly once in the whole app against 74 occurrences of `6ND`.
+{
+  const rcFail = message => { throw new Error(`card rollout cost split: ${message}`); };
+  let rcChecks = 0;
+  const rcNear = (x, y, tol = 1e-9) => Math.abs(x - y) <= tol * Math.max(1, Math.abs(x), Math.abs(y));
+  const rcFmt = (locale, x, digits) => { const s = x.toFixed(digits); return locale === "de" ? s.replace(".", ",") : s; };
+  const rcGroup = (locale, n) => { const s = Math.round(n).toLocaleString("en-US"); return locale === "de" ? s.replace(/,/gu, ".") : s; };
+  const rcSup = n => String(n).replace(/[0-9-]/gu, d => d === "-" ? "⁻" : "⁰¹²³⁴⁵⁶⁷⁸⁹"[+d]);
+  const rcExp = (locale, x, digits) => {
+    const [mantissa, exponent] = x.toExponential(digits).split("e");
+    return `${rcFmt(locale, Number(mantissa), digits)}·10${rcSup(Number(exponent))}`;
+  };
+
+  // --- A5's own settings, read out of the lab that already uses them --------------------------
+  // The handout's numbers are not typed here: the offpolicy-clip lab declares them, and if the
+  // lab ever moves, the card has to move with it instead of quietly describing a different run.
+  const rcLabConsts = source.slice(source.indexOf("const RS_ROLLOUT = "), source.indexOf("\n", source.indexOf("const RS_ROLLOUT = ")));
+  const rcRead = name => {
+    const hit = new RegExp(`${name} = (\\d+)`, "u").exec(rcLabConsts);
+    if (!hit) rcFail(`the offpolicy-clip lab no longer declares ${name}, so this card's reading of A5 §6.4 is unanchored`);
+    return Number(hit[1]);
+  };
+  const B = rcRead("RS_ROLLOUT"), K = rcRead("RS_GROUP"), MICRO = rcRead("RS_MICRO"), STEPS = rcRead("RS_ROLLOUT_STEPS");
+  if (B !== 256 || K !== 8 || MICRO !== 8 || STEPS !== 200) rcFail(`the lab now runs B=${B}, k=${K}, micro=${MICRO}, steps=${STEPS}, and this card is written for 256/8/8/200`);
+  rcChecks += 5;
+  // L is the one setting the lab does not declare, because it never needs it: sampling_max_tokens
+  // is read back out of pruning-denominator, whose normalization_constant is exactly B*L.
+  const rcPdDe = formulaAnswers["pruning-denominator"], rcPdEn = pack.formulas["pruning-denominator"].answer;
+  if (typeof rcPdDe !== "string" || typeof rcPdEn !== "string") rcFail("pruning-denominator has no answer in one language, so B*L has no source");
+  const L = 512, D_GEN = B * L;
+  for (const [locale, text] of [["de", rcPdDe], ["en", rcPdEn]]) {
+    const token = `${B}·${L} = ${rcGroup(locale, D_GEN)}`;
+    if (!text.includes(token)) rcFail(`${locale}: pruning-denominator no longer prints ${token}, so this card's D_gen is typed rather than read`);
+    rcChecks++;
+  }
+  if (D_GEN !== 131072) rcFail(`D_gen is ${D_GEN}, not 131072`);
+  rcChecks++;
+
+  // --- the model ------------------------------------------------------------------------------
+  const gen = (n, d) => 2 * n * d;                                  // forward only, KV cache
+  const grad = (n, d, phi, r) => (6 * phi + 2 * r) * n * d;         // forward + backward, plus old_log_probs
+  const sigma = (phi, r) => 1 / (1 + 3 * phi + r);
+  const phiMean = p => 1 - p ** K - (1 - p) ** K;                   // baseline "mean"
+  const phiNone = p => p;                                           // baseline "none" = RFT
+  const depth = tb => L * tb / B;
+  // sigma as the model defines it has to be the quotient it is described as, at every operating
+  // point -- otherwise the closed form and the two amounts are two different claims.
+  for (const p of [0.05, 0.25, 0.5, 0.75, 0.95]) for (const r of [0, 1]) for (const phi of [phiMean(p), phiNone(p)]) {
+    const f = gen(1e9, D_GEN), g = grad(1e9, D_GEN, phi, r);
+    if (!rcNear(f / (f + g), sigma(phi, r), 1e-12)) rcFail(`the closed form for sigma disagrees with F_gen/(F_gen+F_grad) at p=${p}, r=${r}`);
+    rcChecks++;
+  }
+
+  // --- sigma knows neither N nor D_gen, and both amounts know both ------------------------------
+  // The card's sharpest claim. Held in both directions: sigma must not move, and the two amounts
+  // must, or the invariance would be vacuous.
+  const PHI = phiMean(0.25);
+  const sigmas = new Set(), amounts = new Set();
+  for (const n of [1e6, 1e8, 1e9, 1.48e9, 7e10]) for (const d of [1024, D_GEN, 1e7, 2 ** 33]) {
+    const f = gen(n, d), g = grad(n, d, PHI, 0);
+    sigmas.add((f / (f + g)).toExponential(12));
+    amounts.add(`${f.toExponential(12)}|${g.toExponential(12)}`);
+    rcChecks++;
+  }
+  if (sigmas.size !== 1) rcFail("sigma moved with N or D_gen, so 'it depends on neither' is wrong");
+  if (amounts.size !== 20) rcFail("the two FLOPs amounts did not move with N and D_gen, so the invariance is measuring nothing");
+  rcChecks += 2;
+  // And the same for the decode depth, which knows neither N, nor D_gen, nor p.
+  if (!rcNear(depth(B), L) || !rcNear(depth(MICRO), L * MICRO / B)) rcFail("the decode depth is not L*tb/B");
+  if (depth(MICRO) !== 16) rcFail(`the depth per update in the 32x run is ${depth(MICRO)}, not 16`);
+  if (depth(B) / depth(MICRO) !== B / MICRO) rcFail("off-policy does not divide the depth per update by exactly B/micro");
+  if (B / MICRO !== 32) rcFail(`the off-policy factor is ${B / MICRO}, not 32`);
+  rcChecks += 4;
+
+  // --- phi and the two baselines ---------------------------------------------------------------
+  // phi_mean is read out of the lab's own expression, not reimplemented: rsPlan computes exactly
+  // p^k + (1-p)^k, and the card's phi is one minus it.
+  const rcPlanSrc = source.slice(source.indexOf("function rsPlan("), source.indexOf("function rsClip("));
+  if (!rcPlanSrc.includes("uniform = p ** RS_GROUP + (1 - p) ** RS_GROUP"))
+    rcFail("rsPlan no longer computes p^k + (1-p)^k, so the card's phi under baseline = mean is not the lab's");
+  if (!rcPlanSrc.includes("extraCost: oldPasses / (3 * micro)"))
+    rcFail("rsPlan no longer prices old_log_probs as a third of the training term, which pitfall (2) is about");
+  if (!/oldPasses = method\.ratio \? micro : 0/u.test(rcPlanSrc))
+    rcFail("rsPlan no longer gives offpolicy_naive zero extra forwards, which is the asymmetry pitfall (1) names");
+  rcChecks += 3;
+  if (rcFmt("en", PHI, 10) !== "0.8998718262") rcFail(`phi at p = 0.25 is ${rcFmt("en", PHI, 10)}, not 0.8998718262`);
+  if (!rcNear(PHI, 29487 / 32768, 1e-15)) rcFail("phi at p = 0.25 is not the exact fraction 29487/32768 the card prints");
+  if (rcFmt("en", 0.25 ** K, 10) !== "0.0000152588") rcFail("p^8 at p = 0.25 is not 0.0000152588");
+  if (rcFmt("en", 0.75 ** K, 10) !== "0.1001129150") rcFail("(1-p)^8 at p = 0.25 is not 0.1001129150");
+  if (rcFmt("en", 1 - PHI, 10) !== "0.1001281738") rcFail("the degenerate probability at p = 0.25 is not 0.1001281738");
+  rcChecks += 5;
+
+  // --- the 25 % limit, and that it is a limit and not a value ---------------------------------
+  if (rcFmt("en", 100 * sigma(1, 0), 4) !== "25.0000") rcFail("sigma at full participation is not 25.0000 %");
+  if (!rcNear(sigma(1, 0), 1 / 4, 1e-15)) rcFail("sigma at phi = 1 is not exactly 2/(2+6)");
+  // phi_mean is maximal at p = 1/2 and strictly below one, so sigma can never reach the limit.
+  let phiBest = 0, bestAt = 0;
+  for (let i = 1; i < 1000; i++) { const p = i / 1000; if (phiMean(p) > phiBest) { phiBest = phiMean(p); bestAt = p; } }
+  if (!rcNear(bestAt, 0.5, 1e-9)) rcFail(`phi_mean peaks at p = ${bestAt}, not at 0.5`);
+  if (!rcNear(phiBest, 1 - 2 * 0.5 ** K, 1e-15)) rcFail("the maximum of phi_mean is not 1 - 2*(1/2)^k");
+  if (rcFmt("en", phiBest, 10) !== "0.9921875000") rcFail(`the maximum of phi_mean is ${rcFmt("en", phiBest, 10)}, not 0.9921875`);
+  if (!(phiBest < 1)) rcFail("phi_mean reaches one, so the 25 % limit would be attainable after all");
+  if (rcFmt("en", 100 * sigma(phiBest, 0), 4) !== "25.1473") rcFail(`the floor of sigma is ${rcFmt("en", 100 * sigma(phiBest, 0), 4)} %, not 25.1473 %`);
+  if (rcFmt("en", 100 * (1 - sigma(phiBest, 0)), 4) !== "74.8527") rcFail("the ceiling of the gradient share is not 74.8527 %");
+  for (let i = 1; i < 1000; i++) { if (sigma(phiMean(i / 1000), 0) < sigma(phiBest, 0) - 1e-12) rcFail(`sigma falls below its claimed floor at p = ${i / 1000}`); rcChecks++; }
+  rcChecks += 8;
+
+  // --- the graded operating point, and RFT's crossover ----------------------------------------
+  const GRADED = 0.25;
+  if (rcFmt("en", 100 * sigma(PHI, 0), 4) !== "27.0298") rcFail(`sigma at the graded point is ${rcFmt("en", 100 * sigma(PHI, 0), 4)} %, not 27.0298 %`);
+  if (!rcNear(sigma(PHI, 0), 32768 / 121229, 1e-15)) rcFail("sigma at the graded point is not the exact fraction 32768/121229 the card prints");
+  if (rcFmt("en", 100 * (1 - sigma(PHI, 0)), 4) !== "72.9702") rcFail("the gradient share at the graded point is not 72.9702 %");
+  if (rcFmt("en", 100 * sigma(PHI, 1), 4) !== "21.2783") rcFail(`sigma with old_log_probs is ${rcFmt("en", 100 * sigma(PHI, 1), 4)} %, not 21.2783 %`);
+  if (!(sigma(PHI, 1) < sigma(PHI, 0))) rcFail("old_log_probs does not lower sigma, so pitfall (1)'s direction is wrong");
+  if (rcFmt("en", 100 * sigma(phiNone(GRADED), 0), 4) !== "57.1429") rcFail(`RFT's sigma at the graded point is ${rcFmt("en", 100 * sigma(phiNone(GRADED), 0), 4)} %, not 57.1429 %`);
+  if (!(sigma(phiNone(GRADED), 0) > 0.5)) rcFail("RFT's generation share is not the majority at the graded point, which pitfall (3) rests on");
+  if (!(sigma(phiMean(GRADED), 0) < 0.5)) rcFail("baseline = mean also spends the majority on generating, so the flip pitfall (3) describes does not exist");
+  rcChecks += 8;
+  // The crossover is exactly p = 1/3 -- measured from both sides, not asserted.
+  if (!rcNear(sigma(phiNone(1 / 3), 0), 0.5, 1e-12)) rcFail("sigma for RFT is not exactly one half at p = 1/3");
+  if (!(sigma(phiNone(1 / 3 - 1e-9), 0) > 0.5)) rcFail("just below p = 1/3 generating is not already the majority, so the crossover is elsewhere");
+  if (!(sigma(phiNone(1 / 3 + 1e-9), 0) < 0.5)) rcFail("just above p = 1/3 generating is still the majority, so the crossover is elsewhere");
+  if (!(GRADED < 1 / 3)) rcFail("the graded 25 % no longer sits below the crossover, which is the point of pitfall (3)");
+  if (rcFmt("en", 100 / 3, 4) !== "33.3333") rcFail("the crossover is not printed as 33.3333 %");
+  rcChecks += 5;
+
+  // --- the 2ND identity: the extra forward costs one generation --------------------------------
+  // The card claims twice that this is not a coincidence, so it is held as an identity over many
+  // operating points rather than at the one point the example prints.
+  for (const n of [1e8, 1e9, 7e10]) for (const d of [1024, D_GEN, 2 ** 33]) {
+    const extra = grad(n, d, PHI, 1) - grad(n, d, PHI, 0);
+    if (!rcNear(extra, gen(n, d), 1e-12)) rcFail(`the old_log_probs forward does not cost exactly one generation at N=${n}, D=${d}`);
+    const before = gen(n, d) + grad(n, d, PHI, 0);
+    if (!rcNear(extra / before, sigma(PHI, 0), 1e-12)) rcFail("the share by which old_log_probs makes the step dearer is not sigma, so the card's 'no coincidence' is wrong");
+    rcChecks += 2;
+  }
+  // The lab's own reference point is the UNPRUNED training term, because rsPlan counts
+  // microbatches (oldPasses against 3*micro) and knows nothing of phi there. So the lab's third
+  // has to be corrected twice, in opposite directions -- which is exactly what pitfall (2) says.
+  const unpruned = grad(1e9, D_GEN, 1, 0), trainTerm = grad(1e9, D_GEN, PHI, 0);
+  const stepMean = gen(1e9, D_GEN) + trainTerm;
+  if (!rcNear(gen(1e9, D_GEN) / unpruned, 1 / 3, 1e-12)) rcFail("the extra forward is not a third of the unpruned training term, so the lab's +33.33 % is not 2ND against 6ND");
+  if (!rcNear(32 / (3 * 32), 1 / 3, 1e-15)) rcFail("the lab's own oldPasses/(3*micro) is not a third, so the figure the card quotes is not the lab's");
+  if (rcFmt("en", 100 * gen(1e9, D_GEN) / trainTerm, 4) !== "37.0423") rcFail(`against the training term that really runs the extra forward is ${rcFmt("en", 100 * gen(1e9, D_GEN) / trainTerm, 4)} %, not 37.0423 %`);
+  if (!rcNear(gen(1e9, D_GEN) / trainTerm, 32768 / 88461, 1e-15)) rcFail("the corrected share is not the exact fraction 32768/88461 the card prints");
+  if (!(gen(1e9, D_GEN) / trainTerm > 1 / 3)) rcFail("the share against the pruned training term is not larger than a third, so one of the two corrections has no direction");
+  if (!(gen(1e9, D_GEN) / stepMean < 1 / 3)) rcFail("the share against the whole step is not smaller than a third, so the two corrections do not point in opposite directions");
+  if (rcFmt("en", 100 / 3, 4) !== "33.3333") rcFail("the lab's share is not printed as 33.3333 %");
+  rcChecks += 7;
+
+  // --- the amounts the example prints, at the nominal N ----------------------------------------
+  const N1 = 1e9;
+  const F_GEN = gen(N1, D_GEN), F_FULL = grad(N1, D_GEN, 1, 0), F_MEAN = grad(N1, D_GEN, PHI, 0), F_RFT = grad(N1, D_GEN, GRADED, 0);
+  const STEP_FULL = F_GEN + F_FULL, STEP_MEAN = F_GEN + F_MEAN, STEP_RFT = F_GEN + F_RFT, STEP_OLD = F_GEN + grad(N1, D_GEN, PHI, 1);
+  const want = [[F_GEN, "2.6214", 14], [F_FULL, "7.8643", 14], [STEP_FULL, "1.0486", 15], [F_MEAN, "7.0769", 14],
+    [STEP_MEAN, "9.6983", 14], [F_RFT, "1.9661", 14], [STEP_RFT, "4.5875", 14], [STEP_OLD, "1.2320", 15]];
+  for (const [value, mantissa, exponent] of want) {
+    if (rcExp("en", value, 4) !== `${mantissa}·10${rcSup(exponent)}`) rcFail(`an amount reads ${rcExp("en", value, 4)} where the card prints ${mantissa}e${exponent}`);
+    rcChecks++;
+  }
+  if (rcFmt("en", (F_MEAN + F_GEN) / F_RFT, 4) !== "4.9328") rcFail(`the spread between RFT and a reweighted off-policy step is ${rcFmt("en", (F_MEAN + F_GEN) / F_RFT, 4)}, not 4.9328`);
+  if (!(grad(N1, D_GEN, PHI, 1) > F_RFT)) rcFail("the reweighted variant no longer does more gradient work than RFT, so the spread has no direction");
+  const SAVED = F_MEAN - F_RFT;
+  if (rcExp("en", SAVED, 4) !== `5.1108·10${rcSup(14)}`) rcFail(`RFT saves ${rcExp("en", SAVED, 4)}, not 5.1108e14`);
+  if (rcFmt("en", 100 * SAVED / STEP_MEAN, 4) !== "52.6978") rcFail(`RFT saves ${rcFmt("en", 100 * SAVED / STEP_MEAN, 4)} % of the step, not 52.6978 %`);
+  if (!rcNear(SAVED, 6 * N1 * D_GEN * (PHI - GRADED), 1e-9)) rcFail("the saving is not 6*N*D*(phi_mean - p), so the answer's expression is not the model");
+  rcChecks += 5;
+
+  // --- A5's three budget lines, as one identity -------------------------------------------------
+  // Three problems, three families of algorithms, and 2/(4*200) = 8/(16*200) = 8/(16*200).
+  // The budgets are not typed here either: the app already carries every handout problem's
+  // GPU-hour figure, so the identity is measured against its own data.
+  const rcHandout = readConstant("HANDOUT_PROBLEMS");
+  const rcHours = name => {
+    const entry = rcHandout[`a5:${name}`];
+    if (!Array.isArray(entry) || typeof entry[2] !== "number") rcFail(`HANDOUT_PROBLEMS carries no GPU-hour budget for a5:${name}`);
+    return entry[2];
+  };
+  const LINES = [["grpo_experiments_standard_on_policy", rcHours("grpo_experiments_standard_on_policy"), 4],
+    ["grpo_experiments_variants_on_policy", rcHours("grpo_experiments_variants_on_policy"), 16],
+    ["grpo_experiments_off_policy", rcHours("grpo_experiments_off_policy"), 16]];
+  if (LINES[0][1] !== 2 || LINES[1][1] !== 8 || LINES[2][1] !== 8) rcFail(`the three budgets now read ${LINES.map(l => l[1]).join("/")} B200-hours, and this card is written for 2/8/8`);
+  rcChecks += 4;
+  const prices = new Set();
+  for (const [name, hours, runs] of LINES) {
+    const perStep = hours / (runs * STEPS);
+    prices.add(perStep.toExponential(12));
+    if (rcFmt("en", perStep, 4) !== "0.0025") rcFail(`${name} prices a rollout step at ${rcFmt("en", perStep, 4)} B200-hours, not 0.0025`);
+    if (rcFmt("en", perStep * 3600, 4) !== "9.0000") rcFail(`${name} prices a rollout step at ${rcFmt("en", perStep * 3600, 4)} s, not 9.0000`);
+    rcChecks += 2;
+  }
+  if (prices.size !== 1) rcFail("the three budget lines do not price a rollout step identically, so the card's central claim is wrong");
+  // And the identity must break where it should: a line with a different number of runs or steps.
+  for (const [hours, runs] of [[2, 8], [8, 8], [4, 16], [8, 32]]) {
+    if (rcNear(hours / (runs * STEPS), 0.0025, 1e-12)) rcFail(`${hours} B200-hours over ${runs} runs still prices a step at 0.0025, so the identity is not reading the run counts`);
+    rcChecks++;
+  }
+  // The two lines the card deliberately leaves out, with the reason: they fix no number of runs.
+  // Both still exist and both carry a budget, so the exclusion is a decision and not an omission.
+  if (LINES.some(([name]) => /learning_rate|prompt_ablation/u.test(name))) rcFail("the identity includes a line whose number of runs the handout leaves to the student");
+  for (const name of ["grpo_learning_rate", "grpo_prompt_ablation"]) {
+    if (rcHours(name) !== 4) rcFail(`a5:${name} now carries ${rcHours(name)} B200-hours, and the card leaves it out as a 4-hour line whose seed count the handout leaves open`);
+    if (rcNear(rcHours(name) / (16 * STEPS), 0.0025, 1e-12)) rcFail(`a5:${name} would land on the same per-step price, so leaving it out needs a different reason than the card gives`);
+    rcChecks += 2;
+  }
+  rcChecks += 2;
+
+  // --- the bridge: what 9 seconds can carry, from wallclock-bridge's own two rates ---------------
+  // Neither the datasheet peak nor A4's measured rate is typed here; both are read back out of
+  // wallclock-bridge, in both languages, so a drift there cannot leave this card behind.
+  const wbDe = base.formulas.find(f => f.id === "wallclock-bridge"), wbEn = pack.formulas["wallclock-bridge"];
+  if (!wbDe || !wbEn) rcFail("wallclock-bridge is gone in one language, so the two rates this card divides by have no source");
+  const PEAK = 2.25e15, A4_RATE = 384.7575e12;
+  // Presence is not enough: wallclock-bridge prints its rate twice, so a mutation in one
+  // occurrence would hide behind the other (the lesson of v120's softmax sum). Every TFLOP/s
+  // figure in that card has to be A4's rate -- it only ever prints the one -- and the dense peak
+  // has to stand exactly once, which is the occurrence this card reads.
+  const rcOccurrences = (text, token) => { let n = 0, at = 0; for (;;) { at = text.indexOf(token, at); if (at < 0) break; n++; at++; } return n; };
+  for (const [locale, text] of [["de", wbDe.example], ["en", wbEn.example]]) {
+    const rates = text.match(/[0-9][0-9.,]*(?= TFLOP\/s)/gu) || [];
+    if (!rates.length) rcFail(`${locale}: wallclock-bridge prints no TFLOP/s rate at all, so A4's measured rate has no source`);
+    for (const rate of rates) {
+      if (rate !== rcFmt(locale, A4_RATE / 1e12, 4))
+        rcFail(`${locale}: wallclock-bridge prints ${rate} TFLOP/s where this card divides by ${rcFmt(locale, A4_RATE / 1e12, 4)}`);
+      rcChecks++;
+    }
+    const peaks = rcOccurrences(text, `${rcFmt(locale, PEAK / 1e15, 2)} PFLOP/s`);
+    if (peaks !== 1) rcFail(`${locale}: wallclock-bridge names the dense peak ${peaks} times in its example, not once, so this card's read-back of it would be blind to a change in it`);
+    rcChecks++;
+  }
+  const SEC = 9, CEIL = SEC * PEAK, AT_A4 = SEC * A4_RATE;
+  if (rcExp("en", CEIL, 4) !== `2.0250·10${rcSup(16)}`) rcFail(`9 s at the dense peak is ${rcExp("en", CEIL, 4)}, not 2.0250e16`);
+  if (rcExp("en", AT_A4, 4) !== `3.4628·10${rcSup(15)}`) rcFail(`9 s at A4's rate is ${rcExp("en", AT_A4, 4)}, not 3.4628e15`);
+  if (rcFmt("en", 100 * STEP_MEAN / CEIL, 4) !== "4.7893") rcFail(`the step fills ${rcFmt("en", 100 * STEP_MEAN / CEIL, 4)} % of the ceiling, not 4.7893 %`);
+  if (rcFmt("en", CEIL / STEP_MEAN, 4) !== "20.8799") rcFail(`the ceiling is ${rcFmt("en", CEIL / STEP_MEAN, 4)} times the step, not 20.8799`);
+  if (rcFmt("en", 100 * STEP_MEAN / AT_A4, 4) !== "28.0070") rcFail(`the step fills ${rcFmt("en", 100 * STEP_MEAN / AT_A4, 4)} % of A4's rate, not 28.0070 %`);
+  if (rcFmt("en", 100 * STEP_OLD / CEIL, 4) !== "6.0838") rcFail("the reweighted step does not fill 6.0838 % of the ceiling");
+  if (rcFmt("en", 100 * STEP_OLD / AT_A4, 4) !== "35.5773") rcFail("the reweighted step does not fill 35.5773 % of A4's rate");
+  rcChecks += 7;
+  // The direction the card rests on: even the dearest variant stays far below what 9 s carries,
+  // at the measured rate and not only at the unreachable peak. Both bounds, both directions.
+  if (!(STEP_OLD < AT_A4)) rcFail("the dearest step no longer fits inside 9 s at A4's measured rate, so 'the 9 seconds are not set by the arithmetic' is unfounded");
+  if (!(STEP_OLD / AT_A4 < 0.5)) rcFail("the dearest step fills more than half of A4's rate, so the claim is no longer a wide margin");
+  if (!(STEP_MEAN / CEIL < STEP_MEAN / AT_A4)) rcFail("the share against the peak is not smaller than the share against the measured rate, so one of the two is misread");
+  if (!(A4_RATE < PEAK)) rcFail("A4's measured rate is not below the datasheet peak, so the two bounds are the same bound");
+  rcChecks += 4;
+
+  // --- the evaluation generation, which carries no gradient at all -------------------------------
+  const EVERY = 10, VAL = 1024;
+  const evals = STEPS / EVERY, valGens = evals * VAL, trainGens = STEPS * B;
+  if (evals !== 20) rcFail(`the run holds ${evals} evaluations, not 20`);
+  if (valGens !== 20480) rcFail(`the evaluations generate ${valGens} responses, not 20480`);
+  if (trainGens !== 51200) rcFail(`the run generates ${trainGens} training rollouts, not 51200`);
+  if (rcFmt("en", 100 * valGens / (trainGens + valGens), 4) !== "28.5714") rcFail(`evaluation is ${rcFmt("en", 100 * valGens / (trainGens + valGens), 4)} % of all generated responses, not 28.5714 %`);
+  if (rcFmt("en", 100 * valGens / trainGens, 4) !== "40.0000") rcFail("evaluation does not add 40.0000 % on top of the training rollouts");
+  if (!rcNear(valGens / trainGens, VAL / (EVERY * B), 1e-12)) rcFail("the evaluation share is not VAL/(every*B), so it is a typed number rather than the handout's rule");
+  if (STEPS * L !== 102400) rcFail(`the run runs ${STEPS * L} sequential decode steps, not 102400`);
+  rcChecks += 7;
+  // The 51200 is the lab's own number, so the card is not inventing a second count of the run.
+  // Anchored on the lab's own sentence rather than on a bare figure, because the card itself
+  // prints the same number and would otherwise vouch for it.
+  if (!source.includes(`dieselben ${rcGroup("de", trainGens)} Antworten, auf ${B / MICRO}-mal so viele Updates verteilt`))
+    rcFail(`de: the offpolicy-clip lab no longer says the ${trainGens} responses are spread over ${B / MICRO} times as many updates, so this card's count stands alone`);
+  if (!englishSource.includes(`the same ${rcGroup("en", trainGens)} responses spread over ${B / MICRO} times as many updates`))
+    rcFail(`en: the offpolicy-clip lab's note no longer carries that sentence, so this card's count stands alone`);
+  rcChecks += 2;
+
+  // --- where the card sits in the ordered lists -------------------------------------------------
+  const rcConcept = base.concepts.find(c => c.id === "rlvr-systems");
+  if (!rcConcept) rcFail("the rlvr-systems concept is gone");
+  const cf = rcConcept.formulas || [];
+  if (cf[cf.length - 1] !== "rollout-cost-split") rcFail("the card is not last in rlvr-systems' ordered formula list -- a new card belongs at the end");
+  if (cf.indexOf("rollout-cost-split") === 0) rcFail("the card stands alone in the concept, so 'appended' means nothing");
+  const l16 = base.lectureGuides.l16.formulas || [];
+  if (!l16.includes("rollout-cost-split")) rcFail("lecture 16 does not print the card, although its RL-Infra slide is the claim this card quantifies");
+  if (l16[l16.length - 1] !== "rollout-cost-split") rcFail("the card is not last in lecture 16's list either");
+  if (!l16.includes("pruning-denominator")) rcFail("lecture 16 no longer prints pruning-denominator, whose normalization_constant supplies this card's D_gen");
+  if (!(base.lectureGuides.l16.concepts || []).includes("rlvr-systems")) rcFail("lecture 16 no longer teaches rlvr-systems, so the card would reach the reader through neither route");
+  const rcDe = base.formulas.find(f => f.id === "rollout-cost-split");
+  if (!rcDe || !pack.formulas["rollout-cost-split"]) rcFail("the card is missing in one of the two languages");
+  if (JSON.stringify(rcDe.sources) !== JSON.stringify(["a5", "l16", "a4"])) rcFail(`the card cites ${JSON.stringify(rcDe.sources)} instead of a5, l16 and a4 in that order`);
+  rcChecks += 8;
+
+  // --- what the two languages actually print ----------------------------------------------------
+  const rcEn = pack.formulas["rollout-cost-split"];
+  const rcTexts = locale => locale === "de"
+    ? { expr: rcDe.expr, read: rcDe.read, purpose: rcDe.purpose, dims: rcDe.dims, intuition: rcDe.intuition, pitfall: rcDe.pitfall, example: rcDe.example, check: rcDe.check, answer: formulaAnswers["rollout-cost-split"] }
+    : { expr: rcEn.expr, read: rcEn.read, purpose: rcEn.purpose, dims: rcEn.dims, intuition: rcEn.intuition, pitfall: rcEn.pitfall, example: rcEn.example, check: rcEn.check, answer: rcEn.answer };
+  const rcDigit = ch => ch !== undefined && /[0-9]/u.test(ch);
+  // In order, and never as a fragment of a longer number -- the two lessons of v120 and v125.
+  const rcHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") rcFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      let at = cursor + 1, found = -1;
+      for (;;) {
+        at = text.indexOf(token, at);
+        if (at < 0) break;
+        const before = at === 0 ? undefined : text[at - 1], after = text[at + token.length];
+        const edged = (rcDigit(token[0]) && rcDigit(before)) || (rcDigit(token[token.length - 1]) && rcDigit(after));
+        if (!edged) { found = at; break; }
+        at++;
+      }
+      if (found < 0) rcFail(`${locale}: ${where} is missing "${token}", has it out of order, or carries it only inside a longer number`);
+      cursor = found + token.length - 1;
+    }
+    return tokens.length;
+  };
+  // Presence is not enough where a figure stands more than once: mutating one occurrence leaves
+  // the other in the text (the softmax lesson of v120). These counts are pinned, so a third
+  // mention cannot cover a missing one either.
+  const rcCount = (where, locale, text, token, expected) => {
+    let n = 0, at = 0;
+    for (;;) {
+      at = text.indexOf(token, at);
+      if (at < 0) break;
+      const before = at === 0 ? undefined : text[at - 1], after = text[at + token.length];
+      if (!((rcDigit(token[0]) && rcDigit(before)) || (rcDigit(token[token.length - 1]) && rcDigit(after)))) n++;
+      at++;
+    }
+    if (n !== expected) rcFail(`${locale}: ${where} carries "${token}" ${n} times, not ${expected}`);
+    return 1;
+  };
+
+  const rcExample = locale => {
+    const de = locale === "de", f = (x, d) => rcFmt(locale, x, d), g = n => rcGroup(locale, n), e = (x, d) => rcExp(locale, x, d);
+    return [
+      `N = 1·10${rcSup(9)}`,
+      `B·L = ${B}·${L} = ${g(D_GEN)}`,
+      `2·10${rcSup(9)}·${g(D_GEN)} = ${e(F_GEN, 4)}`,
+      `6·10${rcSup(9)}·${g(D_GEN)} = ${e(F_FULL, 4)}`,
+      `${e(STEP_FULL, 4)}`,
+      `${f(100 * sigma(1, 0), 4)} %`,
+      "2/(2+6) = 1/4",
+      `p = ${f(GRADED, 2)}`, `k = ${K}`,
+      `p${rcSup(K)} + (1 − p)${rcSup(K)} = ${f(GRADED ** K, 10)} + ${f((1 - GRADED) ** K, 10)} = ${f(1 - PHI, 10)}`,
+      `φ = ${g(29487)}/${g(32768)} = ${f(PHI, 10)}`,
+      `${e(F_MEAN, 4)}`, `${e(STEP_MEAN, 4)}`,
+      `σ = 1/(1 + 3·${f(PHI, 10)}) = ${g(32768)}/${g(121229)} = ${f(100 * sigma(PHI, 0), 4)} %`,
+      `${f(100 * sigma(1, 0), 4)} %`,
+      `2ND = ${e(F_GEN, 4)}`, `${e(STEP_OLD, 4)}`,
+      `1/(1 + 3·${f(PHI, 10)} + 1) = ${f(100 * sigma(PHI, 1), 4)} %`,
+      `φ = p = ${f(GRADED, 2)}`, `${e(F_RFT, 4)}`,
+      `1/(1 + ${f(3 * GRADED, 2)}) = ${f(100 * sigma(phiNone(GRADED), 0), 4)} %`,
+      `${e(STEP_MEAN, 4)}/${e(F_RFT, 4)} = ${f((F_MEAN + F_GEN) / F_RFT, 4)}`,
+      "grpo_experiments_standard_on_policy", de ? "2 B200-Stunden" : "2 B200 hours", `4 ${de ? "Seeds" : "seeds"}`, `${STEPS}`,
+      "grpo_experiments_variants_on_policy", `8 ${de ? "für 16 Läufe" : "for 16 runs"}`,
+      "grpo_experiments_off_policy",
+      `2/${g(4 * STEPS)}`, `8/${g(16 * STEPS)}`, `8/${g(16 * STEPS)}`,
+      `${f(2 / (4 * STEPS), 4)} ${de ? "B200-Stunden" : "B200 hours"} = ${f(9, 4)} s`,
+      `${f(PEAK / 1e15, 2)} PFLOP/s`, "wallclock-bridge", `${e(CEIL, 4)}`,
+      `${f(100 * STEP_MEAN / CEIL, 4)} %`, `${f(CEIL / STEP_MEAN, 4)}`,
+      `${f(A4_RATE / 1e12, 4)} TFLOP/s`, `${e(AT_A4, 4)}`, `${f(100 * STEP_MEAN / AT_A4, 4)} %`,
+      `${f(100 * STEP_OLD / CEIL, 4)} %`, `${f(100 * STEP_OLD / AT_A4, 4)} %`,
+      `${L} ${de ? "Dekodierschritte" : "decode steps"}`, `${STEPS}`, `${g(STEPS * L)}`,
+      `L·tb/B`, `${L}·${B}/${B} = ${L}`, `${L}·${MICRO}/${B} = ${depth(MICRO)}`, `${B / MICRO}`];
+  };
+  const rcPitfall = locale => {
+    const de = locale === "de", f = (x, d) => rcFmt(locale, x, d), g = n => rcGroup(locale, n);
+    return [
+      // (1) off-policy does not multiply the gradient work
+      `${B / MICRO}${de ? "-fach" : "x"}`, `${B / MICRO}${de ? "-mal so viel" : " times the training work"}`,
+      `${g(B)} ${de ? "Antworten" : "responses"}`, de ? `Mikrobatches von ${MICRO}` : `microbatches of ${MICRO}`,
+      de ? `von 1 auf ${B / MICRO}` : `from 1 to ${B / MICRO}`,
+      "old_log_probs", "2ND", "σ",
+      `${f(100 * sigma(PHI, 0), 4)} %`, `${f(100 * sigma(PHI, 1), 4)} %`, "offpolicy_naive",
+      // (2) the lab's third, corrected twice in opposite directions
+      `${f(100 / 3, 2)} %`, `${MICRO * 4}`, `${MICRO * 4}`, "2ND", "6ND",
+      `p = ${f(GRADED, 2)}`,
+      `2ND/(6ND·${f(PHI, 10)}) = ${g(32768)}/${g(88461)} = ${f(100 * 32768 / 88461, 4)} %`,
+      `${f(100 * sigma(PHI, 0), 4)} %`, "σ", "2ND",
+      // (3) the 25 % is a limit, and RFT flips the ratio
+      `${f(100 * sigma(1, 0), 0)} %`, "φ = 1", `p${rcSup(K)} − (1 − p)${rcSup(K)}`,
+      `p = ${f(0.5, 1)}`, `${f(phiBest, 7)}`,
+      `${f(100 * sigma(phiBest, 0), 4)} %`, `${f(100 * (1 - sigma(phiBest, 0)), 4)} %`,
+      "φ = p", `${f(100 * GRADED, 0)} %`, `${f(100 * sigma(phiNone(GRADED), 0), 4)} %`,
+      `p = 1/3 = ${f(100 / 3, 4)} %`,
+      // (4) the evaluation generation, which carries no gradient
+      `${EVERY}`, `${g(VAL)}`, `${STEPS}`, `${evals}·${g(VAL)} = ${g(valGens)}`, `${g(trainGens)}`,
+      `${f(100 * valGens / (trainGens + valGens), 4)} %`, `${f(100 * valGens / trainGens, 4)} %`];
+  };
+  const rcAnswer = locale => {
+    const de = locale === "de", f = (x, d) => rcFmt(locale, x, d), g = n => rcGroup(locale, n), e = (x, d) => rcExp(locale, x, d);
+    return [
+      `6·10${rcSup(9)}·${g(D_GEN)}·(${f(PHI, 10)} − ${f(GRADED, 2)}) = ${e(SAVED, 4)}`,
+      `${f(100 * SAVED / STEP_MEAN, 4)} %`, `${e(STEP_MEAN, 4)}`, `${e(STEP_RFT, 4)}`,
+      `σ = 1/(1 + 3·${f(GRADED, 2)}) = ${f(100 * sigma(phiNone(GRADED), 0), 4)} %`,
+      `${f(9, 4)} s`, `${f(100 * STEP_OLD / AT_A4, 4)} %`, `${f(100 * STEP_OLD / CEIL, 4)} %`, `${L}`,
+      `6N·D_gen`, `${MICRO * 4}`, `p = ${f(GRADED, 2)}`, `6N·D_gen·${f(PHI, 10)}`,
+      `${g(32768)}/${g(88461)} = ${f(100 * 32768 / 88461, 4)} %`,
+      `2ND/(2ND + 6NDφ) = ${f(100 * sigma(PHI, 0), 4)} %`, `${e(STEP_MEAN, 4)}`, `${e(STEP_OLD, 4)}`, `${f(100 / 3, 4)} %`,
+      `σ`, "2ND", "offpolicy_naive", `${f(100 * STEP_MEAN / AT_A4, 4)} %`, `${f(100 * STEP_OLD / AT_A4, 4)} %`];
+  };
+  const rcReadDims = locale => {
+    const de = locale === "de", f = (x, d) => rcFmt(locale, x, d), g = n => rcGroup(locale, n);
+    return { read: ["2", "6", "φ", "old_log_probs", "σ"],
+      dims: [`${B}·${L} = ${g(D_GEN)}`, "2N", "6N", "vLLM", "old_log_probs"],
+      intuition: ["2", "6", `${L}`, `${B / MICRO}`],
+      check: [`p = ${f(GRADED, 2)}`, `${f(100 * (1 - GRADED), 0)} %`, `${f(9, 4)} s`] };
+  };
+
+  let rcTokens = 0;
+  for (const locale of ["de", "en"]) {
+    const texts = rcTexts(locale);
+    rcTokens += rcHold("example", locale, texts.example, rcExample(locale));
+    rcTokens += rcHold("pitfall", locale, texts.pitfall, rcPitfall(locale));
+    rcTokens += rcHold("answer", locale, texts.answer, rcAnswer(locale));
+    const rest = rcReadDims(locale);
+    for (const field of ["read", "dims", "intuition", "check"]) rcTokens += rcHold(field, locale, texts[field], rest[field]);
+    // Pinned counts for the figures the card prints more than once.
+    const f = (x, d) => rcFmt(locale, x, d), e = (x, d) => rcExp(locale, x, d);
+    rcChecks += rcCount("example", locale, texts.example, e(F_GEN, 4), 2);
+    rcChecks += rcCount("example", locale, texts.example, e(STEP_MEAN, 4), 2);
+    rcChecks += rcCount("example", locale, texts.example, `${f(100 * sigma(1, 0), 4)} %`, 2);
+    rcChecks += rcCount("example", locale, texts.example, `${f(PHI, 10)}`, 3);
+    rcChecks += rcCount("pitfall", locale, texts.pitfall, `${f(100 * sigma(PHI, 0), 4)} %`, 2);
+    rcChecks += rcCount("answer", locale, texts.answer, `${f(100 * STEP_OLD / AT_A4, 4)} %`, 2);
+    rcChecks += rcCount("answer", locale, texts.answer, e(STEP_MEAN, 4), 2);
+    rcChecks += 0;
+  }
+  rcChecks += rcTokens;
+
+  // --- the directions that carry no number -------------------------------------------------------
+  // A figure list is blind to these, and each one is a claim the card would be wrong without.
+  const rcDirections = locale => locale === "de"
+    ? [["read", "hängt weder an N noch an D_gen"],
+       ["dims", "obere Schranke für den Generierungsanteil"],
+       ["intuition", "nicht weniger Arithmetik, sondern weniger Wartezeit je Update"],
+       ["intuition", "die kleinste Zahl ist, die je herauskommt"],
+       ["pitfall", "die Forward-Backward-Arbeit je Rollout-Batch ist identisch"],
+       ["example", "die Verhältniszahlen hängen nicht daran"],
+       ["example", "nicht von der Arithmetik bestimmt"],
+       ["answer", "kann einen Preis nicht senken, der nicht an Gradientenarbeit hängt"]]
+    : [["read", "depends on neither N nor D_gen"],
+       ["dims", "upper bound on the generation share"],
+       ["intuition", "not less arithmetic, but less waiting per update"],
+       ["intuition", "smallest figure that ever comes out"],
+       ["pitfall", "the forward-backward work per rollout batch is identical"],
+       ["example", "the ratios do not depend on it"],
+       ["example", "not set by the arithmetic"],
+       ["answer", "cannot lower a price that does not hang on gradient work"]];
+  for (const locale of ["de", "en"]) {
+    const texts = rcTexts(locale);
+    for (const [field, phrase] of rcDirections(locale)) {
+      if (!String(texts[field]).includes(phrase)) rcFail(`${locale}: ${field} no longer carries the direction "${phrase}", which no figure list can hold`);
+      rcChecks++;
+    }
+  }
+
+  // --- fixtures: defects that must be caught, and a control that must stay green -----------------
+  const rcBust = (locale, key, tokens, from, to) => {
+    const text = rcTexts(locale)[key];
+    if (typeof text !== "string" || !text.includes(from)) rcFail(`${locale}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { rcHold("fixture", locale, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const rcCaught = [
+    rcBust("de", "example", rcExample("de"), "= 27,0298 %", "= 27,0299 %"),                       // sigma at the graded point off by a digit
+    rcBust("en", "example", rcExample("en"), "9.6983·10¹⁴", "9.6938·10¹⁴"),                        // two digits of the step swapped
+    rcBust("de", "example", rcExample("de"), "0,0025 B200-Stunden", "0,0250 B200-Stunden"),        // the per-step price off by a decade
+    rcBust("en", "example", rcExample("en"), "4.9328", "9.4328"),                                  // the spread between the variants
+    rcBust("de", "pitfall", rcPitfall("de"), "57,1429 %", "47,1429 %"),                            // RFT's generation share
+    rcBust("en", "pitfall", rcPitfall("en"), "74.8527 %", "74.8572 %"),                            // the ceiling of the gradient share
+    rcBust("de", "answer", rcAnswer("de"), "52,6978 %", "52,6987 %"),                              // what the pruning really saves
+    rcBust("en", "answer", rcAnswer("en"), "0.8998718262", "0.8998718622")                         // phi mis-transcribed
+  ];
+  if (!rcCaught.every(Boolean)) rcFail(`fixture(s) ${rcCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let rcControl = true;
+  try { for (const locale of ["de", "en"]) { rcHold("control", locale, rcTexts(locale).example, rcExample(locale)); rcHold("control", locale, rcTexts(locale).pitfall, rcPitfall(locale)); rcHold("control", locale, rcTexts(locale).answer, rcAnswer(locale)); } } catch { rcControl = false; }
+  if (!rcControl) rcFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  rcChecks += rcCaught.length + 1;
+
+  console.log(`card rollout cost split OK: ${rcChecks} checks -- Lecture 16 gives the reason RL is hard to make efficient as "On policy = rollouts, which means (slow) inference" and A5 §6 asks whether off-policy is faster "and to what extent", while the app answered with "sparen Inferenz" and the offpolicy-clip lab priced old_log_probs at a third of the training term with the generation of the same ${B} responses priced nowhere -- 2ND stood once in the whole app against 74 occurrences of 6ND. Generation is 2ND and gradient work (6φ + 2r)ND, so σ = 1/(1 + 3φ + r): ${rcFmt("en", 100 * sigma(1, 0), 4)} % at full participation, which is a limit and not a value (φ_mean peaks at p = 0.5 with ${rcFmt("en", phiBest, 7)}, so σ never falls below ${rcFmt("en", 100 * sigma(phiBest, 0), 4)} %), ${rcFmt("en", 100 * sigma(PHI, 0), 4)} % at A5's graded p = 0.25 and ${rcFmt("en", 100 * sigma(phiNone(GRADED), 0), 4)} % for RFT, whose crossover is measured from both sides at exactly p = 1/3 -- above the graded target. σ is proved blind to N and D_gen over 20 combinations while both amounts move at every one, and the old_log_probs forward is held as an identity (it costs exactly one generation, so the step gets dearer by exactly σ) rather than at the one point the example prints. A5's three experiment lines are one identity: ${rcFmt("en", 2 / (4 * STEPS), 4)} B200-hours = ${rcFmt("en", 9, 4)} s per rollout step on all three, broken at four mismatched run counts, although the gradient work between RFT and a reweighted off-policy step differs by ${rcFmt("en", (F_MEAN + F_GEN) / F_RFT, 4)}. Those 9 s carry ${rcExp("en", CEIL, 4)} FLOPs at the dense peak and ${rcExp("en", AT_A4, 4)} at A4's measured rate, both read back out of wallclock-bridge in both languages, and the step fills ${rcFmt("en", 100 * STEP_MEAN / CEIL, 4)} % and ${rcFmt("en", 100 * STEP_MEAN / AT_A4, 4)} % of them -- ${rcFmt("en", 100 * STEP_OLD / AT_A4, 4)} % even in the dearest variant. What the 9 s do buy is depth: ${L} decode steps in sequence, ${STEPS * L} over the run, and L·tb/B puts ${depth(B)} of them behind each on-policy update against ${depth(MICRO)} behind each off-policy one, a factor ${B / MICRO}. ${valGens} of the run's ${trainGens + valGens} generated responses are evaluations that carry no gradient at all, ${rcFmt("en", 100 * valGens / (trainGens + valGens), 4)} %, and the rule behind that share is the handout's and not a typed number. Eight directions without a figure are held by name, B/k/micro/steps are read out of the lab's own constants and D_gen out of pruning-denominator's answer in both languages`);
 }

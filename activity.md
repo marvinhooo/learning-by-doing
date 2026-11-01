@@ -1,6 +1,134 @@
 # Activity
 
-Iteration Counter: 40
+Iteration Counter: 41
+
+## v161 - 2026-11-01 - welcher Teil eines RL-Schritts überhaupt lernt (die A5-Laufzeitaussagen)
+
+- Status: abgeschlossen, geplanter Lauf, Zähler 40 -> 41, Branch `claude/deep-review-v161`, gebaut
+  auf dem Kettenkopf v160 (`250b60c`) per `git switch -c`. Der zugewiesene Worktree stand auf v136
+  (`781cdad` = `origin/main`); die Ahnenprüfung über alle `refs/heads` fand **keine** Spitze
+  außerhalb des Kopfs. Das Haupt-Checkout trägt seit dem Leseposition-Merge unveränderte
+  uncommittete Arbeit (letzter Touch an `index.html` 2026-10-05 21:09, an `activity.md`
+  2026-10-06 23:48), also keine laufende Parallelsession.
+  Report: `tmp/deep-review-2026-11-01-claude.md`.
+- **Hebel aus v160**: die A5-Laufzeitaussagen gegen dieselbe Brücke. Prüffrage: nennt eine Aussage
+  über RL-Kosten eine Zeit, ein Budget oder eine Hardware, ohne dass irgendwo stünde, welcher
+  Anteil davon Generierung ist und welcher Gradientenarbeit? **Antwort: ja, durchgehend.**
+  Lecture 16 nennt den Grund auf Folie 57 - „Systems and utilization aspects of RL are very
+  important. Why is RL hard to make efficient? On policy = rollouts, which means (slow) inference" -
+  und A5 §6 macht daraus die Leitfrage der ganzen Off-Policy-Sektion: „Does making training
+  off-policy actually make it faster, and to what extent do we lose stability?"
+- **Die Lücke war die Geschwindigkeitshälfte.** Für die Stabilität hatte die App Zahlen (Clip
+  Fraction, Staleness, leere Schritte), für die Geschwindigkeit keine. Gegen `250b60c` geprüft:
+  `2ND` kommt in der ganzen App **genau einmal** vor, in einem Prosa-Primer, `6ND` **74-mal**;
+  `0,0025`, `Rollout-Schritt`, `9 Sekunden` und `zero-advantage` null Mal. Das Concept
+  `off-policy` schrieb „Mehr Minibatch-Epochen pro Rolloutbatch **sparen Inferenz**" und „Um
+  **Inferenzzeit zu sparen**" - zwei qualitative Aussagen ohne eine einzige Zahl, genau das Signal
+  aus [[cs336-inverted-question-gaps]].
+- **Der eigentliche Defekt war ein Bezugspunkt.** Das `offpolicy-clip`-Lab (A5 §6.4) rechnet den
+  Plan eines Rollout-Batches sehr genau - es zählt `oldPasses`, prüft `p⁸ + (1−p)⁸`, nennt die
+  51.200 Antworten eines Laufs - und preist den zusätzlichen Forward für `old_log_probs` mit
+  „+33,33 % Rechenzeit im Training bei Forward : Backward = 1 : 2" aus. Das ist ein Anteil **des
+  Trainingsschritts**, und die Generierung derselben 256 Antworten hat in keiner Zeile des Labs
+  einen Preis. Die ganze RL-Sektion bepreist also einen Teil und nennt sein Ganzes nicht.
+- **Neue Formelkarte `rollout-cost-split`** (DE/EN, Antwortschlüssel, Quellen `a5`, `l16`, `a4`),
+  angehängt an das Concept `rlvr-systems` und an Lecture 16. Modell: F_gen = 2·N·D_gen,
+  F_grad = (6φ + 2r)·N·D_gen, σ = 1/(1 + 3φ + r), und als zweite, nicht-arithmetische Achse die
+  Dekodiertiefe je Optimizer-Update L·tb/B.
+  - **σ ist der scharfe Anker**, weil es allein an φ und r hängt: über 5 Parameterzahlen mal 4
+    Tokenmengen bitgleich konstant, während beide FLOPs-Beträge an jeder Kombination wandern -
+    beide Richtungen geprüft.
+  - **Bei voller Beteiligung ist Generierung genau 25,0000 %** (2/(2+6)), und das ist ein
+    **Grenzwert, kein Wert**: φ = 1 − p⁸ − (1−p)⁸ wird bei p = 0,5 maximal (0,9921875), also ist
+    σ nie kleiner als 25,1473 % und der Gradientenanteil nie größer als 74,8527 %. Der Ort des
+    Maximums ist über 999 Stützstellen gemessen, nicht behauptet.
+  - **An A5s benoteten p = 0,25** ist φ = 29.487/32.768 = 0,8998718262 und σ = 32.768/121.229 =
+    **27,0298 %**; mit `old_log_probs` 21,2783 %.
+  - **RFT kippt das Verhältnis.** Bei `baseline = "none"` ist φ = p, also σ = **57,1429 %** - die
+    Mehrheit der Arithmetik geht ins Erzeugen. Der Umschlagpunkt liegt exakt bei p = 1/3 und ist
+    von beiden Seiten auf 1e-9 gemessen; A5s benotetes Ziel von 25 % liegt darunter.
+  - **Der zusätzliche Forward kostet genau eine Generierung.** 2ND beide, als Identität über 9
+    Kombinationen von N und D belegt - deshalb wird der Schritt um exakt σ teurer, und das „kein
+    Zufall" der Karte ist gemessen statt behauptet.
+  - **Das Lab-Drittel braucht zwei Korrekturen in entgegengesetzte Richtungen.** `rsPlan` zählt
+    Mikrobatches (`oldPasses / (3 * micro)`), bezieht sich also auf den **ungeprunten**
+    Trainingsterm 6ND. Gegen den Term, der bei p = 0,25 wirklich läuft, sind es
+    32.768/88.461 = **37,0423 %** (mehr als ein Drittel), gegen den ganzen Schritt dagegen
+    27,0298 % (weniger). Das Lab nennt keine der beiden.
+- **A5s drei Experimentzeilen sind eine Identität**, und sie ist die Nutzlast: 2 B200-Stunden für
+  4 Seeds mal 200 Schritte, 8 für 16 Läufe mal 200 und 8 für 16 mal 200 geben **dreimal exakt
+  0,0025 B200-Stunden = 9,0000 s je Rollout-Schritt**. Drei Zeilen, drei Algorithmenfamilien, ein
+  Preis - obwohl die Gradientenarbeit zwischen RFT und einer reweighteten Off-Policy-Variante um
+  den Faktor **4,9328** auseinanderliegt. Die Budgets sind nicht getippt, sondern aus
+  `HANDOUT_PROBLEMS` gelesen; die Identität bricht an vier abweichenden Laufzahlen, und die zwei
+  Zeilen mit 4 B200-Stunden sind mit Grund ausgenommen (das Handout lässt ihre Seedzahl offen) und
+  dieser Grund ist geprüft.
+- **Gegen v160s Brücke gerechnet, ist der Preis nicht die Arithmetik.** 9 s kaufen am dichten
+  BF16-Peak 2,0250·10¹⁶ FLOPs; der Schritt braucht beim nominellen N = 1·10⁹ davon **4,7893 %**,
+  die Decke ist das 20,8799-fache. Selbst an A4s **gemessenen** 384,7575 TFLOP/s füllt er nur
+  **28,0070 %**, in der teuersten Variante 35,5773 %. Peak und Rate sind aus `wallclock-bridge`
+  **zurückgelesen** statt ein zweites Mal getippt, in beiden Sprachen - und die Rückleseprüfung
+  musste gehärtet werden, weil die Karte ihre Rate zweimal druckt und ein `includes` deshalb
+  blind war ([[cs336-mutation-test-blind-spots]]).
+- **Was die 9 Sekunden stattdessen kaufen, ist Tiefe.** 512 Dekodierschritte laufen hintereinander,
+  200-mal über den Lauf, also 102.400 sequenzielle Schritte - in jeder Variante dieselbe Zahl. Die
+  Dekodiertiefe je Optimizer-Update ist L·tb/B: 512 im On-Policy-Lauf gegen 16 im 32-fachen
+  Off-Policy-Lauf, **Faktor 32**. „Inferenz sparen" heißt hier nicht weniger Rechnen, sondern
+  dasselbe Rechnen auf 32-mal so viele Updates verteilt.
+- **Vierter Fallstrick mit eigener Zahl:** A5 verlangt alle 10 Rollout-Batches eine Evaluation über
+  mindestens 1.024 Beispiele, über 200 Schritte also 20·1.024 = 20.480 Generierungen gegen 51.200
+  Trainings-Rollouts. **28,5714 % aller erzeugten Antworten des Laufs tragen keinen Gradienten**,
+  und sie legen 40,0000 % obendrauf; die Regel dahinter ist VAL/(every·B) und keine getippte Zahl.
+- **Guard `card rollout cost split` (neu, Suite 117 -> 118 Blöcke, 1.471 Prüfungen):** B, k, Mikrobatch
+  und Schrittzahl aus den Konstanten des Labs gelesen, D_gen aus `pruning-denominator`s Antwort in
+  beiden Sprachen, die Budgets aus `HANDOUT_PROBLEMS`, Peak und Rate aus `wallclock-bridge`; die
+  geschlossene Form gegen den Quotienten an 20 Betriebspunkten; σ über N und D invariant in beide
+  Richtungen; der Umschlagpunkt und der Ort des φ-Maximums von beiden Seiten; die drei
+  Lab-Ausdrücke (`uniform`, `extraCost`, `oldPasses`) im Markup verlangt; Position als letzte Karte
+  in `rlvr-systems` **und** in Lecture 16; alle Figuren beider Sprachen in Reihenfolge mit
+  gepinnten Fundstellenzahlen für die sieben doppelt gedruckten.
+- **Acht Richtungen ohne Zahl eigens gehalten**, weil jede Figurenliste für sie blind ist: „hängt
+  weder an N noch an D_gen", „obere Schranke für den Generierungsanteil", „nicht weniger
+  Arithmetik, sondern weniger Wartezeit je Update", „die kleinste Zahl ist, die je herauskommt",
+  „die Forward-Backward-Arbeit je Rollout-Batch ist identisch", „die Verhältniszahlen hängen nicht
+  daran", „nicht von der Arithmetik bestimmt" und „kann einen Preis nicht senken, der nicht an
+  Gradientenarbeit hängt".
+- **Mutationstest:** 72 Mutationen, **0 entkommen, 0 inert**, 4 Kontrollmutationen grün (eine
+  andere Zahl in derselben Karte, aus der dieser Block D_gen liest; eine Zahl in einem Feld von
+  `wallclock-bridge`, das dieser Block nicht liest; ein nicht tokenisiertes Wort in der neuen
+  Karte; eine fremde Lab-Konstante). Zwei Lehren aus dem ersten Durchgang: (1) die Rückleseprüfung
+  auf A4s Rate lebte von `includes` und war blind, weil `wallclock-bridge` die Rate zweimal druckt -
+  jetzt müssen **alle** TFLOP/s-Figuren jener Karte A4s Rate sein und der dichte Peak **genau
+  einmal** dastehen; (2) eine Kontrolle war falsch gewählt, nicht zu groß: sie mutierte genau die
+  Zahl, die der gehärtete Rückleseblock jetzt zu Recht sieht, und wurde ersetzt.
+  Schlankfassung nach [[cs336-guard-suite-slim-harness]]: 0,31 s je Lauf statt 101 s.
+- **Drei Funde der bestehenden Suite, jeder einer echt.** (1) `accordion route` rechnet vier
+  Kommentarzahlen aus den Daten zurück und hält sie gegen den Quelltextkommentar, der sie erklärt -
+  sie mussten mitgezogen werden. (2) `card comma lists` fing `0,0025` im `aliases`-Feld der neuen
+  Karte: aliases hat keinen englischen Zwilling, also kann niemand entscheiden, ob das Komma ein
+  Dezimal- oder ein Listentrenner ist ([[cs336-german-decimal-sweep]]). Ersetzt durch „9 sekunden je
+  rollout-schritt". (3) `card kimi length` pinnte seine Karte als **letzten** Eintrag der
+  Formelliste von Lecture 16 - genau das Muster, das v160 in vier anderen Blöcken korrigiert hat:
+  es prüft zwei Dinge auf einmal und verbietet dabei die Regel „neue Karte ans Ende". Umgeschrieben,
+  nicht gelockert: `indexOf` plus die beiden Vorgänger, auf die sich der Kommentar beruft
+  (`grpo-variants`, `ppo-clip`), und zusätzlich, dass die Karte nicht an Position null steht.
+- **Ein Sachfehler im eigenen Entwurf**, vor dem Guard gefunden: der erste Text schrieb, Off-Policy
+  lasse „die Arithmetik je Update steigen". Falsch - je Update **sinkt** sie um Faktor 32; was
+  steigt, ist die Arithmetik je Rollout-Batch, und nur durch `old_log_probs`. Korrigiert in beiden
+  Sprachen.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: headless Render der Karte in beiden Sprachen über
+  eine Sandbox, die das ganze Seitenskript auswertet und `renderFormulaDetail`, `formulaAccordion`
+  und `formulaLearningSequence` ruft. Ergebnis: Detailseite 18.447 Zeichen DE und 17.931 EN,
+  Akkordeon 18.511 und 17.961, Lernsequenz 8.575 und 8.326, je 101 ausbalancierte Tagpaare, alle 31
+  geprüften Figuren je Sprache vorhanden, kein `undefined`, `NaN`, `[object Object]` oder
+  uninterpoliertes Template, und je 5 eigene Kartensätze vorhanden gegen 0 aus der anderen Sprache.
+  Grenze dieser Messung: die UI-Rahmung um die Karte (Primer-Überschriften, Begriffsliste) wird vom
+  DOM-basierten Übersetzer der App gesetzt und bleibt headless in der Bootstrap-Sprache; dafür
+  stehen `panel i18n` und `english render` der vollen Suite.
+- Cache-Bump auf **v139** (sw.js zweimal, index.html, README); README 108 -> 109 Formeln, und die
+  vier von `accordion route` nachgerechneten Kommentarzahlen mitgezogen (109 Detailseiten, 341
+  Instanzen in der Aufteilung 109/101/131, 344 im Maximum).
+- Der Iteration Counter wurde erhöht, da der Run über einen Scheduled Task startete.
 
 ## v160 - 2026-10-30 - was 48 B200-Stunden in FLOPs sind (die Hardware-Aussagen)
 

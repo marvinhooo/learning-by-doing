@@ -1170,3 +1170,57 @@
   `- 2`, obwohl ihre Kommentare nur Nachbarschaft und „nicht an Position null" begruenden. Die
   richtige Form ist `indexOf` plus direkter Vorgaenger/Nachfolger; das erzwingt dasselbe Tripel und
   laesst Anhaengen zu.
+
+## Welcher Teil eines RL-Schritts überhaupt lernt (v161)
+
+- **Ein RL-Schritt macht zwei Arten Arbeit, und nur eine lernt.** Generieren ist ein Vorwärtslauf
+  (2ND, mit KV-Cache), Lernen ist Vorwärts plus Rückwärts (6ND). Daraus folgt
+  σ = 1/(1 + 3φ + r) als Anteil der Arithmetik, der aufs Erzeugen fällt - unabhängig von N, von
+  der Tokenmenge und von der Antwortlänge, weil dieselbe Tokenmenge in beiden Termen steht. φ ist
+  der Anteil der Antworten, die das Pruning übrig lässt, r ist 1, wenn die Variante
+  `old_log_probs` braucht.
+- **Die 25 % sind ein Grenzwert, kein Wert.** Bei A5s group_size 8 und Mittelwert-Baseline ist
+  φ = 1 − p⁸ − (1−p)⁸ und bei p = 0,5 maximal 0,9921875, also ist σ nie kleiner als 25,1473 % und
+  der Gradientenanteil nie größer als 74,8527 %. Bei A5s benoteten p = 0,25 ist σ = 27,0298 %.
+- **RFT kippt die Mehrheit.** Bei `baseline = "none"` ist φ = p, der Umschlagpunkt liegt exakt bei
+  p = 1/3, und A5s benotetes Ziel von 25 % liegt darunter: dort gehen 57,1429 % der Arithmetik ins
+  Erzeugen. Eine Variante, deren Pruning 52,6978 % der Schrittarithmetik entfernt, kann trotzdem
+  dasselbe Budget haben - weil das Budget nicht an Arithmetik hängt.
+- **Der zusätzliche Forward für `old_log_probs` kostet genau eine Generierung** (2ND beide), also
+  wird der Schritt um exakt σ teurer. Deshalb braucht das „+33,33 %" des `offpolicy-clip`-Labs zwei
+  Korrekturen in entgegengesetzte Richtungen: es bezieht sich auf den *ungeprunten* Trainingsterm,
+  gegen den wirklich laufenden sind es 37,0423 % und gegen den ganzen Schritt 27,0298 %.
+- **Off-Policy kauft keine Arithmetik, sondern Tiefe.** Dieselben 256 Antworten, in beiden Fällen
+  Mikrobatches von 8: die Forward-Backward-Arbeit je Rollout-Batch ist identisch, nur die Zahl der
+  Optimizer-Updates geht von 1 auf 32. Was sinkt, ist die Dekodiertiefe je Update (L·tb/B: 512
+  gegen 16, Faktor 32). „Inferenz sparen" heißt dasselbe Rechnen auf 32-mal so viele Updates.
+- **Ein Budget, das drei Algorithmenfamilien gleich bepreist, sagt etwas.** A5s drei
+  Experimentzeilen geben 2/(4·200) = 8/(16·200) = 8/(16·200) = 0,0025 B200-Stunden = 9,0000 s je
+  Rollout-Schritt, während die Gradientenarbeit dazwischen um 4,9328 auseinanderliegt. Gegen v160s
+  Brücke füllt der Schritt nur 4,7893 % der Decke am dichten Peak und 28,0070 % dessen, was A4s
+  gemessene Rate in 9 s leistet. Vgl. [[cs336-wallclock-bridge]].
+- **Eine qualitative Kostenaussage ist ein Fundort.** „Mehr Minibatch-Epochen pro Rolloutbatch
+  sparen Inferenz" und Lecture 16s „On policy = rollouts, which means (slow) inference" standen
+  ohne jede Zahl da, und `2ND` kam in der ganzen App genau einmal vor gegen 74-mal `6ND`. Vgl.
+  [[cs336-inverted-question-gaps]].
+- **Eine Rücklese-Prüfung mit `includes` ist blind, wenn die Quellkarte ihre Zahl zweimal druckt.**
+  `wallclock-bridge` nennt A4s Rate zweimal; die Mutation der einen Fundstelle versteckte sich
+  hinter der anderen. Richtig ist: *alle* Figuren derselben Einheit in jener Karte müssen den Wert
+  tragen, und die einmalige (der dichte Peak) muss auf Anzahl eins gepinnt sein. Vgl.
+  [[cs336-mutation-test-blind-spots]].
+- **Eine Kontrollmutation kann falsch gewählt sein, statt zu groß.** Eine der drei Kontrollen
+  mutierte genau die Zahl, die der gehärtete Rücklese-Block danach zu Recht sah; sie wurde durch
+  eine Zahl in einem Feld ersetzt, das dieser Block nicht liest.
+- **Ein Guard, der eine Position als Index vom Ende pinnt, verbietet die Regel „neue Karte ans
+  Ende" - und das Muster war nach v160 nicht erschoepft.** `card kimi length` pinnte
+  `kimi-length-reward` als letzten Eintrag der Formelliste von **Lecture 16** (nicht eines
+  Concepts), was v160s Korrektur der vier Concept-Faelle uebersehen hatte. Vor dem Anhaengen einer
+  Karte an eine Lecture- oder Concept-Liste also auch nach `lectureGuides.<id>.formulas` greppen,
+  nicht nur nach `concepts`. Richtig ist `indexOf` plus die Vorgaenger, die der Kommentar
+  tatsaechlich begruendet.
+- **Das `aliases`-Feld hat keinen englischen Zwilling**, also kann im deutschen Dezimalsweep nichts
+  entscheiden, ob ein Komma darin ein Dezimal- oder ein Listentrenner ist. Zahlen mit Komma gehoeren
+  dort nicht hinein; `card comma lists` faengt es. Vgl. [[cs336-german-decimal-sweep]].
+- **Vier Kommentarzahlen in `index.html` haengen an der Formelzahl** und werden von
+  `accordion route` aus den Daten zurueckgerechnet: Detailseiten, Akkordeon-Instanzen, deren
+  Aufteilung Tafelwerk/Lectures/Konzeptseiten und das Maximum. Jede neue Formelkarte zieht sie mit.
