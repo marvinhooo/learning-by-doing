@@ -4,7 +4,8 @@ Iteration Counter: 41
 
 ## v161 - 2026-11-01 - welcher Teil eines RL-Schritts überhaupt lernt (die A5-Laufzeitaussagen)
 
-- Status: abgeschlossen, geplanter Lauf, Zähler 40 -> 41, Branch `claude/deep-review-v161`, gebaut
+- Status: abgeschlossen (`1bc074d`, Inhalt, Guard und Zustandsdateien in einem Commit), geplanter
+  Lauf, Zähler 40 -> 41, Branch `claude/deep-review-v161`, gebaut
   auf dem Kettenkopf v160 (`250b60c`) per `git switch -c`. Der zugewiesene Worktree stand auf v136
   (`781cdad` = `origin/main`); die Ahnenprüfung über alle `refs/heads` fand **keine** Spitze
   außerhalb des Kopfs. Das Haupt-Checkout trägt seit dem Leseposition-Merge unveränderte
