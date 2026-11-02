@@ -4,7 +4,8 @@ Iteration Counter: 42
 
 ## v162 - 2026-11-02 - wie viele Kopien des Modells gleichzeitig im Speicher liegen (A5s Speicherseite)
 
-- Status: abgeschlossen, geplanter Lauf, Zähler 41 -> 42, Branch `claude/deep-review-v162`, gebaut
+- Status: abgeschlossen (`e6b9814`, Inhalt, Guard und Zustandsdateien in einem Commit), geplanter
+  Lauf, Zähler 41 -> 42, Branch `claude/deep-review-v162`, gebaut
   auf dem Kettenkopf v161 (`5e5e307`) per `git worktree add -b` im Scratchpad, weil der Kopf schon
   im Worktree `blissful-leavitt-d7b883` ausgecheckt stand. Der zugewiesene Worktree stand auf v136
   (`781cdad` = `origin/main`); die Ahnenprüfung über **alle** `refs/heads` und `refs/remotes` fand
