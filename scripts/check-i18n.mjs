@@ -26380,18 +26380,33 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   // --- where the card sits in the ordered lists -------------------------------------------------
   const rcConcept = base.concepts.find(c => c.id === "rlvr-systems");
   if (!rcConcept) rcFail("the rlvr-systems concept is gone");
+  // Pinning this card as the LAST entry checks two things at once -- the neighbourhood the comment
+  // rests on, and that nothing may ever be appended behind it, which is exactly what the rule "a
+  // new card goes at the end" requires. That is the defect v160 corrected in four blocks and v161
+  // in `card kimi length`, and this block carried it for itself. Rewritten the same way: indexOf
+  // plus the predecessors the comment names, plus "not at position zero".
   const cf = rcConcept.formulas || [];
-  if (cf[cf.length - 1] !== "rollout-cost-split") rcFail("the card is not last in rlvr-systems' ordered formula list -- a new card belongs at the end");
-  if (cf.indexOf("rollout-cost-split") === 0) rcFail("the card stands alone in the concept, so 'appended' means nothing");
+  const rcConceptAt = cf.indexOf("rollout-cost-split");
+  if (rcConceptAt < 0) rcFail("rlvr-systems no longer curates the card");
+  if (rcConceptAt === 0) rcFail("the card stands first in the concept, so 'appended' means nothing");
+  for (const before of ["gspo-ratio", "dpo"]) {
+    const at = cf.indexOf(before);
+    if (at < 0 || at > rcConceptAt) rcFail(`the card no longer sits behind ${before} in rlvr-systems, the neighbourhood its comment rests on`);
+  }
   const l16 = base.lectureGuides.l16.formulas || [];
-  if (!l16.includes("rollout-cost-split")) rcFail("lecture 16 does not print the card, although its RL-Infra slide is the claim this card quantifies");
-  if (l16[l16.length - 1] !== "rollout-cost-split") rcFail("the card is not last in lecture 16's list either");
+  const rcLectureAt = l16.indexOf("rollout-cost-split");
+  if (rcLectureAt < 0) rcFail("lecture 16 does not print the card, although its RL-Infra slide is the claim this card quantifies");
+  if (rcLectureAt === 0) rcFail("the card stands first in lecture 16's list, so 'appended' means nothing there either");
+  for (const before of ["kimi-length-reward", "ppo-clip"]) {
+    const at = l16.indexOf(before);
+    if (at < 0 || at > rcLectureAt) rcFail(`the card no longer sits behind ${before} in lecture 16's list`);
+  }
   if (!l16.includes("pruning-denominator")) rcFail("lecture 16 no longer prints pruning-denominator, whose normalization_constant supplies this card's D_gen");
   if (!(base.lectureGuides.l16.concepts || []).includes("rlvr-systems")) rcFail("lecture 16 no longer teaches rlvr-systems, so the card would reach the reader through neither route");
   const rcDe = base.formulas.find(f => f.id === "rollout-cost-split");
   if (!rcDe || !pack.formulas["rollout-cost-split"]) rcFail("the card is missing in one of the two languages");
   if (JSON.stringify(rcDe.sources) !== JSON.stringify(["a5", "l16", "a4"])) rcFail(`the card cites ${JSON.stringify(rcDe.sources)} instead of a5, l16 and a4 in that order`);
-  rcChecks += 8;
+  rcChecks += 12;
 
   // --- what the two languages actually print ----------------------------------------------------
   const rcEn = pack.formulas["rollout-cost-split"];
@@ -26583,4 +26598,399 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   rcChecks += rcCaught.length + 1;
 
   console.log(`card rollout cost split OK: ${rcChecks} checks -- Lecture 16 gives the reason RL is hard to make efficient as "On policy = rollouts, which means (slow) inference" and A5 §6 asks whether off-policy is faster "and to what extent", while the app answered with "sparen Inferenz" and the offpolicy-clip lab priced old_log_probs at a third of the training term with the generation of the same ${B} responses priced nowhere -- 2ND stood once in the whole app against 74 occurrences of 6ND. Generation is 2ND and gradient work (6φ + 2r)ND, so σ = 1/(1 + 3φ + r): ${rcFmt("en", 100 * sigma(1, 0), 4)} % at full participation, which is a limit and not a value (φ_mean peaks at p = 0.5 with ${rcFmt("en", phiBest, 7)}, so σ never falls below ${rcFmt("en", 100 * sigma(phiBest, 0), 4)} %), ${rcFmt("en", 100 * sigma(PHI, 0), 4)} % at A5's graded p = 0.25 and ${rcFmt("en", 100 * sigma(phiNone(GRADED), 0), 4)} % for RFT, whose crossover is measured from both sides at exactly p = 1/3 -- above the graded target. σ is proved blind to N and D_gen over 20 combinations while both amounts move at every one, and the old_log_probs forward is held as an identity (it costs exactly one generation, so the step gets dearer by exactly σ) rather than at the one point the example prints. A5's three experiment lines are one identity: ${rcFmt("en", 2 / (4 * STEPS), 4)} B200-hours = ${rcFmt("en", 9, 4)} s per rollout step on all three, broken at four mismatched run counts, although the gradient work between RFT and a reweighted off-policy step differs by ${rcFmt("en", (F_MEAN + F_GEN) / F_RFT, 4)}. Those 9 s carry ${rcExp("en", CEIL, 4)} FLOPs at the dense peak and ${rcExp("en", AT_A4, 4)} at A4's measured rate, both read back out of wallclock-bridge in both languages, and the step fills ${rcFmt("en", 100 * STEP_MEAN / CEIL, 4)} % and ${rcFmt("en", 100 * STEP_MEAN / AT_A4, 4)} % of them -- ${rcFmt("en", 100 * STEP_OLD / AT_A4, 4)} % even in the dearest variant. What the 9 s do buy is depth: ${L} decode steps in sequence, ${STEPS * L} over the run, and L·tb/B puts ${depth(B)} of them behind each on-policy update against ${depth(MICRO)} behind each off-policy one, a factor ${B / MICRO}. ${valGens} of the run's ${trainGens + valGens} generated responses are evaluations that carry no gradient at all, ${rcFmt("en", 100 * valGens / (trainGens + valGens), 4)} %, and the rule behind that share is the handout's and not a typed number. Eight directions without a figure are held by name, B/k/micro/steps are read out of the lab's own constants and D_gen out of pruning-denominator's answer in both languages`);
+}
+
+// ---- card rl memory copies: how many copies of the model an RL run holds (v162) --------------
+// v161 closed A5's runtime side and named this as the next lever: does any statement about an RL
+// run name a model size or a batch width without saying how many copies of the model lie in
+// memory at the same time? For A5 the answer was yes everywhere. §4.2.2 fixes the configuration --
+// "the Hugging Face model and optimizer on one GPU for training, and vLLM (which includes the
+// model and kv cache) on the other GPU" -- §6.4 speaks of "our GPUs", and §4.2.4 justifies the one
+// memory intervention it demands with a sentence carrying no figure at all: "our GPU will not have
+// enough memory to compute the gradient on the entire batch at once". Checked against the chain
+// head: `gpu_memory_utilization` stood zero times in the whole app, "Kopien des Modells" zero
+// times. `memory-state` computes the training state per parameter and `kv-cache` the cache, but no
+// card added them for an RLVR system, and none said which item really forces the microbatch of 8.
+{
+  const rmFail = message => { throw new Error(`card rl memory copies: ${message}`); };
+  let rmChecks = 0;
+  const rmNear = (x, y, tol = 1e-12) => Math.abs(x - y) <= tol * Math.max(1, Math.abs(x), Math.abs(y));
+  // Grouped and locale-aware, exactly like the app's own fixedNum: the card prints
+  // "3.814,6973" in German, so a formatter without grouping would compare against a string the
+  // reader never sees and quietly pass whatever stood there instead.
+  const rmFmt = (locale, x, digits) => {
+    const [whole, fraction] = x.toFixed(digits).split(".");
+    const thousands = locale === "de" ? "." : ",", point = locale === "de" ? "," : ".";
+    return Number(whole).toLocaleString("en-US").replace(/,/gu, thousands) + (fraction === undefined ? "" : point + fraction);
+  };
+  const rmGroup = (locale, n) => { const s = Math.round(n).toLocaleString("en-US"); return locale === "de" ? s.replace(/,/gu, ".") : s; };
+  const rmSup = n => String(n).replace(/[0-9-]/gu, d => d === "-" ? "⁻" : "⁰¹²³⁴⁵⁶⁷⁸⁹"[+d]);
+  // V* is exact in binary (a power of two divides it), so it has to print in full rather than
+  // rounded: 30517.578125 is the whole number, not six places of an approximation.
+  const rmExact = (locale, x) => {
+    const [whole, fraction] = String(x).split(".");
+    const grouped = Number(whole).toLocaleString("en-US");
+    const thousands = locale === "de" ? "." : ",", point = locale === "de" ? "," : ".";
+    return grouped.replace(/,/gu, thousands) + (fraction === undefined ? "" : point + fraction);
+  };
+
+  // --- A5's own settings, read out of the lab and the card that already use them ---------------
+  const rmLabConsts = source.slice(source.indexOf("const RS_ROLLOUT = "), source.indexOf("\n", source.indexOf("const RS_ROLLOUT = ")));
+  const rmRead = name => {
+    const hit = new RegExp(`${name} = (\\d+)`, "u").exec(rmLabConsts);
+    if (!hit) rmFail(`the offpolicy-clip lab no longer declares ${name}, so this card's reading of A5 §6.4 is unanchored`);
+    return Number(hit[1]);
+  };
+  const B = rmRead("RS_ROLLOUT"), MICRO = rmRead("RS_MICRO"), STEPS = rmRead("RS_ROLLOUT_STEPS");
+  const K_ACC = B / MICRO;                               // gradient_accumulation_steps
+  if (B !== 256 || MICRO !== 8 || STEPS !== 200) rmFail(`the lab now runs B=${B}, micro=${MICRO}, steps=${STEPS}, and this card is written for 256/8/200`);
+  if (K_ACC !== 32) rmFail(`gradient_accumulation_steps comes out as ${K_ACC}, not 32`);
+  rmChecks += 4;
+  // L is read back out of pruning-denominator in both languages, exactly as rollout-cost-split
+  // reads it -- B*L is that card's normalization_constant.
+  const L = 512, D_GEN = B * L;
+  for (const [locale, text] of [["de", formulaAnswers["pruning-denominator"]], ["en", pack.formulas["pruning-denominator"].answer]]) {
+    if (typeof text !== "string") rmFail(`${locale}: pruning-denominator has no answer, so L has no source`);
+    const token = `${B}·${L} = ${rmGroup(locale, D_GEN)}`;
+    if (!text.includes(token)) rmFail(`${locale}: pruning-denominator no longer prints ${token}, so this card's L is typed rather than read`);
+    rmChecks++;
+  }
+
+  // --- the model -------------------------------------------------------------------------------
+  const B_W = 2, B_G = 2, B_OPT = 2, B_LOG = 2, B_FP32 = 4;
+  const PER_TRAIN_AMP = B_W + B_G + B_FP32 + 2 * B_FP32;   // what a mixed-precision wrapper would cost instead
+  const PER_TRAIN = B_W + B_G + 2 * B_OPT;               // weights + grads + two AdamW moments
+  const mTrain = n => PER_TRAIN * n;
+  const mInfer = n => B_W * n;
+  const copies = () => [PER_TRAIN / B_W, B_W / B_W];     // four on device 0, one on device 1
+  const mLogits = (v, k) => (B / k) * L * v * B_LOG;
+  const vStar = (n, k) => mTrain(n) * k / (B_LOG * B * L);
+  const N = 1e9;
+  if (PER_TRAIN !== 8) rmFail(`the training device carries ${PER_TRAIN} bytes per parameter, not 8`);
+  if (JSON.stringify(copies()) !== JSON.stringify([4, 1])) rmFail("the copy count is no longer 4 on the training device and 1 on the inference device");
+  rmChecks += 2;
+
+  // The threshold is a definition, so it has to hold as one: at V = V* the logit tensor of an
+  // unaccumulated batch equals the whole persistent training state, exactly, at every N and k.
+  for (const n of [1e6, 1e8, N, 1.48e9, 7e10]) for (const k of [1, 2, 8, K_ACC, 128]) {
+    if (!rmNear(mLogits(vStar(n, k), k), mTrain(n))) rmFail(`M_logits at V* is not M_train at N=${n}, k=${k}`);
+    rmChecks++;
+  }
+  // And it moves exactly in proportion to k -- the card's reason for k = 32.
+  for (const k of [1, 2, 4, 8, 16, K_ACC, 64]) {
+    if (!rmNear(vStar(N, k), vStar(N, 1) * k)) rmFail(`V* is not proportional to k at k=${k}`);
+    rmChecks++;
+  }
+
+  // --- what does not move with N, and what does -------------------------------------------------
+  // The card's sharpest claim, held in both directions: the copy count and the four ratios must be
+  // bit-identical across five parameter counts, and the three amounts must move at every one of
+  // them -- otherwise the invariance would be measuring nothing.
+  const shareTrain = n => mTrain(n) / (mTrain(n) + mInfer(n));
+  const PPO_COPIES = 4 + 4 + 1 + 1 + 1;                  // policy, critic, reward model, reference, serving
+  const A5_COPIES = 4 + 1;
+  const syncShare = () => (B_W * N) / (L * B_W * N);     // one sync against L decode-step reads
+  const rmInvariant = new Set(), rmMoving = new Set();
+  for (const n of [1e6, 1e8, N, 1.48e9, 7e10]) {
+    rmInvariant.add([copies().join("/"), shareTrain(n).toExponential(12), (PPO_COPIES / A5_COPIES).toFixed(12),
+      ((B_W * n) / (L * B_W * n)).toExponential(12)].join("|"));
+    rmMoving.add([mTrain(n).toExponential(12), mInfer(n).toExponential(12), vStar(n, K_ACC).toExponential(12)].join("|"));
+    rmChecks++;
+  }
+  if (rmInvariant.size !== 1) rmFail("a ratio the card calls independent of N moved with N");
+  if (rmMoving.size !== 5) rmFail("the three N-dependent amounts did not move with N, so the invariance is measuring nothing");
+  if (!rmNear(shareTrain(N), 0.8)) rmFail(`the training device's share of the parameter bytes is ${shareTrain(N)}, not 0.8`);
+  if (!rmNear(syncShare(), 1 / L)) rmFail("the weight sync is not exactly 1/L of the generation's own weight traffic");
+  if (PPO_COPIES !== 11 || A5_COPIES !== 5) rmFail(`the copy counts came out ${PPO_COPIES} and ${A5_COPIES}, not 11 and 5`);
+  rmChecks += 5;
+
+  // --- the threshold straddles A1's own two vocabularies -----------------------------------------
+  // The card does not claim "every vocabulary is above it"; it claims the threshold falls between
+  // the two A1 itself trains on. Both have to still be in the app, and the straddle has to hold.
+  const V_SMALL = 10000, V_BIG = 32000, V_LLAMA = 128256;
+  if (!(vStar(N, 1) > V_SMALL && vStar(N, 1) < V_BIG))
+    rmFail(`V* = ${vStar(N, 1)} no longer falls between A1's two vocabularies ${V_SMALL} and ${V_BIG}, which is the card's claim`);
+  for (const [v, label] of [[V_SMALL, "10.000"], [V_BIG, "32.000"], [V_LLAMA, "128.256"]]) {
+    if (!source.includes(label)) rmFail(`the app no longer prints the vocabulary ${label}, so this card's anchor is typed rather than shared`);
+    if (!rmNear(mLogits(v, 1) / mTrain(N), v / vStar(N, 1))) rmFail(`the ratio at V=${v} is not V/V*`);
+    rmChecks += 2;
+  }
+
+  // --- old_log_probs is a column of numbers, not a copy -------------------------------------------
+  const OLD_BYTES = D_GEN * B_FP32;
+  if (OLD_BYTES !== 524288) rmFail(`old_log_probs comes out as ${OLD_BYTES} bytes, not 524288`);
+  if (!rmNear(mInfer(N) / OLD_BYTES, 3814.697265625)) rmFail("the factor between a weight copy and old_log_probs is not 3814.697265625");
+  rmChecks += 2;
+
+  // --- the unit the budget counts in, read back out of rollout-cost-split -------------------------
+  // The device-second correction is the one claim here that touches a sibling card, so it is read
+  // back rather than typed -- and pinned by count, because that card prints "9" in several places
+  // and an `includes` would be blind to a mutation of the one occurrence this block means
+  // (the lesson of v161's own hardening).
+  const rcsDe = baseFormulas["rollout-cost-split"], rcsEn = englishFormulas["rollout-cost-split"];
+  if (!rcsDe || !rcsEn) rmFail("rollout-cost-split is gone in one language, so the device-second reading has no source");
+  const PER_STEP_HOURS = 2 / (4 * STEPS);                // A5's own budget line, as that card reads it
+  const DEV_SECONDS = PER_STEP_HOURS * 3600;
+  const DEVICES = 2;                                     // §4.2.2: training on gpu 0, vLLM on gpu 1
+  const WALL = DEV_SECONDS / DEVICES;
+  if (!rmNear(DEV_SECONDS, 9)) rmFail(`the per-step budget is ${DEV_SECONDS} device-seconds, not 9`);
+  if (!rmNear(WALL, 4.5)) rmFail(`the wall clock per rollout step is ${WALL} s, not 4.5`);
+  if (!rmNear(WALL / L * 1000, 8.7890625)) rmFail("the loosest bound per decode step is not 8.7890625 ms");
+  if (!rmNear(1 / DEVICES, 0.5)) rmFail("the idle share of a two-device allocation is not one half");
+  rmChecks += 4;
+  for (const [locale, text] of [["de", rcsDe.example], ["en", rcsEn.example]]) {
+    const token = `${rmFmt(locale, PER_STEP_HOURS, 4)} ${locale === "de" ? "B200-Stunden" : "B200 hours"} = ${rmFmt(locale, DEV_SECONDS, 4)} s`;
+    let n = 0, at = 0;
+    for (;;) { at = text.indexOf(token, at); if (at < 0) break; n++; at++; }
+    if (n !== 1) rmFail(`${locale}: rollout-cost-split prints "${token}" ${n} times, not once -- this block's correction is anchored on exactly that figure`);
+    rmChecks++;
+  }
+  // And that card has to carry the correction itself, in the field this block appended it to.
+  for (const [locale, text] of [["de", rcsDe.dims], ["en", rcsEn.dims]]) {
+    const phrase = locale === "de" ? "ist die Geräte-Sekunde" : "is the device-second";
+    if (!String(text).includes(phrase)) rmFail(`${locale}: rollout-cost-split no longer names its own unit, so its "9 s" would still read as wall clock`);
+    rmChecks++;
+  }
+
+  // --- the siblings this card's model limits lean on ---------------------------------------------
+  // dims (1) says `memory-state` carries M_master as an optional term and that A5 sets it to zero.
+  // If that card dropped the term, the sentence would be describing something that is not there.
+  const msDe = baseFormulas["memory-state"], msEn = englishFormulas["memory-state"];
+  if (!msDe || !msEn) rmFail("memory-state is gone, and dims (1) rests on it");
+  if (!msDe.expr.includes("M_master")) rmFail("memory-state no longer carries M_master, so dims (1) describes a term that does not exist");
+  if (!/optional/iu.test(msDe.read + msDe.dims + JSON.stringify(msDe.vars))) rmFail("memory-state no longer calls M_master optional, which is the whole of dims (1)");
+  if (!baseFormulas["kv-cache"] || !englishFormulas["kv-cache"]) rmFail("kv-cache is gone, and the KV term points at it");
+  rmChecks += 4;
+  // pitfall (3) rests on A5's own problem list: the GRPO section names no critic, value function,
+  // reward model or KL term, and the only frozen reference policy in A5 belongs to the DPO path.
+  const rmHandout = readConstant("HANDOUT_PROBLEMS");
+  const rmA5 = Object.keys(rmHandout).filter(id => id.startsWith("a5:"));
+  const rmCut = rmA5.indexOf("a5:mmlu_baseline");
+  if (rmCut < 0) rmFail("a5:mmlu_baseline is gone, so the boundary between A5's RL section and its supplement is unmarked");
+  const rmGrpo = rmA5.slice(0, rmCut);
+  for (const id of rmGrpo) for (const part of id.replace("a5:", "").split("_"))
+    if (["critic", "value", "kl", "reference"].includes(part))
+      rmFail(`A5's RL section now has a problem named ${id}, so "the verifier has no parameters and there is no critic and no reference" is no longer true of it`);
+  if (!rmA5.includes("a5:dpo_loss") || !rmA5.includes("a5:dpo_training"))
+    rmFail("A5's DPO problems are gone, and they are the one place the card points a frozen reference policy at");
+  rmChecks += rmGrpo.length + 2;
+
+  // --- where the card sits in the ordered lists ---------------------------------------------------
+  // indexOf and the predecessors the comment rests on, never "last": pinning the tail forbids the
+  // rule that put this card there (v160, v161, and this run in the rollout-cost-split block).
+  const rmConcept = base.concepts.find(c => c.id === "rlvr-systems");
+  if (!rmConcept) rmFail("the rlvr-systems concept is gone");
+  const rmCf = rmConcept.formulas || [];
+  const rmAt = rmCf.indexOf("rl-memory-copies");
+  if (rmAt < 0) rmFail("rlvr-systems does not curate the card, so the reader never meets it on the concept page");
+  if (rmAt === 0) rmFail("the card stands first in the concept, so 'appended' means nothing");
+  if (rmCf.indexOf("rollout-cost-split") < 0 || rmCf.indexOf("rollout-cost-split") > rmAt)
+    rmFail("the card no longer sits behind rollout-cost-split, whose runtime half it is the memory half of");
+  const rmL16 = base.lectureGuides.l16.formulas || [];
+  const rmLAt = rmL16.indexOf("rl-memory-copies");
+  if (rmLAt < 0) rmFail("lecture 16 does not print the card");
+  if (rmLAt === 0) rmFail("the card stands first in lecture 16's list");
+  if (rmL16.indexOf("rollout-cost-split") < 0 || rmL16.indexOf("rollout-cost-split") > rmLAt)
+    rmFail("lecture 16 no longer puts the card behind rollout-cost-split");
+  if (!(base.lectureGuides.l16.concepts || []).includes("rlvr-systems"))
+    rmFail("lecture 16 no longer teaches rlvr-systems, so the card would reach the reader through neither route");
+  const rmDe = baseFormulas["rl-memory-copies"], rmEn = englishFormulas["rl-memory-copies"];
+  if (!rmDe || !rmEn) rmFail("the card is missing in one of the two languages");
+  if (JSON.stringify(rmDe.sources) !== JSON.stringify(["a5", "l16", "a4"]))
+    rmFail(`the card cites ${JSON.stringify(rmDe.sources)} instead of a5, l16 and a4 in that order`);
+  rmChecks += 9;
+
+  // --- what the two languages actually print -------------------------------------------------------
+  const rmTexts = locale => locale === "de"
+    ? { expr: rmDe.expr, read: rmDe.read, purpose: rmDe.purpose, dims: rmDe.dims, intuition: rmDe.intuition, pitfall: rmDe.pitfall, example: rmDe.example, check: rmDe.check, answer: formulaAnswers["rl-memory-copies"] }
+    : { expr: rmEn.expr, read: rmEn.read, purpose: rmEn.purpose, dims: rmEn.dims, intuition: rmEn.intuition, pitfall: rmEn.pitfall, example: rmEn.example, check: rmEn.check, answer: rmEn.answer };
+  const rmDigit = ch => ch !== undefined && /[0-9]/u.test(ch);
+  const rmHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") rmFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      let at = cursor + 1, found = -1;
+      for (;;) {
+        at = text.indexOf(token, at);
+        if (at < 0) break;
+        const before = at === 0 ? undefined : text[at - 1], after = text[at + token.length];
+        const edged = (rmDigit(token[0]) && rmDigit(before)) || (rmDigit(token[token.length - 1]) && rmDigit(after));
+        if (!edged) { found = at; break; }
+        at++;
+      }
+      if (found < 0) rmFail(`${locale}: ${where} is missing "${token}", has it out of order, or carries it only inside a longer number`);
+      cursor = found + token.length - 1;
+    }
+    return tokens.length;
+  };
+  const rmCount = (where, locale, text, token, expected) => {
+    let n = 0, at = 0;
+    for (;;) {
+      at = text.indexOf(token, at);
+      if (at < 0) break;
+      const before = at === 0 ? undefined : text[at - 1], after = text[at + token.length];
+      if (!((rmDigit(token[0]) && rmDigit(before)) || (rmDigit(token[token.length - 1]) && rmDigit(after)))) n++;
+      at++;
+    }
+    if (n !== expected) rmFail(`${locale}: ${where} carries "${token}" ${n} times, not ${expected}`);
+    return 1;
+  };
+
+  const rmExample = locale => {
+    const de = locale === "de", f = (x, d) => rmFmt(locale, x, d), g = n => rmGroup(locale, n), x = v => rmExact(locale, v);
+    return [
+      `N = 1·10${rmSup(9)}`,
+      "torch_dtype=torch.bfloat16", "policy.parameters()", "torch.optim.AdamW",
+      `${PER_TRAIN} ${de ? "Byte je Parameter" : "bytes per parameter"}`,
+      `(${B_W} + ${B_G} + ${B_OPT} + ${B_OPT})·10${rmSup(9)} = ${f(mTrain(N) / 1e9, 4)} GB`,
+      // The count in prose beside the amount: a mutation of "vier Tensoren" alone left the
+      // amount and the "Fünf Kopien" below it untouched and escaped the first pass.
+      de ? `in ${["", "einem", "zwei", "drei", "vier"][copies()[0]]} Tensoren` : `in ${["", "one", "two", "three", "four"][copies()[0]]} tensors`,
+      `${B_W}·10${rmSup(9)} = ${f(mInfer(N) / 1e9, 4)} GB`,
+      de ? "Fünf Kopien" : "Five copies",
+      `${f(100 * shareTrain(N), 4)} %`,
+      `gradient_accumulation_steps = ${K_ACC}`,
+      `B/k = ${B}/${K_ACC} = ${MICRO}`,
+      "M_logits = (B/k)·L·V·b_log",
+      `${B}·${L}·V·${B_LOG} = ${g(B * L * B_LOG)}·V ${de ? "Byte" : "bytes"}`,
+      `V* = ${PER_TRAIN}·10${rmSup(9)}/${g(B * L * B_LOG)} = ${x(vStar(N, 1))}`,
+      `V = ${g(V_SMALL)}`, `${f(V_SMALL / vStar(N, 1), 4)}`,
+      `V = ${g(V_BIG)}`, `${f(V_BIG / vStar(N, 1), 4)}`,
+      `${f(mLogits(V_BIG, 1) / 1e9, 4)} GB`, `${f(mTrain(N) / 1e9, 4)} GB`,
+      `V = ${g(V_LLAMA)}`, `${f(V_LLAMA / vStar(N, 1), 4)}`, `${f(mLogits(V_LLAMA, 1) / 1e9, 4)} GB`,
+      `V*(${K_ACC}) = ${x(vStar(N, K_ACC))}`,
+      `${f(mLogits(V_BIG, K_ACC) / 1e9, 4)} GB`, `${f(100 * mLogits(V_BIG, K_ACC) / mTrain(N), 4)} %`,
+      `${g(D_GEN)} ${de ? "Zahlen" : "numbers"}`, `${g(OLD_BYTES)} ${de ? "Byte" : "bytes"}`,
+      `${f(mInfer(N) / OLD_BYTES, 4)}`, `${f(mInfer(N) / 1e9, 4)} GB`, `${f(100 * OLD_BYTES / mInfer(N), 4)} %`,
+      de ? "Policy 4, Critic 4, Reward Model 1, Reference Policy 1, Servierkopie 1" : "policy 4, critic 4, reward model 1, reference policy 1, serving copy 1",
+      `${PPO_COPIES}`,
+      de ? "Policy 4, Servierkopie 1" : "policy 4, serving copy 1",
+      `${A5_COPIES}`, `${f(PPO_COPIES / A5_COPIES, 4)}`,
+      "sync_policy_weights", `b_w·N = ${f(mInfer(N) / 1e9, 4)} GB`,
+      // The direction of the copy, not only its size: training sits on gpu 0 and vLLM on gpu 1,
+      // and a sync that ran the other way would be a different claim about the same bytes.
+      de ? "von Gerät 0 nach Gerät 1" : "from device 0 to device 1",
+      `${f(mInfer(N) * STEPS / 1e9, 4)} GB`,
+      `${L}${de ? "-mal" : " times"}`, `${f(L * B_W * N / 1e12, 4)} TB`,
+      `1/${L} = ${f(100 / L, 4)} %`,
+      `${f(PER_STEP_HOURS, 4)} ${de ? "B200-Stunden" : "B200 hours"}`,
+      `${f(DEV_SECONDS, 4)} ${de ? "Geräte-Sekunden" : "device-seconds"}`,
+      `${f(WALL, 4)} s`, `${f(WALL, 4)} s/${L} = ${f(WALL / L * 1000, 4)} ms`,
+      `${f(100 / DEVICES, 4)} %`,
+      `${PER_TRAIN} + ${B_W} = ${PER_TRAIN + B_W} ${de ? "Byte je Parameter" : "bytes per parameter"}`];
+  };
+  const rmPitfall = locale => {
+    const de = locale === "de", f = (x, d) => rmFmt(locale, x, d), g = n => rmGroup(locale, n), x = v => rmExact(locale, v);
+    return [
+      // (1) off-policy is not a second copy
+      "old_log_probs", `B·L = ${g(D_GEN)} ${de ? "Zahlen" : "numbers"}`, `${g(OLD_BYTES)} ${de ? "Byte" : "bytes"}`,
+      `${f(mInfer(N) / 1e9, 4)} GB`, `${f(mInfer(N) / OLD_BYTES, 4)}`, `${f(100 * OLD_BYTES / mInfer(N), 4)} %`,
+      // (2) gradient accumulation divides the logit tensor, not the copies
+      `${PER_TRAIN} ${de ? "Byte je Parameter" : "bytes per parameter"}`, "M_logits",
+      `${g(B * L * B_LOG)}·V ${de ? "Byte" : "bytes"}`, `V* = ${x(vStar(N, 1))}`,
+      // (3) the RLHF picture of four models
+      `${PPO_COPIES}`, "dpo_loss", "dpo_training", `${A5_COPIES}`, `${f(PPO_COPIES / A5_COPIES, 4)}`,
+      // (4) the unit
+      `${f(DEV_SECONDS, 4)} s`, `${f(PER_STEP_HOURS, 4)} ${de ? "B200-Stunden" : "B200 hours"}`,
+      `${f(DEV_SECONDS, 4)} ${de ? "Geräte-Sekunden" : "device-seconds"}`,
+      `${f(WALL, 4)} s`, `${f(WALL / L * 1000, 4)} ms`, `${f(2 * WALL / L * 1000, 4)} ms`];
+  };
+  const rmAnswer = locale => {
+    const de = locale === "de", f = (x, d) => rmFmt(locale, x, d), g = n => rmGroup(locale, n), x = v => rmExact(locale, v);
+    return [
+      `(${B_W} + ${B_G} + ${B_OPT} + ${B_OPT}) + ${B_W} = ${PER_TRAIN + B_W} ${de ? "Byte je Parameter" : "bytes per parameter"}`,
+      `N = 1·10${rmSup(9)}`, `${f((PER_TRAIN + B_W) * N / 1e9, 4)} GB`,
+      "M_logits = (B/k)·L·V·b_log",
+      `(${B}/${K_ACC})·${L}·V·${B_LOG}`, `${B}·${L}·V·${B_LOG} = ${g(B * L * B_LOG)}·V ${de ? "Byte" : "bytes"}`,
+      `V* = ${x(vStar(N, 1))}`, `${f(mTrain(N) / 1e9, 4)} GB`,
+      `V = ${g(V_BIG)}`, `${f(V_BIG / vStar(N, 1), 4)}`, `V = ${g(V_LLAMA)}`, `${f(V_LLAMA / vStar(N, 1), 4)}`,
+      `k = ${K_ACC}`, `${x(vStar(N, K_ACC))}`,
+      `${g(OLD_BYTES)} ${de ? "Byte" : "bytes"}`, `B·L = ${g(D_GEN)} ${de ? "Zahlen" : "numbers"}`,
+      `${f(100 * OLD_BYTES / mInfer(N), 4)} %`, `${f(mInfer(N) / 1e9, 4)} GB`, `${f(mInfer(N) / OLD_BYTES, 4)}`,
+      "rollout-cost-split"];
+  };
+  const rmRest = locale => {
+    const de = locale === "de", f = (x, d) => rmFmt(locale, x, d);
+    return {
+      read: [de ? "sind es vier" : "there are four", de ? "Inferenzgerät einer" : "inference device one", "vLLM", "b_log", "V*"],
+      dims: ["torch_dtype=torch.bfloat16", "torch.optim.AdamW", `${PER_TRAIN_AMP}`, "exp_avg", "exp_avg_sq",
+        "get_response_log_probs", "FlashAttention-2", "gpu_memory_utilization = 0.9"],
+      intuition: ["vLLM", de ? "vier der fünf" : "four of the five"],
+      check: [`${K_ACC}`, "1"],
+      expr: ["M_train", "M_infer", "M_logits", "V*"],
+      purpose: ["gpu_memory_utilization", "rlvr-systems", "memory-state", "kv-cache", `${MICRO}`]
+    };
+  };
+
+  let rmTokens = 0;
+  for (const locale of ["de", "en"]) {
+    const texts = rmTexts(locale);
+    rmTokens += rmHold("example", locale, texts.example, rmExample(locale));
+    rmTokens += rmHold("pitfall", locale, texts.pitfall, rmPitfall(locale));
+    rmTokens += rmHold("answer", locale, texts.answer, rmAnswer(locale));
+    const rest = rmRest(locale);
+    for (const field of ["read", "dims", "intuition", "check", "expr", "purpose"]) rmTokens += rmHold(field, locale, texts[field], rest[field]);
+    // Presence is not enough where a figure stands more than once: mutating one occurrence leaves
+    // the other in the text, and an `includes` would still find it. The counts are pinned both
+    // ways, so a fourth mention cannot cover a missing one either.
+    const f = (x, d) => rmFmt(locale, x, d);
+    rmChecks += rmCount("example", locale, texts.example, `${f(mInfer(N) / 1e9, 4)} GB`, 3);
+    rmChecks += rmCount("example", locale, texts.example, `${f(mTrain(N) / 1e9, 4)} GB`, 2);
+    rmChecks += rmCount("example", locale, texts.example, `${f(WALL, 4)} s`, 2);
+  }
+  rmChecks += rmTokens;
+
+  // --- the directions that carry no number ----------------------------------------------------------
+  // Every figure list is blind to these, and the card would be wrong without each of them.
+  const rmDirections = locale => locale === "de"
+    ? [["read", "das gar keine Parameter enthält"],
+       ["dims", "die einzige Zahl, die A5 offen lässt"],
+       ["dims", "eine Inventur der Tensoren, die der Code des Handouts anlegt"],
+       ["intuition", "keine Geschwindigkeits-, sondern eine Speicherentscheidung"],
+       ["intuition", "teilt keine einzige der fünf Kopien"],
+       ["pitfall", "keine Folge von Off-Policy, sondern von §4.2.2"],
+       ["example", "macht die Synchronisation umsonst"],
+       ["example", "am Vokabular bemessen, nicht an den Parametern"],
+       ["answer", "eine eingefrorene Zahlenspalte"]]
+    : [["read", "contains no parameters at all"],
+       ["dims", "the only figure A5 leaves open"],
+       ["dims", "an inventory of the tensors the handout's own code creates"],
+       ["intuition", "not a speed decision but a memory decision"],
+       ["intuition", "divides none of the five copies"],
+       ["pitfall", "no consequence of off-policy but of §4.2.2"],
+       ["example", "makes the sync free"],
+       ["example", "sized by the vocabulary, not by the parameters"],
+       ["answer", "a frozen column of numbers"]];
+  for (const locale of ["de", "en"]) {
+    const texts = rmTexts(locale);
+    for (const [field, phrase] of rmDirections(locale)) {
+      if (!String(texts[field]).includes(phrase)) rmFail(`${locale}: ${field} no longer carries the direction "${phrase}", which no figure list can hold`);
+      rmChecks++;
+    }
+  }
+
+  // --- fixtures: defects that must be caught, and a control that must stay green ---------------------
+  const rmBust = (locale, key, tokens, from, to) => {
+    const text = rmTexts(locale)[key];
+    if (typeof text !== "string" || !text.includes(from)) rmFail(`${locale}: fixture cannot fire, "${from}" is not in the ${key}`);
+    try { rmHold("fixture", locale, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const rmCaught = [
+    rmBust("de", "example", rmExample("de"), "30.517,578125", "30.517,578126"),      // the threshold off by one in its last place
+    rmBust("en", "example", rmExample("en"), "976,562.5", "967,562.5"),              // two digits of the k = 32 threshold swapped
+    rmBust("de", "example", rmExample("de"), "8,3886 GB", "8,3868 GB"),              // the logit tensor at A1's big vocabulary
+    rmBust("en", "example", rmExample("en"), "0.1953 %", "0.1593 %"),                // the sync against the generation's traffic
+    rmBust("de", "pitfall", rmPitfall("de"), "3.814,6973", "3.814,6937"),            // the factor between a copy and old_log_probs
+    rmBust("en", "pitfall", rmPitfall("en"), "8.7891 ms", "8.7819 ms"),              // the bound per decode step
+    rmBust("de", "answer", rmAnswer("de"), "1,0486", "1,0468"),                      // the ratio at V = 32.000
+    rmBust("en", "answer", rmAnswer("en"), "10.0000 GB", "10.0000 MB")               // the single-device total, wrong by three decades
+  ];
+  if (!rmCaught.every(Boolean)) rmFail(`fixture(s) ${rmCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let rmControl = true;
+  try { for (const locale of ["de", "en"]) { rmHold("control", locale, rmTexts(locale).example, rmExample(locale)); rmHold("control", locale, rmTexts(locale).pitfall, rmPitfall(locale)); rmHold("control", locale, rmTexts(locale).answer, rmAnswer(locale)); } } catch { rmControl = false; }
+  if (!rmControl) rmFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  rmChecks += rmCaught.length + 1;
+
+  console.log(`card rl memory copies OK: ${rmChecks} checks -- A5 §4.2.2 puts "the Hugging Face model and optimizer on one GPU for training, and vLLM (which includes the model and kv cache) on the other GPU", §6.4 says "our GPUs", and §4.2.4 justifies gradient accumulation with "our GPU will not have enough memory to compute the gradient on the entire batch at once" -- a memory claim with no figure. Against the chain head gpu_memory_utilization stood zero times in the app and "Kopien des Modells" zero times, while memory-state priced the training state per parameter and kv-cache the cache without anyone adding them for an RLVR system. A5's loading code (torch_dtype=torch.bfloat16 plus a bare torch.optim.AdamW) makes the training device ${PER_TRAIN} bytes per parameter in ${copies()[0]} tensors the size of the model and the inference device ${B_W} in ${copies()[1]}: ${A5_COPIES} copies, ${rmFmt("en", 100 * shareTrain(N), 4)} % of the parameter bytes on device 0, and the copy count and every ratio are proved blind to N over 5 parameter counts while all three amounts move at each. The intervention the handout demands divides none of the ${A5_COPIES}: it divides M_logits, a tensor with no parameter in it, and the threshold V* = ${rmExact("en", vStar(N, 1))} where that tensor outweighs the whole persistent state is held as a definition at 25 combinations of N and k, proved proportional to k at 7 values, and straddles the two vocabularies A1 itself trains on (${rmGroup("en", V_SMALL)} at ${rmFmt("en", V_SMALL / vStar(N, 1), 4)}, ${rmGroup("en", V_BIG)} at ${rmFmt("en", V_BIG / vStar(N, 1), 4)}) -- with k = ${K_ACC} it moves to ${rmExact("en", vStar(N, K_ACC))}, which is why ${MICRO} works. Off-policy adds no copy: old_log_probs is ${rmGroup("en", OLD_BYTES)} bytes, ${rmFmt("en", 100 * OLD_BYTES / mInfer(N), 4)} % of one weight copy. PPO-RLHF's ${PPO_COPIES} tensors against A5's ${A5_COPIES} rest on A5's own problem list, which names no critic, value function or KL anywhere in its ${rmGrpo.length} RL problems and puts its one frozen reference in the DPO path. And the budget's unit is read back out of rollout-cost-split with a pinned count: ${rmFmt("en", PER_STEP_HOURS, 4)} B200 hours are ${rmFmt("en", DEV_SECONDS, 4)} device-seconds, so on two devices ${rmFmt("en", WALL, 4)} s of wall clock and at most ${rmFmt("en", WALL / L * 1000, 4)} ms per decode step -- that card's FLOPs ceiling is untouched, its time reading was not. Nine directions without a figure are held by name`);
 }

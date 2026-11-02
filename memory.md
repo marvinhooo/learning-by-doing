@@ -1224,3 +1224,59 @@
 - **Vier Kommentarzahlen in `index.html` haengen an der Formelzahl** und werden von
   `accordion route` aus den Daten zurueckgerechnet: Detailseiten, Akkordeon-Instanzen, deren
   Aufteilung Tafelwerk/Lectures/Konzeptseiten und das Maximum. Jede neue Formelkarte zieht sie mit.
+
+## Wie viele Kopien des Modells ein RL-Lauf hält (v162)
+
+- **Ein trainiertes Modell kostet vier Kopien, ein serviertes eine.** Gewichte, Gradienten und die
+  zwei AdamW-Momente liegen nebeneinander, solange der Optimizer existiert. A5s Ladecode
+  (`torch_dtype=torch.bfloat16` plus ein blankes `torch.optim.AdamW`) macht daraus 8 Byte je
+  Parameter auf dem Trainingsgerät und 2 auf dem Inferenzgerät: **fünf Kopien, 80,0000 % der
+  parameterproportionalen Bytes auf Gerät 0.** Kein fp32-Master - `memory-state` führt M_master als
+  optionalen Term, und A5 setzt ihn auf null; ein Mixed-Precision-Wrapper machte 16 statt 8 Byte.
+- **Der Posten, der eine Mikrobatchgröße erzwingt, muss nicht am Modell hängen.** A5 begründet
+  `gradient_accumulation_steps = 32` mit „our GPU will not have enough memory to compute the
+  gradient on the entire batch at once" - und teilt damit **keine** der fünf Kopien, sondern den
+  Logit-Tensor, der keinen Parameter enthält. Seine Größe ist (B/k)·L·V·b_log, also am
+  **Vokabular** bemessen. Die Schwelle, ab der er bei k = 1 den ganzen dauerhaften
+  Trainingszustand übersteigt, ist V* = 8N/(b_log·B·L) = 30.517,578125 und liegt **zwischen den
+  zwei Vokabularen, mit denen A1 selbst trainiert** (10.000 -> 0,3277; 32.000 -> 1,0486). V*
+  wandert proportional zu k: bei k = 32 auf 976.562,5, also unerreichbar. **Prüffrage für
+  Speicheraussagen: welcher Posten wächst mit dem Vokabular statt mit N?**
+- **Off-Policy kostet eine Generierung, keine Kopie.** `old_log_probs` sind B·L = 131.072 Zahlen,
+  in fp32 524.288 Byte - gegen eine 2-GB-Gewichtskopie Faktor 3.814,6973, also 0,0262 %. Die alte
+  Policy ist eine eingefrorene Zahlenspalte, und die zweite Modellkopie legt A5 §4.2.2 an, lange
+  vor jedem Off-Policy-Schritt - der Speicherpreis von §6 ist praktisch null, der Rechenpreis genau σ aus v161.
+- **RLVRs Speicher ist billig, weil drei von PPOs vier Modellen fehlen.** PPO-RLHF: Policy und
+  Critic trainierbar, Reward Model und Reference eingefroren, dazu die Servierkopie = 11 Tensoren
+  von Modellgröße. A5: Verifier mit null Parametern, Gruppenmittel statt Critic, kein KL-Term - 5,
+  Faktor 2,2000. Belegbar an der eigenen Problemliste: in A5s 28 RL-Problemen heißt keines Critic,
+  Value Function oder KL, und die einzige feste Reference Policy gehört zum DPO-Pfad.
+- **„B200-Stunden" ist eine Geräte-Einheit, und A5 belegt zwei Geräte.** 0,0025 B200-Stunden sind
+  9,0000 **Geräte**-Sekunden; bei zwei Geräten also 4,5000 s Wall-Clock je Rollout-Schritt und
+  höchstens 8,7891 ms je Dekodierschritt. Eine **FLOPs-Decke** aus so einem Budget bleibt richtig,
+  weil sie in Geräte-Sekunden gerechnet wird - falsch wird nur jede **Zeitaussage**. Dasselbe
+  Muster wie A3s „12 B200-hours" neben `total_budget_seconds = 43.200`; vgl.
+  [[cs336-wallclock-bridge]].
+- **Dieselbe Größe kann Preis und Entlastung sein.** Die Dekodiertiefe L = 512 ist der Grund, dass
+  ein Rollout-Schritt langsam ist (v161), und gleichzeitig der Grund, dass die
+  Gewichtssynchronisation nichts kostet: ein Dekodierschritt liest den Gewichtssatz einmal, 512
+  Schritte lesen ihn 512-mal, die Synchronisation ist genau 1/512 = 0,1953 % davon. Dieses
+  Verhältnis braucht **keinen Datenblattwert** und ist deshalb schärfer als jede
+  Bandbreitenrechnung.
+- **Keine Phase eines A5-Laufs benutzt beide Geräte**, also arbeiten höchstens 50,0000 % der
+  Geräte-Sekunden der Zuteilung. Die Trennung auf zwei Geräte ist eine Speicher-, nicht eine
+  Geschwindigkeitsentscheidung: auf einem Gerät lägen 8 + 2 = 10 Byte je Parameter plus KV-Cache
+  plus Logit-Tensor gleichzeitig.
+- **Ein Guard-Formatter ohne Tausendertrennung prüft einen String, den der Leser nie sieht.**
+  „3.814,6973" braucht gruppierende *und* lokalisierte Formatierung, genau wie `fixedNum` der App;
+  ein `toFixed`-Nachbau findet die Figur nicht und hätte ohne den ersten Fehlschlag jede Mutation
+  der Stelle durchgelassen. Vgl. [[cs336-mutation-test-blind-spots]].
+- **Eine Zahl neben ihrer Zählung in Prosa ist zweimal mutierbar.** „8,0000 GB in vier Tensoren":
+  der Betrag war gehalten, das Wort „vier" nicht, und „Fünf Kopien" zwei Sätze weiter deckte die
+  Lücke. Ebenso ist die **Richtung** einer Kopie eine eigene Behauptung - „von Gerät 0 nach Gerät
+  1" musste eigens gehalten werden, weil eine umgekehrte Synchronisation eine andere Aussage über
+  dieselben Bytes wäre.
+- **Das Muster „Position als Index vom Ende" war auch nach v161 nicht erschöpft** - diesmal im
+  Block, der die Lehre aufgeschrieben hat: `card rollout cost split` pinnte seine eigene Karte als
+  letzten Eintrag von Concept **und** Lecture. Wer eine Karte anhängt, greppt also auch den
+  jüngsten Block.

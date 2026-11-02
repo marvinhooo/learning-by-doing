@@ -1,6 +1,130 @@
 # Activity
 
-Iteration Counter: 41
+Iteration Counter: 42
+
+## v162 - 2026-11-02 - wie viele Kopien des Modells gleichzeitig im Speicher liegen (A5s Speicherseite)
+
+- Status: abgeschlossen, geplanter Lauf, Zähler 41 -> 42, Branch `claude/deep-review-v162`, gebaut
+  auf dem Kettenkopf v161 (`5e5e307`) per `git worktree add -b` im Scratchpad, weil der Kopf schon
+  im Worktree `blissful-leavitt-d7b883` ausgecheckt stand. Der zugewiesene Worktree stand auf v136
+  (`781cdad` = `origin/main`); die Ahnenprüfung über **alle** `refs/heads` und `refs/remotes` fand
+  keine einzige Spitze außerhalb des Kopfs. Das Haupt-Checkout trägt seit dem Leseposition-Merge
+  unveränderte uncommittete Arbeit (letzter Touch an `index.html` 2026-10-05 21:09, an
+  `activity.md` 2026-10-06 23:48), also keine laufende Parallelsession.
+  Report: `tmp/deep-review-2026-11-02-claude.md`.
+- **Hebel aus v161**: dieselbe Prüffrage an A5s Speicherseite. Nennt eine Aussage über einen
+  RL-Lauf eine Modellgröße oder eine Batchbreite, ohne dass irgendwo stünde, wie viele Kopien des
+  Modells dabei gleichzeitig im Speicher liegen? **Antwort: ja, durchgehend.** Gegen `5e5e307`
+  geprüft: `gpu_memory_utilization` kam in der ganzen App **null Mal** vor, „Kopien des Modells"
+  null Mal; `memory-state` rechnete den Trainingszustand je Parameter und `kv-cache` den Cache,
+  aber keine Karte addierte sie für ein RLVR-System, und das Concept `rlvr-systems` listete
+  Current Policy, Old Rollout Policy, Reference Policy, Verifier und Critic auf, ohne zu sagen,
+  welche davon in A5s Lauf überhaupt Parameter hat.
+- **Der Fundort ist A5s eigene Begründung.** §4.2.4 rechtfertigt den einzigen Speichereingriff des
+  ganzen Assignments mit einem Satz ohne Zahl - „our GPU will not have enough memory to compute the
+  gradient on the entire batch at once" - und setzt `gradient_accumulation_steps = 32`. §4.2.2 legt
+  gleichzeitig fest, dass das Modell zweimal dasteht („the Hugging Face model and optimizer on one
+  GPU for training, and vLLM (which includes the model and kv cache) on the other GPU"), und §6.4
+  spricht von „our GPUs".
+- **Neue Formelkarte `rl-memory-copies`** (DE/EN, Antwortschlüssel, Quellen `a5`, `l16`, `a4`),
+  angehängt an das Concept `rlvr-systems` und an Lecture 16, jeweils hinter `rollout-cost-split`.
+  Modell: M_train = (b_w + b_g + 2·b_opt)·N, M_infer = b_w·N + KV mit KV = u·M_HBM − b_w·N,
+  M_logits = (B/k)·L·V·b_log und die Schwelle V* = (b_w + b_g + 2·b_opt)·N·k/(b_log·B·L).
+  - **Die Inventur.** A5s Ladecode (`torch_dtype=torch.bfloat16`, dazu ein blankes
+    `torch.optim.AdamW` über `policy.parameters()`) macht das Trainingsgerät zu **8 Byte je
+    Parameter in vier Tensoren von Modellgröße** - Gewichte, Gradienten, zwei AdamW-Momente - und
+    das Inferenzgerät zu 2 Byte in einem. **Fünf Kopien**, beim nominellen N = 1·10⁹ also
+    8,0000 GB gegen 2,0000 GB, und **80,0000 % der parameterproportionalen Bytes liegen auf dem
+    Trainingsgerät**. Kein fp32-Master: `memory-state` führt M_master als optionalen Term, A5
+    setzt ihn auf null (ein Mixed-Precision-Wrapper machte 16 statt 8 Byte, Faktor 2).
+  - **Der Eingriff des Handouts teilt keine dieser fünf Kopien.** Gradient Accumulation teilt
+    `M_logits`, und der Logit-Tensor enthält **keinen einzigen Parameter**. Von den 8 Byte je
+    Parameter teilt k nichts.
+  - **Der Posten, der den Mikrobatch bestimmt, hängt am Vokabular.** Bei k = 1 wäre der Logit-
+    Tensor 256·512·V·2 = 262.144·V Byte, und er übersteigt den ganzen dauerhaften
+    Trainingszustand ab **V* = 8·10⁹/262.144 = 30.517,578125**. Diese Schwelle liegt **zwischen
+    den zwei Vokabularen, mit denen A1 selbst trainiert**: bei V = 10.000 ist das Verhältnis
+    0,3277, bei V = 32.000 schon 1,0486 (8,3886 GB gegen 8,0000 GB), bei V = 128.256 sind es
+    4,2027 - 33,6215 GB für einen Tensor ohne Parameter. Mit k = 32 wandert die Schwelle auf
+    **976.562,5**, eine Vokabulargröße, die niemand baut; der Tensor fällt auf 0,2621 GB,
+    3,2768 % des Trainingszustands. **Die Mikrobatchgröße 8 ist am Vokabular bemessen, nicht an
+    den Parametern**, und das Handout nennt keine dieser Zahlen.
+  - **Off-Policy kostet keine Kopie - das Gegenstück zu v161.** `old_log_probs` sind B·L = 131.072
+    Zahlen, in fp32 524.288 Byte: gegen eine Gewichtskopie von 2,0000 GB der Faktor **3.814,6973**,
+    also 0,0262 %. Die alte Policy ist kein Tensor von Modellgröße, sondern eine eingefrorene
+    Zahlenspalte; §6 kostet einen Forward (genau σ aus `rollout-cost-split`) und an Speicher
+    praktisch nichts. Die zweite Modellkopie, die A5 wirklich hält, legt §4.2.2 an.
+  - **Warum fünf und nicht elf.** Ein PPO-RLHF-Lauf hält Policy und Critic trainierbar (4 Kopien
+    je) und Reward Model und Reference Policy eingefroren (1 je), mit der Servierkopie **11**
+    Tensoren von Modellgröße. A5 hält genau einen trainierbar: der Verifier ist Code mit null
+    Parametern, das Gruppenmittel ersetzt den Critic, und einen KL-Term gegen eine Reference
+    Policy verlangt A5s Rollout-Loop nirgends. **5 gegen 11, Faktor 2,2000** - der Speicher eines
+    RLVR-Laufs ist billig, weil drei von PPOs vier Modellen fehlen. Geprüft ist das an A5s eigener
+    Problemliste: unter den 28 Problemen der RL-Sektion heißt keines Critic, Value Function oder
+    KL, und die einzige feste Reference Policy in A5 gehört zum DPO-Pfad (`dpo_loss`,
+    `dpo_training`), der kein Rollout hat.
+  - **Die Gewichtssynchronisation ist umsonst, und zwar aus demselben Grund, aus dem der Schritt
+    langsam ist.** `sync_policy_weights` kopiert je Rollout-Schritt 2,0000 GB von Gerät 0 nach
+    Gerät 1, über 200 Schritte 400,0000 GB. Ein Dekodierschritt liest denselben Gewichtssatz
+    einmal, 512 Schritte lesen ihn 512-mal, also 1,0240 TB: die Synchronisation ist davon **genau
+    1/512 = 0,1953 %**. Dieselbe Dekodiertiefe L, die v161 als Preis der 9 Sekunden benannt hat,
+    macht hier die Synchronisation vernachlässigbar - ohne einen einzigen Datenblattwert.
+- **Eine Korrektur an v161s Karte, nicht an ihrer Rechnung.** `0,0025 B200-Stunden` sind
+  **9,0000 Geräte-Sekunden**, und A5 belegt je Lauf **zwei** Geräte. Die Wall-Clock je
+  Rollout-Schritt ist damit **4,5000 s**, und die lockerste Schranke für einen Dekodierschritt
+  8,7891 ms statt 17,5781 ms. Die FLOPs-Decke von `rollout-cost-split` bleibt **richtig**, weil
+  eine Decke in Geräte-Sekunden gerechnet wird; falsch war allein das Wort „s". `dims` jener Karte
+  trägt jetzt einen eigenen Punkt (7), der die Einheit benennt und auf die neue Karte zeigt - und
+  der neue Guard liest die Figur dort mit **gepinnter Fundstellenzahl** zurück, statt sie ein
+  zweites Mal zu tippen.
+- **Und keine Phase benutzt beide Geräte.** Synchronisieren, 256 Antworten generieren, 32
+  Optimizer-Schritte: während der Generierung steht Gerät 0, während des Trainings Gerät 1.
+  **Höchstens 50,0000 % der Geräte-Sekunden der Zuteilung arbeiten** - und auf einem einzigen
+  Gerät bräuchte man 8 + 2 = 10 Byte je Parameter plus KV-Cache plus Logit-Tensor gleichzeitig.
+  Die Trennung auf zwei Geräte ist in A5 keine Geschwindigkeits-, sondern eine Speicherentscheidung.
+- **KV ist der einzige Posten ohne Betrag, und das ist der Befund.** `gpu_memory_utilization = 0.9`
+  ist in der Schnittstelle festgelegt, die Gerätegröße M_HBM in keiner Zeile von A5. Die Karte
+  schreibt diese Grenze aus statt sie zu überdecken.
+- **Guard `card rl memory copies` (neu, Suite 118 -> 119 Blöcke, 133.493 Prüfungen, 376 davon im
+  neuen Block):** B, Mikrobatch und Schrittzahl aus den Konstanten des `offpolicy-clip`-Labs
+  gelesen, L aus `pruning-denominator`s Antwort in beiden Sprachen; die Schwelle V* als Definition
+  an 25 Kombinationen von N und k gehalten und an 7 k-Werten als proportional zu k gemessen; die
+  Kopienzahl und vier Verhältniszahlen über 5 Parameterzahlen bitgleich invariant, während alle
+  drei N-abhängigen Beträge an jeder wandern (beide Richtungen); der Straddle von V* zwischen A1s
+  zwei Vokabularen, mit allen drei Vokabularen als im Markup vorhanden geprüft; die
+  Geräte-Sekunden-Figur aus `rollout-cost-split` mit gepinnter Fundstellenzahl 1 zurückgelesen;
+  `memory-state`s optionaler M_master-Term und `kv-cache`s Existenz als Träger der Modellgrenzen
+  geprüft; A5s Problemliste gegen Critic, Value Function, KL und Reference durchgesehen; Position
+  per `indexOf` plus Vorgänger statt als Index vom Ende; alle Figuren beider Sprachen in
+  Reihenfolge mit drei gepinnten Fundstellenzahlen; acht Fixtures und eine Kontrolle.
+- **Ein Guard-Defekt im Block von v161, gefunden durch das Anhängen selbst.** `card rollout cost
+  split` pinnte seine eigene Karte als **letzten** Eintrag von `rlvr-systems` **und** von Lecture
+  16 - exakt das Muster, das v160 in vier Blöcken und v161 in `card kimi length` korrigiert hat,
+  diesmal im Block, der die Lehre aufgeschrieben hat. Umgeschrieben statt gelockert: `indexOf`,
+  die Vorgänger, auf die sich der Kommentar beruft (`gspo-ratio`/`dpo` bzw.
+  `kimi-length-reward`/`ppo-clip`), und „nicht an Position null".
+- **Mutationstest:** 87 Mutationen, **0 entkommen, 0 inert** (jeder Anker auf genau eine Fundstelle
+  geprüft, bevor mutiert wurde), 4 Kontrollmutationen grün (`RS_GROUP`, ein Feld von
+  `rollout-cost-split`, der Titel von `memory-state`, die eigenen `aliases`). Drei Lehren aus dem
+  ersten Durchgang: (1) ein Formatter ohne Tausendertrennung vergleicht gegen einen String, den
+  der Leser nie sieht - „3.814,6973" braucht gruppierende und lokalisierte Formatierung wie
+  `fixedNum` der App selbst; (2) eine Zahl neben ihrer Zählung in Prosa („8,0000 GB in vier
+  Tensoren") ist ohne eigenen Anker frei mutierbar; (3) die **Richtung** einer Kopie ist eine
+  eigene Behauptung - „von Gerät 0 nach Gerät 1" war nicht gehalten, und eine umgekehrte
+  Synchronisation wäre eine andere Aussage über dieselben Bytes.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: headless Render der Karte in beiden Sprachen über
+  eine Sandbox, die das ganze Seitenskript auswertet und `renderFormulaDetail`, `formulaAccordion`
+  und `formulaLearningSequence` ruft, mit `activateCourseLanguage` als echtem Sprachumschalter.
+  Ergebnis: Detailseite 18.809 Zeichen DE und 18.455 EN, Akkordeon 18.900 und 18.644, Lernsequenz
+  9.078 und 8.990, je 106/91/55 ausbalancierte Tagpaare, alle 25 geprüften Figuren je Sprache
+  vorhanden, 0 aus der anderen Sprache, kein `undefined`, `NaN`, `[object Object]` oder
+  uninterpoliertes Template.
+- Cache-Bump auf **v140** (sw.js zweimal, index.html zweimal, README); README 109 -> 110 Formeln,
+  und die vier von `accordion route` nachgerechneten Kommentarzahlen mitgezogen (110 Detailseiten,
+  344 Instanzen in der Aufteilung 110/102/132, 347 im Maximum).
+- Offener Rest für den Menschen: unverändert der Push nach `origin/main`, das seit v100 keine
+  Lectures-Arbeit trägt.
+- Der Iteration Counter wurde erhöht, da der Run über einen Scheduled Task startete.
 
 ## v161 - 2026-11-01 - welcher Teil eines RL-Schritts überhaupt lernt (die A5-Laufzeitaussagen)
 
