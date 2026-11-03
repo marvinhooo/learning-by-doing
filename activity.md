@@ -1,6 +1,116 @@
 # Activity
 
-Iteration Counter: 42
+Iteration Counter: 43
+
+## v163 - 2026-11-03 - der Aktivierungsposten, der am Vokabular hängt (A2s Speicherseite)
+
+- Status: abgeschlossen, geplanter Lauf, Zähler 42 -> 43, Branch `claude/deep-review-v163`, gebaut
+  auf dem Kettenkopf v162 (`1dadfe5`) per `git switch -c`. Der zugewiesene Worktree stand auf v136
+  (`781cdad` = `origin/main`), also **26 Versionen zurück**; die Ahnenprüfung über **alle**
+  `refs/heads` und `refs/remotes` fand keine einzige Spitze außerhalb des Kopfs, und `781cdad` ist
+  Vorfahre von `1dadfe5`. Das Haupt-Checkout trägt unveränderte uncommittete Arbeit (letzter Touch
+  an `index.html` 2026-10-05 21:09, an `activity.md` 2026-10-06 23:48), also keine laufende
+  Parallelsession. Report: `tmp/deep-review-2026-11-03-claude.md`.
+- **Hebel aus v162**: dieselbe Prüffrage an A2s Speicherseite. Nennt eine Aussage über den
+  Speicher eines Trainingsschritts Aktivierungsposten, ohne den einen zu nennen, dessen Breite V
+  ist und nicht d_model? **Antwort: ja, und zwar in beiden Richtungen - im Handout und in der App.**
+- **Der Fundort ist A2s eigene Sektionsgrenze.** §3 heisst „Single-GPU Memory" und misst: §3.2
+  druckt „Total size of saved tensors in single TransformerBlock: 3651.31 MiB" und rechnet daraus
+  „114 GiB of activations, just saved for backward". Alles, was gezählt wird, liegt **in** einem
+  TransformerBlock - §3.1 schaut in eine RMSNorm, §3.1.1 fusioniert sie, §3.2.1 rekonstruiert ganze
+  Blöcke. Der Tensor am Kopf des Modells kommt in der ganzen Sektion nicht vor. A2 nennt ihn genau
+  **einmal**, in der Ideenliste des Leaderboards in §9: „The base implementation is materializing
+  the full logits ([batch, seq_len, vocab_size])" - ein Vorschlag für einen fusionierten Kernel,
+  **ohne eine einzige Zahl**. Gegen den Kettenkopf geprüft stand es in der App genauso: `B·T·V`
+  kam **null Mal** vor, das Concept `resource-accounting` versprach „Der Aktivierungsspeicher
+  skaliert linear mit Batchgröße B, Sequenzlänge T, Schichten L und Breite D: B·T·L·D" - eine
+  Formel **ohne V** -, und der Hinweis der Mission `compile-checkpoint` sagte sogar „suche den
+  dominanten Tensor außerhalb der checkpointed Region", ohne ihn zu benennen.
+- **Neue Formelkarte `activation-ledger`** (DE/EN, Antwortschlüssel, Quellen `a2`, `l05`),
+  angehängt an das Concept `checkpointing` hinter `memory-state` und an Lecture 5 hinter
+  `global-memory-traffic`. Modell: A_hidden = B·T·D·b, A_head = m·B·T·V·b, q = V/D,
+  M_peak(k) = ⌈L/k⌉·A_hidden + k·r + A_head und V* = (⌈L/k⌉·A_hidden + k·r)/(m·B·T·b).
+  - **Die Zahl, die keine Messung braucht.** q = V/D sagt, wie viele Hidden-Aktivierungen ein
+    Logit-Tensor wert ist, und B, T und das Zahlenformat kürzen sich heraus. Bei A2s xl ist das
+    **3,90625**, im Leaderboard **37,09375**. Über A2s fünf Tabellengrößen bei V = 10.000:
+    13,0208 / 9,7656 / 7,8125 / 3,90625 / 2,1701 - **am größten beim kleinsten Modell**, weil nur
+    D wächst und V stehen bleibt. Das ist die Gegenrichtung zu der Stelle, an der man suchen würde.
+  - **Ein Faktor, drei Auftritte.** Die Messung: 3.651,3125 MiB je Block, 116.842,0000 MiB für alle
+    32, also die 114,1035 GiB des Handouts; der Logit-Tensor bei denselben B, T, b ist 312,5000 MiB,
+    **0,2675 %** davon - eine Zahl, bei der man weitergeht. Checkpointing mit dem Optimum des Labs
+    (k = 1): 32·80,0000 + 3.651,3125 = **6.211,3125 MiB**, gespart der Faktor **f = 18,8112**.
+    Derselbe Tensor ist jetzt **5,0311 %**, und die Schwelle V* fällt von **3.738.944** auf
+    **198.762**. Beide Bewegungen sind **exakt f**, weil eine Ersparnis, die einen Summanden nicht
+    anfasst, ihn relativ um genau den Faktor hebt, um den sie den Rest senkt. Der Guard hält beides
+    als Identität an 10 Kombinationen von m und V, nicht an dem einen gedruckten Punkt.
+  - **Und der Befund ist nicht der Verdacht.** Bei A2s eigenem V = 10.000 ist der Posten
+    **5,0311 %** - nicht dominant. v162s Bild (V* zwischen zwei Vokabularen) überträgt sich
+    **nicht**: hier liegt V*(m = 1) = 198.762 über jedem Vokabular, das jemand baut. Dominant wird
+    der Posten erst am Vokabular: bei V = 32.000 sind es 16,0997 % des Peaks, bei V = 128.256
+    schon 64,5274 % und bei V = 151.936 **76,4412 %**.
+  - **Das Leaderboard ist die Stelle, wo der Speicher wirklich klemmt** („It is intentionally
+    difficult to fit the model in memory."). Bei B = 2, T = 32.768, bfloat16, V = 151.936,
+    D = 4.096, L = 34 ist eine Hidden-Aktivierung 512,0000 MiB, **alle 34 Grenztensoren zusammen
+    17,0000 GiB** - und der Logit-Tensor allein **18,5469 GiB**, also **1,0910-mal so viel wie
+    alles, was Checkpointing stehen lässt**, und 30,6351 % des dauerhaften Trainingszustands von
+    65,0056 GB (N = 8,1257·10⁹ bei 8 Byte je Parameter, wie `rl-memory-copies` sie zählt). Mit
+    m = 2 sind es 37,0938 GiB und Faktor 2,1820. Der Guard hält das als **strikte Ungleichungen,
+    die kippen**, sobald das Vokabular auf A2s Tabellenwert fällt - also als Aussage über V und
+    nicht über die Tiefe.
+  - **Warum §4 trotzdem vor §3 steht.** Die Scorematrix ist bei T = 32.768 und 32 Heads
+    **128,0000 GiB**, das **6,9014-fache** des Logit-Tensors; das ist der Posten, den FlashAttention
+    herausnimmt. Danach ist der Logit-Tensor der größte verbliebene Einzeltensor.
+  - **Und was ihn teilt: nicht der Mikrobatch.** B steht in **beiden** Posten, also ändert Gradient
+    Accumulation das Verhältnis nicht - der scharfe Unterschied zu `rl-memory-copies`, wo k den
+    Logit-Tensor gegen einen Zustand teilt, der nicht an B hängt. Es teilt ihn nur ein Kernel, der
+    LM Head und Cross-Entropy verschmilzt: genau A2s eigener Leaderboard-Vorschlag ohne Zahl.
+  - **Ein Handout-Widerspruch als Fallstrick.** Der Code in §3.2 setzt `num_heads = 16`, während
+    Tabelle 1 für xl **32** Heads listet, und B·H·T² ist der **einzige** Aktivierungsposten, der
+    an H hängt: eine Scorematrix dieser Form ist bei 16 Heads 1.024,0000 MiB (28,0447 % des
+    gemessenen Blocks) und bei 32 Heads 2.048,0000 MiB. Wer mit Tabelle 1 nachmisst, bekommt eine
+    andere Zahl, und zwar aus diesem Grund.
+  - **Eine Koinzidenz, vom Beispiel selbst ausgeschrieben.** 2·A_head sind im Leaderboard
+    37,0938 GiB und q ist 37,09375 - dieselbe Zahl, weil 2·B·T·b·D bei B = 2, T = 32.768, b = 2 und
+    D = 4.096 **genau 2³⁰** ist, also die GiB-Umrechnung. Die beiden Zahlen messen Verschiedenes;
+    der Guard hält die Gleichheit **und** ihren Grund, damit eine Änderung an einem der vier
+    Faktoren sie bricht statt sie zu verdecken.
+- **Die Lücke in `resource-accounting` geschlossen**, nicht nur umspielt: der Term
+  `Aktivierungsspeicher` trägt in beiden Sprachen jetzt einen zweiten Satz, der den Posten der
+  Form [B, T, V] benennt und sagt, dass er an der Vokabulargröße hängt und nicht mit L wächst.
+- **Guard `card activation ledger` (neu, Suite 119 -> 120 Blöcke, 462 Prüfungen im neuen Block):**
+  V, D, L, B und A2s Default-Kontext 512 aus den Konstanten des `distributed-runtime`-Labs gelesen,
+  r und der Grenztensor aus denen des `checkpoint-segments`-Labs (inklusive der Prüfung, dass der
+  Grenztensor mit demselben d_model und derselben Batchgröße gebaut ist); q als Identität an 24
+  Kombinationen von Batch, Kontext und Zahlenformat, mit der Gegenrichtung als Abzählung der
+  distinkten b·t·b-Produkte; die Monotonie von q über A2s fünf Breiten; Anteilsanstieg und
+  V*-Abfall je als Identität gleich f; V* als Definition an 8 Blockanteilen und umgekehrt
+  proportional zu m; die Segmentzahl **aus M_peak zurückgelesen** statt ein zweites Mal gerundet,
+  an Segmentgrößen, die L nicht teilen; die Leaderboard-Ungleichungen strikt und kippend; die
+  Parameterzahl gegen A2s eigenes Wort „8B" über `transformer-ledger`s Formel; die drei Sätze, auf
+  die sich die Karte beruft, mit **ausgeschnittener eigener Karte** je auf genau eine Fundstelle
+  gepinnt; Position per `indexOf` plus Vorgänger; neun Fixtures und eine Kontrolle.
+- **Mutationstest:** 84 Mutationen, **0 entkommen, 0 inert**, 4 Kontrollmutationen grün, Kontrolle
+  vor und nach grün (Schlankfassung, 0,3 s je Lauf). Vier Lehren aus den ersten zwei Durchgängen:
+  (1) eine Rundung, die der Guard ein **zweites Mal** schreibt, prüft sich gegen sich selbst -
+  `Math.ceil` in `peak` war unfangbar, bis die Segmentzahl aus `M_peak` zurückgelesen wurde;
+  (2) ein `⌈·⌉` ist an jedem k, das L teilt, unsichtbar - erst k = 5 und k = 7 machen es fangbar;
+  (3) eine Richtung, die in **zwei** Feldern steht („B steht in beiden Posten" in Fallstrick und
+  Beispiel), braucht in beiden einen Anker; (4) eine Mutation, die nur eine Assertion abschaltet,
+  ist per Konstruktion nicht fangbar und wurde ersetzt statt gezählt.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: headless Render der Karte in beiden Sprachen über
+  eine Sandbox, die das ganze Seitenskript auswertet und `renderFormulaDetail`, `formulaAccordion`
+  und `formulaLearningSequence` ruft, mit echtem Sprachwechsel (`currentLanguage` plus
+  `activateCourseLanguage`, Karte nach jedem Wechsel neu aus `FORMULAS` geholt - die alte Referenz
+  bleibt sonst englisch). Ergebnis: Detailseite 17.674 Zeichen DE und 17.283 EN, Akkordeon 17.800
+  und 17.487, Lernsequenz 8.382 und 8.258; je 99/84/49 Tags, **jeder Tagname in beiden Sprachen
+  ausbalanciert**; alle 42 Figuren je Sprache vorhanden, 0 aus der anderen Sprache, kein
+  `undefined`, `NaN`, `[object Object]` oder uninterpoliertes Template.
+- Cache-Bump auf **v141** (sw.js zweimal, index.html einmal, README); README 110 -> 111 Formeln, und
+  die vier von `accordion route` nachgerechneten Kommentarzahlen mitgezogen (111 Detailseiten, 347
+  Instanzen in der Aufteilung 111/103/133, 350 im Maximum).
+- Offener Rest für den Menschen: unverändert der Push nach `origin/main`, das seit v100 keine
+  Lectures-Arbeit trägt und jetzt 27 Versionen zurückliegt.
+- Der Iteration Counter wurde erhöht, da der Run über einen Scheduled Task startete.
 
 ## v162 - 2026-11-02 - wie viele Kopien des Modells gleichzeitig im Speicher liegen (A5s Speicherseite)
 

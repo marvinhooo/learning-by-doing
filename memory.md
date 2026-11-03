@@ -1280,3 +1280,45 @@
   Block, der die Lehre aufgeschrieben hat: `card rollout cost split` pinnte seine eigene Karte als
   letzten Eintrag von Concept **und** Lecture. Wer eine Karte anhängt, greppt also auch den
   jüngsten Block.
+
+## Aktivierungsspeicher hat zwei Posten, und nur einer wird angegriffen (v163)
+
+- **Der Aktivierungsspeicher zerfällt in einen Blockstapel ∝ B·T·D·L und einen Kopf ∝ B·T·V.**
+  Alles, was A2 §3 und §4 dagegen tun - Fusion (§3.1.1), Rekomputation (§3.2.1), FlashAttention
+  (§4) -, trifft nur den Blockstapel. Der Logit-Tensor am Kopf steht als Summand ohne k daneben.
+  **Prüffrage: nennt eine Speicheraussage Aktivierungsposten, ohne den einen zu nennen, dessen
+  Breite V ist und nicht d_model?** A2 beantwortet sie mit Schweigen: §3 heißt „Single-GPU Memory"
+  und zählt ausschließlich, was *in* einem TransformerBlock liegt; der Tensor
+  `[batch, seq_len, vocab_size]` steht nur in der Ideenliste des Leaderboards in §9 - ohne Zahl.
+- **q = V/D ist die Kennzahl, und sie braucht keine Messung.** Ein Logit-Tensor ist q
+  Hidden-Aktivierungen wert; B, T und das Zahlenformat kürzen sich heraus. Bei A2s xl 3,90625, im
+  Leaderboard (V = 151.936, D = 4.096) 37,09375. Über A2s fünf Tabellenbreiten bei V = 10.000 fällt
+  q monoton: 13,0208 / 9,7656 / 7,8125 / 3,90625 / 2,1701 - **am größten beim kleinsten Modell**,
+  weil nur D wächst und V stehen bleibt.
+- **Eine Ersparnis, die einen Summanden nicht anfasst, hebt ihn relativ um genau ihren eigenen
+  Faktor.** Bei A2s gemessenem xl-Block (3.651,3125 MiB, 32 Blöcke = 114,1035 GiB) ist der
+  Logit-Tensor 312,5000 MiB, also 0,2675 %. Checkpointing (k = 1: 32·80,0000 + 3.651,3125 =
+  6.211,3125 MiB) spart f = 18,8112 - und derselbe Tensor ist danach 5,0311 %, während die Schwelle
+  V* von 3.738.944 auf 198.762 fällt. **Beide Bewegungen sind exakt f.** Deshalb ist der Anteil
+  eines unberührten Postens *vor* der Maßnahme kein Argument.
+- **Der Verdacht aus [[cs336-rl-memory-copies]] überträgt sich nicht - der Befund ist schärfer.**
+  Bei A2s eigenem V = 10.000 bleibt der Posten bei 5,0311 %, und V*(m = 1) = 198.762 liegt über
+  jedem gebauten Vokabular. Dominant wird er erst am Vokabular: 16,0997 % bei V = 32.000,
+  64,5274 % bei 128.256, 76,4412 % bei 151.936. **In A2s eigener Leaderboard-Konfiguration ist der
+  Logit-Tensor (18,5469 GiB) größer als alle 34 Grenztensoren zusammen (17,0000 GiB), Faktor
+  1,0910** - und 30,6351 % des 65,0056-GB-Trainingszustands (N = 8,1257·10⁹ bei 8 Byte je
+  Parameter). Genau dort schreibt das Handout „It is intentionally difficult to fit the model in
+  memory."
+- **Und der Mikrobatch ist nicht die Gegenmaßnahme.** B steht in *beiden* Posten, also ändert
+  Gradient Accumulation das Verhältnis nicht - der Unterschied zu v162, wo k den Logit-Tensor gegen
+  einen Zustand teilt, der nicht an B hängt. Es teilt ihn nur ein Kernel, der LM Head und
+  Cross-Entropy verschmilzt (A2s eigener §9-Vorschlag) oder eine Schleife über Vokabularstücke.
+- **A2s §3.2 misst eine Konfiguration, die Tabelle 1 nicht listet:** der Code setzt
+  `num_heads = 16`, Tabelle 1 nennt für xl 32. B·H·T² ist der einzige Aktivierungsposten, der an H
+  hängt (1.024,0000 MiB bei 16 Heads, 28,0447 % des gemessenen Blocks; 2.048,0000 MiB bei 32).
+  Wer die 3.651,31 MiB mit Tabelle 1 nachmisst, bekommt aus diesem Grund eine andere Zahl.
+- **Zwei Guard-Lehren.** (1) Eine Rundung, die der Guard ein zweites Mal schreibt, prüft sich gegen
+  sich selbst: `Math.ceil` in M_peak war unfangbar, bis die Segmentzahl **aus M_peak
+  zurückgelesen** wurde - und ein ⌈·⌉ ist an jedem k, das L teilt, ohnehin unsichtbar, also gehören
+  k = 5 und k = 7 in die Prüfung. (2) Eine Richtung, die in zwei Feldern steht, braucht in beiden
+  einen Anker. Siehe [[cs336-mutation-test-blind-spots]].

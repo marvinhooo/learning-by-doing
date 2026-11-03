@@ -26994,3 +26994,452 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
 
   console.log(`card rl memory copies OK: ${rmChecks} checks -- A5 §4.2.2 puts "the Hugging Face model and optimizer on one GPU for training, and vLLM (which includes the model and kv cache) on the other GPU", §6.4 says "our GPUs", and §4.2.4 justifies gradient accumulation with "our GPU will not have enough memory to compute the gradient on the entire batch at once" -- a memory claim with no figure. Against the chain head gpu_memory_utilization stood zero times in the app and "Kopien des Modells" zero times, while memory-state priced the training state per parameter and kv-cache the cache without anyone adding them for an RLVR system. A5's loading code (torch_dtype=torch.bfloat16 plus a bare torch.optim.AdamW) makes the training device ${PER_TRAIN} bytes per parameter in ${copies()[0]} tensors the size of the model and the inference device ${B_W} in ${copies()[1]}: ${A5_COPIES} copies, ${rmFmt("en", 100 * shareTrain(N), 4)} % of the parameter bytes on device 0, and the copy count and every ratio are proved blind to N over 5 parameter counts while all three amounts move at each. The intervention the handout demands divides none of the ${A5_COPIES}: it divides M_logits, a tensor with no parameter in it, and the threshold V* = ${rmExact("en", vStar(N, 1))} where that tensor outweighs the whole persistent state is held as a definition at 25 combinations of N and k, proved proportional to k at 7 values, and straddles the two vocabularies A1 itself trains on (${rmGroup("en", V_SMALL)} at ${rmFmt("en", V_SMALL / vStar(N, 1), 4)}, ${rmGroup("en", V_BIG)} at ${rmFmt("en", V_BIG / vStar(N, 1), 4)}) -- with k = ${K_ACC} it moves to ${rmExact("en", vStar(N, K_ACC))}, which is why ${MICRO} works. Off-policy adds no copy: old_log_probs is ${rmGroup("en", OLD_BYTES)} bytes, ${rmFmt("en", 100 * OLD_BYTES / mInfer(N), 4)} % of one weight copy. PPO-RLHF's ${PPO_COPIES} tensors against A5's ${A5_COPIES} rest on A5's own problem list, which names no critic, value function or KL anywhere in its ${rmGrpo.length} RL problems and puts its one frozen reference in the DPO path. And the budget's unit is read back out of rollout-cost-split with a pinned count: ${rmFmt("en", PER_STEP_HOURS, 4)} B200 hours are ${rmFmt("en", DEV_SECONDS, 4)} device-seconds, so on two devices ${rmFmt("en", WALL, 4)} s of wall clock and at most ${rmFmt("en", WALL / L * 1000, 4)} ms per decode step -- that card's FLOPs ceiling is untouched, its time reading was not. Nine directions without a figure are held by name`);
 }
+
+// ---- card activation ledger: the activation item that hangs on the vocabulary (v163) ---------
+// v162 closed A5's memory side and named this as the next lever: does a statement about the
+// memory of a training step name activation items without naming the one whose width is V rather
+// than d_model? A2 has a whole section for memory -- §3 "Single-GPU Memory" -- and it measures:
+// §3.2 prints "Total size of saved tensors in single TransformerBlock: 3651.31 MiB" and turns it
+// into "114 GiB of activations, just saved for backward". Everything it counts lies inside a
+// TransformerBlock. The tensor at the head of the model appears nowhere in the section; A2 names
+// it exactly once, in §9's list of leaderboard ideas -- "The base implementation is materializing
+// the full logits ([batch, seq_len, vocab_size])" -- with no figure attached. Checked against the
+// chain head, the app stood the same way: "B·T·V" occurred zero times, `resource-accounting`
+// promised "B·T·L·D" as the whole of activation memory, and the `compile-checkpoint` mission
+// told the reader to "look for the dominant tensor outside the checkpointed region" without ever
+// saying which tensor that is.
+{
+  const alFail = message => { throw new Error(`card activation ledger: ${message}`); };
+  let alChecks = 0;
+  const alNear = (x, y, tol = 1e-12) => Math.abs(x - y) <= tol * Math.max(1, Math.abs(x), Math.abs(y));
+  // Grouped and locale-aware, like the app's own fixedNum: the card prints "116.842,0000" in
+  // German, so a formatter without grouping would compare against a string the reader never sees.
+  const alFmt = (locale, x, digits) => {
+    const [whole, fraction] = x.toFixed(digits).split(".");
+    const thousands = locale === "de" ? "." : ",", point = locale === "de" ? "," : ".";
+    return Number(whole).toLocaleString("en-US").replace(/,/gu, thousands) + (fraction === undefined ? "" : point + fraction);
+  };
+  const alGroup = (locale, n) => { const s = Math.round(n).toLocaleString("en-US"); return locale === "de" ? s.replace(/,/gu, ".") : s; };
+  // q and the two thresholds are exact in binary, so they print in full rather than rounded:
+  // 37.09375 and 198,762 are the whole numbers, not four places of an approximation.
+  const alExact = (locale, x) => {
+    const [whole, fraction] = String(x).split(".");
+    const thousands = locale === "de" ? "." : ",", point = locale === "de" ? "," : ".";
+    return Number(whole).toLocaleString("en-US").replace(/,/gu, thousands) + (fraction === undefined ? "" : point + fraction);
+  };
+  const alSup = n => String(n).replace(/[0-9-]/gu, d => d === "-" ? "⁻" : "⁰¹²³⁴⁵⁶⁷⁸⁹"[+d]);
+  const MIB = 1024 * 1024;
+
+  // --- A2's xl configuration, read out of what the app already declares ------------------------
+  // DR_* is the distributed-runtime lab's copy of A2 Table 1 plus §2.1.2's vocabulary and batch,
+  // so V and B are read rather than typed a second time.
+  const alDrAt = source.indexOf("const DR_D=");
+  if (alDrAt < 0) alFail("the distributed-runtime lab no longer declares A2's xl configuration, so V, D, L and B would be typed here instead of read");
+  const alDr = source.slice(alDrAt, source.indexOf("\n", alDrAt));
+  const alRead = name => {
+    const hit = new RegExp(`${name}=(\\d+)`, "u").exec(alDr);
+    if (!hit) alFail(`the lab no longer declares ${name}`);
+    return Number(hit[1]);
+  };
+  const D = alRead("DR_D"), L = alRead("DR_L"), V = alRead("DR_V"), B = alRead("DR_B"), CTX = alRead("DR_CTX");
+  if (D !== 2560 || L !== 32 || V !== 10000 || B !== 4) alFail(`the lab now says D=${D}, L=${L}, V=${V}, B=${B}, and this card is written for A2's xl at 2560/32/10000/4`);
+  // §2.1.2's default context is 512 and §3.2 measures at 2048. The card leans on both, so both
+  // have to be anchored -- otherwise "at the same B, T and b" would be a claim about nothing.
+  if (CTX !== 512) alFail(`A2's default context is declared as ${CTX}, and the card's distinction between §2.1.2 and §3.2 rests on it being 512`);
+  alChecks += 6;
+
+  // r and the boundary tensor come out of the checkpoint-segments lab, which reads them out of
+  // the two figures A2 §3.2/§3.2.1 print themselves.
+  const alRhit = /const CKPT_BLOCK_RESIDUAL = (\d+(?:\.\d+)?)\/(\d+);/u.exec(source);
+  if (!alRhit) alFail("the checkpoint-segments lab no longer derives the block residual from the handout's four-block figure, so r would be a typed number here");
+  const R = Number(alRhit[1]) / Number(alRhit[2]);
+  const alChit = /const CKPT_BOUNDARY = \((\d+)\*(\d+)\*(\d+)\*(\d+)\)\/\(1024\*1024\);/u.exec(source);
+  if (!alChit) alFail("the lab no longer builds the boundary tensor out of its four factors, so A_hidden = B·T·D·b could not be read back from it");
+  const [cB, cT, cD, cBytes] = alChit.slice(1, 5).map(Number);
+  const C = (cB * cT * cD * cBytes) / MIB;
+  const T = cT, BYTES = cBytes;
+  if (cD !== D) alFail(`the boundary tensor is built with d_model ${cD} while A2's xl is ${D}, so A_hidden and the block stack would describe different models`);
+  if (cB !== B) alFail(`the boundary tensor is built with batch ${cB} while A2 §2.1.2 fixes ${B}`);
+  if (T !== 2048 || BYTES !== 4) alFail(`§3.2's measurement is anchored at T=${T} and ${BYTES} bytes, and the card is written for 2048 and FP32`);
+  if (!alNear(C, 80)) alFail(`one hidden activation comes out as ${C} MiB, not the 80 the lab prints`);
+  if (!alNear(R, 3651.3125)) alFail(`the block residual comes out as ${R} MiB, not A2's 3651.3125`);
+  alChecks += 5;
+
+  // --- the model --------------------------------------------------------------------------------
+  const hidden = (b, t, d, bytes) => b * t * d * bytes / MIB;
+  const head = (b, t, v, bytes, m) => m * b * t * v * bytes / MIB;
+  const peak = k => Math.ceil(L / k) * C + k * R;
+  const perV = head(B, T, 1, BYTES, 1);          // MiB of logit tensor per token type
+  const vStar = (blockPart, m) => blockPart / (m * perV);
+  const BLOCKS = L * R;
+  let KS = 1; for (let k = 1; k <= L; k++) if (peak(k) < peak(KS)) KS = k;
+  const PK = peak(KS), F = BLOCKS / PK;
+  if (KS !== 1) alFail(`the cheapest flat segment is ${KS}, and the card's example is written for 1`);
+  if (!alNear(PK, L * C + R)) alFail("the peak at k = 1 is not all L boundary tensors plus one reconstructed block");
+  alChecks += 2;
+  // Rounding up is the whole of ⌈L/k⌉, and at every k that divides L it is invisible. Checked at
+  // segment sizes that do not divide the stack: the count has to cover all L blocks and not
+  // overshoot, which a count that rounded down would fail at k = 5 (6·5 = 30 blocks of 32).
+  for (const k of [1, 2, 5, 7, 12, L]) {
+    // Read back out of M_peak itself rather than recomputed here: a rounding written a second
+    // time would be checked against itself and the model could round either way unnoticed.
+    const segments = (peak(k) - k * R) / C;
+    if (segments * k < L) alFail(`${segments} segments of ${k} blocks do not cover the ${L}-block stack, so M_peak would hold fewer boundary tensors than the stack has segments`);
+    if ((segments - 1) * k >= L) alFail(`${segments} segments of ${k} blocks is one more than the stack needs`);
+    alChecks += 2;
+  }
+
+  // q = V/D is the card's one claim that needs no measurement, so it is held as an identity
+  // across batch, context and number format -- and held in the other direction too: the two
+  // amounts it is built from must move at every one of those combinations.
+  const alQ = new Set(), alMoving = new Set(), alScales = new Set();
+  for (const b of [1, 2, B, 8]) for (const t of [CTX, T, 32768]) for (const bytes of [2, BYTES]) {
+    const q = head(b, t, V, bytes, 1) / hidden(b, t, D, bytes);
+    if (q !== V / D) alFail(`q is not V/D at B=${b}, T=${t}, b=${bytes}, so the card's "independent of B, T and the number format" is false`);
+    alQ.add(q.toExponential(12));
+    alMoving.add([head(b, t, V, bytes, 1).toExponential(12), hidden(b, t, D, bytes).toExponential(12)].join("|"));
+    alScales.add(b * t * bytes);
+    alChecks++;
+  }
+  if (alQ.size !== 1) alFail("q moved across batch, context or number format");
+  // Both amounts are proportional to b·t·bytes and nothing else, so the pairs have to be exactly
+  // as many as the distinct products -- fewer would mean an amount stopped depending on one of
+  // the three, more would mean it depends on something the card does not model. Combinations
+  // with the same product are the same two tensors and must not count as movement.
+  if (alMoving.size !== alScales.size) alFail(`${alMoving.size} distinct pairs of amounts over ${alScales.size} distinct b·t·b products, so an amount depends on more or less than the card says`);
+  if (alScales.size < 2) alFail("the grid produced a single scale, so the invariance of q is measuring nothing");
+  alChecks += 3;
+
+  // q is largest at the smallest model: A2 Table 1's five widths, in order, strictly decreasing.
+  const alWidths = [["small", 768], ["medium", 1024], ["large", 1280], ["xl", D], ["10B", 4608]];
+  for (let i = 1; i < alWidths.length; i++)
+    if (!(V / alWidths[i][1] < V / alWidths[i - 1][1]))
+      alFail(`q does not fall from ${alWidths[i - 1][0]} to ${alWidths[i][0]}, so "largest at the smallest model" is wrong`);
+  alChecks += alWidths.length - 1;
+
+  // --- one factor, three appearances ------------------------------------------------------------
+  // The card's sharpest claim: a saving that leaves a summand untouched raises that summand's
+  // share by exactly the factor it saves, and lowers the threshold by exactly the same factor.
+  // Both are held as identities, not at the one point the example prints.
+  for (const m of [1, 2]) for (const v of [V, 32000, 50257, 128256, 151936]) {
+    const shareBefore = head(B, T, v, BYTES, m) / BLOCKS, shareAfter = head(B, T, v, BYTES, m) / PK;
+    if (!alNear(shareAfter / shareBefore, F)) alFail(`the head's share does not rise by exactly f at m=${m}, V=${v}`);
+    if (!alNear(vStar(BLOCKS, m) / vStar(PK, m), F)) alFail(`V* does not fall by exactly f at m=${m}`);
+    alChecks += 2;
+  }
+  // V* is a definition, so it has to hold as one: at V = V* the head equals the block part.
+  for (const m of [1, 2]) for (const blockPart of [BLOCKS, PK, peak(2), peak(L)]) {
+    if (!alNear(head(B, T, vStar(blockPart, m), BYTES, m), blockPart)) alFail(`A_head at V* is not the block part at m=${m}`);
+    alChecks++;
+  }
+  // And it is inversely proportional to m -- the whole of pitfall (4).
+  if (!alNear(vStar(PK, 2) * 2, vStar(PK, 1))) alFail("V* is not halved by the second tensor of the same shape");
+  alChecks++;
+  // The straddle: the peak-count threshold lies between the vocabularies the app already names,
+  // and each of those vocabularies has to be in the markup for the claim to be about anything.
+  const V_OWT = 32000, V_LLAMA = 128256, V_LB = 151936;
+  // Only the vocabularies the card itself names, and the straddle has to hold in both
+  // directions: two below the peak-count threshold and two above it.
+  if (!(V < vStar(PK, 2) && V_OWT < vStar(PK, 2) && V_LLAMA > vStar(PK, 2) && V_LB > vStar(PK, 2)))
+    alFail(`V*(m=2) = ${vStar(PK, 2)} no longer straddles A1's OpenWebText vocabulary and Llama-3's, which is the card's reason for naming m at all`);
+  if (!(V_LB < vStar(BLOCKS, 1))) alFail("the leaderboard's vocabulary is no longer below the uncheckpointed threshold, so 'invisible before, decisive after' breaks");
+  for (const [name, v] of [["A1's OpenWebText vocabulary", V_OWT], ["Llama-3's", V_LLAMA], ["A2's leaderboard", V_LB]]) {
+    const de = alGroup("de", v), en = alGroup("en", v);
+    if (!source.includes(de)) alFail(`${name} vocabulary ${de} is not in the German markup, so the card compares against a number the app never shows`);
+    if (!pack.formulas["activation-ledger"] || !englishSource.includes(en)) alFail(`${name} vocabulary ${en} is not in the English bundle`);
+    alChecks += 2;
+  }
+
+  // --- A2 §9's leaderboard configuration --------------------------------------------------------
+  // These five numbers are the handout's and cannot be read out of the app, so they are held
+  // against the one thing that can falsify them: the app's own parameter ledger has to call the
+  // result an 8B model, and the formula used is read out of transformer-ledger rather than typed.
+  const LB = { t: 32768, v: V_LB, d: 4096, f: 11008, l: 34, h: 32, bytes: 2, b: 2 };
+  const alLedger = baseFormulas["transformer-ledger"];
+  if (!alLedger || !alLedger.expr.includes("P=2VD+L(4D²+3DF+2D)+D"))
+    alFail("transformer-ledger no longer carries P=2VD+L(4D²+3DF+2D)+D, so the parameter count of A2's leaderboard config would rest on a formula typed here");
+  const N_LB = 2 * LB.v * LB.d + LB.l * (4 * LB.d * LB.d + 3 * LB.d * LB.f + 2 * LB.d) + LB.d;
+  if (!(N_LB >= 7.5e9 && N_LB <= 8.5e9))
+    alFail(`A2 §9 calls it an 8B model and this configuration gives ${N_LB} parameters, so one of the five numbers is wrong`);
+  alChecks += 2;
+  const lbHidden = hidden(LB.b, LB.t, LB.d, LB.bytes);
+  const lbHead = m => head(LB.b, LB.t, LB.v, LB.bytes, m);
+  const PER_PARAM = 8;                       // the same 8 bytes per parameter rl-memory-copies counts
+  const lbState = PER_PARAM * N_LB;
+  // The punchline, as a strict inequality rather than a printed ratio: one tensor that lies in
+  // no block outweighs every boundary tensor checkpointing leaves standing.
+  if (!(lbHead(1) > LB.l * lbHidden))
+    alFail("the logit tensor no longer outweighs all boundary tensors of A2's leaderboard config, which is the card's whole point");
+  // And it is the vocabulary that does it, not the depth: at A2's table vocabulary the same
+  // configuration would fall on the other side of that inequality.
+  if (!(head(LB.b, LB.t, V, LB.bytes, 1) < LB.l * lbHidden))
+    alFail("the inequality no longer flips when the vocabulary drops to A2's table value, so it would not be a statement about V");
+  alChecks += 2;
+  // The score matrix is the only item that hangs on the head count -- pitfall (3) and example (7).
+  const scores = (b, h, t, bytes) => b * h * t * t * bytes / MIB;
+  if (!alNear(scores(B, 32, T, BYTES) / scores(B, 16, T, BYTES), 2))
+    alFail("the score matrix is not linear in the head count, so §3.2's num_heads = 16 against Table 1's 32 would not be a factor two");
+  if (!(scores(LB.b, LB.h, LB.t, LB.bytes) > lbHead(1)))
+    alFail("the score matrix is no longer larger than the logit tensor in the leaderboard config, which is why §4 comes before §3");
+  alChecks += 2;
+  // A numeric coincidence of A2 §9s own configuration, written out in the card because a reader
+  // who does not know it will think the two figures are the same quantity: 2·A_head in GiB and
+  // q are both 37.09375, because 2·B·T·b·D is exactly 2^30 at B = 2, T = 32768, b = 2, D = 4096.
+  // Held as an identity so that a change to any of those four breaks it rather than hiding it.
+  if (!alNear(2 * lbHead(1) / 1024, LB.v / LB.d))
+    alFail("2·A_head in GiB is no longer numerically equal to q in the leaderboard config, so the coincidence the card writes out is no longer there");
+  if (2 * LB.b * LB.t * LB.bytes * LB.d !== 2 ** 30)
+    alFail("the reason for that coincidence -- 2·B·T·b·D = 2^30 -- no longer holds, and the card states it as the reason");
+  alChecks += 2;
+
+  // --- the promise this card was written to complete --------------------------------------------
+  // Both halves are quoted in the card's purpose, so both have to still stand, in both languages
+  // and with pinned counts: a second copy of either sentence would let a missing one pass.
+  // Counted in the two files with this card cut out of them: the purpose quotes both sentences,
+  // so counting the whole file would pin the quote instead of the place it quotes, and a second
+  // copy of either sentence elsewhere would let a missing one pass.
+  const alCardAt = source.indexOf("{id:\"activation-ledger\"");
+  if (alCardAt < 0) alFail("the German card is not in index.html as a literal, so it cannot be cut out for this count");
+  const alSourceMinus = source.slice(0, alCardAt) + source.slice(source.indexOf("\n", alCardAt));
+  const alEnAt = englishSource.indexOf("\"activation-ledger\": {");
+  if (alEnAt < 0) alFail("the English card is not in i18n-en.js, so it cannot be cut out for this count");
+  const alEnMinus = englishSource.slice(0, alEnAt) + englishSource.slice(englishSource.indexOf("\n    }", alEnAt));
+  const alPromise = [
+    ["de", alSourceMinus, "Der Aktivierungsspeicher skaliert linear mit Batchgröße B, Sequenzlänge T, Schichten L und Breite D: B·T·L·D.", 1],
+    ["en", alEnMinus, "Activation memory scales linearly with batch size B, sequence length T, layers L, and width D: B·T·L·D.", 1],
+    ["de", alSourceMinus, "Der Logit-Tensor am Kopf des Modells hat die Form [B, T, V]", 1],
+    ["en", alEnMinus, "the logit tensor at the head of the model has shape [B, T, V]", 1],
+    ["de", alSourceMinus, "suche den dominanten Tensor außerhalb der checkpointed Region", 1],
+    ["en", alEnMinus, "look for the dominant tensor outside the checkpointed region", 1]
+  ];
+  for (const [locale, text, phrase, expected] of alPromise) {
+    const n = text.split(phrase).length - 1;
+    if (n !== expected) alFail(`${locale}: "${phrase.slice(0, 48)}..." stands ${n} times, not ${expected} -- the card's purpose quotes it, so it has to be there exactly once`);
+    alChecks++;
+  }
+
+  // --- where the card sits in the ordered lists --------------------------------------------------
+  // indexOf and the predecessor the comment rests on, never "last": pinning the tail forbids the
+  // very rule that puts the next card there (v160, v161, v162).
+  const alConcept = base.concepts.find(c => c.id === "checkpointing");
+  if (!alConcept) alFail("the checkpointing concept is gone");
+  const alCf = alConcept.formulas || [];
+  const alAt = alCf.indexOf("activation-ledger");
+  if (alAt < 0) alFail("the checkpointing concept does not curate the card, so the reader never meets it on the concept page");
+  if (alAt === 0) alFail("the card stands first in the concept, so 'appended' means nothing");
+  if (alCf.indexOf("memory-state") < 0 || alCf.indexOf("memory-state") > alAt)
+    alFail("the card no longer sits behind memory-state, whose activation half it is");
+  const alL5 = base.lectureGuides.l05.formulas || [];
+  const alL5At = alL5.indexOf("activation-ledger");
+  if (alL5At < 0) alFail("lecture 5 does not print the card");
+  if (alL5At === 0) alFail("the card stands first in lecture 5's list");
+  if (alL5.indexOf("global-memory-traffic") < 0 || alL5.indexOf("global-memory-traffic") > alL5At)
+    alFail("lecture 5 no longer puts the card behind global-memory-traffic");
+  if (!(base.lectureGuides.l05.concepts || []).includes("checkpointing"))
+    alFail("lecture 5 no longer teaches checkpointing, so the card would reach the reader through neither route");
+  if (!(base.lectureGuides.l05.labs || []).includes("checkpoint-segments"))
+    alFail("lecture 5 no longer offers checkpoint-segments, and M_peak(k) is that lab's model");
+  const alDe = baseFormulas["activation-ledger"], alEn = englishFormulas["activation-ledger"];
+  if (!alDe || !alEn) alFail("the card is missing in one of the two languages");
+  if (JSON.stringify(alDe.sources) !== JSON.stringify(["a2", "l05"]))
+    alFail(`the card cites ${JSON.stringify(alDe.sources)} instead of a2 and l05 in that order`);
+  alChecks += 11;
+
+  // --- what the two languages actually print ----------------------------------------------------
+  const alTexts = locale => locale === "de"
+    ? { expr: alDe.expr, read: alDe.read, purpose: alDe.purpose, dims: alDe.dims, intuition: alDe.intuition, pitfall: alDe.pitfall, example: alDe.example, check: alDe.check, answer: formulaAnswers["activation-ledger"] }
+    : { expr: alEn.expr, read: alEn.read, purpose: alEn.purpose, dims: alEn.dims, intuition: alEn.intuition, pitfall: alEn.pitfall, example: alEn.example, check: alEn.check, answer: alEn.answer };
+  const alDigit = ch => ch !== undefined && /[0-9]/u.test(ch);
+  const alHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") alFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      let at = cursor + 1, found = -1;
+      for (;;) {
+        at = text.indexOf(token, at);
+        if (at < 0) break;
+        const before = at === 0 ? undefined : text[at - 1], after = text[at + token.length];
+        const edged = (alDigit(token[0]) && alDigit(before)) || (alDigit(token[token.length - 1]) && alDigit(after));
+        if (!edged) { found = at; break; }
+        at++;
+      }
+      if (found < 0) alFail(`${locale}: ${where} is missing "${token}", has it out of order, or carries it only inside a longer number`);
+      cursor = found + token.length - 1;
+    }
+    return tokens.length;
+  };
+  const alCount = (where, locale, text, token, expected) => {
+    let n = 0, at = 0;
+    for (;;) {
+      at = text.indexOf(token, at);
+      if (at < 0) break;
+      const before = at === 0 ? undefined : text[at - 1], after = text[at + token.length];
+      if (!((alDigit(token[0]) && alDigit(before)) || (alDigit(token[token.length - 1]) && alDigit(after)))) n++;
+      at++;
+    }
+    if (n !== expected) alFail(`${locale}: ${where} carries "${token}" ${n} times, not ${expected}`);
+    return 1;
+  };
+
+  const alExampleTokens = locale => {
+    const de = locale === "de", f = (x, d) => alFmt(locale, x, d), g = n => alGroup(locale, n), x = v => alExact(locale, v);
+    return [
+      `B = ${B}`, `T = ${g(T)}`, `V = ${g(V)}`,
+      `B = ${LB.b}`, `T = ${g(LB.t)}`, `V = ${g(LB.v)}`, `D = ${g(LB.d)}`, `L = ${LB.l}`,
+      "q = V/D", x(V / D), x(LB.v / LB.d),
+      f(V / 768, 4), f(V / 1024, 4), f(V / 1280, 4), x(V / D), f(V / 4608, 4),
+      `${f(R, 4)} MiB`, `${f(BLOCKS, 4)} MiB`, `${g(L)}`, `${f(BLOCKS / 1024, 4)} GiB`,
+      `${f(head(B, T, V, BYTES, 1), 4)} MiB`, `${f(100 * head(B, T, V, BYTES, 1) / BLOCKS, 4)} %`,
+      `${f(C, 4)} MiB`, `k = ${KS}`, `${g(L)}·${f(C, 4)} + ${f(R, 4)} = ${f(PK, 4)} MiB`,
+      `f = ${f(F, 4)}`,
+      `${f(head(B, T, V, BYTES, 1), 4)} MiB`, `${f(100 * head(B, T, V, BYTES, 1) / PK, 4)} %`,
+      x(vStar(BLOCKS, 1)), x(vStar(PK, 1)),
+      `V = ${g(V_OWT)}`, `${f(100 * head(B, T, V_OWT, BYTES, 1) / PK, 4)} %`,
+      `V = ${g(V_LLAMA)}`, `${f(100 * head(B, T, V_LLAMA, BYTES, 1) / PK, 4)} %`,
+      `V = ${g(V_LB)}`, `${f(100 * head(B, T, V_LB, BYTES, 1) / PK, 4)} %`,
+      `${f(lbHidden, 4)} MiB`, `${LB.l}`, `${f(LB.l * lbHidden / 1024, 4)} GiB`,
+      `${f(lbHead(1) / 1024, 4)} GiB`, `${f(lbHead(1) / (LB.l * lbHidden), 4)}`,
+      `${f(lbState / 1e9, 4)} GB`, `N = ${f(N_LB / 1e9, 4)}·10${alSup(9)}`,
+      `${PER_PARAM} ${de ? "Byte je Parameter" : "bytes per parameter"}`,
+      `${f(100 * lbHead(1) * MIB / lbState, 4)} %`,
+      "m = 2", `${f(lbHead(2) / 1024, 4)} GiB`, `${f(lbHead(2) / (LB.l * lbHidden), 4)}`,
+      `T = ${g(LB.t)}`, `${LB.h}`, `${f(scores(LB.b, LB.h, LB.t, LB.bytes) / 1024, 4)} GiB`,
+      `${f(scores(LB.b, LB.h, LB.t, LB.bytes) / lbHead(1), 4)}`];
+  };
+  const alPitfallTokens = locale => {
+    const de = locale === "de", f = (x, d) => alFmt(locale, x, d), g = n => alGroup(locale, n), x = v => alExact(locale, v);
+    return [
+      `${f(head(B, T, V, BYTES, 1), 4)} MiB`, `${f(BLOCKS, 4)} MiB`, `${f(100 * head(B, T, V, BYTES, 1) / BLOCKS, 4)} %`,
+      `${f(100 * head(B, T, V, BYTES, 1) / PK, 4)} %`, x(vStar(BLOCKS, 1)), x(vStar(PK, 1)),
+      "rl-memory-copies",
+      `${f(R, 4)} MiB`, "num_heads = 16", `${f(scores(B, 16, T, BYTES), 4)} MiB`,
+      `${f(100 * scores(B, 16, T, BYTES) / R, 4)} %`, `${f(scores(B, 32, T, BYTES), 4)} MiB`,
+      "m = 1", x(vStar(PK, 1)), x(vStar(PK, 2)),
+      `${f(2 * lbHead(1) / 1024, 4)} GiB`, x(LB.v / LB.d), `B = ${LB.b}`, `T = ${g(LB.t)}`, `b = ${LB.bytes}`, `D = ${g(LB.d)}`, "2³⁰"];
+  };
+  const alAnswerTokens = locale => {
+    const de = locale === "de", f = (x, d) => alFmt(locale, x, d), g = n => alGroup(locale, n), x = v => alExact(locale, v);
+    return [
+      `${LB.l}/${KS}`, `${f(lbHidden, 4)} MiB`, `${f(LB.l * lbHidden / 1024, 4)} GiB`,
+      `${LB.b}·${g(LB.t)}·${g(LB.v)}·${LB.bytes}`, `${f(lbHead(1) / 1024, 4)} GiB`,
+      `${f(lbHead(1) / (LB.l * lbHidden), 4)}`, `${f(lbHead(2) / 1024, 4)} GiB`,
+      `${f(lbHead(2) / (LB.l * lbHidden), 4)}`, `${f(lbState / 1e9, 4)} GB`,
+      `${f(100 * lbHead(1) * MIB / lbState, 4)} %`,
+      "q = V/D", `V = ${g(V)}`, `D = ${g(D)}`, x(V / D), `V = ${g(LB.v)}`, `D = ${g(LB.d)}`, x(LB.v / LB.d),
+      `${f(BLOCKS / 1024, 4)} GiB`, `k = ${KS}`, `${f(PK, 4)} MiB`, `f = ${f(F, 4)}`,
+      `${f(head(B, T, V, BYTES, 1), 4)} MiB`, `${f(100 * head(B, T, V, BYTES, 1) / PK, 4)} %`,
+      `${f(100 * head(B, T, V, BYTES, 1) / BLOCKS, 4)} %`,
+      x(vStar(BLOCKS, 1)), x(vStar(PK, 1)), "m = 2", x(vStar(PK, 2)), `V = ${g(V_LB)}`];
+  };
+  const alRest = locale => {
+    const de = locale === "de", f = (x, d) => alFmt(locale, x, d), g = n => alGroup(locale, n), x = v => alExact(locale, v);
+    return {
+      expr: ["A_hidden = B·T·D·b", "A_head = m·B·T·V·b", "q = V/D", "M_peak(k)", "V*"],
+      read: ["B·T·D·b", "B·T·V·b", "V/D", "A_head"],
+      purpose: [de ? "§3.2 druckt" : "§3.2 prints", `${f(R, 4)} MiB`, `${f(BLOCKS / 1024, 4)} GiB`, `${g(L)}`,
+        de ? "§3.1 schaut" : "§3.1 looks", de ? "§3.1.1 fusioniert" : "§3.1.1 fuses", de ? "§3.2.1 rekonstruiert" : "§3.2.1 recomputes",
+        "§9", "[batch, seq_len, vocab_size]", "B·T·V", "resource-accounting", "B·T·L·D", "compile-checkpoint"],
+      dims: [`${f(R, 4)} MiB`, `B = ${B}`, `T = ${g(T)}`, "FP32", "B·H·T²", "B·T·D", "cross_entropy", "log_softmax", "nll_loss", "m = 1", "m = 2", "checkpoint-segments", "memory-state", "embedding-params", "B·T·V"],
+      intuition: ["FlashAttention"],
+      check: [`${LB.l}`, `${f(head(B, T, V, BYTES, 1), 4)} MiB`, `${f(BLOCKS / 1024, 4)} GiB`]
+    };
+  };
+
+  let alTokens = 0;
+  for (const locale of ["de", "en"]) {
+    const texts = alTexts(locale);
+    alTokens += alHold("example", locale, texts.example, alExampleTokens(locale));
+    alTokens += alHold("pitfall", locale, texts.pitfall, alPitfallTokens(locale));
+    alTokens += alHold("answer", locale, texts.answer, alAnswerTokens(locale));
+    const rest = alRest(locale);
+    for (const field of ["expr", "read", "purpose", "dims", "intuition", "check"]) alTokens += alHold(field, locale, texts[field], rest[field]);
+    // Presence is not enough where a figure stands more than once: mutating one occurrence would
+    // leave the other in the text and an `includes` would still find it. Pinned both ways, so a
+    // further mention cannot cover a missing one either.
+    const f = (x, d) => alFmt(locale, x, d), x = v => alExact(locale, v);
+    alChecks += alCount("example", locale, texts.example, `${f(head(B, T, V, BYTES, 1), 4)} MiB`, 2);
+    alChecks += alCount("example", locale, texts.example, x(V / D), 2);
+    // The bare forms, not the ones carrying a unit: "32·80,0000 + 3.651,3125" puts both figures
+    // in the example a second time without a unit, and a count pinned to the unit form would
+    // leave that occurrence freely mutable.
+    alChecks += alCount("example", locale, texts.example, f(C, 4), 2);
+    alChecks += alCount("example", locale, texts.example, f(R, 4), 2);
+    alChecks += alCount("example", locale, texts.example, f(BLOCKS, 4), 1);
+    alChecks += alCount("example", locale, texts.example, f(PK, 4), 1);
+    alChecks += alCount("example", locale, texts.example, f(F, 4), 1);
+    alChecks += alCount("example", locale, texts.example, x(vStar(PK, 1)), 1);
+    alChecks += alCount("answer", locale, texts.answer, x(vStar(PK, 1)), 1);
+    alChecks += alCount("pitfall", locale, texts.pitfall, f(100 * head(B, T, V, BYTES, 1) / BLOCKS, 4), 1);
+    alChecks += alCount("pitfall", locale, texts.pitfall, f(100 * head(B, T, V, BYTES, 1) / PK, 4), 1);
+  }
+  alChecks += alTokens;
+
+  // --- the directions that carry no number ------------------------------------------------------
+  // Every figure list is blind to these, and the card would be wrong without each of them.
+  const alDirections = locale => locale === "de"
+    ? [["read", "kein Segmentschnitt verkleinert ihn"],
+       ["purpose", "kommt in der ganzen Sektion nicht vor"],
+       ["dims", "gemessen und nicht hergeleitet"],
+       ["dims", "nicht linear in T"],
+       ["intuition", "trifft nur den einen"],
+       ["intuition", "am Tokenizer hängt und nicht an der Architektur"],
+       ["pitfall", "ist vor der Maßnahme kein Argument"],
+       ["pitfall", "B steht in beiden Posten"],
+       ["pitfall", "ist eine Eigenschaft der Zweierpotenzen"],
+       ["pitfall", "und kein Zusammenhang"],
+       ["example", "denn B steht in beiden Posten"],
+       ["example", "am größten beim kleinsten Modell"],
+       ["example", "weil sie ihn nicht anfasst"]]
+    : [["read", "no choice of segment makes it smaller"],
+       ["purpose", "does not appear in the entire section"],
+       ["dims", "measured, not derived"],
+       ["dims", "not linear in T"],
+       ["intuition", "hits only one of them"],
+       ["intuition", "hangs on the tokenizer rather than on the architecture"],
+       ["pitfall", "is no argument before that measure"],
+       ["pitfall", "B stands in both items"],
+       ["pitfall", "is a property of the powers of two"],
+       ["pitfall", "and not a connection"],
+       ["example", "because B stands in both items"],
+       ["example", "largest at the smallest model"],
+       ["example", "because it does not touch it"]];
+  for (const locale of ["de", "en"]) {
+    const texts = alTexts(locale);
+    for (const [field, phrase] of alDirections(locale)) {
+      if (!String(texts[field]).includes(phrase)) alFail(`${locale}: ${field} no longer carries the direction "${phrase}", which no figure list can hold`);
+      alChecks++;
+    }
+  }
+
+  // --- fixtures: defects that must be caught, and a control that must stay green -----------------
+  const alBust = (locale, key, tokens, from, to) => {
+    const text = alTexts(locale)[key];
+    if (typeof text !== "string" || text.split(from).length - 1 !== 1) alFail(`${locale}: fixture cannot fire, "${from}" is not in the ${key} exactly once`);
+    try { alHold("fixture", locale, text.replace(from, to), tokens); } catch { return true; }
+    return false;
+  };
+  const alCaught = [
+    alBust("de", "example", alExampleTokens("de"), "37,09375", "37,09357"),            // the leaderboard's q, two digits swapped
+    alBust("en", "example", alExampleTokens("en"), "18.8112", "18.8121"),              // the saving factor
+    alBust("de", "example", alExampleTokens("de"), "3.738.944", "3.738.494"),         // the uncheckpointed threshold, two digits swapped
+    alBust("en", "example", alExampleTokens("en"), "17.0000 GiB", "17.0000 MiB"),      // the boundary tensors, wrong by a decade
+    alBust("de", "example", alExampleTokens("de"), "1,0910", "1,0901"),                // the punchline ratio
+    alBust("en", "pitfall", alPitfallTokens("en"), "28.0447", "28.0474"),              // the score matrix against the measured block
+    alBust("de", "pitfall", alPitfallTokens("de"), "99.381", "99.183"),                // the peak-count threshold
+    alBust("en", "answer", alAnswerTokens("en"), "30.6351", "30.6315"),                // the head against the training state
+    alBust("de", "answer", alAnswerTokens("de"), "5,0311", "5,0113")                   // the share after checkpointing
+  ];
+  if (!alCaught.every(Boolean)) alFail(`fixture(s) ${alCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let alControl = true;
+  try {
+    for (const locale of ["de", "en"]) {
+      alHold("control", locale, alTexts(locale).example, alExampleTokens(locale));
+      alHold("control", locale, alTexts(locale).pitfall, alPitfallTokens(locale));
+      alHold("control", locale, alTexts(locale).answer, alAnswerTokens(locale));
+    }
+  } catch { alControl = false; }
+  if (!alControl) alFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  alChecks += alCaught.length + 1;
+
+  console.log(`card activation ledger OK: ${alChecks} checks -- A2 §3 is a section about memory and measures only inside a TransformerBlock: ${alFmt("en", R, 4)} MiB of saved tensors per xl block and ${alFmt("en", BLOCKS / 1024, 4)} GiB for all ${L}, while the tensor at the head of the model appears nowhere in it and is named once in §9's leaderboard list, "[batch, seq_len, vocab_size]", with no figure. Against the chain head B·T·V stood zero times in the app and resource-accounting promised B·T·L·D as the whole of it. Activation memory has two items: the block stack and a head of ${alFmt("en", head(B, T, V, BYTES, 1), 4)} MiB whose width is V, and q = V/D (${alExact("en", V / D)} at xl, ${alExact("en", LB.v / LB.d)} in the leaderboard) is proved an identity across 24 combinations of batch, context and number format while both amounts move at each, and falls strictly across A2's five widths, so it is largest at the smallest model. The head is a summand without k, so one factor appears three times: checkpointing at k = ${KS} cuts ${alFmt("en", BLOCKS, 4)} MiB to ${alFmt("en", PK, 4)} MiB, a factor ${alFmt("en", F, 4)}; the head's share rises from ${alFmt("en", 100 * head(B, T, V, BYTES, 1) / BLOCKS, 4)} % to ${alFmt("en", 100 * head(B, T, V, BYTES, 1) / PK, 4)} % by exactly that factor, held as an identity at 10 combinations of m and V rather than at the printed point; and V* falls from ${alExact("en", vStar(BLOCKS, 1))} to ${alExact("en", vStar(PK, 1))} by the same one, held as a definition at 8 block parts and inversely proportional to m, so ${alExact("en", vStar(PK, 2))} straddles A1's OpenWebText vocabulary and Llama-3's. In A2's own leaderboard config the ${alFmt("en", lbHead(1) / 1024, 4)} GiB logit tensor outweighs all ${LB.l} boundary tensors (${alFmt("en", LB.l * lbHidden / 1024, 4)} GiB) by ${alFmt("en", lbHead(1) / (LB.l * lbHidden), 4)} and is ${alFmt("en", 100 * lbHead(1) * MIB / lbState, 4)} % of the ${alFmt("en", lbState / 1e9, 4)} GB training state -- held as strict inequalities that flip when the vocabulary drops to A2's table value, with the parameter count checked against the handout's own word "8B" through transformer-ledger's formula. r and the boundary tensor are read out of the checkpoint-segments lab and V, D, L, B out of the distributed-runtime lab's copy of Table 1; the three sentences the purpose and the completed promise rest on are pinned at one occurrence each in both languages, counted with this card cut out of the two files, ten directions without a figure are held by name, and nine fixtures plus a control prove the block sees`);
+}
