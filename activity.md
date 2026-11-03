@@ -5,7 +5,7 @@ Iteration Counter: 43
 ## v163 - 2026-11-03 - der Aktivierungsposten, der am Vokabular hängt (A2s Speicherseite)
 
 - Status: abgeschlossen, geplanter Lauf, Zähler 42 -> 43, Branch `claude/deep-review-v163`, gebaut
-  auf dem Kettenkopf v162 (`1dadfe5`) per `git switch -c`. Der zugewiesene Worktree stand auf v136
+  auf dem Kettenkopf v162 (`1dadfe5`) per `git switch -c`. Commit: `e0b3401`. Der zugewiesene Worktree stand auf v136
   (`781cdad` = `origin/main`), also **26 Versionen zurück**; die Ahnenprüfung über **alle**
   `refs/heads` und `refs/remotes` fand keine einzige Spitze außerhalb des Kopfs, und `781cdad` ist
   Vorfahre von `1dadfe5`. Das Haupt-Checkout trägt unveränderte uncommittete Arbeit (letzter Touch
