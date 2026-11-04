@@ -2,6 +2,35 @@
 
 Iteration Counter: 43
 
+## Offener Hebel - 2026-11-04 - A1s `adamw_accounting` (b) hat keine Zahl in der App
+
+- Status: **nur Analyse, nichts umgesetzt** (Usage-Limit des Laufs). Branch
+  `claude/deep-review-v164` auf dem Kettenkopf v163 (`898cb74`), keine Spitze ausserhalb des
+  Kopfs, kein Inhalt und kein Guard geaendert. Report:
+  `tmp/deep-review-2026-11-04-claude.md`.
+- **Befund:** A1 §4.3 `adamw_accounting` (b) verlangt `a·batch_size + b` und die maximale
+  Batchgroesse in 80 GB. Gegen `898cb74` geprueft kommen `16.373`, `15,2490`, `24,4453`,
+  `26.247`, `4.093.347` und `83.099.648` in `index.html` und `i18n-en.js` **null Mal** vor.
+  Vorhanden ist die Parameterseite (`memory-state`) und die FLOPs-Seite
+  (`transformer-ledger`, dessen Stufe `train` selbst sagt „noch immer ohne eine einzige
+  Aktivierung"); `activation-ledger` ist A2s Grobmodell und schliesst Parameter, Gradienten
+  und Optimizerzustand ausdruecklich aus. Die Schnellpfad-Station `a1-accounting` nennt beide
+  Probleme als Kern und verspricht „Weggelassen: nichts".
+- Gerechnet: a = 16.373.391.360 Byte (15,2489 GiB je Sequenz), b = 26.247.244.800 Byte
+  (24,4447 GiB), a/b = 0,6238, **max. Batchgroesse 3** — und zwar unter allen acht Lesarten
+  von A1s zweideutiger Liste und von „80GB" (Quotienten 3,2829 bis 3,7628). Grund: der Posten
+  2HT² ist 61,4798 % aller Aktivierungen, waehrend derselbe Term in den Forward-FLOPs 9,1596 %
+  traegt. Das Verhaeltnis Scores zu D-Termen ist im Speicher T/(4·d_head) = **exakt 4 fuer
+  alle vier GPT-2-Groessen** (alle d_head = 64), waehrend T/(2D) mit 0,6667/0,5/0,4/0,32
+  faellt — das Lab `transformer-ledger` lehrt heute die FLOPs-Richtung („wird unwichtiger"),
+  und (b) haengt an der Speicherseite. Nach FlashAttention faellt a auf 5,8739 GiB und die
+  Einheitenfrage kippt die Antwort (8 gegen 9).
+- Naechster Schritt: Karte `adamw-peak-memory` (DE/EN, Antwortschluessel, `a1`/`l02`), kuratiert
+  im Concept `resource-accounting` und in `l02` hinter `memory-state`, Konstanten aus
+  `TL_V`/`TL_MODELS`/`TL_PRECISIONS` gelesen statt getippt. Zweite offene Haelfte desselben
+  Problems: (c) und (d), fuer die `495` in der App null Mal vorkommt.
+- Der Iteration Counter wurde **nicht** erhoeht: der Lauf hat keine Version abgeschlossen.
+
 ## v163 - 2026-11-03 - der Aktivierungsposten, der am Vokabular hängt (A2s Speicherseite)
 
 - Status: abgeschlossen, geplanter Lauf, Zähler 42 -> 43, Branch `claude/deep-review-v163`, gebaut
