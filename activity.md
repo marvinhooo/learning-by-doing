@@ -5,7 +5,7 @@ Iteration Counter: 44
 ## v165 - 2026-11-05 - die Summe, die A1 selbst auflistet (A1s Speicherseite)
 
 - Status: abgeschlossen, geplanter Lauf, Zaehler 43 -> 44, Branch `claude/deep-review-v165`, gebaut
-  auf dem Kettenkopf v164 (`190895f`). Der zugewiesene Worktree stand auf v136
+  auf dem Kettenkopf v164 (`190895f`). Commit: `acaaa24`. Der zugewiesene Worktree stand auf v136
   (`781cdad` = `origin/main`), also **28 Versionen zurueck**; weil `git switch` dort gesperrt ist,
   wurde per `git worktree add -b` in den Scratchpad gearbeitet. Die Ahnenpruefung ueber **alle**
   `refs/heads` und `refs/remotes` fand keine Spitze ausserhalb des Kopfs. Haupt-Checkout seit dem
