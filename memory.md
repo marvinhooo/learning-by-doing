@@ -1322,3 +1322,46 @@
   zurückgelesen** wurde - und ein ⌈·⌉ ist an jedem k, das L teilt, ohnehin unsichtbar, also gehören
   k = 5 und k = 7 in die Prüfung. (2) Eine Richtung, die in zwei Feldern steht, braucht in beiden
   einen Anker. Siehe [[cs336-mutation-test-blind-spots]].
+
+## Derselbe Term, zwei Bücher (v165)
+
+- **A1 §4.3 `adamw_accounting` (b) zählt die Aktivierungen selbst auf** - RMSNorm(s), QKV, QKᵀ,
+  Softmax, gewichtete Summe, Output-Projektion, SwiGLUs W1/W2/SiLU/Produkt/W3, finale RMSNorm,
+  Output-Embedding, Cross-Entropy. Die Liste ist vollständig; es fehlt nur ihre Summe. Für GPT-2 XL
+  (V = 50.257, T = 1.024, L = 48, D = 1.600, H = 25, F = 4.288, FP32):
+  a = 4·[L·(8TD + 4TF + 2HT²) + TD + 2TV] = 16.373.391.360 Byte (15,2489 GiB),
+  b = 16·P = 26.247.244.800 Byte (24,4447 GiB), **B_max = 3**.
+- **Die Kernlehre: dasselbe 2HT² wiegt in den zwei Büchern verschieden, und die App lehrte nur das
+  eine.** In den Vorwärts-FLOPs ist sein Verhältnis zu den Projektionen T/(2D) und fällt mit der
+  Breite (0,6667 / 0,5000 / 0,4000 / 0,3200 über die vier GPT-2-Größen) - das lehrt
+  `transformer-ledger` zu Recht. Im **Speicher** ist dasselbe Verhältnis 2HT²/(8TD) =
+  **T/(4·d_head)**, enthält d_model gar nicht (H und D wachsen gemeinsam) und ist bei T = 1.024
+  **exakt 4 für alle vier Größen**, weil jede d_head = 64 hat. Anteil: 61,4798 % der Aktivierungen
+  gegen 9,1596 % der FLOPs, Faktor 6,7121. Umschlagpunkt T* = 641,5875. Wer die FLOPs-Intuition in
+  die Speicherfrage mitnimmt, hält den dominanten Posten für eine Nebensache.
+- **Eine robuste Antwort ist kein Beleg für eine robuste Frage.** Alle acht Lesarten von A1s
+  mehrdeutiger Liste und von „80GB" (80·10⁹ gegen 80·2³⁰) geben B_max = 3, Spanne von a nur
+  3,2828 %. Das ist eine Eigenschaft *dieser* Konfiguration: ohne die zwei T×T-Tensoren
+  (FlashAttention) fällt a auf 5,8739 GiB und die Einheitenfrage allein kippt die Antwort (8 gegen
+  9); bei GPT-2 small kippt sie ebenfalls (33 gegen 35). Ein Posten, der eine Mehrdeutigkeit
+  folgenlos macht, macht sie beim Wegfallen folgenreich.
+- **Der Posten der Breite V ist hier benannt und trotzdem klein** (2,5145 %), weil er einmal am Kopf
+  steht und die Blockposten 48-mal - das Spiegelbild von [[cs336-activation-two-posts]], wo A2 ihn
+  verschweigt und er bis 76 % wiegt. Ein Posten ist nicht groß, weil er breit ist, sondern weil er
+  oft dasteht.
+- **Guard-Lehre: eine geordnete Tokenprüfung ist gegen eine Mehrfachzahl blind.** `4.093.347.840`
+  steht dreimal im Beispiel; eine Mutation in einer der drei Stellen wird von den anderen
+  beantwortet, und der Hold meldet grün. Eine handgetippte Zählliste je Zahl ist der falsche Flick.
+  Strukturell: eine **Vorkommenszählung** über alle gehaltenen Tokens, die (1) Token für Token
+  zwischen DE und EN gleich sein muss und (2) je Feld eine gepinnte Gesamtzahl hat - dann bewegt
+  jede geänderte Fundstelle entweder die Symmetrie oder die Summe. Und: Holds, Zählung und Fixtures
+  müssen durch **einen** Verifier laufen; ein Fixture-Harness, der nur die Holds wiederholt, meldet
+  die Mutation als gefangen, obwohl nichts hingesehen hat. Siehe
+  [[cs336-mutation-test-blind-spots]].
+- **Die Reihenfolge einer Concept-Formelliste ist Programm, nicht Dekoration.** In
+  `resource-accounting` ist der Schwanz von zwei älteren Guards verriegelt (eval-overhead direkt
+  nach mfu, wallclock-bridge zuletzt *und* direkt nach eval-overhead), und der *erste* Eintrag, den
+  die Lecture ebenfalls kuratiert, ist deren Worked Example. Eine neue Karte hat daher genau ein
+  Fenster - hier zwischen `training-flops` und `mfu`. Die alte Regel „eine neue Karte gehört ans
+  Ende" steht noch in `card wallclock bridge` und widerspricht der seit v160 gültigen
+  Vorgänger-Ankerung.

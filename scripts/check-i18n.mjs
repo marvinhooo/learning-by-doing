@@ -27443,3 +27443,478 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
 
   console.log(`card activation ledger OK: ${alChecks} checks -- A2 §3 is a section about memory and measures only inside a TransformerBlock: ${alFmt("en", R, 4)} MiB of saved tensors per xl block and ${alFmt("en", BLOCKS / 1024, 4)} GiB for all ${L}, while the tensor at the head of the model appears nowhere in it and is named once in §9's leaderboard list, "[batch, seq_len, vocab_size]", with no figure. Against the chain head B·T·V stood zero times in the app and resource-accounting promised B·T·L·D as the whole of it. Activation memory has two items: the block stack and a head of ${alFmt("en", head(B, T, V, BYTES, 1), 4)} MiB whose width is V, and q = V/D (${alExact("en", V / D)} at xl, ${alExact("en", LB.v / LB.d)} in the leaderboard) is proved an identity across 24 combinations of batch, context and number format while both amounts move at each, and falls strictly across A2's five widths, so it is largest at the smallest model. The head is a summand without k, so one factor appears three times: checkpointing at k = ${KS} cuts ${alFmt("en", BLOCKS, 4)} MiB to ${alFmt("en", PK, 4)} MiB, a factor ${alFmt("en", F, 4)}; the head's share rises from ${alFmt("en", 100 * head(B, T, V, BYTES, 1) / BLOCKS, 4)} % to ${alFmt("en", 100 * head(B, T, V, BYTES, 1) / PK, 4)} % by exactly that factor, held as an identity at 10 combinations of m and V rather than at the printed point; and V* falls from ${alExact("en", vStar(BLOCKS, 1))} to ${alExact("en", vStar(PK, 1))} by the same one, held as a definition at 8 block parts and inversely proportional to m, so ${alExact("en", vStar(PK, 2))} straddles A1's OpenWebText vocabulary and Llama-3's. In A2's own leaderboard config the ${alFmt("en", lbHead(1) / 1024, 4)} GiB logit tensor outweighs all ${LB.l} boundary tensors (${alFmt("en", LB.l * lbHidden / 1024, 4)} GiB) by ${alFmt("en", lbHead(1) / (LB.l * lbHidden), 4)} and is ${alFmt("en", 100 * lbHead(1) * MIB / lbState, 4)} % of the ${alFmt("en", lbState / 1e9, 4)} GB training state -- held as strict inequalities that flip when the vocabulary drops to A2's table value, with the parameter count checked against the handout's own word "8B" through transformer-ledger's formula. r and the boundary tensor are read out of the checkpoint-segments lab and V, D, L, B out of the distributed-runtime lab's copy of Table 1; the three sentences the purpose and the completed promise rest on are pinned at one occurrence each in both languages, counted with this card cut out of the two files, ten directions without a figure are held by name, and nine fixtures plus a control prove the block sees`);
 }
+
+// ---- card adamw peak memory: the sum A1 lists itself (v165) ----------------------------------
+// v164 analysed this and ran out of budget before writing it. A1 §4.3 `adamw_accounting` (b) asks
+// for the memory "as a function of batch_size" in the form `a · batch_size + b` and then for the
+// largest batch size that fits in 80 GB. What makes it unusual is that A1 enumerates the
+// activations to account for itself -- RMSNorm(s), QKV, QK^T, softmax, the weighted sum, the
+// output projection, SwiGLU's W1/W2/SiLU/product/W3, the final RMSNorm, the output embedding and
+// the cross-entropy on the logits. The list is complete; only its sum was missing, here as much
+// as in the app: checked against the chain head, 16.373 / 15,2489 / 24,4447 / 26.247 / 4.093.347
+// and 83.099.648 occurred zero times, while the parameter side (`memory-state`) and the FLOPs
+// side (`transformer-ledger`, whose `train` stage says it counts "noch immer ohne eine einzige
+// Aktivierung") were both there and the quick-path station promised "Weggelassen: nichts".
+// The sharp end is not the sum but a contrast the app itself sets up: `transformer-ledger`
+// teaches, rightly, that the quadratic term's ratio to the projections is T/(2D) and falls with
+// model size. In memory the same ratio is T/(4·d_head), which contains no d_model at all and is
+// the same number for all four GPT-2 sizes. Same term, two ledgers. This block holds that as an
+// identity in both directions rather than at the printed point.
+{
+  const apFail = message => { throw new Error(`card adamw peak memory: ${message}`); };
+  let apChecks = 0;
+  const apNear = (x, y, tol = 1e-12) => Math.abs(x - y) <= tol * Math.max(1, Math.abs(x), Math.abs(y));
+  const apFmt = (locale, x, digits) => {
+    const [whole, fraction] = x.toFixed(digits).split(".");
+    const thousands = locale === "de" ? "." : ",", point = locale === "de" ? "," : ".";
+    return Number(whole).toLocaleString("en-US").replace(/,/gu, thousands) + (fraction === undefined ? "" : point + fraction);
+  };
+  const apGroup = (locale, n) => {
+    const s = Math.round(n).toLocaleString("en-US");
+    return locale === "de" ? s.replace(/,/gu, ".") : s;
+  };
+
+  // --- the configuration, read out of the transformer-ledger lab rather than typed -------------
+  // Every constant this card prints is one the lab already declares. Typing them a second time
+  // would check the card against this file instead of against the app.
+  const apVhit = /const TL_V = (\d+);/u.exec(source);
+  if (!apVhit) apFail("the transformer-ledger lab no longer declares TL_V, so the vocabulary would be typed here");
+  const V = Number(apVhit[1]);
+  if (!/const TL_ROUND64 = value => Math\.round\(value \/ 64\) \* 64;/u.test(source))
+    apFail("the lab no longer rounds d_ff to the nearest multiple of 64, which is the rule A1 states for d_ff");
+  if (!/F: entry\.F \?\? TL_ROUND64\(8 \* entry\.D \/ 3\)/u.test(source))
+    apFail("the lab no longer derives d_ff as round64(8D/3), so F would be a typed number here");
+  const apModelsAt = source.indexOf("const TL_MODELS = [");
+  if (apModelsAt < 0) apFail("the lab no longer declares TL_MODELS, so L, D and H would be typed here");
+  const apModelsBlock = source.slice(apModelsAt, source.indexOf("].map(entry =>", apModelsAt));
+  const apModel = key => {
+    const hit = new RegExp(`\\{key:"${key}"[^}]*\\}`, "u").exec(apModelsBlock);
+    if (!hit) apFail(`the lab no longer lists the GPT-2 size "${key}"`);
+    const num = name => {
+      const m = new RegExp(`${name}:(\\d+)`, "u").exec(hit[0]);
+      if (!m) apFail(`the lab's "${key}" entry no longer declares ${name}`);
+      return Number(m[1]);
+    };
+    const D = num("D"), H = num("H"), L = num("L");
+    return { key, D, H, L, F: Math.round(8 * D / 3 / 64) * 64, dHead: D / H };
+  };
+  const SIZES = ["small", "medium", "large", "xl"].map(apModel);
+  const XL = SIZES[3];
+  if (XL.D !== 1600 || XL.L !== 48 || XL.H !== 25 || V !== 50257)
+    apFail(`the lab now says xl is D=${XL.D}, L=${XL.L}, H=${XL.H} at V=${V}, and this card is written for A1 §3.4's 1600/48/25 at 50257`);
+  if (XL.F !== 4288) apFail(`d_ff for xl comes out as ${XL.F}, not the 4288 A1 names itself`);
+  // A1's context length. The lab offers it as one of its own options, so it is read, not typed.
+  const apCtxHit = /const TL_CTX = \[([\d, ]+)\];/u.exec(source);
+  if (!apCtxHit) apFail("the lab no longer declares TL_CTX, so A1's context length would be typed here");
+  const T = 1024;
+  if (!apCtxHit[1].split(",").map(s => Number(s.trim())).includes(T))
+    apFail(`the lab no longer offers T=${T}, which is the context length A1 §3.4 fixes`);
+  // 16 bytes per parameter is the lab's own `train` stage: 4 bytes times a factor of 4.
+  const apTrainHit = /\{key:"train",label:"[^"]*", bytes:(\d+), factor:(\d+),/u.exec(source);
+  if (!apTrainHit) apFail("the lab's `train` precision stage is gone, so the 16 bytes per parameter would be typed here");
+  const BYTES = Number(apTrainHit[1]), FACTOR = Number(apTrainHit[2]);
+  const PER_PARAM = BYTES * FACTOR;
+  if (PER_PARAM !== 16) apFail(`the lab's train stage now costs ${PER_PARAM} bytes per parameter, and this card is written for 16`);
+  apChecks += 10;
+
+  // --- P, through the formula transformer-ledger declares ---------------------------------------
+  const apLedger = baseFormulas["transformer-ledger"];
+  if (!apLedger) apFail("the transformer-ledger card is gone, and P is its declared formula");
+  if (!apLedger.expr.includes("P=2VD+L(4D²+3DF+2D)+D"))
+    apFail("transformer-ledger no longer declares P=2VD+L(4D²+3DF+2D)+D, so this card's P would rest on nothing");
+  const params = m => 2 * V * m.D + m.L * (4 * m.D * m.D + 3 * m.D * m.F + 2 * m.D) + m.D;
+  const P = params(XL);
+  if (P !== 1640452800) apFail(`P comes out as ${P}, not the 1,640,452,800 the app prints for xl`);
+  apChecks += 3;
+
+  // --- the model: A1's own list, as three groups of terms ---------------------------------------
+  // norms: 1 or 2 RMSNorm outputs per block ("RMSNorm(s)"); mce: 1 or 2 tensors of shape [B,T,V]
+  // (logits alone, or the cross-entropy on them as a second). Both are readings of A1's wording.
+  const dTerms = (m, norms) => (6 + norms) * T * m.D;         // norms + Q,K,V + weighted sum + out-proj + W2
+  const fTerms = m => 4 * T * m.F;                            // W1x, W3x, SiLU(W1x), product
+  const t2Terms = m => 2 * m.H * T * T;                       // QK^T and its softmax
+  const headTerms = (m, mce) => T * m.D + mce * T * V;        // final norm, logits, cross-entropy
+  const elements = (m, norms, mce, withScores = true) =>
+    m.L * (dTerms(m, norms) + fTerms(m) + (withScores ? t2Terms(m) : 0)) + headTerms(m, mce);
+  const A_ELEM = elements(XL, 2, 2);
+  const a = BYTES * A_ELEM, b = PER_PARAM * P;
+  const GIB = 2 ** 30;
+  const BUDGETS = [["e9", 80e9], ["gib", 80 * GIB]];
+  // The intercept is a parameter, not the closure's b: the self-check answers (b) for a second
+  // model, and a bmax that silently kept xl's b would hand that answer a wrong batch number.
+  const bmax = (slope, limit, intercept = b) => Math.floor((limit - intercept) / slope);
+  if (dTerms(XL, 2) !== 13107200 || fTerms(XL) !== 17563648 || t2Terms(XL) !== 52428800)
+    apFail(`the per-block groups come out as ${dTerms(XL, 2)} / ${fTerms(XL)} / ${t2Terms(XL)}`);
+  if (A_ELEM !== 4093347840) apFail(`the activation elements come out as ${A_ELEM}, not 4,093,347,840`);
+  if (a !== 16373391360) apFail(`a comes out as ${a}, not 16,373,391,360 bytes`);
+  if (b !== 26247244800) apFail(`b comes out as ${b}, not 26,247,244,800 bytes`);
+  apChecks += 4;
+
+  // --- the identity the card is written for, in both directions ---------------------------------
+  // In memory the scores stand to the D-terms as T/(4·d_head); in FLOPs the same term stands to
+  // the projections as T/(2D). The first contains no d_model, the second nothing else. Holding
+  // only the first would leave the contrast unproven, so both are required -- the memory ratio to
+  // be identical across all four sizes, the FLOPs ratio to be different at every one of them.
+  const memRatio = m => t2Terms(m) / dTerms(m, 2);
+  const flopsScores = m => m.L * 4 * T * T * m.D;
+  const flopsProj = m => m.L * 8 * T * m.D * m.D;
+  const flopsFwd = m => m.L * (8 * T * m.D * m.D + 4 * T * T * m.D + 6 * T * m.D * m.F) + 2 * T * m.D * V;
+  for (const m of SIZES) {
+    if (m.dHead !== 64) apFail(`${m.key} has d_head ${m.dHead}, and the card's claim that the memory ratio is the same for all four rests on all four being 64`);
+    if (!apNear(memRatio(m), T / (4 * m.dHead)))
+      apFail(`${m.key}: 2HT²/(8TD) is ${memRatio(m)} while T/(4·d_head) is ${T / (4 * m.dHead)} -- the card's closed form for the memory ratio is wrong`);
+    if (!apNear(memRatio(m), memRatio(XL)))
+      apFail(`${m.key}'s memory ratio ${memRatio(m)} differs from xl's ${memRatio(XL)}, so "the same number for all four" is false`);
+    if (!apNear(flopsScores(m) / flopsProj(m), T / (2 * m.D)))
+      apFail(`${m.key}: the FLOPs ratio is not T/(2D), so the contrast the card draws is mis-stated`);
+    // The contrast is only a contrast if the FLOPs ratio really moves. A card that claimed both
+    // ratios stand still would pass every check above.
+    if (m.key !== "xl" && apNear(flopsScores(m) / flopsProj(m), flopsScores(XL) / flopsProj(XL)))
+      apFail(`${m.key}'s FLOPs ratio equals xl's, so there would be no difference between the two ledgers to teach`);
+    if (m.key !== "small" && !(T / (2 * m.D) < T / (2 * SIZES[0].D)))
+      apFail(`the FLOPs ratio does not fall from small to ${m.key}, and the quoted sentence says it falls`);
+    apChecks += 6;
+  }
+  // The memory ratio is exactly 4 here, and that is a coincidence of T and d_head, not a law.
+  // Checked by moving T: at T = 4·d_head it is 1, so the card's "exactly 4" is pinned to T=1024.
+  if (memRatio(XL) !== 4) apFail(`the memory ratio is ${memRatio(XL)}, and the card prints exactly 4`);
+  if (!apNear(2 * XL.H * (4 * XL.dHead) ** 2 / ((6 + 2) * (4 * XL.dHead) * XL.D), 1))
+    apFail("the ratio does not become 1 at T = 4·d_head, so T/(4·d_head) is not the closed form the card claims");
+  apChecks += 2;
+
+  // --- the shares, and the app's own printed FLOPs figure as the outside witness -----------------
+  const memShare = 100 * XL.L * t2Terms(XL) / A_ELEM;
+  const flopShare = 100 * flopsScores(XL) / flopsFwd(XL);
+  if (!apNear(memShare, 61.47980817579383, 1e-9)) apFail(`the memory share of the quadratic term is ${memShare}`);
+  // Not compared against a number typed here: transformer-ledger prints this very figure for xl
+  // at T = 1024 in its English text, so the FLOPs side is witnessed by the app itself.
+  const apPrinted = /in GPT-2 XL at T = 1024 it carries (\d+\.\d+) %/u.exec(englishSource);
+  if (!apPrinted) apFail("transformer-ledger no longer prints the quadratic term's FLOPs share for xl at T=1024, so this card's FLOPs side would rest on a number typed here");
+  if (apFmt("en", flopShare, 4) !== apPrinted[1])
+    apFail(`the FLOPs share computes to ${apFmt("en", flopShare, 4)} while the app prints ${apPrinted[1]} -- the two ledgers no longer agree on the same model`);
+  if (!(memShare > flopShare)) apFail("the quadratic term is not heavier in memory than in FLOPs, which is the whole point of the card");
+  apChecks += 4;
+
+  // --- all eight readings give one batch number, and that is a property, not a theorem ----------
+  // The eight: RMSNorm(s) 1 or 2, cross-entropy counted or not, 80GB as 80e9 or 80·2^30.
+  const apReadings = [];
+  for (const norms of [1, 2]) for (const mce of [1, 2]) for (const [unit, limit] of BUDGETS) {
+    const slope = BYTES * elements(XL, norms, mce);
+    apReadings.push({ norms, mce, unit, limit, slope, q: (limit - b) / slope, n: bmax(slope, limit) });
+  }
+  if (apReadings.length !== 8) apFail(`there are ${apReadings.length} readings, not the eight the card counts`);
+  for (const r of apReadings) {
+    if (r.n !== 3) apFail(`reading norms=${r.norms}, m_ce=${r.mce}, ${r.unit} gives B_max ${r.n}, and the card says all eight give 3`);
+    apChecks++;
+  }
+  const apQs = apReadings.map(r => r.q), apSlopes = apReadings.map(r => r.slope);
+  const apSpread = 100 * (Math.max(...apSlopes) / Math.min(...apSlopes) - 1);
+  if (!apNear(Math.min(...apQs), 3.282933511948987, 1e-9) || !apNear(Math.max(...apQs), 3.7628, 1e-4))
+    apFail(`the quotients run from ${Math.min(...apQs)} to ${Math.max(...apQs)}, and the card prints 3,2829 to 3,7628`);
+  if (!apNear(apSpread, 3.2828, 1e-4)) apFail(`the spread of a is ${apSpread} %, and the card prints 3,2828 %`);
+  if (!(a === Math.max(...apSlopes))) apFail("the card computes the most generous reading, so its a has to be the largest of the eight");
+  apChecks += 3;
+  // Without the two T×T tensors the same eight-way agreement breaks at the units alone. This is
+  // the card's own proof that the robustness is a property of the configuration: holding only the
+  // agreement above would let a card claim it as a law.
+  const aFlash = BYTES * elements(XL, 2, 2, false);
+  const apFlashN = BUDGETS.map(([, limit]) => bmax(aFlash, limit));
+  if (apFlashN[0] === apFlashN[1])
+    apFail(`after FlashAttention both unit readings still give ${apFlashN[0]}, so the card's "the units question flips the answer" would be false`);
+  if (apFlashN[0] !== 8 || apFlashN[1] !== 9) apFail(`the flash readings give ${apFlashN.join(" and ")}, and the card prints 8 and 9`);
+  if (!apNear(a / aFlash, 2.5960410700021432, 1e-9)) apFail(`the flash factor is ${a / aFlash}, and the card prints 2,5960`);
+  apChecks += 3;
+
+  // --- the crossover, held as a sign change rather than as a printed digit ----------------------
+  const scoresAt = t => XL.L * 2 * XL.H * t * t;
+  const restAt = t => XL.L * ((6 + 2) * t * XL.D + 4 * t * XL.F) + t * XL.D + 2 * t * V;
+  const TSTAR = (XL.L * (8 * XL.D + 4 * XL.F) + XL.D + 2 * V) / (XL.L * 2 * XL.H);
+  if (!apNear(TSTAR, 641.5875, 1e-4)) apFail(`T* comes out as ${TSTAR}, and the card prints 641,5875`);
+  if (!apNear(scoresAt(TSTAR), restAt(TSTAR))) apFail("at T* the scores do not equal everything else, so T* is not the crossover");
+  if (!(scoresAt(TSTAR - 1) < restAt(TSTAR - 1))) apFail("below T* the scores already outweigh the rest, so T* is not a crossover");
+  if (!(scoresAt(TSTAR + 1) > restAt(TSTAR + 1))) apFail("above T* the scores do not outweigh the rest");
+  if (!(T > TSTAR)) apFail("A1's own T no longer lies above T*, which is why the quadratic term dominates here");
+  apChecks += 5;
+
+  // --- the three remaining figures the card leans on ---------------------------------------------
+  const B3 = b + 3 * a;
+  const actShare = 100 * 3 * a / B3;
+  const headShare = 100 * 2 * T * V / A_ELEM;
+  if (!apNear(a / b, 0.6238137177735318, 1e-9)) apFail(`a/b is ${a / b}`);
+  if (!apNear(a / (BYTES * P), 2.495254871094127, 1e-9)) apFail(`a/(4P) is ${a / (BYTES * P)}`);
+  if (!apNear(actShare, 65.17428195094374, 1e-9)) apFail(`the activation share at B=3 is ${actShare}`);
+  if (!apNear(headShare, 2.514478124585669, 1e-9)) apFail(`the head's share is ${headShare}`);
+  if (!(headShare < memShare)) apFail("the card's fourth pitfall says the V-wide item stays small here, and it no longer does");
+  apChecks += 5;
+
+  // --- the promise this card was written to complete --------------------------------------------
+  // The card's purpose quotes three sentences of the app, so each has to still stand, in both
+  // languages and at a pinned count. Counted with this card cut out of the two files: counting the
+  // whole file would pin the quote instead of the place it quotes, and a second copy of any of
+  // them elsewhere would let a missing one pass.
+  const apCardAt = source.indexOf("{id:\"adamw-peak-memory\"");
+  if (apCardAt < 0) apFail("the German card is not in index.html as a literal, so it cannot be cut out for this count");
+  const apSourceMinus = source.slice(0, apCardAt) + source.slice(source.indexOf("\n", apCardAt));
+  const apEnAt = englishSource.indexOf("\"adamw-peak-memory\": {");
+  if (apEnAt < 0) apFail("the English card is not in i18n-en.js, so it cannot be cut out for this count");
+  const apEnMinus = englishSource.slice(0, apEnAt) + englishSource.slice(englishSource.indexOf("\n    },", apEnAt));
+  for (const [locale, text, phrase, expected] of [
+    ["de", apSourceMinus, "noch immer ohne eine einzige Aktivierung", 1],
+    ["en", apEnMinus, "still without a single activation", 1],
+    ["de", apSourceMinus, "Weggelassen: nichts. Beide Probleme sind reine Rechnung und gehören zu den billigsten Punkten von A1.", 1],
+    // The station is bilingual inline in index.html, so its English half is counted there too.
+    ["en", apSourceMinus, "Left out: nothing. Both problems are pure arithmetic and among the cheapest points in A1.", 1],
+    ["de", apSourceMinus, "Der quadratische Term wird bei fester Kontextlänge also unwichtiger, je größer das Modell ist — sein Verhältnis zu den Projektionen ist genau T/(2D) und hängt gar nicht an L.", 1],
+    ["en", apEnMinus, "its ratio to the projections is T/(2D), so it falls with every wider layer", 1]
+  ]) {
+    const n = text.split(phrase).length - 1;
+    if (n !== expected) apFail(`${locale}: "${phrase.slice(0, 44)}..." stands ${n} times, not ${expected} -- the card's purpose or pitfall quotes it, so it has to be there exactly once`);
+    apChecks++;
+  }
+  // The station that promised "nothing left out" has to still name the problem this card serves,
+  // otherwise the promise the card completes would be about something else.
+  const apStation = /\{id:"a1-accounting"[\s\S]{0,4000}?core:\[([^\]]*)\]/u.exec(source);
+  if (!apStation) apFail("the quick-path station a1-accounting is gone");
+  if (!apStation[1].includes("adamw_accounting"))
+    apFail("a1-accounting no longer names adamw_accounting as core, so the promise this card completes is no longer about this problem");
+  apChecks += 2;
+
+  // --- where the card sits in the ordered lists --------------------------------------------------
+  // indexOf and a named predecessor, never "last": pinning the tail would forbid the very rule
+  // that puts the next card there.
+  const apConcept = base.concepts.find(c => c.id === "resource-accounting");
+  if (!apConcept) apFail("the resource-accounting concept is gone");
+  const apCf = apConcept.formulas || [];
+  const apAt = apCf.indexOf("adamw-peak-memory");
+  if (apAt < 0) apFail("the resource-accounting concept does not curate the card, so the reader never meets it on the concept page");
+  if (apAt === 0) apFail("the card stands first in the concept, so 'appended' means nothing");
+  if (apCf.indexOf("transformer-params") < 0 || apCf.indexOf("transformer-params") > apAt)
+    apFail("the card no longer sits behind transformer-params, whose memory counterpart it is");
+  // Not merely "not first": this concept's order decides which card lecture 2 shows as its worked
+  // example, namely the first one the lecture also curates. transformer-params is not in l02, so
+  // training-flops is that card -- and this one has to stay behind it or it would silently take
+  // the primer's place. The tail is locked from the other side too (eval-overhead directly after
+  // mfu, wallclock-bridge last), which is why the card sits between training-flops and mfu.
+  const apPrimer = apCf.find(id => (base.lectureGuides.l02.formulas || []).includes(id));
+  if (apPrimer === "adamw-peak-memory")
+    apFail("the card is now the first of resource-accounting's formulas that lecture 2 also curates, so it has displaced training-flops as that page's worked example");
+  if (apCf.indexOf("training-flops") < 0 || apCf.indexOf("training-flops") > apAt)
+    apFail("the card no longer sits behind training-flops, which is the worked example lecture 2's resource-accounting page is built on");
+  // The concept's own first self-check is A1 (a)/(b) and was served by no formula at all; that is
+  // why this card belongs here and not only in the lecture.
+  const apCheck0 = (apConcept.checks || [])[0] || "";
+  if (!/vier großen Speicherblöcke/u.test(apCheck0))
+    apFail("resource-accounting's first self-check is no longer the question about the four memory blocks, which is the question this card answers");
+  const apL02 = base.lectureGuides.l02.formulas || [];
+  const apL02At = apL02.indexOf("adamw-peak-memory");
+  if (apL02At < 0) apFail("lecture 2 does not print the card");
+  if (apL02At === 0) apFail("the card stands first in lecture 2's list");
+  if (apL02.indexOf("memory-state") < 0 || apL02.indexOf("memory-state") > apL02At)
+    apFail("lecture 2 no longer puts the card behind memory-state, whose activation half it is");
+  if (!(base.lectureGuides.l02.concepts || []).includes("resource-accounting"))
+    apFail("lecture 2 no longer teaches resource-accounting, so the card would reach the reader through neither route");
+  if (!(base.lectureGuides.l02.labs || []).includes("transformer-ledger"))
+    apFail("lecture 2 no longer offers transformer-ledger, and every constant of this card is read out of that lab");
+  const apDe = baseFormulas["adamw-peak-memory"], apEn = englishFormulas["adamw-peak-memory"];
+  if (!apDe || !apEn) apFail("the card is missing in one of the two languages");
+  if (JSON.stringify(apDe.sources) !== JSON.stringify(["a1", "l02"]))
+    apFail(`the card cites ${JSON.stringify(apDe.sources)} instead of a1 and l02 in that order`);
+  apChecks += 13;
+
+  // --- what the two languages actually print ----------------------------------------------------
+  const apTexts = locale => locale === "de"
+    ? { expr: apDe.expr, read: apDe.read, purpose: apDe.purpose, dims: apDe.dims, intuition: apDe.intuition, pitfall: apDe.pitfall, example: apDe.example, check: apDe.check, answer: formulaAnswers["adamw-peak-memory"] }
+    : { expr: apEn.expr, read: apEn.read, purpose: apEn.purpose, dims: apEn.dims, intuition: apEn.intuition, pitfall: apEn.pitfall, example: apEn.example, check: apEn.check, answer: apEn.answer };
+  const apDigit = ch => ch !== undefined && /[0-9]/u.test(ch);
+  // Ordered, and at number boundaries: "3" sits inside "3,2829", and a token found inside a longer
+  // number would let a wrong figure pass.
+  const apHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") apFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      let at = cursor + 1, found = -1;
+      for (;;) {
+        at = text.indexOf(token, at);
+        if (at < 0) break;
+        const before = at === 0 ? undefined : text[at - 1], after = text[at + token.length];
+        const edged = (apDigit(token[0]) && apDigit(before)) || (apDigit(token[token.length - 1]) && apDigit(after));
+        if (!edged) { found = at; break; }
+        at++;
+      }
+      if (found < 0) apFail(`${locale}: ${where} is missing "${token}", has it out of order, or carries it only inside a longer number`);
+      cursor = found + token.length - 1;
+    }
+    return tokens.length;
+  };
+
+  const SMALL = SIZES[0];
+  const aSmall = BYTES * elements(SMALL, 2, 2), bSmall = PER_PARAM * params(SMALL);
+  const apExprTokens = ["M(B) = a·B + b", "b = 16·P", "8TD + 4TF + 2HT²", "TD + 2TV", "T/(4·d_head)"];
+  const apExampleTokens = locale => {
+    const g = n => apGroup(locale, n), f = (x, d) => apFmt(locale, x, d);
+    return [
+      g(V), g(T), String(XL.L), g(XL.D), String(XL.H), String(XL.dHead), g(XL.F),
+      g(P), g(b), f(b / GIB, 4),
+      g(dTerms(XL, 2)), g(fTerms(XL)), g(t2Terms(XL)), g(dTerms(XL, 2) + fTerms(XL) + t2Terms(XL)),
+      g(T * XL.D), g(2 * T * V), g(headTerms(XL, 2)),
+      g(A_ELEM), g(a), f(a / GIB, 4),
+      f(apReadings.find(r => r.norms === 2 && r.mce === 2 && r.unit === "e9").q, 4), "3",
+      f(apReadings.find(r => r.norms === 2 && r.mce === 2 && r.unit === "gib").q, 4),
+      g(b + 3 * a), f((b + 3 * a) / GIB, 4), f(actShare, 4),
+      g(XL.L * t2Terms(XL)), f(memShare, 4),
+      g(flopsFwd(XL)), f(flopShare, 4), f(memShare / flopShare, 4),
+      g(T), String(4 * XL.dHead), String(memRatio(XL)),
+      g(aFlash / BYTES), f(aFlash / GIB, 4), f(a / aFlash, 4),
+      f((80e9 - b) / aFlash, 4), f((80 * GIB - b) / aFlash, 4),
+      f(a / b, 4), f(a / (BYTES * P), 4)
+    ];
+  };
+  const apAnswerTokens = locale => {
+    const g = n => apGroup(locale, n), f = (x, d) => apFmt(locale, x, d);
+    return [
+      g(SMALL.F), g(dTerms(SMALL, 2)), g(fTerms(SMALL)), g(t2Terms(SMALL)),
+      g(dTerms(SMALL, 2) + fTerms(SMALL) + t2Terms(SMALL)),
+      g(T * SMALL.D), g(2 * T * V), g(headTerms(SMALL, 2)),
+      g(elements(SMALL, 2, 2)), g(aSmall), f(aSmall / GIB, 4),
+      g(SMALL.L * t2Terms(SMALL)),
+      f(100 * SMALL.L * t2Terms(SMALL) / elements(SMALL, 2, 2), 4), f(memShare, 4),
+      f(100 * 2 * T * V / elements(SMALL, 2, 2), 4), f(headShare, 4),
+      g(T), String(4 * SMALL.dHead), String(memRatio(SMALL)), String(SMALL.dHead),
+      g(params(SMALL)), g(bSmall), f(bSmall / GIB, 4), String(bmax(aSmall, 80e9, bSmall)),
+      f((80 * GIB - bSmall) / aSmall, 4), String(bmax(aSmall, 80 * GIB, bSmall)),
+      f(a / aFlash, 4), f(a / GIB, 4), f(aFlash / GIB, 4), f(memShare, 4),
+      f((80e9 - b) / aFlash, 4), String(apFlashN[0]), "3",
+      f(flopShare, 4), "T/(2D)", "T/(4·d_head)",
+      "3", String(apFlashN[0]), String(apFlashN[1])
+    ];
+  };
+  const apPitfallTokens = locale => [
+    "T/(2D)", apFmt(locale, T / (2 * SIZES[0].D), 4), apFmt(locale, T / (2 * XL.D), 4),
+    "T/(4·d_head)", String(memRatio(XL)), apFmt(locale, TSTAR, 4),
+    apFmt(locale, Math.min(...apQs), 4), apFmt(locale, Math.max(...apQs), 4), apFmt(locale, apSpread, 4),
+    apFmt(locale, aFlash / GIB, 4), apFmt(locale, a / aFlash, 4), String(apFlashN[0]), String(apFlashN[1]),
+    apFmt(locale, BYTES * P / GIB, 4), apFmt(locale, a / GIB, 4), apFmt(locale, a / b, 4),
+    apFmt(locale, (b + 3 * a) / GIB, 4), apFmt(locale, actShare, 4), apFmt(locale, headShare, 4), apGroup(locale, V)
+  ];
+  // --- one verifier, used for the real card and for every fixture -------------------------------
+  // An ordered hold is satisfied by any occurrence, so a figure printed three times is blind to a
+  // mutation in two of them: the third still answers for the token. Those figures are therefore
+  // also held by count, with the expected number written out -- a count the guard did not state
+  // would be a silent quantity claim. Holds and counts live in one verifier so that the fixtures
+  // below exercise both; a fixture harness that re-ran only the holds would report a mutation in a
+  // repeated figure as caught while nothing had looked at it.
+  const apCount = (text, token) => {
+    let n = 0, at = 0;
+    for (;;) {
+      at = text.indexOf(token, at);
+      if (at < 0) break;
+      const before = at === 0 ? undefined : text[at - 1], after = text[at + token.length];
+      if (!((apDigit(token[0]) && apDigit(before)) || (apDigit(token[token.length - 1]) && apDigit(after)))) n++;
+      at++;
+    }
+    return n;
+  };
+  // The fields and the token list each is held with. Used for the ordered holds, for the
+  // occurrence census below, and for the fixtures -- one list, so none of the three can drift.
+  const apFields = locale => [
+    ["expr", apExprTokens],
+    ["example", apExampleTokens(locale)],
+    ["answer", apAnswerTokens(locale)],
+    ["pitfall", apPitfallTokens(locale)]
+  ];
+  // How often each distinct token stands in a field. The ordered hold alone is blind here: a
+  // figure printed three times survives a mutation in two of them, because the third still
+  // answers for the token. The census closes that in two ways that do not rest on a number
+  // typed per figure -- the two languages must agree token for token, and each field's total
+  // number of occurrences is pinned, so a changed occurrence moves the total even when both
+  // languages are changed together.
+  const apCensus = (locale, texts) => {
+    const out = new Map();
+    for (const [field, tokens] of apFields(locale)) {
+      const counts = new Map();
+      for (const token of new Set(tokens)) counts.set(token, apCount(texts[field], token));
+      out.set(field, counts);
+    }
+    return out;
+  };
+  const AP_TOTALS = { expr: 5, example: 85, answer: 57, pitfall: 24 };
+  const apVerify = (where, locale, texts) => {
+    let n = 0;
+    for (const [field, tokens] of apFields(locale)) n += apHold(`${where}/${field}`, locale, texts[field], tokens);
+    const census = apCensus(locale, texts);
+    for (const [field, counts] of census) {
+      let total = 0;
+      for (const [token, count] of counts) {
+        if (count < 1) apFail(`${locale}: ${where}/${field} no longer prints "${token}"`);
+        total += count;
+      }
+      if (total !== AP_TOTALS[field])
+        apFail(`${locale}: ${where}/${field} prints its held tokens ${total} times in all, not the ${AP_TOTALS[field]} this card is written with -- one occurrence of a repeated figure has moved, and the ordered hold alone cannot see that`);
+      n++;
+    }
+    return n;
+  };
+  for (const locale of ["de", "en"]) {
+    apChecks += apVerify("card", locale, apTexts(locale));
+    // Every direction the card states without a figure has to be stated by name, in both
+    // languages: a translation that dropped the contrast would still carry all the numbers.
+    const t = apTexts(locale);
+    for (const phrase of locale === "de"
+      ? ["zwei Bücher", "steht still", "d_model kommt darin nicht vor", "Eigenschaft dieser Konfiguration", "Spiegelbild"]
+      : ["two ledgers", "stands still", "d_model does not appear in it", "property of this configuration", "mirror image"]) {
+      if (!(t.pitfall + t.intuition + t.read).includes(phrase)) apFail(`${locale}: the card never says "${phrase}", so the direction is left to the numbers`);
+      apChecks++;
+    }
+  }
+  // Token for token, the two languages have to stand the same way: a figure edited in one
+  // language only keeps that language's total intact nowhere, but a pair of edits that happened
+  // to preserve a total would still show up as a structural difference here.
+  {
+    const [deCensus, enCensus] = ["de", "en"].map(locale => apCensus(locale, apTexts(locale)));
+    for (const [field, deCounts] of deCensus) {
+      const enCounts = enCensus.get(field);
+      if (deCounts.size !== enCounts.size)
+        apFail(`${field}: German holds ${deCounts.size} distinct tokens and English ${enCounts.size}`);
+      const deList = [...deCounts.values()], enList = [...enCounts.values()];
+      // The token strings differ by locale (thousands separator), so the counts are compared in
+      // the order the shared token list produces them, which is the same order in both.
+      for (let i = 0; i < deList.length; i++) {
+        if (deList[i] !== enList[i])
+          apFail(`${field}: the ${i + 1}th held token stands ${deList[i]} times in German and ${enList[i]} in English, so one language prints an occurrence the other does not`);
+      }
+      apChecks += deList.length + 1;
+    }
+  }
+
+  // --- built-in fixtures: every run has to prove this block can see ------------------------------
+  // Each mutation is a digit swap or a unit slip in a figure the card actually prints, and each is
+  // pushed through the same verifier the real card goes through.
+  const apBust = (locale, key, from, to) => {
+    const texts = apTexts(locale);
+    if (typeof texts[key] !== "string" || texts[key].split(from).length - 1 !== 1)
+      apFail(`${locale}: fixture cannot fire, "${from}" is not in the ${key} exactly once`);
+    try { apVerify("fixture", locale, { ...texts, [key]: texts[key].replace(from, to) }); } catch { return true; }
+    return false;
+  };
+  const apCaught = [
+    apBust("de", "example", "a = 4·4.093.347.840 = 16.373.391.360 Byte", "a = 4·4.093.347.840 = 16.373.319.360 Byte"), // the slope, two digits swapped
+    apBust("en", "example", "b = 16·P = 26,247,244,800 bytes", "b = 16·P = 26,247,244,080 bytes"),                      // the intercept
+    apBust("de", "example", "= 4.093.347.840 Elemente je Sequenz", "= 4.093.437.840 Elemente je Sequenz"),              // one of three places the element count stands
+    apBust("en", "example", "16,373,391,360 bytes = 15.2489 GiB", "16,373,391,360 bytes = 15.2498 GiB"),                // the slope in GiB
+    apBust("de", "example", "70,1914 GiB, und 65,1743", "70,1941 GiB, und 65,1743"),                                    // the total at B = 3
+    apBust("en", "example", "2,516,582,400, so 61.4798 %", "2,516,582,400, so 61.4789 %"),                              // the memory share
+    apBust("de", "pitfall", "641,5875", "641,5857"),                                                                    // the crossover
+    apBust("en", "pitfall", "(a factor of 2.5960)", "(a factor of 2.5906)"),                                            // the flash factor
+    apBust("de", "pitfall", "3,2828 %", "3,2882 %"),                                                                    // the spread of a
+    apBust("en", "answer", "a = 2,327,453,696 bytes", "a = 2,327,435,696 bytes"),                                       // small's slope
+    apBust("de", "answer", "also 51,9005 %", "also 51,9050 %"),                                                         // small's quadratic share
+    apBust("en", "answer", "17.6891 % of the activations", "17.6819 % of the activations")                               // small's head share
+  ];
+  if (!apCaught.every(Boolean)) apFail(`fixture(s) ${apCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let apControl = true;
+  try { for (const locale of ["de", "en"]) apVerify("control", locale, apTexts(locale)); } catch { apControl = false; }
+  if (!apControl) apFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  apChecks += apCaught.length + 1;
+
+  console.log(`card adamw peak memory OK: ${apChecks} checks -- A1 §4.3 (b) asks for the memory as a·batch_size + b and for the largest batch in 80 GB, and it enumerates the activations to count itself; only the sum was missing, in the app as much as in the handout (16.373 / 15,2489 / 24,4447 / 26.247 / 4.093.347 / 83.099.648 stood zero times against the chain head, while memory-state carried the parameter side and transformer-ledger's train stage said it counted "still without a single activation"). Added up out of the lab's own constants: b = ${PER_PARAM}·P = ${apFmt("en", b, 0)} bytes (${apFmt("en", b / GIB, 4)} GiB) and a = ${apFmt("en", a, 0)} bytes (${apFmt("en", a / GIB, 4)} GiB) per sequence, so M(B) is a straight line and B_max = ${bmax(a, 80e9)} -- the same ${bmax(a, 80e9)} under all eight readings of A1's ambiguous list and of "80GB" (quotients ${apFmt("en", Math.min(...apQs), 4)} to ${apFmt("en", Math.max(...apQs), 4)}, the whole spread of a only ${apFmt("en", apSpread, 4)} %). The point the card is written for is a contrast the app sets up itself: transformer-ledger teaches that the quadratic term's ratio to the projections is T/(2D) and falls with width, and across the four sizes it does (${apFmt("en", T / (2 * SIZES[0].D), 4)} down to ${apFmt("en", T / (2 * XL.D), 4)}); in memory the same ratio is T/(4·d_head) = ${memRatio(XL)}, identical at all four because every d_head is ${XL.dHead}, and it is held in both directions -- the closed form against the terms at each size, and the FLOPs ratio required to move at each. The term is ${apFmt("en", memShare, 4)} % of activations against ${apFmt("en", flopShare, 4)} % of the forward FLOPs, a factor ${apFmt("en", memShare / flopShare, 4)}, and the FLOPs figure is not typed here but matched against the one transformer-ledger prints for xl at T = 1024. The crossover T* = ${apFmt("en", TSTAR, 4)} is held as a sign change on both sides rather than as a digit, and the robustness is proved to be a property and not a law: without the two T×T tensors a falls to ${apFmt("en", aFlash / GIB, 4)} GiB (factor ${apFmt("en", a / aFlash, 4)}) and the units question alone flips the answer to ${apFlashN[0]} against ${apFlashN[1]}. V, L, D, H, F, T and the 16 bytes per parameter are read out of TL_V / TL_MODELS / TL_ROUND64 / TL_CTX / TL_PRECISIONS and P out of the formula transformer-ledger declares; three quoted sentences are pinned at one occurrence each in both languages with this card cut out of the two files, five directions without a figure are held by name, and ${apCaught.length} fixtures plus a control prove the block sees.`);
+}

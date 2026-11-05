@@ -1,6 +1,76 @@
 # Activity
 
-Iteration Counter: 43
+Iteration Counter: 44
+
+## v165 - 2026-11-05 - die Summe, die A1 selbst auflistet (A1s Speicherseite)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 43 -> 44, Branch `claude/deep-review-v165`, gebaut
+  auf dem Kettenkopf v164 (`190895f`). Der zugewiesene Worktree stand auf v136
+  (`781cdad` = `origin/main`), also **28 Versionen zurueck**; weil `git switch` dort gesperrt ist,
+  wurde per `git worktree add -b` in den Scratchpad gearbeitet. Die Ahnenpruefung ueber **alle**
+  `refs/heads` und `refs/remotes` fand keine Spitze ausserhalb des Kopfs. Haupt-Checkout seit dem
+  6. Oktober unberuehrt, keine laufende Codex-Session.
+- **Der offene Hebel aus v164 ist geschlossen.** v164 hatte den Befund gemessen und endete am
+  Usage-Limit, ohne Inhalt oder Guard. Alle Zahlen des Reports wurden vor der Umsetzung unabhaengig
+  nachgerechnet und bestaetigt; **eine Korrektur**: die Tabelle des v164-Reports nannte b als
+  `24,4453` GiB, richtig ist `24,4447` (so auch die Prosa desselben Reports).
+- **Neue Formelkarte `adamw-peak-memory`** (DE/EN, Antwortschluessel, Quellen `a1`/`l02`), kuratiert
+  im Concept `resource-accounting` zwischen `training-flops` und `mfu` und in Lecture 2 hinter
+  `memory-state`. Die Position im Concept ist nicht frei: zwei aeltere Guards verriegeln den
+  Schwanz (`eval-overhead` direkt nach `mfu`, `wallclock-bridge` zuletzt *und* direkt nach
+  `eval-overhead`), und der erste Eintrag, den Lecture 2 ebenfalls kuratiert, ist deren Worked
+  Example (`training-flops`) — es bleibt genau ein Fenster. Die Regel „eine neue Karte gehoert ans
+  Ende" in `card wallclock bridge` widerspricht damit der seit v160 gueltigen Vorgaenger-Ankerung;
+  nicht angefasst, weil sie einem fremden Block gehoert, aber vermerkt. Fuer GPT-2 XL: b = 16·P = 26.247.244.800 Byte (24,4447 GiB),
+  a = 16.373.391.360 Byte (15,2489 GiB) je Sequenz, also M(B) = a·B + b und **B_max = 3**.
+- **Die Pointe ist ein Widerspruch, den die App selbst aufbaut.** `transformer-ledger` lehrt zu
+  Recht, das Verhaeltnis des quadratischen Terms zu den Projektionen sei T/(2D) und falle mit der
+  Breite (0,6667 / 0,5000 / 0,4000 / 0,3200 ueber die vier GPT-2-Groessen). Im **Speicher** ist
+  dasselbe Verhaeltnis 2HT²/(8TD) = **T/(4·d_head)**, enthaelt d_model gar nicht und ist bei
+  T = 1.024 **exakt 4 fuer alle vier Groessen**, weil jede d_head = 64 hat. Derselbe Term traegt
+  61,4798 % der Aktivierungen gegen 9,1596 % der Vorwaerts-FLOPs (Faktor 6,7121) — und (b) haengt
+  an der Speicherseite. Umschlagpunkt T* = 641,5875, A1s T = 1.024 liegt darueber.
+- **Die Robustheit ist eine Eigenschaft, kein Satz, und die Karte beweist das.** Alle acht Lesarten
+  von A1s mehrdeutiger Liste („RMSNorm(s)", Cross-Entropy als zweiter [B,T,V]-Tensor) und von
+  „80GB" (80·10⁹ gegen 80·2³⁰) geben B_max = 3; Quotienten 3,2829 bis 3,7628, die ganze Spanne von
+  a nur 3,2828 %. Nimmt man die zwei T×T-Tensoren heraus (FlashAttention), fallt a auf 5,8739 GiB
+  (Faktor 2,5960) und **die Einheitenfrage allein kippt die Antwort: 8 gegen 9**. Im Selbstcheck
+  zeigt small dasselbe (33 gegen 35).
+- Dazu: eine einzige Sequenz kostet a/(4·P) = 2,4953-mal die Gewichte allein; bei B = 3 stehen
+  70,1914 GiB, davon 65,1743 % Aktivierungen. Der Posten der Breite V ist hier benannt und bleibt
+  mit 2,5145 % klein — das Spiegelbild von `activation-ledger` (v163), wo A2 ihn verschweigt und er
+  bis 76 % wiegt.
+- **Neuer Guard-Block `card adamw peak memory`** (438 Pruefungen, Suite 119 -> 120 Bloecke). V, L,
+  D, H, F, T und die 16 Byte je Parameter werden aus `TL_V` / `TL_MODELS` / `TL_ROUND64` /
+  `TL_CTX` / `TL_PRECISIONS` gelesen, P ueber die in `transformer-ledger.expr` deklarierte Formel;
+  die FLOPs-Seite ist **nicht getippt**, sondern gegen die Zahl gehalten, die `transformer-ledger`
+  selbst fuer XL bei T = 1.024 druckt. Die Identitaet T/(4·d_head) wird in beiden Richtungen
+  geprueft: die geschlossene Form gegen die Terme je Groesse, und das FLOPs-Verhaeltnis muss sich
+  je Groesse **bewegen** (sonst gaebe es keinen Kontrast zu lehren). T* als Vorzeichenwechsel
+  beidseitig statt als Ziffer; die acht Lesarten gegen *eine* Batchzahl; das Kippen nach
+  FlashAttention als Beweis, dass die Robustheit kein Satz ist. Drei zitierte Saetze auf je ein
+  Vorkommen gepinnt, mit dieser Karte aus beiden Dateien herausgeschnitten.
+- **Blindstelle geschlossen, die der Mutationstest aufdeckte:** eine geordnete Tokenpruefung ist
+  gegen eine Mehrfachzahl blind — `4.093.347.840` steht dreimal im Beispiel, und eine Mutation in
+  einer der drei Stellen wird von den anderen beantwortet. Zuerst mit einer handgetippten
+  Zaehlliste geflickt, dann strukturell ersetzt: eine **Vorkommenszaehlung** ueber alle gehaltenen
+  Tokens, die (1) Token fuer Token zwischen DE und EN gleich sein muss und (2) je Feld eine
+  gepinnte Gesamtzahl hat (expr 5, example 85, answer 57, pitfall 24). Holds, Zaehlung und
+  Fixtures laufen jetzt durch **einen** Verifier — ein Fixture-Harness, der nur die Holds
+  wiederholte, meldete die Mutation als gefangen, obwohl nichts hingesehen hatte.
+- **Mutationstest:** 109 Mutationen, **0 entkommen, 0 inert**, drei Kontrollmutationen blieben
+  gruen, Kontrolle vor und nach gruen. Die Schlankfassung (Setup bis `englishFormulas` plus nur
+  der neue Block) laeuft in 0,3 s gegen 184 s der vollen Suite. Der Guard fand dabei auch einen
+  echten Fehler im eigenen Code: `bmax` schloss ueber b von XL, sodass die Batchzahl von small im
+  Antwortschluessel als 23 statt 33 herauskam.
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz: die
+  volle Suite rendert die Karte in beiden Sprachen und prueft sie in `formula field fallthrough`,
+  `card numerals`, `card comma lists` und `english numerals`; alle gruen.
+- Cache-Bump auf **v142** (sw.js zweimal, index.html einmal, README); README 111 -> 112 Formeln.
+- Offener Rest fuer den Menschen: Push nach `origin/main`. Fachlich offen bleibt die zweite Haelfte
+  desselben Problems: (c) FLOPs je AdamW-Schritt und (d) 400.000 Schritte, Batch 1.024, H100 mit
+  495 TFLOP/s bei 50 % MFU — `495` kommt in der App weiter null Mal vor.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## Offener Hebel - 2026-11-04 - A1s `adamw_accounting` (b) hat keine Zahl in der App
 
@@ -30,6 +100,8 @@ Iteration Counter: 43
   `TL_V`/`TL_MODELS`/`TL_PRECISIONS` gelesen statt getippt. Zweite offene Haelfte desselben
   Problems: (c) und (d), fuer die `495` in der App null Mal vorkommt.
 - Der Iteration Counter wurde **nicht** erhoeht: der Lauf hat keine Version abgeschlossen.
+- **Erledigt in v165** (2026-11-05): Karte `adamw-peak-memory` samt Guard umgesetzt; die Zahl
+  `24,4453` dieser Tabelle war ein Tippfehler, richtig ist `24,4447`.
 
 ## v163 - 2026-11-03 - der Aktivierungsposten, der am Vokabular hängt (A2s Speicherseite)
 
