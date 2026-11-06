@@ -5,7 +5,7 @@ Iteration Counter: 45
 ## v166 - 2026-11-06 - der Posten, der die Batchgroesse nicht traegt (A1s Compute-Seite)
 
 - Status: abgeschlossen, geplanter Lauf, Zaehler 44 -> 45, Branch `claude/deep-review-v166`, gebaut
-  auf dem Kettenkopf v165 (`7138ba8`). Der zugewiesene Worktree stand auf v136
+  auf dem Kettenkopf v165 (`7138ba8`). Commit: `67c522f`. Der zugewiesene Worktree stand auf v136
   (`781cdad` = `origin/main`), also **29 Versionen zurueck**; `git switch` war diesmal nicht
   gesperrt, der Kettenkopf wurde direkt ausgecheckt. Die Ahnenpruefung ueber **alle** `refs/heads`
   und `refs/remotes` fand **keine** Spitze ausserhalb des Kopfs. Haupt-Checkout seit dem 6. Oktober
