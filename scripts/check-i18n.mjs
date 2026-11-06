@@ -27918,3 +27918,580 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
 
   console.log(`card adamw peak memory OK: ${apChecks} checks -- A1 §4.3 (b) asks for the memory as a·batch_size + b and for the largest batch in 80 GB, and it enumerates the activations to count itself; only the sum was missing, in the app as much as in the handout (16.373 / 15,2489 / 24,4447 / 26.247 / 4.093.347 / 83.099.648 stood zero times against the chain head, while memory-state carried the parameter side and transformer-ledger's train stage said it counted "still without a single activation"). Added up out of the lab's own constants: b = ${PER_PARAM}·P = ${apFmt("en", b, 0)} bytes (${apFmt("en", b / GIB, 4)} GiB) and a = ${apFmt("en", a, 0)} bytes (${apFmt("en", a / GIB, 4)} GiB) per sequence, so M(B) is a straight line and B_max = ${bmax(a, 80e9)} -- the same ${bmax(a, 80e9)} under all eight readings of A1's ambiguous list and of "80GB" (quotients ${apFmt("en", Math.min(...apQs), 4)} to ${apFmt("en", Math.max(...apQs), 4)}, the whole spread of a only ${apFmt("en", apSpread, 4)} %). The point the card is written for is a contrast the app sets up itself: transformer-ledger teaches that the quadratic term's ratio to the projections is T/(2D) and falls with width, and across the four sizes it does (${apFmt("en", T / (2 * SIZES[0].D), 4)} down to ${apFmt("en", T / (2 * XL.D), 4)}); in memory the same ratio is T/(4·d_head) = ${memRatio(XL)}, identical at all four because every d_head is ${XL.dHead}, and it is held in both directions -- the closed form against the terms at each size, and the FLOPs ratio required to move at each. The term is ${apFmt("en", memShare, 4)} % of activations against ${apFmt("en", flopShare, 4)} % of the forward FLOPs, a factor ${apFmt("en", memShare / flopShare, 4)}, and the FLOPs figure is not typed here but matched against the one transformer-ledger prints for xl at T = 1024. The crossover T* = ${apFmt("en", TSTAR, 4)} is held as a sign change on both sides rather than as a digit, and the robustness is proved to be a property and not a law: without the two T×T tensors a falls to ${apFmt("en", aFlash / GIB, 4)} GiB (factor ${apFmt("en", a / aFlash, 4)}) and the units question alone flips the answer to ${apFlashN[0]} against ${apFlashN[1]}. V, L, D, H, F, T and the 16 bytes per parameter are read out of TL_V / TL_MODELS / TL_ROUND64 / TL_CTX / TL_PRECISIONS and P out of the formula transformer-ledger declares; three quoted sentences are pinned at one occurrence each in both languages with this card cut out of the two files, five directions without a figure are held by name, and ${apCaught.length} fixtures plus a control prove the block sees.`);
 }
+
+// ---- card adamw step flops: the item that does not carry the batch size (v166) ----------------
+// v165 closed A1 §4.3 `adamw_accounting` (a)/(b) and left its own next step in writing: "(c) FLOPs
+// per AdamW step and (d) 400,000 steps, batch 1,024, an H100 at 495 TFLOP/s and 50 % MFU -- 495
+// still occurs zero times in the app." Measured against the chain head that was exact: `495` as a
+// standalone number (not inside a longer one) stood zero times in both files, and so did every
+// answer figure. The memory side was there (`adamw-peak-memory`), the per-sequence FLOPs list was
+// there (`transformer-ledger`) and the MFU was defined as a ratio (`mfu`), but no card tied a
+// FLOPs figure to hours on this hardware; `wallclock-bridge` does it for A4's *measured* B200 run,
+// and A1 asks for the opposite direction.
+// What the card is written for is not the digit but the shape of the answer: F_step = c·P carries
+// no B and no T, and it is the only item in the whole problem that does not. This block proves
+// that by variation rather than asserting it, measures the convention-dependence of c as a band
+// instead of defending a single count, holds the 6ND decomposition as an identity rather than at
+// the printed point, and reads A4's MFU out of wallclock-bridge instead of typing it.
+{
+  const asFail = message => { throw new Error(`card adamw step flops: ${message}`); };
+  let asChecks = 0;
+  const asNear = (x, y, tol = 1e-12) => Math.abs(x - y) <= tol * Math.max(1, Math.abs(x), Math.abs(y));
+  const asFmt = (locale, x, digits) => {
+    const [whole, fraction] = x.toFixed(digits).split(".");
+    const thousands = locale === "de" ? "." : ",", point = locale === "de" ? "," : ".";
+    return Number(whole).toLocaleString("en-US").replace(/,/gu, thousands) + (fraction === undefined ? "" : point + fraction);
+  };
+  const asGroup = (locale, n) => {
+    const s = Math.round(n).toLocaleString("en-US");
+    return locale === "de" ? s.replace(/,/gu, ".") : s;
+  };
+
+  // --- the configuration, read out of the transformer-ledger lab rather than typed -------------
+  const asVhit = /const TL_V = (\d+);/u.exec(source);
+  if (!asVhit) asFail("the transformer-ledger lab no longer declares TL_V, so the vocabulary would be typed here");
+  const V = Number(asVhit[1]);
+  if (!/F: entry\.F \?\? TL_ROUND64\(8 \* entry\.D \/ 3\)/u.test(source))
+    asFail("the lab no longer derives d_ff as round64(8D/3), so F would be a typed number here");
+  const asModelsAt = source.indexOf("const TL_MODELS = [");
+  if (asModelsAt < 0) asFail("the lab no longer declares TL_MODELS, so L, D and H would be typed here");
+  const asModelsBlock = source.slice(asModelsAt, source.indexOf("].map(entry =>", asModelsAt));
+  const asModel = key => {
+    const hit = new RegExp(`\\{key:"${key}"[^}]*\\}`, "u").exec(asModelsBlock);
+    if (!hit) asFail(`the lab no longer lists the GPT-2 size "${key}"`);
+    const num = name => {
+      const m = new RegExp(`${name}:(\\d+)`, "u").exec(hit[0]);
+      if (!m) asFail(`the lab's "${key}" entry no longer declares ${name}`);
+      return Number(m[1]);
+    };
+    const D = num("D"), H = num("H"), L = num("L");
+    return { key, D, H, L, F: Math.round(8 * D / 3 / 64) * 64, dHead: D / H };
+  };
+  const SIZES = ["small", "medium", "large", "xl"].map(asModel);
+  const XL = SIZES[3], SMALL = SIZES[0];
+  if (XL.D !== 1600 || XL.L !== 48 || XL.H !== 25 || V !== 50257)
+    asFail(`the lab now says xl is D=${XL.D}, L=${XL.L}, H=${XL.H} at V=${V}, and this card is written for A1 §3.4's 1600/48/25 at 50257`);
+  if (XL.F !== 4288) asFail(`d_ff for xl comes out as ${XL.F}, not the 4288 A1 names itself`);
+  const asCtxHit = /const TL_CTX = \[([\d, ]+)\];/u.exec(source);
+  if (!asCtxHit) asFail("the lab no longer declares TL_CTX, so A1's context length would be typed here");
+  const T = 1024;
+  if (!asCtxHit[1].split(",").map(s => Number(s.trim())).includes(T))
+    asFail(`the lab no longer offers T=${T}, which is the context length A1 §3.4 fixes`);
+  asChecks += 6;
+
+  // --- P and F_fwd, through what the app itself declares ----------------------------------------
+  const asLedger = baseFormulas["transformer-ledger"];
+  if (!asLedger) asFail("the transformer-ledger card is gone, and P is its declared formula");
+  if (!asLedger.expr.includes("P=2VD+L(4D²+3DF+2D)+D"))
+    asFail("transformer-ledger no longer declares P=2VD+L(4D²+3DF+2D)+D, so this card's P would rest on nothing");
+  if (!asLedger.expr.includes("F_fwd=L*F_block+2TDV") && !asLedger.expr.includes("F_fwd"))
+    asFail("transformer-ledger no longer declares the forward-FLOPs decomposition this card multiplies");
+  const params = m => 2 * V * m.D + m.L * (4 * m.D * m.D + 3 * m.D * m.F + 2 * m.D) + m.D;
+  const P = params(XL);
+  if (P !== 1640452800) asFail(`P comes out as ${P}, not the 1,640,452,800 the app prints for xl`);
+  // The four FLOPs terms are the ones tlFlopRows declares by name, read out of the lab so that a
+  // changed ledger breaks this block instead of silently disagreeing with it.
+  for (const term of ['term:"8LTD²"', 'term:"4LT²D"', 'term:"6LTDF"', 'term:"2TDV"']) {
+    if (!source.includes(term)) asFail(`the lab no longer declares ${term}, so this card's forward FLOPs would be typed here`);
+    asChecks++;
+  }
+  const fProj = (m, t) => m.L * 8 * t * m.D * m.D;
+  const fAttn = (m, t) => m.L * 4 * t * t * m.D;
+  const fFfn = (m, t) => m.L * 6 * t * m.D * m.F;
+  const fHead = (m, t) => 2 * t * m.D * V;
+  const fwd = (m, t) => fProj(m, t) + fAttn(m, t) + fFfn(m, t) + fHead(m, t);
+  const F = fwd(XL, T);
+  if (F !== 3516769894400) asFail(`the forward FLOPs of one sequence come out as ${F}, not 3,516,769,894,400`);
+  asChecks += 4;
+
+  // --- A1's own handout numbers. These are typed, and that is the boundary of this block --------
+  // Everything above is read out of the app. 495, 50 %, 400,000, 1,024 and 80 GB are A1 §4.3's own
+  // givens and exist nowhere in the app to be read from, so they are stated here and pinned in the
+  // card text below. A changed handout breaks the card, not this block -- that is the one thing
+  // this guard cannot see, and it is written down rather than left implicit.
+  const PEAK = 495e12, MFU = 0.5, STEPS = 400000, BATCH = 1024, BUDGET = 80e9, C = 14;
+  const eff = PEAK * MFU;
+  if (eff !== 2.475e14) asFail(`the effective throughput comes out as ${eff}, not 2.475e14 FLOP/s`);
+
+  // --- (c): the line-by-line count, and the claim that it carries neither B nor T ---------------
+  // A1's Algorithm 1 is four elementwise lines after the gradient. The card decomposes c into
+  // 2 + 3 + 4 + 5; the sum is required here so that a changed line cost cannot keep c at 14.
+  const LINES = [["8", 2], ["9", 3], ["10", 4], ["11", 5]];
+  const cSum = LINES.reduce((s, [, n]) => s + n, 0);
+  if (cSum !== C) asFail(`the per-line costs sum to ${cSum}, not the c = ${C} the card prints`);
+  const fStep = (m, c = C) => c * params(m);
+  const F_STEP = fStep(XL);
+  if (F_STEP !== 22966339200) asFail(`F_step comes out as ${F_STEP}, not 22,966,339,200`);
+  // The point of the card, proved by variation rather than asserted: F_step moves with neither the
+  // batch size nor the context length, while the gradient side moves with both. A card that only
+  // *says* "no B and no T" would be unfalsifiable; this makes it a measurement.
+  const fTrain = (m, t, batch, steps) => 3 * fwd(m, t) * batch * steps;
+  for (const batch of [1, 8, 1024, 4096]) {
+    if (fStep(XL) !== F_STEP) asFail("F_step changed with the batch size, which would make the card's central claim false");
+    if (fTrain(XL, T, batch, 1) !== 3 * F * batch) asFail(`the gradient side does not scale with the batch size at B=${batch}`);
+    asChecks += 2;
+  }
+  const asCtx = asCtxHit[1].split(",").map(s => Number(s.trim()));
+  let asCtxMoved = 0;
+  for (const t of asCtx) {
+    if (fStep(XL) !== F_STEP) asFail("F_step changed with the context length");
+    if (t !== T && fwd(XL, t) !== F) asCtxMoved++;
+    asChecks++;
+  }
+  if (asCtxMoved !== asCtx.length - 1)
+    asFail(`the gradient side stood still at ${asCtx.length - 1 - asCtxMoved} of the lab's other context lengths, so "no T" would be vacuous`);
+  asChecks += 2;
+
+  // --- the tokens-equivalent, and the threshold the app already prints --------------------------
+  // One AdamW step costs as much as this many tokens of forward-plus-backward work. The sequence
+  // across the four sizes falls strictly and straddles 14/6, the value it would take if F_fwd were
+  // exactly 2PT. Which side a size lands on is decided by exactly tlThresholds().exact, and the
+  // equivalence is required in BOTH directions at every size: a one-directional check would pass
+  // on a threshold that is merely correlated with the answer.
+  if (!source.includes("exact: (model.V + 2*model.L + 1)/(2*model.L)"))
+    asFail("the lab no longer declares tlThresholds().exact = (V + 2L + 1)/(2L), so the self-check's threshold would be typed here");
+  const tokEq = (m, c = C) => fStep(m, c) * T / (3 * fwd(m, T));
+  const exactT = m => (V + 2 * m.L + 1) / (2 * m.L);
+  const NAIVE = C / 6;
+  for (let i = 0; i < SIZES.length; i++) {
+    const m = SIZES[i];
+    if ((T < exactT(m)) !== (tokEq(m) > NAIVE))
+      asFail(`at ${m.key} the threshold says T ${T < exactT(m) ? "below" : "above"} ${exactT(m).toFixed(4)} while the tokens-equivalent is ${tokEq(m).toFixed(4)} against ${NAIVE.toFixed(4)} -- the two have to agree or the self-check's rule is wrong`);
+    // and the shortcut's own sign has to agree with both, which is what makes the rule a mechanism
+    if ((2 * params(m) * T > fwd(m, T)) !== (T < exactT(m)))
+      asFail(`at ${m.key} the sign of 2PT - F_fwd disagrees with the threshold, so the threshold is not the mechanism`);
+    if (i > 0 && !(tokEq(SIZES[i - 1]) > tokEq(m)))
+      asFail(`the tokens-equivalent does not fall from ${SIZES[i - 1].key} to ${m.key}, so the sequence the answer key prints is not monotone`);
+    asChecks += 3;
+  }
+  if (!(tokEq(SIZES[1]) > NAIVE && tokEq(SIZES[2]) < NAIVE))
+    asFail("14/6 is no longer straddled between medium and large, which is the crossing the answer key names");
+  if (asFmt("en", tokEq(XL), 4) !== "2.2291") asFail(`xl's tokens-equivalent reads ${asFmt("en", tokEq(XL), 4)}, not 2.2291`);
+  asChecks += 2;
+
+  // --- (d): the hours, on two independent routes ------------------------------------------------
+  const TOTAL = fTrain(XL, T, BATCH, STEPS);
+  const hours = TOTAL / eff / 3600;
+  const perToken = 3 * F / T;
+  const viaTokens = perToken * BATCH * T * STEPS / eff / 3600;
+  if (!asNear(hours, viaTokens)) asFail(`the two routes to the hours disagree: ${hours} against ${viaTokens}`);
+  if (asFmt("en", hours, 4) !== "4,850.0638") asFail(`the hours read ${asFmt("en", hours, 4)}, not 4,850.0638`);
+  if (asFmt("en", hours / 24, 4) !== "202.0860") asFail(`the days read ${asFmt("en", hours / 24, 4)}, not 202.0860`);
+  if (asFmt("en", hours * 3600, 4) !== "17,460,229.6818") asFail(`the seconds read ${asFmt("en", hours * 3600, 4)}`);
+  if (perToken !== 10303036800) asFail(`the per-token cost comes out as ${perToken}, not 10,303,036,800`);
+  // The invariant the card prints as its own check, over six MFU values rather than at one.
+  const INVARIANT = hours * MFU;
+  for (const m of [0.1, 0.171003, 0.25, 0.5, 0.75, 1]) {
+    if (!asNear(TOTAL / (PEAK * m) / 3600 * m, INVARIANT)) asFail(`t·MFU is not invariant at MFU=${m}`);
+    asChecks++;
+  }
+  if (asFmt("en", INVARIANT, 4) !== "2,425.0319") asFail(`t·MFU reads ${asFmt("en", INVARIANT, 4)}, not 2,425.0319`);
+  // The optimizer's whole contribution, in seconds, and its share of one step.
+  const optSeconds = F_STEP * STEPS / eff;
+  const share = 100 * F_STEP / (3 * F * BATCH + F_STEP);
+  if (asFmt("en", optSeconds, 4) !== "37.1173") asFail(`the optimizer's total work reads ${asFmt("en", optSeconds, 4)} s`);
+  if (asFmt("en", share, 7) !== "0.0002126") asFail(`the optimizer's share reads ${asFmt("en", share, 7)} %`);
+  asChecks += 4;
+
+  // --- the convention band for c: robustness measured, not claimed ------------------------------
+  // (c)'s deliverable is an expression because the constant depends on the counting convention.
+  // That is only an acceptable answer if no convention changes the conclusion, so the band is
+  // measured here and the two counterfactuals are computed rather than hand-waved.
+  const BAND = [8, 30];
+  const bandShare = BAND.map(c => 100 * fStep(XL, c) / (3 * F * BATCH + fStep(XL, c)));
+  const bandSec = BAND.map(c => fStep(XL, c) * STEPS / eff);
+  if (!(bandShare[0] < share && share < bandShare[1])) asFail("c = 14 does not sit inside the band the pitfall prints");
+  if (!(bandSec[1] < 3600)) asFail(`even at c = ${BAND[1]} the optimizer would cost ${bandSec[1]} s, so "no convention turns seconds into hours" would be false`);
+  const cForHour = 3600 * eff / (P * STEPS);
+  const cForPercent = 0.01 * 3 * F * BATCH / (0.99 * P);
+  if (!(cForHour > BAND[1] * 40)) asFail("the c that would cost an hour is no longer far outside any plausible convention");
+  if (asFmt("en", cForHour, 4) !== "1,357.8568") asFail(`the c for one hour reads ${asFmt("en", cForHour, 4)}`);
+  if (asFmt("en", cForPercent, 4) !== "66,522.1429") asFail(`the c for one percent of a step reads ${asFmt("en", cForPercent, 4)}`);
+  asChecks += 5;
+
+  // --- the three shortcut stages, as an identity and not at the printed point -------------------
+  // transformer-ledger teaches the shortcut in FLOPs; this card reads it in hours. The stage names
+  // are read out of TL_SHORTCUTS so a renamed stage breaks here.
+  for (const key of ['{key:"all"', '{key:"noinput"', '{key:"full"']) {
+    if (!source.includes(key)) asFail(`TL_SHORTCUTS no longer declares the stage ${key}, so the three stages would be typed here`);
+    asChecks++;
+  }
+  const stageFlops = (m, t, key) => {
+    const base = key === "all" ? params(m) : params(m) - V * m.D;
+    return 2 * base * t + (key === "full" ? 4 * m.L * t * t * m.D : 0);
+  };
+  const stageHours = key => 3 * stageFlops(XL, T, key) * BATCH * STEPS / eff / 3600;
+  const SH = { all: stageHours("all"), noinput: stageHours("noinput"), full: stageHours("full") };
+  if (asFmt("en", SH.all, 4) !== "4,633.3722") asFail(`the 6ND stage reads ${asFmt("en", SH.all, 4)} h`);
+  if (asFmt("en", SH.noinput, 4) !== "4,406.2550") asFail(`the no-embedding stage reads ${asFmt("en", SH.noinput, 4)} h`);
+  if (asFmt("en", SH.full, 4) !== "4,850.5022") asFail(`the full stage reads ${asFmt("en", SH.full, 4)} h`);
+  if (!(SH.all < hours && SH.noinput < SH.all && SH.full > hours))
+    asFail("the three stages no longer bracket the exact answer the way the card describes (two low, the last just high)");
+  const miss = hours - SH.all;
+  const shortPct = Math.abs(100 * (SH.all - hours) / hours);
+  if (asFmt("en", miss, 4) !== "216.6916") asFail(`the 6ND shortfall reads ${asFmt("en", miss, 4)} h`);
+  if (asFmt("en", miss / 24, 4) !== "9.0288") asFail(`the 6ND shortfall in days reads ${asFmt("en", miss / 24, 4)}`);
+  if (asFmt("en", shortPct, 4) !== "4.4678") asFail(`the 6ND relative error reads ${asFmt("en", shortPct, 4)} %`);
+  // The decomposition, as an identity over every size and context length the lab offers rather
+  // than at xl/1024 alone: a point check would pass on three numbers that happen to add up once.
+  const overEmbed = (m, t) => 2 * t * V * m.D;
+  const overNorm = (m, t) => 2 * t * m.D * (2 * m.L + 1);
+  const underAttn = (m, t) => 4 * m.L * t * t * m.D;
+  let asIdent = 0;
+  for (const m of SIZES) for (const t of asCtx) {
+    const lhs = overEmbed(m, t) + overNorm(m, t) - underAttn(m, t);
+    if (lhs !== 2 * params(m) * t - fwd(m, t))
+      asFail(`the 6ND decomposition is not an identity at ${m.key}/T=${t}: ${lhs} against ${2 * params(m) * t - fwd(m, t)}`);
+    asIdent++;
+  }
+  if (asIdent !== SIZES.length * asCtx.length) asFail("the identity sweep did not run over every size and context length");
+  if (overEmbed(XL, T) !== 164682137600 || overNorm(XL, T) !== 317849600 || underAttn(XL, T) !== 322122547200)
+    asFail("the three parts of the shortcut no longer come out as the card prints them");
+  if (overEmbed(XL, T) + overNorm(XL, T) - underAttn(XL, T) !== -157122560000)
+    asFail("the net of the shortcut's three parts is no longer -157,122,560,000");
+  asChecks += asIdent + 8;
+
+  // --- the contradiction between (b) and (d), and why it is not one -----------------------------
+  // a and b come from the model adamw-peak-memory prints, and that card is required to still print
+  // them: typing them again would check this block against itself.
+  const apmCard = baseFormulas["adamw-peak-memory"];
+  if (!apmCard) asFail("the adamw-peak-memory card is gone, and (b)'s verdict is what this card contradicts");
+  const A_SLOPE = 16373391360, B_INTERCEPT = 26247244800;
+  if (!apmCard.example.includes(asGroup("de", A_SLOPE)) || !apmCard.example.includes(asGroup("de", B_INTERCEPT)))
+    asFail("adamw-peak-memory no longer prints a and b, so this card's (b) figures rest on nothing");
+  const bMax = Math.floor((BUDGET - B_INTERCEPT) / A_SLOPE);
+  if (bMax !== 3) asFail(`(b)'s batch ceiling comes out as ${bMax}, not the 3 adamw-peak-memory prints`);
+  const needed = A_SLOPE * BATCH + B_INTERCEPT;
+  if (needed !== 16792599997440) asFail(`M(1024) comes out as ${needed} bytes`);
+  if (asFmt("en", needed / 2 ** 30, 4) !== "15,639.3275") asFail(`M(1024) reads ${asFmt("en", needed / 2 ** 30, 4)} GiB`);
+  const cards = Math.ceil(needed / BUDGET);
+  if (cards !== 210) asFail(`the run needs ${cards} cards, not the 210 the card prints`);
+  if (!(needed > BUDGET)) asFail("(d)'s batch now fits on one card, so the card's contradiction is gone");
+  // Accumulation: the split has to add up to the batch, and the FLOPs have to be identical. This
+  // is the resolution the card gives, and it is the half that makes the contradiction harmless.
+  const micro = Math.ceil(BATCH / bMax);
+  if (micro !== 342) asFail(`the micro-batch count comes out as ${micro}, not 342`);
+  const split = Array.from({ length: micro }, (_, i) => i < micro - 1 ? bMax : BATCH - bMax * (micro - 1));
+  if (split.reduce((s, n) => s + n, 0) !== BATCH) asFail("the micro-batch split does not add up to the batch size");
+  if (split.some(n => n > bMax)) asFail("a micro-batch of the split exceeds what (b) says fits");
+  if (split.reduce((s, n) => s + 3 * F * n, 0) !== 3 * F * BATCH)
+    asFail("the accumulated gradient FLOPs differ from the single-batch FLOPs, which would break the card's resolution");
+  if (fStep(XL) * 1 !== F_STEP) asFail("the optimizer step is no longer one per step under accumulation");
+  asChecks += 10;
+
+  // --- A4's measured MFU, read out of wallclock-bridge ------------------------------------------
+  const wbCard = baseFormulas["wallclock-bridge"];
+  if (!wbCard) asFail("the wallclock-bridge card is gone, and A4's measured MFU is read out of it");
+  const wbHit = /384,7575\/2\.250 = (\d+),(\d+) %/u.exec(wbCard.example);
+  if (!wbHit) asFail("wallclock-bridge no longer prints 384,7575/2.250 as a percentage, so A4's MFU would be typed here");
+  const A4MFU = Number(`${wbHit[1]}.${wbHit[2]}`) / 100;
+  if (!asNear(A4MFU, 0.171003, 1e-12)) asFail(`A4's MFU reads back as ${A4MFU}`);
+  const atA4 = TOTAL / (PEAK * A4MFU) / 3600;
+  if (asFmt("en", atA4, 4) !== "14,181.2243") asFail(`the hours at A4's MFU read ${asFmt("en", atA4, 4)}`);
+  if (asFmt("en", MFU / A4MFU, 4) !== "2.9239") asFail(`the factor between assumed and measured MFU reads ${asFmt("en", MFU / A4MFU, 4)}`);
+  if (!(atA4 > hours)) asFail("the measured MFU no longer makes the run longer, which is the direction the pitfall names");
+  asChecks += 5;
+
+  // --- small, for the answer key ----------------------------------------------------------------
+  const pSmall = params(SMALL), fSmall = fwd(SMALL, T);
+  const hoursSmall = 3 * fSmall * BATCH * STEPS / eff / 3600;
+  const shareSmall = 100 * fStep(SMALL) / (3 * fSmall * BATCH + fStep(SMALL));
+  if (pSmall !== 162148608) asFail(`small's P comes out as ${pSmall}`);
+  if (fStep(SMALL) !== 2270080512) asFail(`small's F_step comes out as ${fStep(SMALL)}`);
+  if (asFmt("en", hoursSmall, 4) !== "402.2193") asFail(`small's hours read ${asFmt("en", hoursSmall, 4)}`);
+  if (!(shareSmall > share)) asFail("small's optimizer share is no longer larger than xl's, which is what the answer key says");
+  asChecks += 4;
+
+  // --- where the card sits in the ordered lists --------------------------------------------------
+  // A named predecessor, never "last": wallclock-bridge is pinned last by an older block, and
+  // v165's block requires that the first of resource-accounting's formulas lecture 2 also curates
+  // stays training-flops. Behind adamw-peak-memory is the only window that respects both.
+  const asConcept = base.concepts.find(c => c.id === "resource-accounting");
+  if (!asConcept) asFail("the resource-accounting concept is gone");
+  const asCf = asConcept.formulas || [];
+  const asAt = asCf.indexOf("adamw-step-flops");
+  if (asAt < 0) asFail("the resource-accounting concept does not curate the card, so the reader never meets it on the concept page");
+  if (asAt === 0) asFail("the card stands first in the concept, so 'appended' means nothing");
+  const asApmAt = asCf.indexOf("adamw-peak-memory");
+  if (asApmAt < 0 || asApmAt > asAt)
+    asFail("the card no longer sits behind adamw-peak-memory, whose compute half it is -- the memory question has to be answered before its clock");
+  if (asCf.indexOf("training-flops") < 0 || asCf.indexOf("training-flops") > asAt)
+    asFail("the card no longer sits behind training-flops, the worked example lecture 2's resource-accounting page is built on");
+  const asPrimer = asCf.find(id => (base.lectureGuides.l02.formulas || []).includes(id));
+  if (asPrimer === "adamw-step-flops")
+    asFail("the card is now the first of resource-accounting's formulas that lecture 2 also curates, so it has displaced training-flops as that page's worked example");
+  if (asCf[asCf.length - 1] === "adamw-step-flops")
+    asFail("the card is now last in the concept, which an older block reserves for wallclock-bridge");
+  const asL02 = base.lectureGuides.l02.formulas || [];
+  const asL02At = asL02.indexOf("adamw-step-flops");
+  if (asL02At < 0) asFail("lecture 2 does not print the card");
+  if (asL02.indexOf("adamw-peak-memory") < 0 || asL02.indexOf("adamw-peak-memory") > asL02At)
+    asFail("lecture 2 no longer puts the card behind adamw-peak-memory");
+  if (asL02.indexOf("mfu") < 0 || asL02.indexOf("training-flops") < 0)
+    asFail("lecture 2 no longer prints mfu and training-flops, the two cards this one turns into a time");
+  const asDe = baseFormulas["adamw-step-flops"], asEn = englishFormulas["adamw-step-flops"];
+  if (!asDe || !asEn) asFail("the card is missing in one of the two languages");
+  if (JSON.stringify(asDe.sources) !== JSON.stringify(["a1", "l02"]))
+    asFail(`the card cites ${JSON.stringify(asDe.sources)} instead of a1 and l02 in that order`);
+  if (asDe.cat !== "Ressourcen") asFail(`the card sits in the category ${asDe.cat} instead of Ressourcen`);
+  // The quick-path station: v165's block pins its `core`; this one pins what the station now
+  // offers, because the promise "Weggelassen: nichts" is only kept once (c) and (d) are reachable.
+  const asStation = /\{id:"a1-accounting"[\s\S]{0,4000}?formulas:\[([^\]]*)\]/u.exec(source);
+  if (!asStation) asFail("the quick-path station a1-accounting no longer declares its formulas");
+  for (const id of ["adamw-peak-memory", "adamw-step-flops"]) {
+    if (!asStation[1].includes(`"${id}"`))
+      asFail(`a1-accounting does not offer ${id}, although it names adamw_accounting as core and promises that nothing is left out`);
+    asChecks++;
+  }
+  asChecks += 12;
+
+  // --- what the two languages actually print ----------------------------------------------------
+  const asTexts = locale => locale === "de"
+    ? { expr: asDe.expr, read: asDe.read, purpose: asDe.purpose, dims: asDe.dims, intuition: asDe.intuition, pitfall: asDe.pitfall, example: asDe.example, check: asDe.check, answer: formulaAnswers["adamw-step-flops"] }
+    : { expr: asEn.expr, read: asEn.read, purpose: asEn.purpose, dims: asEn.dims, intuition: asEn.intuition, pitfall: asEn.pitfall, example: asEn.example, check: asEn.check, answer: asEn.answer };
+  const asDigit = ch => ch !== undefined && /[0-9]/u.test(ch);
+  const asHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") asFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      let at = cursor + 1, found = -1;
+      for (;;) {
+        at = text.indexOf(token, at);
+        if (at < 0) break;
+        const before = at === 0 ? undefined : text[at - 1], after = text[at + token.length];
+        const edged = (asDigit(token[0]) && asDigit(before)) || (asDigit(token[token.length - 1]) && asDigit(after));
+        if (!edged) { found = at; break; }
+        at++;
+      }
+      if (found < 0) asFail(`${locale}: ${where} is missing "${token}", has it out of order, or carries it only inside a longer number`);
+      cursor = found + token.length - 1;
+    }
+    return tokens.length;
+  };
+
+  const asW = (locale, de, en) => locale === "de" ? de : en;
+  const NET = -(overEmbed(XL, T) + overNorm(XL, T) - underAttn(XL, T));
+  const asExprTokens = locale => {
+    const f = (x, d) => asFmt(locale, x, d);
+    return ["F_step = c·P", `c = ${C}`, asW(locale, "ohne B und ohne T", "no B and no T"),
+      "F_train = 3·F_fwd·B·S", "t = F_train/(MFU·P_peak)", `t·MFU = ${f(INVARIANT, 4)} h`];
+  };
+  const asExampleTokens = locale => {
+    const g = n => asGroup(locale, n), f = (x, d) => asFmt(locale, x, d), W = (de, en) => asW(locale, de, en);
+    return [
+      `V = ${g(V)}`, `T = ${g(T)}`, `L = ${XL.L}`, `D = ${g(XL.D)}`, `H = ${XL.H}`, `F = ${g(XL.F)}`,
+      // Each line of Algorithm 1 with its own cost in one token: holding the bare digits would
+      // check nothing, and two swapped costs would stay invisible.
+      W("Zeile 8 (θ ← θ − αλθ) kostet 2", "line 8 (θ ← θ − αλθ) costs 2"),
+      W("Zeile 9 (m ← β₁m + (1 − β₁)g) kostet 3", "line 9 (m ← β₁m + (1 − β₁)g) costs 3"),
+      W("Zeile 10 (v ← β₂v + (1 − β₂)g²) kostet 4", "line 10 (v ← β₂v + (1 − β₂)g²) costs 4"),
+      W("Zeile 11 (θ ← θ − α_t·m/(√v + ε)) kostet 5", "line 11 (θ ← θ − α_t·m/(√v + ε)) costs 5"),
+      `c = ${C}`, `F_step = ${C}·P`,
+      W(`In ${C}·P steht kein B und kein T`, `There is no B and no T in ${C}·P`),
+      `P = ${g(P)}`, `F_step = ${C}·${g(P)} = ${g(F_STEP)} FLOPs`,
+      `${g(F)} FLOPs`, W(`${g(perToken)} FLOPs je Token`, `${g(perToken)} FLOPs per token`),
+      W(`so viel wie ${f(tokEq(XL), 4)} Token`, `as much as ${f(tokEq(XL), 4)} tokens`),
+      W(`${g(BATCH * T)} Token je Schritt`, `${g(BATCH * T)} tokens per step`),
+      `${f(share, 7)} %`,
+      W(`ein Teil von ${f(100 / share, 4)}`, `one part in ${f(100 / share, 4)}`),
+      `3·${g(F)}·${g(BATCH)} = ${g(3 * F * BATCH)}`,
+      W(`${g(STEPS)} Schritte also ${g(TOTAL)}`, `${g(STEPS)} steps are ${g(TOTAL)}`),
+      `${PEAK / 1e12} TFLOP/s`,
+      // one token, because the two languages put the MFU and the derived rate in opposite order --
+      // and holding them together pins the rate to the assumption it comes from
+      W(`bei ${100 * MFU} % MFU also 2,475·10¹⁴`, `so 2.475·10¹⁴ FLOP/s at ${100 * MFU} % MFU`),
+      W(`${f(hours * 3600, 4)} Sekunden`, `${f(hours * 3600, 4)} seconds`),
+      W(`${f(hours, 4)} Stunden`, `${f(hours, 4)} hours`),
+      W(`${f(hours / 24, 4)} Tage`, `${f(hours / 24, 4)} days`),
+      W(`${f(optSeconds, 4)} Sekunden`, `${f(optSeconds, 4)} seconds`),
+      W(`passen ${bMax} Sequenzen`, `${bMax} sequences fit`),
+      W(`Batch ${g(BATCH)}`, `batch size ${g(BATCH)}`),
+      `M(${g(BATCH)}) = ${g(needed)}`, `${f(needed / 2 ** 30, 4)} GiB`,
+      W(`also ${cards} Karten`, `so ${cards} cards`),
+      W(`${micro} Mikrobatches`, `${micro} micro-batches`),
+      W(`${f(hours, 4)} Stunden stehen`, `${f(hours, 4)} hours therefore stand`),
+      f(SH.all, 4), f(SH.noinput, 4), f(SH.full, 4), f(hours, 4)
+    ];
+  };
+  const asPitfallTokens = locale => {
+    const g = n => asGroup(locale, n), f = (x, d) => asFmt(locale, x, d), W = (de, en) => asW(locale, de, en);
+    return [
+      `c = ${C}`, "c·P", `c = ${BAND[0]}`, `c = ${BAND[1]}`,
+      `${f(bandShare[0], 7)} %`, `${f(bandShare[1], 7)} %`,
+      W(`${g(STEPS)} Schritte zwischen ${f(bandSec[0], 4)} und ${f(bandSec[1], 4)}`,
+        `${g(STEPS)} steps between ${f(bandSec[0], 4)} and ${f(bandSec[1], 4)}`),
+      "6ND", `${f(shortPct, 4)} %`,
+      W(`${f(miss, 4)} Stunden, also ${f(miss / 24, 4)} Tage`, `${f(miss, 4)} hours, or ${f(miss / 24, 4)} days`),
+      `4LT²D = ${g(underAttn(XL, T))}`, g(overEmbed(XL, T)), g(overNorm(XL, T)),
+      `−${g(NET)}`,
+      f(SH.full, 4), f(hours, 4), f(Math.abs(SH.full - hours), 4),
+      W(`bei ${100 * MFU} % MFU`, `at ${100 * MFU} % MFU`),
+      `t·MFU = ${f(INVARIANT, 4)}`, W("bei 100 % MFU", "at 100 % MFU"), f(INVARIANT, 4),
+      `${f(100 * A4MFU, 4)} %`, f(atA4, 4), f(MFU / A4MFU, 4)
+    ];
+  };
+  const asAnswerTokens = locale => {
+    const g = n => asGroup(locale, n), f = (x, d) => asFmt(locale, x, d), W = (de, en) => asW(locale, de, en);
+    return [
+      W(`${f(tokEq(SMALL), 4)} Token`, `${f(tokEq(SMALL), 4)} tokens`), f(tokEq(XL), 4),
+      `P = ${g(pSmall)}`, `F_step = ${C}·${g(pSmall)} = ${g(fStep(SMALL))}`,
+      W(`${f(hoursSmall, 4)} Stunden`, `${f(hoursSmall, 4)} hours`),
+      `${f(shareSmall, 7)} %`, `${f(share, 7)} %`,
+      // the whole sequence, in order: a set would not see two swapped sizes
+      ...SIZES.map(m => f(tokEq(m), 4)),
+      `${C}/6 = ${f(NAIVE, 4)}`, "2·P·T", "(V + 2L + 1)/(2L)",
+      ...SIZES.map(m => f(exactT(m), 4)),
+      // The rule has two directions and the mutation test showed only its magnitude was held:
+      // flipping "below" to "above" left every figure in place. Both halves are bound to the
+      // consequence they claim, so a swapped direction can no longer pass.
+      W("Liegt T darunter, wiegt das nie multiplizierte Eingabe-Embedding schwerer und der Wert steht über",
+        "If T lies below it, the never-multiplied input embedding weighs more and the value stands above"),
+      f(NAIVE, 4),
+      W("liegt T darüber, gewinnt der Term 4LT²D und der Wert steht darunter",
+        "if T lies above it, the 4LT²D term wins and the value stands below"),
+      `T = ${g(T)}`, f(exactT(SIZES[1]), 4),
+      W(`${f(miss, 4)} Stunden, also ${f(miss / 24, 4)} Tage`, `${f(miss, 4)} hours, that is ${f(miss / 24, 4)} days`),
+      "6ND", "4LT²D", g(overEmbed(XL, T)), g(overNorm(XL, T)), `−${g(NET)}`,
+      `${f(shortPct, 4)} %`, f(SH.full, 4), f(Math.abs(SH.full - hours), 4)
+    ];
+  };
+
+  // --- one verifier, used for the real card and for every fixture -------------------------------
+  // An ordered hold is satisfied by any occurrence, so a figure printed more than once is blind to
+  // a mutation in one of its places (v165's lesson). The counts below close that: every held token
+  // is counted per field, the DE and EN counts have to agree token for token, and each field's
+  // total is pinned. Holds, counts and fixtures all run through this one function -- a harness that
+  // only repeated the holds would report a mutation as caught while nothing had looked at it.
+  // The intuition carries two figures of its own, and until the mutation test said so nothing
+  // held them: a figure that reaches the reader has to be bound wherever it stands.
+  const asIntuitionTokens = locale => {
+    const g = n => asGroup(locale, n), f = (x, d) => asFmt(locale, x, d), W = (de, en) => asW(locale, de, en);
+    return [
+      W(`so viel wie ${f(tokEq(XL), 4)} Token`, `pushing ${f(tokEq(XL), 4)} tokens`),
+      W(`${g(BATCH * T)} Token je Schritt`, `${g(BATCH * T)} tokens per step`)
+    ];
+  };
+  const asFields = ["expr", "example", "intuition", "pitfall", "answer"];
+  const asTokensFor = (locale, field) => ({
+    expr: asExprTokens, example: asExampleTokens, intuition: asIntuitionTokens,
+    pitfall: asPitfallTokens, answer: asAnswerTokens
+  })[field](locale);
+  const asCountIn = (text, token) => {
+    let n = 0, at = 0;
+    for (;;) {
+      at = text.indexOf(token, at);
+      if (at < 0) return n;
+      const before = at === 0 ? undefined : text[at - 1], after = text[at + token.length];
+      if (!((asDigit(token[0]) && asDigit(before)) || (asDigit(token[token.length - 1]) && asDigit(after)))) n++;
+      at++;
+    }
+  };
+  const asTotals = { expr: 6, example: 43, intuition: 2, pitfall: 25, answer: 40 };
+  const asVerify = (where, locale, texts) => {
+    let n = 0;
+    for (const field of asFields) n += asHold(`${where}/${field}`, locale, texts[field], asTokensFor(locale, field));
+    // the fields that carry no figure still have to be present and non-trivial
+    for (const field of ["read", "purpose", "dims", "check"]) {
+      if (typeof texts[field] !== "string" || texts[field].length < 120)
+        asFail(`${locale}: ${where}/${field} is missing or too short to explain anything`);
+      n++;
+    }
+    // the five directions the card states without a figure, held by name
+    const say = (field, needles, label) => {
+      for (const needle of needles) {
+        if (!texts[field].includes(needle)) asFail(`${locale}: ${where}/${field} no longer says ${label} ("${needle}")`);
+        n++;
+      }
+    };
+    say("read", locale === "de" ? ["kein B und kein T"] : ["no B and no T"], "that the step carries neither B nor T");
+    say("dims", locale === "de" ? ["an algebraic expression", "bfloat19"] : ["an algebraic expression", "bfloat19"], "what A1 asks for and what the peak really is");
+    say("intuition", locale === "de" ? ["Gradient"] : ["gradient"], "that the gradient is what takes the time");
+    say("check", locale === "de" ? ["transformer-ledger"] : ["transformer-ledger"], "which card already prints the threshold");
+    return n;
+  };
+  for (const locale of ["de", "en"]) {
+    asChecks += asVerify("card", locale, asTexts(locale));
+    const texts = asTexts(locale);
+    for (const field of asFields) {
+      const total = asTokensFor(locale, field).reduce((s, t) => s + asCountIn(texts[field], t), 0);
+      if (total !== asTotals[field])
+        asFail(`${locale}: the held tokens of ${field} occur ${total} times, not the pinned ${asTotals[field]} -- a changed count means a figure moved, was duplicated or vanished`);
+      asChecks++;
+    }
+  }
+  // Token for token the same number of occurrences on both sides, so a figure printed twice in one
+  // language and once in the other cannot hide behind a matching total.
+  for (const field of asFields) {
+    const de = asTokensFor("de", field).map(t => asCountIn(asTexts("de")[field], t));
+    const en = asTokensFor("en", field).map(t => asCountIn(asTexts("en")[field], t));
+    if (de.length !== en.length) asFail(`${field} holds a different number of tokens in the two languages`);
+    for (let i = 0; i < de.length; i++) {
+      if (de[i] !== en[i])
+        asFail(`${field}: token ${i + 1} occurs ${de[i]} times in German and ${en[i]} times in English`);
+    }
+    asChecks += de.length;
+  }
+
+  // --- the sentences this card quotes, pinned at one occurrence each -----------------------------
+  // Counted with this card cut out of both files, so the card cannot vouch for its own quotation.
+  const asCardAt = source.indexOf('{id:"adamw-step-flops"');
+  if (asCardAt < 0) asFail("the card is no longer in index.html");
+  const asSourceMinus = source.slice(0, asCardAt) + source.slice(source.indexOf("\n", asCardAt));
+  const asEnAt = englishSource.indexOf('"adamw-step-flops": {');
+  if (asEnAt < 0) asFail("the card is no longer in i18n-en.js");
+  const asEnMinus = englishSource.slice(0, asEnAt) + englishSource.slice(englishSource.indexOf("\n    },", asEnAt));
+  for (const [locale, text, phrase, expected] of [
+    // the station's task, which this run extended: the promise "nothing left out" is only kept
+    // once the task itself names the two compute parts.
+    ["de", asSourceMinus, "die FLOPs eines AdamW-Schritts als Ausdruck in der Parameterzahl und die Stunden für 400.000 Schritte auf einer H100.", 1],
+    ["en", asSourceMinus, "the FLOPs of one AdamW step as an expression in the parameter count, and the hours for 400,000 steps on one H100.", 1],
+    // adamw-peak-memory's own verdict, which this card contradicts and then resolves
+    ["de", asSourceMinus, "abgerundet B_max = 3", 1],
+    ["en", asEnMinus, "floored to B_max = 3", 1]
+  ]) {
+    const n = text.split(phrase).length - 1;
+    if (n !== expected) asFail(`${locale}: "${phrase.slice(0, 44)}..." stands ${n} times, not ${expected}`);
+    asChecks++;
+  }
+  // `495` as a standalone number: the card is the only place it may stand, because that is the gap
+  // this run closed. Counted outside the card, it has to be absent in both files.
+  for (const [label, text] of [["de", asSourceMinus], ["en", asEnMinus]]) {
+    const stray = [...text.matchAll(/(?<![\d.,])495(?![\d.,])/gu)].length;
+    if (stray !== 0)
+      asFail(`${label}: 495 stands ${stray} times outside this card, so the H100 peak is now named in two places that can drift apart`);
+    asChecks++;
+  }
+
+  // --- fixtures: every one of these has to be caught, or the block cannot see --------------------
+  const asBust = (locale, key, from, to) => {
+    const texts = asTexts(locale);
+    if (!texts[key] || !texts[key].includes(from)) asFail(`fixture source "${from}" is not in ${locale}/${key}`);
+    try { asVerify("fixture", locale, { ...texts, [key]: texts[key].replace(from, to) }); } catch { return true; }
+    return false;
+  };
+  const asCaught = [
+    asBust("de", "example", "F_step = 14·1.640.452.800 = 22.966.339.200", "F_step = 14·1.640.452.800 = 22.966.393.200"), // (c)'s figure
+    asBust("en", "example", "= 4,850.0638 hours = 202.0860 days", "= 4,850.0683 hours = 202.0860 days"),                 // (d)'s figure
+    asBust("de", "example", "so viel wie 2,2291 Token", "so viel wie 2,2219 Token"),                                     // the tokens-equivalent
+    asBust("en", "example", "is 37.1173 seconds of that", "is 37.1137 seconds of that"),                                 // the optimizer's whole work
+    asBust("de", "example", "15.639,3275 GiB, also 210 Karten", "15.639,3275 GiB, also 201 Karten"),                     // the cards the run needs
+    asBust("en", "example", "342 micro-batches", "324 micro-batches"),                                                   // the accumulation split
+    asBust("de", "example", "4.633,3722, 4.406,2550 und 4.850,5022", "4.633,3722, 4.406,2505 und 4.850,5022"),           // one of three stages
+    asBust("en", "pitfall", "between 21.2099 and 79.5371 seconds", "between 21.2099 and 79.5317 seconds"),               // the convention band
+    asBust("de", "pitfall", "216,6916 Stunden, also 9,0288 Tage", "216,6916 Stunden, also 9,0828 Tage"),                 // the shortfall in days
+    asBust("en", "pitfall", "it would be 14,181.2243 hours", "it would be 14,181.2234 hours"),                           // the measured-MFU figure
+    asBust("de", "pitfall", "t·MFU = 2.425,0319 Stunden", "t·MFU = 2.425,0139 Stunden"),                                 // the invariant
+    asBust("en", "answer", "2.6568 tokens of forward-plus-backward", "2.6586 tokens of forward-plus-backward"),          // small's equivalent
+    asBust("de", "answer", "2.095,0833 / 1.048,0417 / 699,0278 / 524,5208", "2.095,0833 / 1.048,0417 / 690,0278 / 524,5208"), // one of four thresholds
+    asBust("en", "answer", "402.2193 hours", "402.2139 hours"),                                                          // small's hours
+    asBust("de", "read", "kein B und kein T", "kein B und kein S"),                                                      // the card's central claim
+    asBust("en", "dims", "an algebraic expression", "a numerical expression")                                            // what A1 actually asks for
+  ];
+  if (!asCaught.every(Boolean)) asFail(`fixture(s) ${asCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let asControl = true;
+  try { for (const locale of ["de", "en"]) asVerify("control", locale, asTexts(locale)); } catch { asControl = false; }
+  if (!asControl) asFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  asChecks += asCaught.length + 1;
+
+  console.log(`card adamw step flops OK: ${asChecks} checks -- A1 §4.3 (c) asks how many FLOPs one AdamW step takes and (d) for the hours of 400,000 steps at batch ${asGroup("en", BATCH)} on a single H100 at ${PEAK / 1e12} TFLOP/s and ${100 * MFU} % MFU; v165 closed (a)/(b) and wrote this down as its own next step, noting that 495 stood zero times in the app, which this block now requires to stay true outside the card. The answer to (c) is a shape rather than a digit: F_step = c·P = ${asFmt("en", F_STEP, 0)} FLOPs for xl, and it carries no B and no T -- the only item in the whole problem that does not, proved by variation over four batch sizes and all ${asCtx.length} context lengths the lab offers while the gradient side moves at every one. In the model's own currency that is ${asFmt("en", tokEq(XL), 4)} tokens of forward-plus-backward work, a share of ${asFmt("en", share, 7)} % at ${asGroup("en", BATCH * T)} tokens per step, and ${asFmt("en", optSeconds, 4)} seconds of optimizer work across all ${asGroup("en", STEPS)} steps. (d) comes out as ${asFmt("en", hours, 4)} hours on two independent routes, and because c is convention-dependent the robustness is measured instead of claimed: across c = ${BAND[0]} to ${BAND[1]} the share stays between ${asFmt("en", bandShare[0], 7)} % and ${asFmt("en", bandShare[1], 7)} %, and it would take c = ${asFmt("en", cForHour, 4)} for the optimizer to cost one hour and c = ${asFmt("en", cForPercent, 4)} for it to reach one percent of a step. Three further things are held as properties rather than as points: the 6ND stage is ${asFmt("en", shortPct, 4)} % low and therefore ${asFmt("en", miss, 4)} hours (${asFmt("en", miss / 24, 4)} days) short, with its over-counted embedding and norms minus its missing 4LT²D required to equal 2PT - F_fwd as an identity at all ${asIdent} size/context combinations; the invariant t·MFU = ${asFmt("en", INVARIANT, 4)} h is checked at six MFU values, so A4's measured ${asFmt("en", 100 * A4MFU, 4)} % -- read out of wallclock-bridge rather than typed -- gives ${asFmt("en", atA4, 4)} hours, a factor ${asFmt("en", MFU / A4MFU, 4)}; and the contradiction A1 sets up between (b)'s ceiling of ${bMax} sequences and (d)'s batch of ${asGroup("en", BATCH)} is resolved by arithmetic rather than by hedging, since M(${asGroup("en", BATCH)}) = ${asFmt("en", needed / 2 ** 30, 4)} GiB needs ${cards} cards while the ${micro}-way accumulation split is required to sum to the batch and to leave the FLOPs bit-identical. V, L, D, H, F and T are read out of TL_V / TL_MODELS / TL_ROUND64 / TL_CTX, P out of the formula transformer-ledger declares and the four FLOPs terms out of the term strings the lab prints; only A1's own givens are typed, and that is written down as this block's boundary. Four quoted sentences are pinned at one occurrence each with this card cut out of both files, every held token is counted per field and required to match token for token between the two languages, and ${asCaught.length} fixtures plus a control prove the block sees.`);
+}

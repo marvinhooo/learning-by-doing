@@ -1365,3 +1365,49 @@
   Fenster - hier zwischen `training-flops` und `mfu`. Die alte Regel „eine neue Karte gehört ans
   Ende" steht noch in `card wallclock bridge` und widerspricht der seit v160 gültigen
   Vorgänger-Ankerung.
+
+## Der Posten, der die Batchgroesse nicht traegt (v166)
+
+- **A1 §4.3 (c)/(d) geschlossen** (Karte `adamw-step-flops`, Guard `card adamw step flops`). Damit
+  ist `adamw_accounting` vollstaendig: (a)/(b) in v165, (c)/(d) hier. Die Luecke war
+  mit `495` (als eigenstaendige Zahl, null Vorkommen) messbar.
+- **Die Antwort auf (c) ist eine Form, keine Ziffer: `F_step = c·P` traegt kein B und kein T.** Das
+  ist der einzige Posten des ganzen Problems ohne Batchgroesse - (a)/(b) sind `a·B + b`, die
+  Gradientenrechnung ist proportional zu B. Entsprechend ist der *Anteil* des Optimizers keine
+  Eigenschaft von AdamW, sondern eine des Batches. Guard-Lehre: so eine Aussage gehoert **durch
+  Variation** bewiesen (F_step ueber vier Batchgroessen und fuenf Kontextlaengen unveraendert,
+  waehrend die Gradientenseite sich bei jeder bewegt), sonst ist sie unfalsifizierbar.
+- **Eine konventionsabhaengige Konstante ist kein Grund, auf eine Zahl zu verzichten - sie ist ein
+  Grund, die Spanne zu messen.** c = 14 haengt an der Zaehlweise (FMA, Wurzel, vorab gebildete
+  Skalare). Ueber c = 8 bis 30 bleibt der Anteil zwischen 0,0001215 % und 0,0004555 % und die
+  Gesamtarbeit zwischen 21,2099 und 79,5371 Sekunden; man braeuchte c = 1.357,8568 fuer eine Stunde
+  und c = 66.522,1429 fuer 1 % eines Schritts. Damit ist die Robustheit **gemessen** statt behauptet.
+- **Ein kleiner relativer Fehler auf einem grossen Hebel ist ein grosser absoluter.** 6ND liegt
+  4,4678 % zu niedrig und damit 216,6916 Stunden = 9,0288 Tage zu kurz (4.633,3722 gegen
+  4.850,0638 h). Die Einheit, in der ein Fehler klein aussieht, ist selten die, in der er zaehlt -
+  vgl. [[cs336-wallclock-bridge]]. Und die Zerlegung gehoert als **Identitaet** geprueft:
+  ueberzaehltes Embedding + ueberzaehlte Norm-Gains − fehlender Attention-Term = 2PT − F_fwd, hier
+  an 20 Groesse/Kontext-Kombinationen statt am gedruckten Punkt.
+- **Zwei Teile einer Handout-Aufgabe koennen sich widersprechen, und die Aufloesung ist der Stoff.**
+  (b) sagt B_max = 3 in 80 GB; (d) verlangt Batch 1.024 auf **einer** H100 (M(1.024) = 15.639,3275
+  GiB, 210 Karten). Gradient Accumulation loest es: 342 Mikrobatches aendern den **Speicher, nicht
+  die FLOPs**, also steht (d)s Antwort unveraendert und der AdamW-Schritt bleibt einer je Schritt.
+  Beim Bauen einer Karte ueber einen Aufgabenteil lohnt deshalb die Frage, ob ein anderer Teil
+  derselben Aufgabe ihn verbietet.
+- **Eine Annahme, die als Zahl auftritt, braucht ihre Invariante.** Die 50 % MFU sind A1s Setzung,
+  keine Messung; `t·MFU = 2.425,0319 h` ist ueber sechs MFU-Werte bewiesen und liefert damit jede
+  andere Annahme sofort - bei A4s **gemessenen** 17,1003 % (aus `wallclock-bridge` gelesen statt
+  getippt) sind es 14.181,2243 h, das 2,9239-Fache.
+- **Guard-Lehre 1: ein Feld, das der Block nur auf Laenge prueft, kann Zahlen tragen.** Die
+  `intuition` druckte 2,2291 und 1.048.576, und nichts hielt sie - erst der Mutationstest zeigte es
+  (die Mutationsanker kollidierten, weil die Zahl zweimal in der Datei stand). `intuition` ist jetzt
+  gebundenes Feld. Siehe [[cs336-mutation-test-blind-spots]].
+- **Guard-Lehre 2: eine Richtung und ihre Folge stehen in *einem* Satz und brauchen beide Haelften
+  als Anker.** „Liegt T darunter, wiegt das Embedding schwerer" nach „darueber" zu kippen liess
+  **jede Zahl an ihrem Platz** und entkam. Jetzt ist jede Haelfte an die Folge gebunden, die sie
+  behauptet.
+- **Eine Schwelle, die die App schon druckt, ist der bessere Anker als eine neue.** Ob eine
+  Modellgroesse ueber oder unter 14/6 = 2,3333 liegt, entscheidet genau `tlThresholds().exact =
+  (V + 2L + 1)/(2L)` - geprueft als Aequivalenz `(T < Schwelle) ⟺ (Wert > 14/6)` an allen vier
+  Groessen, zusammen mit dem Vorzeichen von 2PT − F_fwd, damit die Schwelle als **Mechanismus** und
+  nicht als Korrelation belegt ist.

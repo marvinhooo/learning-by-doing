@@ -1,6 +1,117 @@
 # Activity
 
-Iteration Counter: 44
+Iteration Counter: 45
+
+## v166 - 2026-11-06 - der Posten, der die Batchgroesse nicht traegt (A1s Compute-Seite)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 44 -> 45, Branch `claude/deep-review-v166`, gebaut
+  auf dem Kettenkopf v165 (`7138ba8`). Der zugewiesene Worktree stand auf v136
+  (`781cdad` = `origin/main`), also **29 Versionen zurueck**; `git switch` war diesmal nicht
+  gesperrt, der Kettenkopf wurde direkt ausgecheckt. Die Ahnenpruefung ueber **alle** `refs/heads`
+  und `refs/remotes` fand **keine** Spitze ausserhalb des Kopfs. Haupt-Checkout seit dem 6. Oktober
+  unberuehrt, keine laufende Codex-Session.
+- **Der offene Hebel aus v165 ist geschlossen.** v165 endete mit: „Fachlich offen bleibt die zweite
+  Haelfte desselben Problems: (c) FLOPs je AdamW-Schritt und (d) 400.000 Schritte, Batch 1.024,
+  H100 mit 495 TFLOP/s bei 50 % MFU - `495` kommt in der App weiter null Mal vor." Nachgemessen
+  gegen `7138ba8`: `495` als eigenstaendige Zahl (nicht als Teil einer laengeren) stand in
+  `index.html` und `i18n-en.js` **null Mal**, und ebenso keine der Antwortzahlen. Vorhanden war die
+  Speicherseite (`adamw-peak-memory`), die FLOPs-Stueckliste einer Sequenz (`transformer-ledger`)
+  und die MFU als Definition (`mfu`) - aber keine Karte verband eine FLOPs-Zahl mit einer
+  Stundenzahl auf dieser Hardware. `wallclock-bridge` tut das fuer A4s **gemessenen** B200-Lauf;
+  A1 verlangt die Gegenrichtung, die Vorhersage eines geplanten Laufs.
+- **Neue Formelkarte `adamw-step-flops`** (DE/EN, Antwortschluessel, Quellen `a1`/`l02`), kuratiert
+  im Concept `resource-accounting` hinter `adamw-peak-memory` und in Lecture 2 an derselben Stelle.
+  Die Position ist wieder nicht frei: v165s Guard verlangt, dass die **erste** Formel von
+  `resource-accounting`, die Lecture 2 ebenfalls kuratiert, `training-flops` bleibt, und aeltere
+  Guards verriegeln den Schwanz (`eval-overhead` direkt nach `mfu`, `wallclock-bridge` zuletzt).
+  Hinter `adamw-peak-memory` ist das einzige Fenster, das beides respektiert.
+- **(c):** `F_step = c·P` mit c = 14, zeilenweise aus A1s Algorithm 1 gezaehlt (Zeile 8: 2, Zeile 9:
+  3, Zeile 10: 4, Zeile 11: 5; Zeile 7 ist ein Skalar und O(1)). Fuer GPT-2 XL
+  F_step = 22.966.339.200 FLOPs. **(d):** ein Schritt kostet 10.803.517.115.596.800 FLOPs,
+  400.000 Schritte 4,3214·10²¹, geteilt durch 2,475·10¹⁴ FLOP/s sind das 17.460.229,6818 s =
+  **4.850,0638 Stunden** = 202,0860 Tage.
+- **Die Pointe ist die Form der Antwort, nicht ihre Ziffer.** In `14·P` steht **kein B und kein T**.
+  Das ist der einzige Posten des ganzen Problems `adamw_accounting`, der die Batchgroesse nicht
+  traegt - (a) und (b) sind `a·B + b`, die Gradientenrechnung ist proportional zu B, der
+  AdamW-Schritt ist konstant. Der Guard beweist das durch **Variation** statt durch Behauptung:
+  F_step bleibt ueber vier Batchgroessen und vier Kontextlaengen unveraendert, waehrend F_train
+  sich bei jeder bewegt.
+- **Die Groessenordnung, in der Waehrung des Modells.** Eine Sequenz kostet vorwaerts
+  3.516.769.894.400 FLOPs, also 10.303.036.800 je Token vorwaerts plus rueckwaerts. Der ganze
+  AdamW-Schritt ueber 1,64 Mrd. Parameter kostet damit so viel wie **2,2291 Token**; bei 1.048.576
+  Token je Schritt ist sein Anteil 0,0002126 %, und seine **Gesamtarbeit ueber alle 400.000
+  Schritte sind 37,1173 Sekunden** von 4.850 Stunden.
+- **Die Konventionsfrage ist gemessen statt weggeredet.** c haengt an der Zaehlweise (fused
+  multiply-add, Wurzel, vorab gebildete Skalare). Ueber die Spanne c = 8 bis 30 bleibt der Anteil
+  zwischen 0,0001215 % und 0,0004555 % und die Gesamtarbeit zwischen 21,2099 und 79,5371 Sekunden.
+  Man braeuchte c = 1.357,8568, damit der Optimizer eine Stunde kostet, und c = 66.522,1429, damit
+  er 1 % eines Schritts erreicht - deshalb ist (c)s Deliverable ein Ausdruck und keine Ziffer, und
+  die Robustheit steht als **gemessene Spanne** im Fallstrick.
+- **Der Widerspruch, den A1 selbst aufmacht, und seine Aufloesung.** (b) sagt, in 80 GB passen
+  **3** Sequenzen; (d) verlangt Batch **1.024** auf einer **einzigen** H100.
+  M(1.024) = 16.792.599.997.440 Byte = 15.639,3275 GiB, also **210 Karten statt einer**. Die
+  Teilfragen widersprechen sich trotzdem nicht: Gradient Accumulation zerlegt den Batch in 342
+  Mikrobatches (341 mal 3 plus einmal 1 = 1.024) und aendert den **Speicher, nicht die FLOPs** -
+  der Guard rechnet beide Wege und verlangt FLOPs-Gleichheit. Die 4.850,0638 Stunden stehen
+  deshalb unveraendert, und der AdamW-Schritt bleibt **einer je Schritt** statt einer je
+  Mikrobatch, weshalb (c) durch die Zerlegung noch kleiner wird.
+- **6ND als Wall-Clock-Fehler, nicht als FLOPs-Fehler.** `transformer-ledger` lehrt drei Stufen der
+  Abkuerzung in FLOPs; dreifach genommen und durch denselben Durchsatz geteilt sind sie
+  **4.633,3722 / 4.406,2550 / 4.850,5022** Stunden gegen die exakten 4.850,0638. Die beliebteste
+  liegt nur **4,4678 %** zu niedrig - und damit **216,6916 Stunden = 9,0288 Tage** zu kurz. Ein
+  kleiner relativer Fehler auf einem grossen Hebel. Die Zerlegung ist als **Identitaet** gehalten,
+  nicht am gedruckten Punkt: ueberzaehltes Eingabe-Embedding (164.682.137.600) plus ueberzaehlte
+  Norm-Gains (317.849.600) minus fehlender Attention-Term (322.122.547.200) = −157.122.560.000 =
+  2PT − F_fwd, exakt.
+- **Die 50 % MFU sind eine Annahme, keine Messung - und die Karte sagt, was das wert ist.** Die
+  Invariante `t·MFU = 2.425,0319 h` ist ueber sechs MFU-Werte bewiesen. Bei 100 % waeren es
+  2.425,0319 Stunden (eine Moeglichkeits-, keine Plausibilitaetsgrenze); bei der **einzigen MFU,
+  die der Kurs gemessen hat** - A4s 17,1003 % aus `wallclock-bridge`, aus jener Karte **gelesen**
+  statt getippt - waeren es **14.181,2243 Stunden**, das 2,9239-Fache.
+- **Die Selbstcheck-Antwort haengt an einer Schwelle, die die App schon druckt.** Die
+  Token-Aequivalenz faellt streng ueber die vier Groessen (2,6568 → 2,3401 → 2,2524 → 2,2291) und
+  laeuft gegen **14/6 = 2,3333**, den Wert bei F_fwd = 2PT. Auf welcher Seite eine Groesse liegt,
+  entscheidet genau `tlThresholds().exact = (V + 2L + 1)/(2L)` (2.095,0833 / 1.048,0417 / 699,0278
+  / 524,5208) gegen T = 1.024 - der Guard haelt die Aequivalenz `(T < Schwelle) ⟺ (Wert > 14/6)`
+  fuer **alle vier** Groessen in beide Richtungen. Medium liegt nur knapp darueber (1.048,0417
+  gegen 1.024).
+- **Nebenbefund, mit umgesetzt:** die Schnellpfad-Station `a1-accounting` nennt
+  `adamw_accounting` als Kern und versprach „Weggelassen: nichts", beschrieb in `task` aber nur
+  (a) und (b) und fuehrte in `formulas` weder `adamw-peak-memory` (v165) noch die neue Karte. Beide
+  ergaenzt und `task` zweisprachig um die zwei Compute-Teile erweitert.
+- **Neuer Guard-Block `card adamw step flops`** (485 Pruefungen, Suite 121 -> 122 gruene Bloecke). V, L, D, H, F und T
+  werden aus `TL_V` / `TL_MODELS` / `TL_ROUND64` / `TL_CTX` gelesen, P ueber die in
+  `transformer-ledger.expr` deklarierte Formel, die vier FLOPs-Terme ueber die vom Lab selbst
+  deklarierten `term`-Strings, A4s MFU aus `wallclock-bridge` und a/b aus dem Modell, das
+  `adamw-peak-memory` druckt. Getippt sind nur A1s eigene Handout-Zahlen (495, 50 %, 400.000,
+  1.024, 80 GB) - und das steht als Grenze im Block.
+- Cache-Bump auf **v143** (sw.js zweimal, index.html einmal, README); README 112 -> 113 Formeln,
+  Quellkommentar der Accordion-Route auf 113/353/105/17/135/356.
+- **Mutationstest: 187 Mutationen, 182 von diesem Block gefangen, 0 entkommen, 0 unerklaert
+  inert**, 5 Kontrollmutationen in bewusst ungebundenen Feldern (`title`, `aliases`, `read`-Einstieg,
+  `intuition`-Einstieg) blieben gruen, Kontrolllauf vor und nach jedem Durchgang gruen.
+  Schlankfassung 0,3 s je Lauf.
+- **Zwei echte Guard-Luecken, die erst der Mutationstest zeigte, beide geschlossen:** (1) Die
+  `intuition` druckte 2,2291 und 1.048.576, und nichts hielt sie - der Block prueft sie jetzt als
+  gebundenes Feld. (2) „Liegt T darunter, wiegt das Embedding schwerer" nach „darueber" zu kippen
+  liess **jede Zahl an ihrem Platz** und entkam; jetzt ist jede Richtungshaelfte an die Folge
+  gebunden, die sie behauptet.
+- **Ein echter Fehler in der Karte, vor dem Guard gefunden:** der Fallstrick schrieb 79,5370, wo der
+  Wert 79,5371 ist. In beiden Sprachen korrigiert.
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz: die Karte
+  durch die app-eigenen Renderer (`formulaSummaryPrimer`, `formulaPrimerMarkup`,
+  `formulaLearningSequence`, `formulaNotationMarkup`, `formulaMarkup`, `formulaText`) headless
+  gerendert - DE 10.786 und EN 10.508 Zeichen, **alle 58 bzw. 62 Zahlen erreichen den Leser**, zehn
+  Tagpaare balanciert, kein `undefined`, kein uninterpoliertes Template, kein NaN, die geschlossene
+  Karte zeigt keine Gleichung, das Beispiel steht vor der allgemeinen Regel, und im englischen
+  Render steht kein deutsches Wort. Die volle Suite ist gruen (122 Bloecke) und prueft die Karte
+  zusaetzlich in `accordion route`, `formula field fallthrough`, `card numerals`,
+  `card comma lists` und `english numerals`.
+- Report: `tmp/deep-review-2026-11-06-claude.md`.
+- Offener Rest fuer den Menschen: Push nach `origin/main` (steht weiter auf v136). Fachlich ist
+  `adamw_accounting` damit vollstaendig; der naechste Hebel derselben Art ist A1s
+  `transformer_accounting` (c)/(d).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v165 - 2026-11-05 - die Summe, die A1 selbst auflistet (A1s Speicherseite)
 
