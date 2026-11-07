@@ -114,7 +114,7 @@ Iteration Counter: 46
   EN 17.269 Zeichen, alle Zahlen jedes Feldes erreichen den Leser, Tagpaare balanciert, kein
   `undefined`, kein uninterpoliertes Template, kein vom Rendern erzeugtes NaN, geschlossene Karte
   ohne Gleichung, Beispiel vor der allgemeinen Regel, kein deutsches Wort im englischen Render.
-- Report: `tmp/deep-review-2026-11-07-claude.md`. Commit: `4c699f2`.
+- Report: `tmp/deep-review-2026-11-07-claude.md`. Commits: `4c699f2` (Inhalt), `96089ce` (Report).
 - Offener Rest fuer den Menschen: Push nach `origin/main` (steht weiter auf v136). Fachlich offen
   bleibt nach den vier leeren Sweeps keine Handout-Luecke mehr, die eine Zahl benennt; der
   naechste Hebel derselben Art sind die Lecture-Aussagen **ohne** Zahl - die Konsens-Tabellen aus
