@@ -108,8 +108,13 @@ Iteration Counter: 46
   stellten eine Ziffer direkt hinter einen Formatnamen („bei E5M2 64", „FP16 10"), wodurch der
   Ziffernvergleich „264" und „1610" sah; beide umformuliert. Das ist derselbe Mechanismus wie in
   [[cs336-german-decimal-sweep]], nur an einer neuen Stelle.
-- Cache-Bump auf **v144** (sw.js zweimal, index.html einmal, README); README 113 -> 114 Formeln.
-- Report: `tmp/deep-review-2026-11-07-claude.md`.
+- Cache-Bump auf **v144** (sw.js zweimal, index.html einmal, README); README 113 -> 114 Formeln,
+  Quellkommentar der Accordion-Route auf 114/356/114/106/136/359.
+- Volle Suite gruen: **123 Bloecke**, 194 s gemessen. Headless-Render der Karte: DE 17.767 und
+  EN 17.269 Zeichen, alle Zahlen jedes Feldes erreichen den Leser, Tagpaare balanciert, kein
+  `undefined`, kein uninterpoliertes Template, kein vom Rendern erzeugtes NaN, geschlossene Karte
+  ohne Gleichung, Beispiel vor der allgemeinen Regel, kein deutsches Wort im englischen Render.
+- Report: `tmp/deep-review-2026-11-07-claude.md`. Commit: `4c699f2`.
 - Offener Rest fuer den Menschen: Push nach `origin/main` (steht weiter auf v136). Fachlich offen
   bleibt nach den vier leeren Sweeps keine Handout-Luecke mehr, die eine Zahl benennt; der
   naechste Hebel derselben Art sind die Lecture-Aussagen **ohne** Zahl - die Konsens-Tabellen aus
