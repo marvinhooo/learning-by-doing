@@ -1366,6 +1366,67 @@
   Ende" steht noch in `card wallclock bridge` und widerspricht der seit v160 gültigen
   Vorgänger-Ankerung.
 
+## Das Byte, das es in zwei Formen gibt (v167)
+
+- **Zuerst der Befund ueber die Suche, nicht ueber den Stoff: die Handout-Achse ist ausgemessen.**
+  Vier mechanische Sweeps gingen leer aus - alle 122 Problemnamen der sechs Handouts stehen in der
+  App; jede Handout-Konstante mit drei oder mehr Stellen ist vorhanden (die 20 Fehlstellen sind
+  Jahreszahlen, arXiv-IDs, Ports und zwei verlorene Hochstellungen, `1023` = 10²³ und
+  `10242` = 1024²); die Schnellpfad-Partition ist vollstaendig und per `HANDOUT_PROBLEMS` erzwungen;
+  und von 33 Zahl-Fehlstellen in allen 17 Lecture-PDFs waren 32 Rauschen. **Lehre fuer kuenftige
+  Laeufe: der naechste Hebel liegt nicht mehr in fehlenden Zahlen, sondern in Lecture-Aussagen ohne
+  Zahl.** Vgl. [[cs336-metric-is-a-suspicion]].
+- **Und ein notierter Hebel kann schon geschlossen sein, ohne dass es jemand eintraegt.** v166 nannte
+  A1s `transformer_accounting` (c)/(d) als Naechstes - der Modus B des Labs `transformer-ledger`
+  deckt das seit v106 ab. Ebenso A2 §8s Kommunikationsschranken, die `comm-crossover` samt 2D-Modus
+  traegt. **Vor dem Bauen den notierten Hebel nachmessen, nicht glauben.**
+- **Die eine echte Luecke: Lecture 2s FP8-Zeile** (Karte `float-format-range`, Guard
+  `card float format range`). `E4M3`, `E5M2` und `57344` kamen null Mal vor, waehrend die
+  16-Bit-Sprosse voll ausgebaut war. Eine Leiter, deren oberste Sprossen fertig sind, ist kein
+  Beleg, dass die unterste existiert.
+- **Die Regel:** x_max = 2^(e_top − bias)·m_top, bias = 2^(E−1) − 1, x_norm = 2^(1−bias),
+  x_sub = 2^(1−bias−M), ulp(1) = 2^(−M). Daraus fallen alle fuenf Formate des Kurses: FP32
+  3,4028·10³⁸, BF16 3,3895·10³⁸, FP16 65.504, E5M2 57.344, E4M3 448.
+- **Eine Regel, die vier von fuenf Faellen exakt trifft, ist dadurch nicht bestaetigt, sondern
+  getarnt.** Die IEEE-Form x_max = 2^(2^E − 2 − bias)·(2 − 2^(−M)) ist fuer FP32, BF16, FP16 und
+  E5M2 bitgenau und gibt fuer E4M3 **240 statt 448**, Faktor 1,8667 = 28/15. Der Unterschied ist
+  eine Konvention und keine Rechnung: E4M3 hat keine Unendlichkeit und opfert nur S.1111.111 an NaN.
+  **Guard-Lehre: eine Regel mit zwei Konventionen muss gegen ihr eigenes Gegenbeispiel geprueft
+  werden** - der Block rechnet die IEEE-Lesart von E4M3 aus und verlangt, dass sie 240 ergibt.
+- **Der Umtauschkurs eines Bits ist 16.384 gegen 2.** Oben 57.344/448 = 128, unten
+  0,001953125/0,0000152587890625 = 128, Fenster also um 128² = 16.384 weiter gegen genau Faktor 2
+  groebere Aufloesung. Das ist der Grund fuer zwei FP8-Varianten statt einer.
+- **Eine Zweierpotenz kann eine Koinzidenz zweier verschiedener Opfer sein.** 57.344/448 = 128 gilt
+  nur, weil beide Varianten denselben Mantissenfaktor 1,75 erreichen - E5M2 schoepft seine zwei Bits
+  aus, E4M3 verliert von drei das oberste Muster. Unter einer gemeinsamen Konvention waere es
+  57.344/240 = 238,9333. Vgl. [[cs336-aufgeschobene-herleitungen]] und
+  [[cs336-tile-order-perimeter-area]]: wo zwei Groessen zusammenfallen, lehrt das Beispiel nichts.
+- **Das Gegenbeispiel einer Lecture kann fuer die naechste Frage inert sein.** Lecture 2s 10⁻⁸
+  trennt FP16 von BF16 und ist in **beiden** FP8-Varianten null, sagt also ueber E4M3 gegen E5M2
+  nichts. Trennen kann nur ein Wert zwischen den Unterlaufschwellen: 10⁻⁴ wird in E5M2 zu
+  7·2⁻¹⁶ = 0,0001068115234375 und in E4M3 zu exakt null. Dieselbe Lehre wie
+  [[cs336-optimizer-assumption]]s Leerlauf-Parameter, nur in der Gegenrichtung.
+- **Ein neues Format ist nicht automatisch ein neuer Bereich.** E5M2 hat E = 5 und bias 15 wie FP16,
+  also dieselbe kleinste normale Zahl 0,0000610351562500; oben unterscheidet sie nur der
+  Mantissenfaktor (65.504 gegen 57.344, Faktor 1,1423). Nur E4M3 verengt wirklich, und an **beiden**
+  Enden: seine kleinste normale Zahl ist 256-fach groesser als FP16s.
+- **Welches Ende entscheidet, ist selten das, an das man denkt.** Bei Werten zwischen 10⁻⁴ und 300
+  halten beide Varianten das obere Ende, und dort ist E4M3 die **feinere** (300 -> 288 gegen 320,
+  4 % gegen 6,6667 %). Entschieden wird am unteren Ende, wo E4M3 auf null rundet. Ein zu gross
+  gerundeter Wert bleibt ein relativer Fehler; eine exakte Null ist ein lautloser Totalverlust.
+- **Guard-Lehre: eine Aussage ueber Werte gehoert gerundet, nicht behauptet.** Der Block schreibt
+  ein Round-to-Nearest-Even allein aus der Bitaufteilung und muss damit zuerst die app-eigene
+  FP16-/BF16-Arithmetik auf zehn Werten reproduzieren, ehe seine FP8-Urteile zaehlen. Ohne diese
+  Vorpruefung wuerde ein kaputter Runder jede FP8-Behauptung bestaetigen.
+- **Guard-Lehre: eine Zahl, die anderswo ein Modellmass ist, laesst sich nicht per Vorkommen
+  pinnen.** `57344` ist eindeutig und darf ausserhalb der Karte genau einmal stehen; `448` ist auch
+  A3s d_model und steht 25-mal in der Datei - dort prueft der Block die Zahl der **Deklarationen**
+  (`maxFinite:448`) statt die der Vorkommen. Vgl. [[cs336-mutation-test-blind-spots]].
+- **Ein Regler, der in einem Modus inert waere, wird nicht eingebaut - und die neue Zeile prueft das
+  selbst.** FP8 steht in der Vergleichstabelle als `storageOnly` und erreicht weder den
+  autocast-Regler noch `precRound`; der neue Block verlangt beides, damit der Fang nicht geliehen
+  ist.
+
 ## Der Posten, der die Batchgroesse nicht traegt (v166)
 
 - **A1 §4.3 (c)/(d) geschlossen** (Karte `adamw-step-flops`, Guard `card adamw step flops`). Damit

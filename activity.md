@@ -1,6 +1,122 @@
 # Activity
 
-Iteration Counter: 45
+Iteration Counter: 46
+
+## v167 - 2026-11-07 - das Byte, das es in zwei Formen gibt (Lecture 2s FP8-Zeile)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 45 -> 46, Branch `claude/deep-review-v167`, gebaut
+  auf dem Kettenkopf v166 (`3a40ede`). Der zugewiesene Worktree stand auf v136 (`781cdad` =
+  `origin/main`), also **30 Versionen zurueck**; `git switch` war nicht gesperrt, der Kettenkopf
+  wurde direkt ausgecheckt. Die Ahnenpruefung ueber **alle** `refs/heads` und `refs/remotes` fand
+  **keine** Spitze ausserhalb des Kopfs. Haupt-Checkout unberuehrt, keine laufende Codex-Session.
+- **Der Hebel aus v166 war schon geschlossen, und das war der erste Befund.** v166 nannte als
+  naechsten Hebel A1s `transformer_accounting` (c)/(d). Nachgemessen: der Modus B des Labs
+  `transformer-ledger` deckt (d) und (e) seit v106 vollstaendig ab, mit den Anteilszahlen
+  (27,1037 % -> 4,6828 % fuer den Kopf) in beiden Sprachen. Ebenso schon geschlossen: A2 §8s
+  Kommunikationsschranken, die das Lab `comm-crossover` samt 2D-Modus, Overlap-Schalter und dem
+  Viertel-Faktor traegt. **Die Notiz in `memory.md` war veraltet** und ist korrigiert.
+- **Danach vier mechanische Sweeps, die alle leer ausgingen** - und genau das ist der
+  Zwischenbefund, der die Suche umgelenkt hat:
+  1. **Alle 122 Problemnamen** der sechs Handouts gegen `index.html`: **keiner fehlt**.
+  2. **Jede Handout-Konstante** mit drei oder mehr Stellen, je Problem extrahiert und gegen beide
+     Dateien geprueft (mit Punkt- und Komma-Gruppierung): die 20 Treffer sind ausnahmslos
+     Jahreszahlen, arXiv-IDs, Ports und zwei verlorene Hochstellungen (`1023` = 10²³,
+     `10242` = 1024²).
+  3. **Die Schnellpfad-Partition**: sie ist seit laengerem per `HANDOUT_PROBLEMS` und
+     `QUICK_PATH.later` vollstaendig und wird vom Block `quick path` erzwungen - jedes Problem
+     genau einmal Kern oder "spaeter" mit Grund, inklusive der 16 Supplement-Probleme.
+  4. **Alle 17 Lecture-PDFs** nach Zahlen mit vier oder mehr Stellen durchgesiebt: 33 Fehlstellen,
+     32 davon Rauschen (URLs, PTX-Konstanten, Code-Points, Portnummern, `ord(" ") == 127757`).
+- **Die eine echte Luecke war die 33. Fehlstelle.** Trace Lecture 2, Zeile 155 des gedruckten
+  Abschnitts `tensors_dtypes`: „H100s support two variants of FP8: E4M3 (range [-448, 448]) and
+  E5M2 ([-57344, 57344])". `E4M3`, `E5M2` und `57344` kamen in `index.html` und `i18n-en.js`
+  **null Mal** vor; das Einzige zu FP8 war der Glossareintrag „8-Bit-Gleitkommaformat mit sehr
+  geringer Praezision und begrenztem Wertebereich" - ein Satz ohne eine einzige Zahl. Die Sprosse
+  darueber war dagegen voll ausgebaut (Lab `mixed-precision` mit echter FP16-/BF16-Arithmetik,
+  65.504, 6,103515625·10⁻⁵, zehn gegen sieben Mantissenbits).
+- **Neue Formelkarte `float-format-range`** (DE/EN, Antwortschluessel, Quellen `l02`/`a2`,
+  Kategorie Numerik), kuratiert in Lecture 2 und im Concept `pytorch-tensors` hinter
+  `memory-state` - dort, wo die Bytes je Parameter schon gezaehlt sind und die Frage „was passt in
+  ein Byte" als Naechstes kommt. `matmul` bleibt der Primer der Seite.
+- **Die Regel:** x_max = 2^(e_top − bias)·m_top mit bias = 2^(E−1) − 1, dazu
+  x_norm = 2^(1−bias), x_sub = 2^(1−bias−M) und ulp(1) = 2^(−M). Alle fuenf Formate des Kurses
+  fallen daraus: FP32 3,4028·10³⁸, BF16 3,3895·10³⁸, FP16 65.504, E5M2 57.344 und E4M3 448 - die
+  zwei Zahlen der Folie fallen aus der Rechnung statt aus einer Tabelle.
+- **Die Pointe ist die Konvention, nicht die Ziffer.** Dieselbe IEEE-Regel
+  x_max = 2^(2^E − 2 − bias)·(2 − 2^(−M)) trifft FP32, BF16, FP16 und E5M2 **exakt** und gibt fuer
+  E4M3 2⁷·1,875 = **240** statt 448 - **Faktor 1,8667 = 28/15 zu klein**. Vier von fuenf Formaten
+  bestaetigen die Regel; das fuenfte bricht sie, und nicht um eine Rundung, weil E4M3 keine
+  Unendlichkeit hat und nur das Muster S.1111.111 an NaN opfert. Wer die Regel am 16-Bit-Teil
+  dieser App prueft, bekommt dreimal recht.
+- **Der Umtauschkurs eines Bits, in Zahlen.** Oben 57.344/448 = **128**, unten
+  0,001953125/0,0000152587890625 = **128**, das Fenster x_max/x_sub also um **16.384** weiter (von
+  229.376 auf 3.758.096.384) gegen genau **Faktor 2** groebere Aufloesung. Die Zweierpotenz ist
+  dabei eine Koinzidenz: beide Varianten erreichen denselben Mantissenfaktor **1,75**, E5M2 weil es
+  seine zwei Bits ausschoepft, E4M3 weil es von drei das oberste Muster verliert. Unter einer
+  gemeinsamen Konvention waere das Verhaeltnis 57.344/240 = 238,9333 und keine Zweierpotenz - der
+  Guard rechnet dieses Gegenbeispiel aus, statt die Erklaerung zu behaupten.
+- **Das Unterlaufbeispiel der Lecture ist fuer diese Wahl blind.** Lecture 2 zeigt 10⁻⁸: in FP16
+  null, in BF16 nicht. In **beiden** FP8-Varianten ebenfalls null. Unterscheiden kann nur ein Wert
+  zwischen den beiden Unterlaufschwellen: **10⁻⁴** wird in E5M2 zu 7·2⁻¹⁶ = 0,0001068115234375 und
+  in E4M3 zu exakt null.
+- **Und E5M2 ist kein neuer Bereich.** E = 5 und bias 15 wie FP16, also dieselbe kleinste normale
+  Zahl 0,0000610351562500; oben nur der Mantissenfaktor, 65.504 gegen 57.344 (Faktor 1,1423). Nur
+  E4M3 verengt wirklich, und an **beiden** Enden - seine kleinste normale Zahl ist **256-fach**
+  groesser als die von FP16.
+- **Die Umkehrung im Antwortschluessel.** Bei Werten zwischen 10⁻⁴ und 300 entscheidet das
+  **untere** Ende: oben halten beide (448 und 57.344), und dort ist E4M3 sogar die feinere - 300
+  wird zu 288 gegen E5M2s 320, also 4 % gegen 6,6667 % relativer Fehler. Genau das Format mit dem
+  feineren oberen Ende verliert das untere. Ein zu gross gerundeter Wert bleibt ein relativer
+  Fehler, eine exakte Null ist ein lautloser Totalverlust.
+- **Lab `mixed-precision` erweitert, nicht umgebaut.** `PREC_DTYPES` traegt jetzt fuenf Zeilen mit
+  ihrer Bitaufteilung (`exponent`, `mantissa`, `topField`) und die zwei FP8-Varianten als
+  `storageOnly`; die Tabelle heisst „Die fuenf Formate im Vergleich", zeigt Bitaufteilung,
+  kleinste normale Zahl und den Marker „nur Speicherformat". Die neue Funktion `precRangeOf`
+  rechnet die Raender aus der Aufteilung. **Der autocast-Regler bleibt bei FP16 und BF16**, weil
+  torchs autocast-Listen fuer diese zwei geschrieben sind - und dass FP8 ihn nie erreicht und
+  `precRound` nie erreicht, prueft der neue Block selbst (die Regel gegen inerte Regler darf nicht
+  geliehen sein).
+- **Neuer Guard-Block `card float format range`** (494 Pruefungen, Suite 122 -> 123 gruene
+  Bloecke). Drei unabhaengige Wege auf dieselben Raender: die Gleichung der Karte hier neu
+  geschrieben, die app-eigene `precRangeOf` und das Literal jeder `PREC_DTYPES`-Zeile - fuenf
+  Formate mal vier Raender. Extern verankert auf 65.504, 3,4028·10³⁸, 3,3895·10³⁸ und FP16s
+  kleinste normale Zahl. Jede Aussage ueber Werte wird **gerundet statt behauptet**: ein
+  Round-to-Nearest-Even allein aus der Bitaufteilung, das zuerst die app-eigene FP16-/BF16-
+  Arithmetik auf zehn Werten reproduzieren muss, ehe seine FP8-Urteile zaehlen. 38 Zahlen im
+  Beispiel, 21 im Fallstrick, 10 in der Intuition und 18 im Antwortschluessel in Reihenfolge mit
+  festgeschriebener Fundstellenzahl, Token fuer Token zwischen den Sprachen abgeglichen; 16
+  eingebaute Fixtures plus Kontrolle.
+- **Getippt sind nur die zwei Zahlen der Folie** (448 und 57.344). Das steht als Grenze im Block,
+  und `57344` in ungruppierter Schreibweise darf ausserhalb der Karte genau einmal stehen: in der
+  `PREC_DTYPES`-Zeile, die der Guard nachrechnet. Fuer `448` geht das nicht (es ist auch A3s
+  d_model 448 und steht 25-mal in der Datei) - deshalb prueft der Block dort die Zahl der
+  **Deklarationen** (`maxFinite:448`) statt die der Vorkommen. Das ist die Lehre aus
+  [[cs336-mutation-test-blind-spots]], angewandt beim Schreiben statt im Nachhinein.
+- **Mutationstest: 68 Mutationen, 65 gefangen, 0 entkommen, 0 unerklaert inert**, 3
+  Kontrollmutationen in bewusst ungebundenen Feldern (DE-Titel-Interpunktion, erstes Alias-Wort,
+  EN-`read`-Einstieg) blieben gruen, Kontrolllauf vor und nach jedem Durchgang gruen. Fuenf
+  Suchstrings des ersten Durchgangs waren mehrdeutig (zwei Fundstellen) und wurden praezisiert,
+  nicht gestrichen. Schlankfassung 0,3 s je Lauf.
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz: die
+  volle Suite rendert die Karte in `accordion route`, `formula field fallthrough`, `card numerals`,
+  `card comma lists`, `english numerals`, `content numerals` und `worked steps`, und das erweiterte
+  Lab in `lab render sweep` (beide Sprachen), `panel decimal point`, `panel i18n`,
+  `render coverage` und `lab prose anchors`.
+- **Zwei Funde beim Schreiben, beide vor dem Guard behoben:** (1) Der englische Antwortschluessel
+  rechnete einen Schritt weniger als der deutsche, weil „so e_top stays 2^E − 1" das Gleichheits-
+  zeichen verlor, das das Deutsche setzt - `worked steps` hat es gefangen. (2) Zwei deutsche Saetze
+  stellten eine Ziffer direkt hinter einen Formatnamen („bei E5M2 64", „FP16 10"), wodurch der
+  Ziffernvergleich „264" und „1610" sah; beide umformuliert. Das ist derselbe Mechanismus wie in
+  [[cs336-german-decimal-sweep]], nur an einer neuen Stelle.
+- Cache-Bump auf **v144** (sw.js zweimal, index.html einmal, README); README 113 -> 114 Formeln.
+- Report: `tmp/deep-review-2026-11-07-claude.md`.
+- Offener Rest fuer den Menschen: Push nach `origin/main` (steht weiter auf v136). Fachlich offen
+  bleibt nach den vier leeren Sweeps keine Handout-Luecke mehr, die eine Zahl benennt; der
+  naechste Hebel derselben Art sind die Lecture-Aussagen **ohne** Zahl - die Konsens-Tabellen aus
+  Lecture 3 (Vokabulargroessen 100.276, 152.064, 250.000, 255.000, 256.000) sind die naechste
+  pruefbare Stelle, und sie ist eine Referenztabelle und kein Rechenweg, also ein schwaecherer
+  Hebel als alles bisher.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v166 - 2026-11-06 - der Posten, der die Batchgroesse nicht traegt (A1s Compute-Seite)
 

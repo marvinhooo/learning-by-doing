@@ -1504,7 +1504,7 @@ console.log(`batch-windows OK: ${batchStates} states, ${batchValues} values, one
 // falsifiable statement about IEEE 754, and each guard below pins one of them. The independent
 // reference is re-typed here from the format definitions, not imported from the app.
 const precSource = ["PREC_LN_EPS", "PREC_LN_BASE", "precF32Buffer", "precU32Buffer", "precBf16", "precRound",
-  "PREC_DTYPES", "PREC_CASES", "PREC_SCHEMES", "precAccumulate", "precAllSchemes", "precLayerNorm",
+  "PREC_DTYPES", "precRangeOf", "PREC_CASES", "PREC_SCHEMES", "precAccumulate", "precAllSchemes", "precLayerNorm",
   "PREC_SCALES", "PREC_AUTOCAST_ROWS"];
 const precApi = runInNewContext(`${numberPrelude}${precSource.map(name => sliceDeclaration(source, name)).join("\n")}; ({${precSource.join(",")}})`,
   { Math, Float32Array, Uint32Array, Number });
@@ -28494,4 +28494,477 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   asChecks += asCaught.length + 1;
 
   console.log(`card adamw step flops OK: ${asChecks} checks -- A1 §4.3 (c) asks how many FLOPs one AdamW step takes and (d) for the hours of 400,000 steps at batch ${asGroup("en", BATCH)} on a single H100 at ${PEAK / 1e12} TFLOP/s and ${100 * MFU} % MFU; v165 closed (a)/(b) and wrote this down as its own next step, noting that 495 stood zero times in the app, which this block now requires to stay true outside the card. The answer to (c) is a shape rather than a digit: F_step = c·P = ${asFmt("en", F_STEP, 0)} FLOPs for xl, and it carries no B and no T -- the only item in the whole problem that does not, proved by variation over four batch sizes and all ${asCtx.length} context lengths the lab offers while the gradient side moves at every one. In the model's own currency that is ${asFmt("en", tokEq(XL), 4)} tokens of forward-plus-backward work, a share of ${asFmt("en", share, 7)} % at ${asGroup("en", BATCH * T)} tokens per step, and ${asFmt("en", optSeconds, 4)} seconds of optimizer work across all ${asGroup("en", STEPS)} steps. (d) comes out as ${asFmt("en", hours, 4)} hours on two independent routes, and because c is convention-dependent the robustness is measured instead of claimed: across c = ${BAND[0]} to ${BAND[1]} the share stays between ${asFmt("en", bandShare[0], 7)} % and ${asFmt("en", bandShare[1], 7)} %, and it would take c = ${asFmt("en", cForHour, 4)} for the optimizer to cost one hour and c = ${asFmt("en", cForPercent, 4)} for it to reach one percent of a step. Three further things are held as properties rather than as points: the 6ND stage is ${asFmt("en", shortPct, 4)} % low and therefore ${asFmt("en", miss, 4)} hours (${asFmt("en", miss / 24, 4)} days) short, with its over-counted embedding and norms minus its missing 4LT²D required to equal 2PT - F_fwd as an identity at all ${asIdent} size/context combinations; the invariant t·MFU = ${asFmt("en", INVARIANT, 4)} h is checked at six MFU values, so A4's measured ${asFmt("en", 100 * A4MFU, 4)} % -- read out of wallclock-bridge rather than typed -- gives ${asFmt("en", atA4, 4)} hours, a factor ${asFmt("en", MFU / A4MFU, 4)}; and the contradiction A1 sets up between (b)'s ceiling of ${bMax} sequences and (d)'s batch of ${asGroup("en", BATCH)} is resolved by arithmetic rather than by hedging, since M(${asGroup("en", BATCH)}) = ${asFmt("en", needed / 2 ** 30, 4)} GiB needs ${cards} cards while the ${micro}-way accumulation split is required to sum to the batch and to leave the FLOPs bit-identical. V, L, D, H, F and T are read out of TL_V / TL_MODELS / TL_ROUND64 / TL_CTX, P out of the formula transformer-ledger declares and the four FLOPs terms out of the term strings the lab prints; only A1's own givens are typed, and that is written down as this block's boundary. Four quoted sentences are pinned at one occurrence each with this card cut out of both files, every held token is counted per field and required to match token for token between the two languages, and ${asCaught.length} fixtures plus a control prove the block sees.`);
+}
+
+// ---- card float format range: the byte that comes in two shapes (v167) -------------------------
+// Lecture 2's printed section `tensors_dtypes` ends its dtype ladder on one line that states two
+// numbers and derives neither: "H100s support two variants of FP8: E4M3 (range [-448, 448]) and
+// E5M2 ([-57344, 57344])". Measured against the chain head, `E4M3`, `E5M2` and `57344` stood zero
+// times in index.html and in i18n-en.js, and the only mention of FP8 anywhere was a glossary line
+// without a single figure -- while the rung above was fully built out, the mixed-precision lab
+// arguing from 65504, from 6.103515625e-5 and from ten against seven mantissa bits.
+// The card supplies the rule that turns a bit split into both edges and the resolution. Its point
+// is not either figure but the convention behind them: the same IEEE rule is exact for FP32, BF16,
+// FP16 and E5M2 and wrong for E4M3 by a factor of 448/240, because E4M3 has no infinity. This
+// block proves that by computing both conventions rather than asserting one, derives every edge of
+// all five formats from its own declared bit split on a second, independent path, and rounds real
+// values through the formats so that the claims about the discriminating value are measured.
+{
+  const ffFail = message => { throw new Error(`card float format range: ${message}`); };
+  let ffChecks = 0;
+  const ffFmt = (locale, x, digits) => {
+    const [whole, fraction] = x.toFixed(digits).split(".");
+    const thousands = locale === "de" ? "." : ",", point = locale === "de" ? "," : ".";
+    return Number(whole).toLocaleString("en-US").replace(/,/gu, thousands) + (fraction === undefined ? "" : point + fraction);
+  };
+  const ffGroup = (locale, n) => {
+    const s = Math.round(n).toLocaleString("en-US");
+    return locale === "de" ? s.replace(/,/gu, ".") : s;
+  };
+  const ffW = (locale, de, en) => locale === "de" ? de : en;
+
+  // --- the ladder, read out of the mixed-precision lab rather than typed ------------------------
+  const DT = precApi.PREC_DTYPES;
+  if (!Array.isArray(DT) || DT.length !== 5)
+    ffFail(`PREC_DTYPES lists ${Array.isArray(DT) ? DT.length : "no"} formats, and this card is written for the five the course names`);
+  const ffOf = key => {
+    const hit = DT.find(entry => entry.key === key);
+    if (!hit) ffFail(`the lab no longer lists the format "${key}"`);
+    for (const field of ["bytes", "exponent", "mantissa", "topField", "eps", "maxFinite", "minNormal", "minSubnormal"]) {
+      if (hit[field] === undefined) ffFail(`the lab's "${key}" entry no longer declares ${field}`);
+    }
+    return hit;
+  };
+  const FP32 = ffOf("fp32"), FP16 = ffOf("fp16"), BF16 = ffOf("bf16"), E4M3 = ffOf("fp8e4m3"), E5M2 = ffOf("fp8e5m2");
+  // The bit splits are the course's own. A changed split is a different format, not a different
+  // rounding, so it has to break this block instead of quietly moving every figure in the card.
+  for (const [entry, bits, E, M, bytes] of [[FP32, 32, 8, 23, 4], [BF16, 16, 8, 7, 2], [FP16, 16, 5, 10, 2], [E4M3, 8, 4, 3, 1], [E5M2, 8, 5, 2, 1]]) {
+    if (entry.exponent !== E || entry.mantissa !== M)
+      ffFail(`${entry.label} is declared as E=${entry.exponent}/M=${entry.mantissa}, and this card is written for E=${E}/M=${M}`);
+    if (1 + entry.exponent + entry.mantissa !== bits)
+      ffFail(`${entry.label} adds up to ${1 + entry.exponent + entry.mantissa} bits instead of ${bits}`);
+    if (entry.bytes !== bytes) ffFail(`${entry.label} claims ${entry.bytes} bytes instead of ${bytes}`);
+    ffChecks += 3;
+  }
+  if (E4M3.topField !== "oneNaN")
+    ffFail(`E4M3 is declared with the top-field convention "${E4M3.topField}"; the whole point of this card is that it is the one format that reserves a single NaN pattern instead of the whole field`);
+  for (const entry of [FP32, BF16, FP16, E5M2]) {
+    if (entry.topField !== "ieee") ffFail(`${entry.label} is declared with the top-field convention "${entry.topField}" instead of ieee`);
+    ffChecks++;
+  }
+
+  // --- the rule, recomputed here instead of trusting the lab's own helper -----------------------
+  // precRangeOf is the app's implementation; ffRange is this block's, written from the card's
+  // equation. Both have to agree with the literal the lab declares, which is the third path: a
+  // single shared implementation would only prove that the lab agrees with itself.
+  const PR = precApi.precRangeOf;
+  const ffRange = entry => {
+    const ieee = entry.topField === "ieee";
+    const bias = 2 ** (entry.exponent - 1) - 1;
+    const topExponent = 2 ** entry.exponent - (ieee ? 2 : 1);
+    const topMantissa = 2 - (ieee ? 1 : 2) * 2 ** -entry.mantissa;
+    return {
+      bias, topExponent, topMantissa,
+      maxFinite: 2 ** (topExponent - bias) * topMantissa,
+      minNormal: 2 ** (1 - bias),
+      minSubnormal: 2 ** (1 - bias - entry.mantissa),
+      eps: 2 ** -entry.mantissa
+    };
+  };
+  const ffNear = (x, y) => Math.abs(x - y) <= 1e-12 * Math.max(1, Math.abs(x), Math.abs(y));
+  for (const entry of DT) {
+    const mine = ffRange(entry), theirs = typeof PR === "function" ? PR(entry) : null;
+    if (!theirs) ffFail("the lab no longer exports precRangeOf, so the declared edges would rest on this block alone");
+    for (const field of ["maxFinite", "minNormal", "minSubnormal", "eps"]) {
+      if (!ffNear(mine[field], entry[field]))
+        ffFail(`${entry.label}: the bit split gives ${field} = ${mine[field]}, the lab declares ${entry[field]}`);
+      if (!ffNear(theirs[field], entry[field]))
+        ffFail(`${entry.label}: the lab's own precRangeOf gives ${field} = ${theirs[field]}, its table declares ${entry[field]}`);
+      ffChecks += 2;
+    }
+  }
+  // The external anchors. 448 and 57344 are Lecture 2's own printed numbers and exist nowhere in
+  // the app to be read from, so they are typed here -- that is this block's boundary. The other
+  // four stood in the app before this run and are the ladder the FP8 rung is attached to.
+  for (const [entry, expected, where] of [[E4M3, 448, "Lecture 2's own FP8 line"], [E5M2, 57344, "Lecture 2's own FP8 line"],
+    [FP16, 65504, "the overflow the mixed-precision lab argues from"], [FP32, 3.4028234663852886e38, "float32's finfo max"],
+    [BF16, 3.3895313892515355e38, "bfloat16's finfo max"], [FP16, 6.103515625e-5, "float16's smallest normal"]]) {
+    const value = expected < 1 ? entry.minNormal : entry.maxFinite;
+    if (!ffNear(value, expected)) ffFail(`${entry.label} comes out as ${value} where ${where} says ${expected}`);
+    ffChecks++;
+  }
+
+  // --- the convention is worth a factor, and it is measured -------------------------------------
+  const ffAsIeee = ffRange({ ...E4M3, topField: "ieee" }).maxFinite;
+  if (ffAsIeee !== 240) ffFail(`read with the IEEE convention E4M3 would end at ${ffAsIeee}, not at the 240 the card names`);
+  const ffConventionFactor = E4M3.maxFinite / ffAsIeee;
+  if (!ffNear(ffConventionFactor, 448 / 240)) ffFail(`the convention is worth a factor of ${ffConventionFactor}, not 448/240`);
+  if (!ffNear(ffConventionFactor, 28 / 15)) ffFail("the card prints the factor as 28/15, and that is no longer what it is");
+  // The rule the card warns about is exact for the other four. If it ever stops being exact for
+  // one of them, the pitfall's "four of five confirm it" is false and the card has to change.
+  for (const entry of [FP32, BF16, FP16, E5M2]) {
+    const naive = 2 ** (2 ** entry.exponent - 2 - (2 ** (entry.exponent - 1) - 1)) * (2 - 2 ** -entry.mantissa);
+    if (!ffNear(naive, entry.maxFinite))
+      ffFail(`${entry.label} is no longer hit exactly by the IEEE rule, so the card's "four of five confirm it" is wrong`);
+    ffChecks++;
+  }
+
+  // --- the two factors of 128, and why they are a power of two at all ---------------------------
+  const ffTopRatio = E5M2.maxFinite / E4M3.maxFinite;
+  const ffSubRatio = E4M3.minSubnormal / E5M2.minSubnormal;
+  if (ffTopRatio !== 128) ffFail(`the top ends differ by ${ffTopRatio}, not by 128`);
+  if (ffSubRatio !== 128) ffFail(`the bottom ends differ by ${ffSubRatio}, not by 128`);
+  const ffWindow = (E5M2.maxFinite / E5M2.minSubnormal) / (E4M3.maxFinite / E4M3.minSubnormal);
+  if (ffWindow !== 16384) ffFail(`the window widens by ${ffWindow}, not by 16384`);
+  if (ffWindow !== ffTopRatio * ffSubRatio) ffFail("the window factor is no longer the product of the two ends");
+  if (E5M2.eps / E4M3.eps !== 2) ffFail(`the resolution coarsens by ${E5M2.eps / E4M3.eps}, not by 2`);
+  // The coincidence the card calls out: the ratio is a power of two only because both variants
+  // reach the same top mantissa. Under one convention for both they would not, so the card's
+  // explanation is checked against its own counterfactual rather than asserted.
+  if (ffRange(E4M3).topMantissa !== ffRange(E5M2).topMantissa)
+    ffFail("the two FP8 variants no longer share the top mantissa 1.75, which is the only reason their ratio is 128");
+  if (ffRange(E4M3).topMantissa !== 1.75) ffFail(`the shared top mantissa is ${ffRange(E4M3).topMantissa}, not 1.75`);
+  const ffCounterfactual = E5M2.maxFinite / ffAsIeee;
+  if (ffNear(ffCounterfactual, 128)) ffFail("under one shared convention the ratio would still be 128, and the card's second pitfall says it would not");
+  if (!ffNear(ffCounterfactual, 57344 / 240)) ffFail(`the counterfactual ratio is ${ffCounterfactual}, not 57344/240`);
+  ffChecks += 9;
+
+  // --- E5M2 is FP16's exponent range, E4M3 is narrower at both ends -----------------------------
+  if (E5M2.minNormal !== FP16.minNormal) ffFail("E5M2 and FP16 no longer share a smallest normal number, which is the card's fourth pitfall");
+  if (E5M2.exponent !== FP16.exponent) ffFail("E5M2 and FP16 no longer share the exponent width, and the shared range rests on that");
+  if (!ffNear(FP16.maxFinite / E5M2.maxFinite, 65504 / 57344)) ffFail("the FP16/E5M2 top ratio is no longer 65504/57344");
+  if (E4M3.minNormal / FP16.minNormal !== 256) ffFail(`E4M3's smallest normal is ${E4M3.minNormal / FP16.minNormal} times FP16's, not 256`);
+  if (!(E4M3.maxFinite < FP16.maxFinite && E4M3.minNormal > FP16.minNormal))
+    ffFail("E4M3 no longer narrows the range at both ends, which is what the card says sets it apart");
+  ffChecks += 5;
+
+  // --- rounding, so that the discriminating value is measured instead of claimed ----------------
+  // Round-to-nearest-even into a declared bit split, normals and subnormals, returning Infinity
+  // above the top. Written here from the split alone; nothing in the app computes in FP8.
+  const ffRound = (entry, value) => {
+    if (value === 0) return 0;
+    const sign = Math.sign(value), x = Math.abs(value), r = ffRange(entry);
+    const step = exponent => 2 ** (exponent - entry.mantissa);
+    let exponent = Math.floor(Math.log2(x));
+    if (exponent < 1 - r.bias) exponent = 1 - r.bias;        // subnormal: one fixed step
+    let unit = step(exponent), n = Math.round(x / unit);
+    if (Math.abs(x / unit - Math.trunc(x / unit) - 0.5) < 1e-12 && n % 2 !== 0) n -= 1; // ties to even
+    let out = n * unit;
+    if (out >= 2 ** (exponent + 1) && exponent + 1 - r.bias <= r.topExponent - r.bias) {
+      unit = step(exponent + 1); out = Math.round(x / unit) * unit;  // carried into the next binade
+    }
+    if (out > r.maxFinite) return sign * Infinity;
+    return sign * out;
+  };
+  // The routine has to reproduce what the app already computes for the two 16-bit formats,
+  // otherwise its FP8 verdicts are worth nothing.
+  for (const [entry, value] of [[FP16, 0.01], [FP16, 0.5], [FP16, 1 / 3], [FP16, 300], [FP16, 1e-8],
+    [BF16, 0.01], [BF16, 0.5], [BF16, 1 / 3], [BF16, 300], [BF16, 1e-8]]) {
+    const mine = ffRound(entry, value);
+    const theirs = entry.key === "fp16" ? Math.f16round(value) : precApi.precBf16(value);
+    if (mine !== theirs) ffFail(`${entry.label}: this block rounds ${value} to ${mine}, the app to ${theirs} -- the FP8 verdicts below would rest on a broken rounder`);
+    ffChecks++;
+  }
+  const DISCRIMINATOR = 1e-4, LECTURE_TINY = 1e-8, TOP_CASE = 500, MID_CASE = 300;
+  if (ffRound(E4M3, DISCRIMINATOR) !== 0) ffFail(`E4M3 does not flush ${DISCRIMINATOR} to zero, and the card says it does`);
+  const ffE5Disc = ffRound(E5M2, DISCRIMINATOR);
+  if (ffE5Disc !== 7 * 2 ** -16) ffFail(`E5M2 rounds ${DISCRIMINATOR} to ${ffE5Disc}, not to 7·2⁻¹⁶`);
+  if (ffE5Disc === 0) ffFail("E5M2 flushes the discriminating value too, so nothing tells the variants apart");
+  // The lecture's own underflow example is inert for this choice -- that is pitfall (3), and it is
+  // proved rather than claimed.
+  for (const entry of [E4M3, E5M2, FP16]) {
+    if (ffRound(entry, LECTURE_TINY) !== 0) ffFail(`${entry.label} no longer flushes the lecture's ${LECTURE_TINY} to zero`);
+    ffChecks++;
+  }
+  if (ffRound(BF16, LECTURE_TINY) === 0) ffFail("BF16 flushes the lecture's own counter-example, which would undo the whole dtype ladder");
+  if (ffRound(E4M3, TOP_CASE) !== Infinity) ffFail(`E4M3 represents ${TOP_CASE}, although it ends at ${E4M3.maxFinite}`);
+  if (ffRound(E5M2, TOP_CASE) !== 512) ffFail(`E5M2 rounds ${TOP_CASE} to ${ffRound(E5M2, TOP_CASE)}, not to 512`);
+  if (ffRound(FP16, TOP_CASE) !== TOP_CASE) ffFail(`FP16 no longer holds ${TOP_CASE} exactly`);
+  // The answer key's reversal: at the upper end E4M3 is the finer of the two, which is exactly why
+  // the choice cannot be read off the end one thinks of first.
+  if (ffRound(E4M3, MID_CASE) !== 288) ffFail(`E4M3 rounds ${MID_CASE} to ${ffRound(E4M3, MID_CASE)}, not to 288`);
+  if (ffRound(E5M2, MID_CASE) !== 320) ffFail(`E5M2 rounds ${MID_CASE} to ${ffRound(E5M2, MID_CASE)}, not to 320`);
+  const ffMidErrE4 = 100 * Math.abs(288 - MID_CASE) / MID_CASE, ffMidErrE5 = 100 * Math.abs(320 - MID_CASE) / MID_CASE;
+  if (!(ffMidErrE4 < ffMidErrE5)) ffFail("E4M3 is no longer the finer of the two at the upper end, and the answer key turns on that");
+  ffChecks += 9;
+
+  // --- where the card sits ----------------------------------------------------------------------
+  const ffDe = baseFormulas["float-format-range"], ffEn = englishFormulas["float-format-range"];
+  if (!ffDe || !ffEn) ffFail("the card is missing in one of the two languages");
+  if (JSON.stringify(ffDe.sources) !== JSON.stringify(["l02", "a2"]))
+    ffFail(`the card cites ${JSON.stringify(ffDe.sources)} instead of l02 and a2 in that order`);
+  if (ffDe.cat !== "Numerik" || ffEn.cat !== "Numerics") ffFail(`the card sits in ${ffDe.cat}/${ffEn.cat} instead of Numerik/Numerics`);
+  const ffL02 = base.lectureGuides.l02.formulas || [];
+  if (!ffL02.includes("float-format-range")) ffFail("lecture 2 does not print the card, so walking the path never reaches it");
+  const ffConcept = baseConcepts["pytorch-tensors"];
+  if (!ffConcept) ffFail("the pytorch-tensors concept is gone, and that is the page the card is curated on");
+  const ffCf = ffConcept.formulas || [];
+  if (!ffCf.includes("float-format-range")) ffFail("pytorch-tensors no longer curates the card");
+  if (ffCf[0] !== "matmul")
+    ffFail(`pytorch-tensors now opens with ${ffCf[0]}, so the card may have displaced that page's worked example`);
+  if (ffCf.indexOf("memory-state") < 0 || ffCf.indexOf("memory-state") > ffCf.indexOf("float-format-range"))
+    ffFail("pytorch-tensors no longer puts the card behind memory-state, where the bytes per parameter are already counted");
+  if (typeof formulaAnswers["float-format-range"] !== "string" || typeof ffEn.answer !== "string")
+    ffFail("the card's self-check has no answer key in one of the two languages");
+  ffChecks += 8;
+
+  // --- the inert control: FP8 is a storage format here, and must not reach the autocast selector -
+  for (const entry of [E4M3, E5M2]) {
+    if (entry.storageOnly !== true) ffFail(`${entry.label} is no longer marked storageOnly, although no lab computes in it`);
+    ffChecks++;
+  }
+  for (const entry of [FP32, FP16, BF16]) {
+    if (entry.storageOnly) ffFail(`${entry.label} is marked storageOnly, although the lab computes in it`);
+    ffChecks++;
+  }
+  const ffPanel = source.slice(source.indexOf('if(id==="mixed-precision") return'), source.indexOf('if(id==="mixed-precision") return') + 6000);
+  const ffCastAt = ffPanel.indexOf('id="precCast"');
+  if (ffCastAt < 0) ffFail("the mixed-precision panel no longer has the autocast dtype selector");
+  const ffCastOptions = ffPanel.slice(ffCastAt, ffPanel.indexOf("</select>", ffCastAt));
+  for (const entry of DT) {
+    const offered = ffCastOptions.includes(`value="${entry.key}"`);
+    if (entry.storageOnly && offered)
+      ffFail(`${entry.label} is offered in the autocast selector although nothing computes in it -- an inert control is exactly what this repo takes out`);
+    if (!entry.storageOnly && entry.key !== "fp32" && !offered)
+      ffFail(`${entry.label} is no longer offered in the autocast selector`);
+    ffChecks++;
+  }
+  // precRound branches on the keys the lab really computes in. An FP8 key reaching it would fall
+  // through to Math.fround and compute FP32 under an FP8 label.
+  const ffRoundSrc = sliceDeclaration(source, "precRound");
+  for (const entry of DT) {
+    const named = ffRoundSrc.includes(`"${entry.key}"`);
+    if (entry.storageOnly && named) ffFail(`precRound names ${entry.key}, although nothing computes in it`);
+    if (!entry.storageOnly && entry.key !== "fp32" && !named) ffFail(`precRound no longer names ${entry.key}`);
+    ffChecks++;
+  }
+
+  // --- the renderer: five rows, the bit split and the storage marker on the screen ---------------
+  const ffStage = sliceDeclaration(source, "precAccumulationStage");
+  for (const needle of ["PREC_DTYPES.map(", "entry.exponent", "entry.mantissa", "entry.storageOnly", "precNumber(entry.maxFinite)", "precNumber(entry.minNormal)", "precNumber(entry.minSubnormal)", "Die fünf Formate im Vergleich"]) {
+    if (!ffStage.includes(needle)) ffFail(`the comparison table no longer renders ${needle}`);
+    ffChecks++;
+  }
+  if (ffStage.includes("Die drei Formate im Vergleich")) ffFail("the table still calls itself three formats while the ladder has five");
+  for (const text of ["Die fünf Formate im Vergleich", "Bytes · Exponenten- und Mantissenbits", "kleinste normale Zahl:", "nur Speicherformat, dieses Lab rechnet nicht darin"]) {
+    if (!englishSource.includes(text)) ffFail(`the new table string "${text}" has no English entry`);
+    ffChecks++;
+  }
+  ffChecks++;
+
+  // --- what the two languages actually print ----------------------------------------------------
+  const ffTexts = locale => locale === "de"
+    ? { expr: ffDe.expr, read: ffDe.read, purpose: ffDe.purpose, dims: ffDe.dims, intuition: ffDe.intuition, pitfall: ffDe.pitfall, example: ffDe.example, check: ffDe.check, answer: formulaAnswers["float-format-range"] }
+    : { expr: ffEn.expr, read: ffEn.read, purpose: ffEn.purpose, dims: ffEn.dims, intuition: ffEn.intuition, pitfall: ffEn.pitfall, example: ffEn.example, check: ffEn.check, answer: ffEn.answer };
+  const ffDigit = ch => ch !== undefined && /[0-9]/u.test(ch);
+  const ffHold = (where, locale, text, tokens) => {
+    if (typeof text !== "string") ffFail(`${locale}: ${where} is missing`);
+    let cursor = -1;
+    for (const token of tokens) {
+      let at = cursor + 1, found = -1;
+      for (;;) {
+        at = text.indexOf(token, at);
+        if (at < 0) break;
+        const before = at === 0 ? undefined : text[at - 1], after = text[at + token.length];
+        const edged = (ffDigit(token[0]) && ffDigit(before)) || (ffDigit(token[token.length - 1]) && ffDigit(after));
+        if (!edged) { found = at; break; }
+        at++;
+      }
+      if (found < 0) ffFail(`${locale}: ${where} is missing "${token}", has it out of order, or carries it only inside a longer number`);
+      cursor = found + token.length - 1;
+    }
+    return tokens.length;
+  };
+  const ffCountIn = (text, token) => {
+    let n = 0, at = 0;
+    for (;;) {
+      at = text.indexOf(token, at);
+      if (at < 0) return n;
+      const before = at === 0 ? undefined : text[at - 1], after = text[at + token.length];
+      if (!((ffDigit(token[0]) && ffDigit(before)) || (ffDigit(token[token.length - 1]) && ffDigit(after)))) n++;
+      at++;
+    }
+  };
+  // Every figure of every format, in the order the card prints it, read out of the model above.
+  const ffNum = (locale, x) => x >= 1 ? ffGroup(locale, x) : String(x).replace(".", locale === "de" ? "," : ".");
+  const ffExampleTokens = locale => {
+    const W = (de, en) => ffW(locale, de, en), g = n => ffGroup(locale, n);
+    const r = entry => ffRange(entry);
+    return [
+      `E = ${FP32.exponent}`, `M = ${FP32.mantissa}`, `bias = 2⁷ − 1 = ${r(FP32).bias}`, `e_top = 2⁸ − 2 = ${r(FP32).topExponent}`,
+      `2^(${r(FP32).topExponent}−${r(FP32).bias})`, "3,4028·10³⁸".replace(",", locale === "de" ? "," : "."),
+      `E = ${BF16.exponent}`, `M = ${BF16.mantissa}`, `2 − 2⁻⁷ = ${ffFmt(locale, r(BF16).topMantissa, 7)}`,
+      `E = ${FP16.exponent}`, `M = ${FP16.mantissa}`, `bias = ${r(FP16).bias}`, `e_top = ${r(FP16).topExponent}`,
+      `2 − 2⁻¹⁰ = ${ffFmt(locale, r(FP16).topMantissa, 10)}`,
+      `2^(${r(FP16).topExponent}−${r(FP16).bias})`, `${g(2 ** (r(FP16).topExponent - r(FP16).bias))}·${ffFmt(locale, r(FP16).topMantissa, 10)} = ${g(FP16.maxFinite)}`,
+      `E = ${E5M2.exponent}`, `M = ${E5M2.mantissa}`, `2 − 2⁻² = ${ffFmt(locale, r(E5M2).topMantissa, 2)}`,
+      `${g(2 ** (r(E5M2).topExponent - r(E5M2).bias))}·${ffFmt(locale, r(E5M2).topMantissa, 2)} = ${g(E5M2.maxFinite)}`,
+      `E = ${E4M3.exponent}`, `M = ${E4M3.mantissa}`, `bias = 2³ − 1 = ${r(E4M3).bias}`,
+      `e_top = 2⁴ − 1 = ${r(E4M3).topExponent}`, W("statt 14", "rather than 14"),
+      `2 − 2^(1−3) = ${ffFmt(locale, r(E4M3).topMantissa, 2)}`, W("statt 1,875", "rather than 1.875"),
+      `2^(${r(E4M3).topExponent}−${r(E4M3).bias})·${ffFmt(locale, r(E4M3).topMantissa, 2)} = ${g(2 ** (r(E4M3).topExponent - r(E4M3).bias))}·${ffFmt(locale, r(E4M3).topMantissa, 2)} = ${g(E4M3.maxFinite)}`,
+      `${g(E5M2.maxFinite)}/${g(E4M3.maxFinite)} = ${ffTopRatio}`,
+      `${ffNum(locale, E4M3.minSubnormal)}/${ffNum(locale, E5M2.minSubnormal)} = ${ffSubRatio}`,
+      W(`von ${g(E4M3.maxFinite / E4M3.minSubnormal)} auf ${g(E5M2.maxFinite / E5M2.minSubnormal)}`, `from ${g(E4M3.maxFinite / E4M3.minSubnormal)} to ${g(E5M2.maxFinite / E5M2.minSubnormal)}`),
+      `${ffGroup(locale, ffWindow)}`, `${ffNum(locale, E5M2.eps)}/${ffNum(locale, E4M3.eps)} = ${E5M2.eps / E4M3.eps}`,
+      `${ffNum(locale, E4M3.minSubnormal / 2)}`, `7·2⁻¹⁶ = ${ffNum(locale, ffE5Disc)}`,
+      W(`über x_max = ${g(E4M3.maxFinite)}`, `above E4M3's x_max = ${g(E4M3.maxFinite)}`),
+      W("auf 512 gerundet", "rounded to 512"), `${ffFmt(locale, 100 * Math.abs(512 - TOP_CASE) / TOP_CASE, 1)} %`
+    ];
+  };
+  const ffPitfallTokens = locale => {
+    const W = (de, en) => ffW(locale, de, en), g = n => ffGroup(locale, n);
+    return [
+      `2⁷·${ffFmt(locale, 1.875, 3)} = ${ffAsIeee}`, W(`statt ${E4M3.maxFinite}`, `instead of ${E4M3.maxFinite}`),
+      `${ffFmt(locale, ffConventionFactor, 4)}`,
+      `${g(E5M2.maxFinite)}/${g(E4M3.maxFinite)}`, `${ffFmt(locale, ffRange(E5M2).topMantissa, 2)}`,
+      W(`statt bei ${ffFmt(locale, 1.875, 3)}`, `instead of 1.875`),
+      `${g(E5M2.maxFinite)}/${ffAsIeee} = ${ffFmt(locale, ffCounterfactual, 4)}`,
+      `${ffNum(locale, E5M2.minSubnormal)}`, `${ffNum(locale, E4M3.minSubnormal)}`,
+      `${ffNum(locale, ffE5Disc)}`,
+      `E = ${FP16.exponent}`, `bias 15`, `${ffFmt(locale, FP16.minNormal, 16)}`,
+      `${g(FP16.maxFinite)}`, `${g(E5M2.maxFinite)}`, `${ffFmt(locale, FP16.maxFinite / E5M2.maxFinite, 4)}`,
+      `${g(FP16.maxFinite)}`, `${g(E4M3.maxFinite)}`, `${ffFmt(locale, FP16.minNormal, 16)}`, `${ffNum(locale, E4M3.minNormal)}`,
+      `${E4M3.minNormal / FP16.minNormal}`
+    ];
+  };
+  const ffIntuitionTokens = locale => {
+    const W = (de, en) => ffW(locale, de, en), g = n => ffGroup(locale, n);
+    return [`${ffTopRatio}`, W(`von ${E4M3.maxFinite} auf ${g(E5M2.maxFinite)}`, `from ${E4M3.maxFinite} to ${g(E5M2.maxFinite)}`),
+      `${ffSubRatio}`, `${ffNum(locale, E4M3.minSubnormal)}`, `${ffNum(locale, E5M2.minSubnormal)}`,
+      `${ffTopRatio}·${ffSubRatio} = ${g(ffWindow)}`,
+      W(`von ${g(E4M3.maxFinite / E4M3.minSubnormal)} auf ${g(E5M2.maxFinite / E5M2.minSubnormal)}`, `from ${g(E4M3.maxFinite / E4M3.minSubnormal)} to ${g(E5M2.maxFinite / E5M2.minSubnormal)}`),
+      `${ffNum(locale, E4M3.eps)}`, `${ffNum(locale, E5M2.eps)}`, `${g(ffWindow)}`];
+  };
+  const ffAnswerTokens = locale => {
+    const W = (de, en) => ffW(locale, de, en), g = n => ffGroup(locale, n);
+    return [`${E4M3.maxFinite}`, `${g(E5M2.maxFinite)}`,
+      W(`von 256 bis 512 bei ihm ${2 ** 8 * E4M3.eps}`, `from 256 to 512 is ${2 ** 8 * E4M3.eps}`),
+      `${2 ** 8 * E5M2.eps}`, `${MID_CASE}`, `288`, `320`,
+      `${ffFmt(locale, ffMidErrE4, 0)} %`, `${ffFmt(locale, ffMidErrE5, 4)} %`,
+      `x_sub = ${ffNum(locale, E4M3.minSubnormal)}`, `${ffNum(locale, E4M3.minSubnormal / 2)}`,
+      `7·2⁻¹⁶ = ${ffNum(locale, ffE5Disc)}`,
+      `e_top = 2^E − 2`, `2^E − 1 = ${ffRange(E4M3).topExponent}`, `2 − 2^(1−M) = ${ffFmt(locale, ffRange(E4M3).topMantissa, 2)}`,
+      `2⁷·${ffFmt(locale, 1.875, 3)} = ${ffAsIeee}`, `2⁸·${ffFmt(locale, ffRange(E4M3).topMantissa, 2)} = ${E4M3.maxFinite}`,
+      `${E4M3.maxFinite}/${ffAsIeee} = 28/15 = ${ffFmt(locale, ffConventionFactor, 4)}`];
+  };
+  const ffExprTokens = locale => ["x_max = 2^(e_top − bias) · m_top", "bias = 2^(E−1) − 1",
+    "e_top = 2^E − 2", "m_top = 2 − 2^(−M)", "e_top = 2^E − 1", "m_top = 2 − 2^(1−M)",
+    "x_norm = 2^(1−bias)", "x_sub = 2^(1−bias−M)", "ulp(1) = 2^(−M)"];
+  const ffFields = ["expr", "intuition", "pitfall", "example", "answer"];
+  const ffTokensFor = (locale, field) => ({ expr: ffExprTokens, intuition: ffIntuitionTokens, pitfall: ffPitfallTokens, example: ffExampleTokens, answer: ffAnswerTokens })[field](locale);
+  const ffVerify = (where, locale, texts) => {
+    let n = 0;
+    for (const field of ffFields) n += ffHold(`${where}/${field}`, locale, texts[field], ffTokensFor(locale, field));
+    for (const field of ["read", "purpose", "dims", "check"]) {
+      if (typeof texts[field] !== "string" || texts[field].length < 120)
+        ffFail(`${locale}: ${where}/${field} is missing or too short to explain anything`);
+      n++;
+    }
+    // The directions the card states without a figure, held by name. A number can be right while
+    // the sentence around it points the wrong way, and that is what these catch.
+    const say = (field, needles, label) => {
+      for (const needle of needles) {
+        if (!texts[field].includes(needle)) ffFail(`${locale}: ${where}/${field} no longer says ${label} ("${needle}")`);
+        n++;
+      }
+    };
+    say("read", locale === "de" ? ["unsichtbare führende Eins", "allein in M"] : ["invisible leading one", "in M alone"], "where the leading one and the resolution come from");
+    say("dims", locale === "de" ? ["Darstellbarkeit, nicht Trainierbarkeit", "Speicherformat"] : ["representability, not trainability", "storage format"], "what the card does not claim");
+    say("intuition", locale === "de" ? ["kein ausgewogener Tausch"] : ["not a balanced trade"], "that the trade is asymmetric");
+    say("pitfall", locale === "de" ? ["Vier von fünf Formaten bestätigen die Regel", "keine Zweierpotenz", "sagt er nichts", "kein neuer Bereich"] : ["Four of five formats confirm the rule", "no power of two", "it says nothing", "not a new range"], "the four pitfalls by their claim");
+    say("answer", locale === "de" ? ["am unteren Ende, nicht am oberen"] : ["at the lower end, not the upper one"], "which end decides");
+    return n;
+  };
+  const ffTotals = {};
+  for (const field of ffFields) {
+    ffTotals[field] = ffTokensFor("de", field).reduce((s, t) => s + ffCountIn(ffTexts("de")[field], t), 0);
+  }
+  // The pinned counts. A figure duplicated or lost moves one of these even when every token is
+  // still findable in order.
+  const ffPinned = { expr: 9, intuition: 10, pitfall: 21, example: 38, answer: 18 };
+  if (Object.keys(ffPinned).length !== ffFields.length) ffFail("the pinned token counts no longer cover every held field");
+  for (const field of ffFields) {
+    if (ffTokensFor("de", field).length !== ffPinned[field])
+      ffFail(`${field} holds ${ffTokensFor("de", field).length} tokens, not the pinned ${ffPinned[field]}`);
+    ffChecks++;
+  }
+  for (const locale of ["de", "en"]) {
+    ffChecks += ffVerify("card", locale, ffTexts(locale));
+    const texts = ffTexts(locale);
+    for (const field of ffFields) {
+      const total = ffTokensFor(locale, field).reduce((s, t) => s + ffCountIn(texts[field], t), 0);
+      if (total !== ffTotals[field])
+        ffFail(`${locale}: the held tokens of ${field} occur ${total} times, not the pinned ${ffTotals[field]} -- a changed count means a figure moved, was duplicated or vanished`);
+      ffChecks++;
+    }
+  }
+  for (const field of ffFields) {
+    const de = ffTokensFor("de", field).map(t => ffCountIn(ffTexts("de")[field], t));
+    const en = ffTokensFor("en", field).map(t => ffCountIn(ffTexts("en")[field], t));
+    for (let i = 0; i < de.length; i++) {
+      if (de[i] !== en[i]) ffFail(`${field}: token ${i + 1} occurs ${de[i]} times in German and ${en[i]} times in English`);
+    }
+    ffChecks += de.length;
+  }
+
+  // --- the two figures the lecture prints may stand in this card and nowhere else ----------------
+  const ffCardAt = source.indexOf('{id:"float-format-range",cat:');
+  if (ffCardAt < 0) ffFail("the card is no longer in index.html");
+  const ffSourceMinus = source.slice(0, ffCardAt) + source.slice(source.indexOf("\n", ffCardAt));
+  const ffEnAt = englishSource.indexOf('"float-format-range": {');
+  if (ffEnAt < 0) ffFail("the card is no longer in i18n-en.js");
+  const ffEnMinus = englishSource.slice(0, ffEnAt) + englishSource.slice(englishSource.indexOf("\n    },", ffEnAt));
+  // 57344 is Lecture 2's own number and exists for exactly two reasons in this app: the card that
+  // derives it and the one PREC_DTYPES row the guard above recomputes. The pattern matches the
+  // ungrouped spelling only, so German "57.344" and English "57,344" prose never counts; what it
+  // finds is a second declared constant, which is the thing that could drift away from the card.
+  for (const [label, text, allowed] of [["de", ffSourceMinus, 1], ["en", ffEnMinus, 0]]) {
+    const stray = [...text.matchAll(/(?<![\d.,])57344(?![\d])/gu)].length;
+    if (stray !== allowed)
+      ffFail(`${label}: the ungrouped 57344 stands ${stray} times outside this card, expected ${allowed} (the lab's own PREC_DTYPES row is the one allowed occurrence in index.html)`);
+    ffChecks++;
+  }
+  // 448 cannot be counted the same way -- it is also A3's d_model 448 and stands 25 times in this
+  // file for unrelated reasons, so a bare count would prove nothing. What can drift is a second
+  // *declared* edge, and that is what is pinned: exactly one maxFinite per FP8 figure.
+  for (const [figure, allowed] of [[448, 1], [57344, 1], [65504, 1]]) {
+    const declared = [...ffSourceMinus.matchAll(new RegExp(`maxFinite:\\s*${figure}(?![\\d.])`, "gu"))].length;
+    if (declared !== allowed)
+      ffFail(`maxFinite:${figure} is declared ${declared} times outside this card, expected ${allowed} -- a second declaration can drift away from the one the guard recomputes`);
+    ffChecks++;
+  }
+
+  // --- fixtures: every one has to be caught, or the block cannot see -----------------------------
+  const ffBust = (locale, key, from, to) => {
+    const texts = ffTexts(locale);
+    if (!texts[key] || !texts[key].includes(from)) ffFail(`fixture source "${from}" is not in ${locale}/${key}`);
+    try { ffVerify("fixture", locale, { ...texts, [key]: texts[key].replace(from, to) }); } catch { return true; }
+    return false;
+  };
+  const ffCaught = [
+    ffBust("de", "example", "256·1,75 = 448", "256·1,75 = 440"),                                        // the lecture's first figure
+    ffBust("en", "example", "32,768·1.75 = 57,344", "32,768·1.75 = 57,340"),                            // the lecture's second figure
+    ffBust("de", "example", "e_top = 2⁴ − 1 = 15 statt 14", "e_top = 2⁴ − 1 = 14 statt 14"),            // the convention itself
+    ffBust("en", "example", "from 229,376 to 3,758,096,384", "from 229,376 to 3,758,096,484"),          // the window
+    ffBust("de", "example", "7·2⁻¹⁶ = 0,0001068115234375", "7·2⁻¹⁶ = 0,0001068115234374"),              // the discriminating value
+    ffBust("en", "pitfall", "2⁷·1.875 = 240", "2⁷·1.875 = 250"),                                        // the naive rule's own result
+    ffBust("de", "pitfall", "Faktor 1,8667 zu klein", "Faktor 1,8676 zu klein"),                        // what the convention is worth
+    ffBust("en", "pitfall", "57,344/240 = 238.9333", "57,344/240 = 238.9933"),                          // the counterfactual ratio
+    ffBust("de", "pitfall", "Faktor 256 größer", "Faktor 265 größer"),                                  // E4M3's narrowed bottom
+    ffBust("en", "intuition", "128·128 = 16,384", "128·128 = 16,484"),                                  // the window factor
+    ffBust("de", "answer", "4 % gegen 6,6667 %", "4 % gegen 6,6676 %"),                                 // the reversal at the top
+    ffBust("en", "answer", "448/240 = 28/15 = 1.8667", "448/240 = 28/15 = 1.8766"),                     // the factor in the key
+    ffBust("de", "pitfall", "Vier von fünf Formaten bestätigen die Regel", "Vier von fünf Formaten widerlegen die Regel"), // the claim itself
+    ffBust("en", "answer", "at the lower end, not the upper one", "at the upper end, not the lower one"), // which end decides
+    ffBust("de", "read", "allein in M", "allein in E"),                                                 // where the resolution sits
+    ffBust("en", "dims", "representability, not trainability", "trainability, not representability")    // what the card does not claim
+  ];
+  if (!ffCaught.every(Boolean)) ffFail(`fixture(s) ${ffCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let ffControl = true;
+  try { for (const locale of ["de", "en"]) ffVerify("control", locale, ffTexts(locale)); } catch { ffControl = false; }
+  if (!ffControl) ffFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  ffChecks += ffCaught.length + 1;
+
+  console.log(`card float format range OK: ${ffChecks} checks -- Lecture 2's printed dtype section ends on one line that states E4M3's 448 and E5M2's 57,344 and derives neither; both formats and the figure 57,344 stood zero times in the app, where the 16-bit rung was already built out in full. The card's rule is checked on three independent paths -- its own equation written out here, the lab's precRangeOf, and the literal each PREC_DTYPES row declares -- over all five formats and their four edges each, anchored externally on ${FP16.maxFinite} for FP16, on ${FP32.maxFinite.toExponential(4)} and ${BF16.maxFinite.toExponential(4)} and on FP16's smallest normal ${FP16.minNormal}. The point is the convention rather than either digit: read the IEEE way E4M3 would end at ${ffAsIeee}, so the convention is worth exactly ${ffFmt("en", ffConventionFactor, 4)} = 28/15, and the same rule is required to stay exact for the other four so that "four of five confirm it" keeps its meaning. The two factors of 128 at the top and at the bottom give a window wider by ${ffWindow} against a resolution coarser by ${E5M2.eps / E4M3.eps}, and the power of two is traced to its real cause -- both variants reach the same top mantissa ${ffRange(E4M3).topMantissa} -- by computing the counterfactual ${ffFmt("en", ffCounterfactual, 4)} that a shared convention would give. E5M2 is shown to be FP16's exponent range exactly (same smallest normal, top ratio ${ffFmt("en", FP16.maxFinite / E5M2.maxFinite, 4)}) while E4M3 narrows both ends, its smallest normal ${E4M3.minNormal / FP16.minNormal} times FP16's. Every verdict about values is rounded rather than claimed, through a round-to-nearest-even routine written from the bit split alone and first required to reproduce the app's own FP16 and BF16 arithmetic on ten values: ${DISCRIMINATOR} flushes to zero in E4M3 and survives as 7·2⁻¹⁶ in E5M2, the lecture's own ${LECTURE_TINY} flushes in both and is therefore proved inert for the choice, ${TOP_CASE} overflows E4M3 and rounds to 512 in E5M2, and at ${MID_CASE} the order reverses -- E4M3 gives 288 against E5M2's 320, so the finer top end belongs to the variant that loses the bottom. FP8 is held as a storage format: both rows are marked storageOnly, neither may reach the autocast selector or precRound, and the comparison table is required to render five rows with their bit split and their marker. ${ffPinned.example} figures in the example, ${ffPinned.pitfall} in the pitfalls, ${ffPinned.intuition} in the intuition and ${ffPinned.answer} in the answer key are held in order with pinned occurrence counts, matched token for token between the two languages, with ${ffCaught.length} fixtures and a control proving the block sees.`);
 }
