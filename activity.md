@@ -98,7 +98,7 @@ Iteration Counter: 47
 - Volle Suite gruen: **124 Bloecke**, exit 0. Laufzeit **103 bis 199 s** ueber drei vollstaendige
   Laeufe derselben Datei auf derselben Maschine - die Suite schwankt um Faktor 1,9, eine einzelne
   Zeitangabe ist fuer sie keine Kennzahl. Quellkommentar der Accordion-Route auf 115/358/107/136/361.
-- Report: `tmp/deep-review-2026-11-08-claude.md`. Commits: `2afcfbc` (Inhalt), Report-Commit folgt.
+- Report: `tmp/deep-review-2026-11-08-claude.md`. Commits: `2afcfbc` (Inhalt), `0c270fa` (Report).
 - Offener Rest fuer den Menschen: Push nach `origin/main` (steht weiter auf v136). Die Begriffsachse
   ist mit diesem Lauf so ausgemessen wie die Zahlenachse mit v167: von 849 fehlenden Token war genau
   einer ein Hebel. Die drei Nachbarkonstanten derselben Folie (`init_std` = 0,1, `scale_emb` = 12,
