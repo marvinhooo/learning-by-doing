@@ -28968,3 +28968,508 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
 
   console.log(`card float format range OK: ${ffChecks} checks -- Lecture 2's printed dtype section ends on one line that states E4M3's 448 and E5M2's 57,344 and derives neither; both formats and the figure 57,344 stood zero times in the app, where the 16-bit rung was already built out in full. The card's rule is checked on three independent paths -- its own equation written out here, the lab's precRangeOf, and the literal each PREC_DTYPES row declares -- over all five formats and their four edges each, anchored externally on ${FP16.maxFinite} for FP16, on ${FP32.maxFinite.toExponential(4)} and ${BF16.maxFinite.toExponential(4)} and on FP16's smallest normal ${FP16.minNormal}. The point is the convention rather than either digit: read the IEEE way E4M3 would end at ${ffAsIeee}, so the convention is worth exactly ${ffFmt("en", ffConventionFactor, 4)} = 28/15, and the same rule is required to stay exact for the other four so that "four of five confirm it" keeps its meaning. The two factors of 128 at the top and at the bottom give a window wider by ${ffWindow} against a resolution coarser by ${E5M2.eps / E4M3.eps}, and the power of two is traced to its real cause -- both variants reach the same top mantissa ${ffRange(E4M3).topMantissa} -- by computing the counterfactual ${ffFmt("en", ffCounterfactual, 4)} that a shared convention would give. E5M2 is shown to be FP16's exponent range exactly (same smallest normal, top ratio ${ffFmt("en", FP16.maxFinite / E5M2.maxFinite, 4)}) while E4M3 narrows both ends, its smallest normal ${E4M3.minNormal / FP16.minNormal} times FP16's. Every verdict about values is rounded rather than claimed, through a round-to-nearest-even routine written from the bit split alone and first required to reproduce the app's own FP16 and BF16 arithmetic on ten values: ${DISCRIMINATOR} flushes to zero in E4M3 and survives as 7·2⁻¹⁶ in E5M2, the lecture's own ${LECTURE_TINY} flushes in both and is therefore proved inert for the choice, ${TOP_CASE} overflows E4M3 and rounds to 512 in E5M2, and at ${MID_CASE} the order reverses -- E4M3 gives 288 against E5M2's 320, so the finer top end belongs to the variant that loses the bottom. FP8 is held as a storage format: both rows are marked storageOnly, neither may reach the autocast selector or precRound, and the comparison table is required to render five rows with their bit split and their marker. ${ffPinned.example} figures in the example, ${ffPinned.pitfall} in the pitfalls, ${ffPinned.intuition} in the intuition and ${ffPinned.answer} in the answer key are held in order with pinned occurrence counts, matched token for token between the two languages, with ${ffCaught.length} fixtures and a control proving the block sees.`);
 }
+
+// ---- card depth residual scaling: the constant whose exponent is never printed (v168) -----------
+// Lecture 11's MiniCPM slide prints one line of four constants -- "Scale_emb = 12, scale_depth =
+// 1.4, init_std = 0.1, lr = 0.01" -- and `scale_depth` is the only one of them that means nothing
+// without the exponent it multiplies. That exponent is on no slide: `scale_depth` occurs exactly
+// once across all 17 lecture PDFs, as that literal. Measured against the chain head, `scale_depth`,
+// `MiniCPM` and `Cerebras` stood zero times in index.html and in i18n-en.js, while the width side
+// of muP was built out in full -- mup-derivation deriving initialisation and learning rate from two
+// requirements, mup-transfer carrying the role table over r = M/M_0. Both are about width alone,
+// and mup-transfer's own pitfall names depth scaling as explicitly not carrying over: the word
+// "Tiefenskalierung" stood in the whole file at exactly that one place, which is a disclaimer
+// marking a hole rather than filling it.
+// The card fills it, and the point is not the constant but which law the exponent has to defeat.
+// Coherent contributions add lengths and need p = 1; incoherent ones add squares and need p = 1/2.
+// This block proves both exponents unique rather than asserting them, derives the incoherent law
+// here instead of importing it, measures the Jensen gap the card now claims (and refuses the
+// near-orthogonality reason an earlier draft gave), and renders the lab's new mode in both
+// languages -- ablation-controls could not be rendered by any guard in this file before.
+{
+  const drFail = message => { throw new Error(`card depth residual scaling: ${message}`); };
+  let drChecks = 0;
+  const drCard = base.formulas.find(item => item.id === "depth-residual-scaling");
+  const drEn = englishFormulas["depth-residual-scaling"];
+  if (!drCard) drFail("the card is not in FORMULAS");
+  if (!drEn) drFail("the card has no English twin");
+  if (!drCard.answer) drFail("the card has no answer key");
+  drChecks += 3;
+
+  // --- the lab's own constants, read rather than typed -------------------------------------------
+  const drNames = ["AB_DEPTH", "AB_THETA", "AB_DEPTH_CONSTS", "AB_DEPTH_EXPONENTS", "AB_DEPTH_LAWS",
+    "AB_DEPTH_LADDER", "abNumber", "abDepthAlpha", "abDepthCoherent", "abDepthIncoherent",
+    "abDepthFreeExponent", "abDepthCoincidence", "renderAblationDepth"];
+  const drApi = renderApi(drNames, { Math, Number });
+  const { AB_DEPTH_LADDER: drLadder, AB_DEPTH_CONSTS: drConsts, AB_DEPTH_EXPONENTS: drExps,
+    AB_DEPTH_LAWS: drLaws, AB_THETA: drTheta, AB_DEPTH: drStreamDepth } = drApi;
+  if (drLadder.length < 4) drFail(`the depth ladder has ${drLadder.length} rungs, too few to show an L-dependence`);
+  if (drLadder.some((L, i) => i && L <= drLadder[i - 1])) drFail("the depth ladder must rise strictly");
+  if (!drLadder.includes(drStreamDepth))
+    drFail(`the ladder must contain the depth ${drStreamDepth} the other mode of this lab computes, or the two modes cannot be compared`);
+  if (drLaws.length !== 2) drFail(`the lab offers ${drLaws.length} addition laws, and this card is written for the two extremes`);
+  drChecks += 4;
+
+  // The only typed inputs in this block are Lecture 11's own 1.4 and the angle the lab declares.
+  // Everything below is derived, and this boundary is written down so it can be broken on purpose.
+  const DR_LECTURE_S = 1.4;
+  const drCos = Math.cos(drTheta);
+  if (Math.abs(drCos - 0.5) > 1e-15)
+    drFail(`this card's coherent figures are written for the lab's own 60 degrees (cos = 0.5), but AB_THETA gives cos = ${drCos}`);
+  const drMini = drConsts.find(item => Math.abs(item.s - DR_LECTURE_S) < 1e-12);
+  if (!drMini) drFail(`no selectable constant equals Lecture 11's own scale_depth ${DR_LECTURE_S}`);
+  drChecks += 2;
+  // The selector has to offer the exponents the card argues about, and the constant at which the
+  // two laws coincide -- otherwise the card's three cases cannot be reproduced in the lab at all.
+  // (Escaped the first mutation run: the guard read these lists without requiring anything of them.)
+  for (const law of ["inc", "coh"]) {
+    const free = law === "inc" ? 0.5 : 1;
+    if (!drExps.some(item => Math.abs(item.p - free) < 1e-12))
+      drFail(`no selectable exponent equals p = ${free}, the L-free exponent of the ${law} law`);
+    drChecks++;
+  }
+  if (!drExps.some(item => item.p === 0))
+    drFail("p = 0 has to stay selectable, or the lab cannot show why depth scaling is needed at all");
+  const drCoinEntry = drConsts.find(item => Math.abs(item.s - drApi.abDepthCoincidence()) < 1e-12);
+  if (!drCoinEntry)
+    drFail(`no selectable constant equals the coincidence point ${drApi.abDepthCoincidence()}, where the card says the two laws fall together`);
+  // and the ladder has to carry the depths the card's prose names
+  for (const depth of [12, 96, 1536])
+    if (!drLadder.includes(depth))
+      drFail(`the ladder does not contain ${depth}, which the card names in its own worked example`);
+  drChecks += 5;
+
+  // --- the two laws, written out here and held against the app's ---------------------------------
+  const drRefAlpha = (s, p, L) => s / Math.pow(L, p);
+  const drRefCoh = (s, p, L) => 1 + L * drRefAlpha(s, p, L) * drCos;
+  const drRefInc = (s, p, L) => Math.sqrt(1 + L * drRefAlpha(s, p, L) ** 2);
+  for (const entry of drConsts) for (const exp of drExps) for (const L of drLadder) {
+    for (const [what, mine, theirs] of [
+      ["alpha", drRefAlpha(entry.s, exp.p, L), drApi.abDepthAlpha(entry.s, exp.p, L)],
+      ["coherent", drRefCoh(entry.s, exp.p, L), drApi.abDepthCoherent(entry.s, exp.p, L)],
+      ["incoherent", drRefInc(entry.s, exp.p, L), drApi.abDepthIncoherent(entry.s, exp.p, L)]
+    ]) {
+      if (Math.abs(mine - theirs) > 1e-12)
+        drFail(`${what} at s=${entry.s}, p=${exp.p}, L=${L}: the lab gives ${theirs}, an independent write-up gives ${mine}`);
+      drChecks++;
+    }
+  }
+
+  // --- the exponent is unique, and in both directions --------------------------------------------
+  // "L-free" is a property with two sides: the right exponent must hold the value still at every
+  // depth, and every other exponent must move it. Only the first half is usually checked.
+  const drSpan = (law, s, p) => {
+    const f = law === "inc" ? drRefInc : drRefCoh;
+    return f(s, p, drLadder[drLadder.length - 1]) / f(s, p, drLadder[0]);
+  };
+  for (const law of ["inc", "coh"]) {
+    const free = drApi.abDepthFreeExponent(law);
+    if (Math.abs(free - (law === "inc" ? 0.5 : 1)) > 1e-15)
+      drFail(`the lab calls p = ${free} the L-free exponent of the ${law} law`);
+    for (const s of drConsts.map(item => item.s)) {
+      if (Math.abs(drSpan(law, s, free) - 1) > 1e-12)
+        drFail(`${law} at s=${s}: p = ${free} is supposed to be L-free but moves the stream by ${drSpan(law, s, free)}`);
+      drChecks++;
+      // and every neighbouring exponent has to move it, or "unique" means nothing
+      for (const p of [0, 0.3, 0.4, 0.45, 0.55, 0.6, 0.7, 1, 1.2]) {
+        if (Math.abs(p - free) < 1e-12) continue;
+        if (Math.abs(drSpan(law, s, p) - 1) < 1e-6)
+          drFail(`${law} at s=${s}: p = ${p} leaves the stream as still as the L-free exponent, so the uniqueness claim is empty`);
+        drChecks++;
+      }
+    }
+    // the wrong exponent fails in a named direction, not just "differently"
+    const other = law === "inc" ? 1 : 0.5;
+    const span = drSpan(law, DR_LECTURE_S, other);
+    if (law === "inc" && !(span < 1)) drFail(`p = 1 has to make the incoherent contribution die away (span < 1), measured ${span}`);
+    if (law === "coh" && !(span > 1)) drFail(`p = 1/2 has to leave the coherent stream growing (span > 1), measured ${span}`);
+    drChecks++;
+  }
+  // p = 0 must break both, or the card's premise that depth scaling is needed at all is unearned
+  for (const law of ["inc", "coh"]) {
+    if (!(drSpan(law, DR_LECTURE_S, 0) > 1.5))
+      drFail(`without depth scaling the ${law} law has to run away over the ladder, measured ${drSpan(law, DR_LECTURE_S, 0)}`);
+    drChecks++;
+  }
+
+  // --- the two L-free values, and the coincidence that hides the difference ----------------------
+  const drIncFree = Math.sqrt(1 + DR_LECTURE_S ** 2), drCohFree = 1 + DR_LECTURE_S * drCos;
+  if (Math.abs(drIncFree - 1.7204650534) > 5e-11) drFail(`sqrt(1 + 1.96) is ${drIncFree}, not the 1.7204650534 the card prints`);
+  if (Math.abs(drCohFree - 1.7) > 1e-15) drFail(`1 + 1.4*0.5 is ${drCohFree}, not the 1.7 the card prints`);
+  const drApart = Math.abs(drIncFree - drCohFree) / drCohFree * 100;
+  if (Math.abs(drApart - 1.2038) > 5e-5) drFail(`the two readings lie ${drApart} % apart, not the 1.2038 % the card prints`);
+  drChecks += 3;
+  // The closeness is a property of this constant: solve sqrt(1+s^2) = 1 + s cos for s.
+  const drCoin = drApi.abDepthCoincidence();
+  if (Math.abs(drCoin - 4 / 3) > 1e-12) drFail(`the coincidence sits at s = ${drCoin}, not at 4/3`);
+  if (Math.abs(Math.sqrt(1 + drCoin ** 2) - 5 / 3) > 1e-12 || Math.abs(1 + drCoin * drCos - 5 / 3) > 1e-12)
+    drFail("at s = 4/3 both laws have to give exactly 5/3, which is what makes the coincidence a coincidence");
+  if (Math.abs(DR_LECTURE_S / drCoin - 1.05) > 1e-12)
+    drFail(`Lecture 11's 1.4 is ${DR_LECTURE_S / drCoin} times 4/3, not the 1.05 the card prints`);
+  // and at the coincidence the distinction really does vanish, which is the counterfactual
+  if (Math.abs(Math.sqrt(1 + drCoin ** 2) - (1 + drCoin * drCos)) > 1e-12)
+    drFail("the two laws must be indistinguishable at s = 4/3 for the card's explanation of the 1.2038 % to hold");
+  drChecks += 4;
+
+  // --- the incoherent law derived, not imported: E|x|^2 = 1 + L alpha^2 exactly -------------------
+  // The card's dims used to blame the width on near-orthogonality. That was wrong, and this is how
+  // it was found: the mean *squared* length is exact in every width, because the mixed terms vanish
+  // in expectation. The width enters only through Jensen, between the mean length and the root of
+  // the mean square. Both halves are proved here by exact enumeration rather than by sampling, so
+  // there is no tolerance constant to go unchecked and no seed to get lucky with.
+  // Contributions are drawn uniformly from the 2d signed axes, for which E[u_i . u_j] = 0 at i != j
+  // and 1 at i = j -- the same two facts the continuous case rests on.
+  const drEnumerate = (d, L) => {
+    const alpha = drRefAlpha(DR_LECTURE_S, 0.5, L);
+    const axes = 2 * d;
+    const total = axes ** L;
+    let sumSquare = 0, sumNorm = 0;
+    for (let code = 0; code < total; code++) {
+      const x = new Float64Array(d);
+      x[0] = 1;
+      let rest = code;
+      for (let step = 0; step < L; step++) {
+        const pick = rest % axes;
+        rest = (rest - pick) / axes;
+        x[pick >> 1] += (pick & 1 ? -alpha : alpha);
+      }
+      let q = 0;
+      for (let i = 0; i < d; i++) q += x[i] * x[i];
+      sumSquare += q;
+      sumNorm += Math.sqrt(q);
+    }
+    return { meanSquare: sumSquare / total, meanNorm: sumNorm / total, states: total };
+  };
+  // (a) the identity itself, exact at two depths and six widths
+  for (const [d, L] of [[2, 2], [4, 2], [8, 2], [16, 2], [32, 2], [64, 2], [4, 3], [8, 3]]) {
+    const { meanSquare } = drEnumerate(d, L);
+    const expected = 1 + L * drRefAlpha(DR_LECTURE_S, 0.5, L) ** 2;
+    if (Math.abs(meanSquare - expected) > 1e-9)
+      drFail(`at d = ${d}, L = ${L} the mean squared length is ${meanSquare}, not the 1 + L*alpha^2 = ${expected} the law claims -- and that identity is supposed to hold in every width exactly`);
+    // and at p = 1/2 that value is s^2 + 1, so its root is the L-free figure, at every width
+    if (Math.abs(Math.sqrt(meanSquare) - drIncFree) > 1e-9)
+      drFail(`at d = ${d}, L = ${L} the root of the mean square is ${Math.sqrt(meanSquare)}, not the ${drIncFree} the card prints`);
+    drChecks += 2;
+  }
+  // (b) the Jensen gap: strictly positive, and strictly falling as the width grows
+  const drGaps = [2, 4, 8, 16, 32, 64].map(d => {
+    const { meanSquare, meanNorm } = drEnumerate(d, 2);
+    const root = Math.sqrt(meanSquare);
+    if (!(meanNorm < root))
+      drFail(`at d = ${d} the mean length ${meanNorm} is not below the root of the mean square ${root}, which Jensen forbids`);
+    return { d, gap: (root - meanNorm) / root };
+  });
+  for (let i = 1; i < drGaps.length; i++) {
+    if (!(drGaps[i].gap < drGaps[i - 1].gap))
+      drFail(`the Jensen gap has to fall with the width, but d = ${drGaps[i].d} gives ${(drGaps[i].gap * 100).toFixed(6)} % against ${(drGaps[i - 1].gap * 100).toFixed(6)} % at d = ${drGaps[i - 1].d}`);
+    drChecks++;
+  }
+  // the gap is a real effect at narrow widths and negligible at wide ones -- both ends named,
+  // so "approaches it as the width grows" is measured rather than asserted
+  if (!(drGaps[0].gap > 0.05))
+    drFail(`at d = 2 the Jensen gap is only ${(drGaps[0].gap * 100).toFixed(6)} %, too small for the card to bother mentioning the width at all`);
+  if (!(drGaps[drGaps.length - 1].gap < 0.005))
+    drFail(`at d = 64 the Jensen gap is still ${(drGaps[drGaps.length - 1].gap * 100).toFixed(6)} %, so the card's "approaches it" is not earned`);
+  // and it halves with each doubling, which is what makes it a width effect and not noise
+  for (let i = 1; i < drGaps.length; i++) {
+    const ratio = drGaps[i - 1].gap / drGaps[i].gap;
+    if (ratio < 1.7 || ratio > 2.3)
+      drFail(`the Jensen gap moves by ${ratio.toFixed(4)} from d = ${drGaps[i - 1].d} to d = ${drGaps[i].d}; a width effect of this shape has to roughly halve`);
+    drChecks++;
+  }
+  // (c) the enumeration really does separate the two laws, or it proves nothing about the choice
+  const drCohAt = drRefCoh(DR_LECTURE_S, 0.5, 2);
+  if (Math.abs(drCohAt - drIncFree) / drIncFree < 0.1)
+    drFail(`at L = 2 the coherent prediction ${drCohAt} sits within 10 % of the incoherent ${drIncFree}, so this check cannot tell the two laws apart`);
+  drChecks += 3;
+  // and the closed form is exact in L as well: L*alpha^2 is s^2 at every rung of the ladder
+  for (const L of drLadder) {
+    const variance = L * drRefAlpha(DR_LECTURE_S, 0.5, L) ** 2;
+    if (Math.abs(variance - DR_LECTURE_S ** 2) > 1e-12)
+      drFail(`at L = ${L} the added variance is ${variance}, not s^2 = ${DR_LECTURE_S ** 2} -- that identity is the whole reason p = 1/2 works`);
+    drChecks++;
+  }
+
+  // --- the lab renders, in both languages, and the figures reach the screen ----------------------
+  // Before this block no guard in this file could render ablation-controls at all.
+  const drRenderApi = locale => renderApi(drNames, { Math, Number }, locale === "de");
+  for (const law of drLaws) for (const exp of drExps) for (const entry of drConsts) {
+    const html = drApi.renderAblationDepth(entry.key, exp.key, law.key);
+    if (/NaN|undefined|\$\{/.test(html))
+      drFail(`the depth stage at ${entry.key}/${exp.key}/${law.key} renders NaN, undefined or an uninterpolated template`);
+    const rows = [...html.matchAll(/<th scope="row">(\d+)<\/th><td data-depth-alpha="\d+">([^<]+)<\/td><td data-depth-inc="\d+">([^<]+)<\/td><td data-depth-coh="\d+">([^<]+)<\/td><td data-depth-var="\d+">([^<]+)</g)];
+    if (rows.length !== drLadder.length)
+      drFail(`the depth stage prints ${rows.length} rungs, not the ${drLadder.length} of the ladder`);
+    rows.forEach(([, L, alpha, inc, coh, variance], index) => {
+      if (Number(L) !== drLadder[index]) drFail(`row ${index} is labelled L = ${L}, but the ladder has ${drLadder[index]} there`);
+      for (const [what, printed, expected] of [
+        ["alpha", alpha, drRefAlpha(entry.s, exp.p, drLadder[index])],
+        ["incoherent", inc, drRefInc(entry.s, exp.p, drLadder[index])],
+        ["coherent", coh, drRefCoh(entry.s, exp.p, drLadder[index])],
+        ["variance", variance, drLadder[index] * drRefAlpha(entry.s, exp.p, drLadder[index]) ** 2]
+      ]) {
+        if (printed !== drApi.abNumber(expected, 10))
+          drFail(`the ${what} cell at L = ${L} (${entry.key}/${exp.key}/${law.key}) reads ${printed}, recomputed ${drApi.abNumber(expected, 10)}`);
+      }
+      drChecks += 4;
+    });
+    // the verdict has to follow the arithmetic rather than a fixed string
+    const lFree = Math.abs(exp.p - drApi.abDepthFreeExponent(law.key)) < 1e-12;
+    const saysFree = /L-frei\.|L-free\./.test(html), saysNot = /Nicht L-frei\.|Not L-free\./.test(html);
+    if (lFree !== (saysFree && !saysNot))
+      drFail(`at ${exp.key}/${law.key} the stage ${saysFree && !saysNot ? "claims" : "denies"} L-freeness, but the span over the ladder is ${drSpan(law.key, entry.s, exp.p)}`);
+    // and the span it prints has to be the span of the SELECTED law, in the right direction.
+    // At the L-free exponent the ratio is 1 either way round, so an inverted or swapped span is
+    // invisible there -- both escaped the first mutation run until this read-back was added.
+    const printedSpan = html.match(/Faktor<\/span><strong>([\d.,]+)<\/strong>/);
+    if (!printedSpan) drFail(`the depth stage prints no span row at ${entry.key}/${exp.key}/${law.key}`);
+    const wantSpan = drApi.abNumber(drSpan(law.key, entry.s, exp.p), 6);
+    if (printedSpan[1] !== wantSpan)
+      drFail(`the span row at ${entry.key}/${exp.key}/${law.key} reads ${printedSpan[1]}, recomputed ${wantSpan} for the selected law in the direction last/first`);
+    drChecks += 2;
+  }
+  // both languages, and the English render must not keep a German word
+  for (const locale of ["de", "en"]) {
+    const api = drRenderApi(locale);
+    const html = api.renderAblationDepth("mini", "phalf", "inc");
+    if (/NaN|undefined|\$\{/.test(html)) drFail(`${locale}: the depth stage renders NaN, undefined or an uninterpolated template`);
+    if (html.length < 2000) drFail(`${locale}: the depth stage renders only ${html.length} characters`);
+    const open = (html.match(/<(?!\/)[a-z]/g) || []).length, close = (html.match(/<\//g) || []).length;
+    if (open !== close) drFail(`${locale}: the depth stage leaves ${open} opening against ${close} closing tags`);
+    drChecks += 3;
+  }
+
+  // --- the inert-control rule, checked by this block and not borrowed ----------------------------
+  // A selector that does nothing in the active mode has to be hidden. The two older modes keep
+  // that rule; the third one is new, so this block proves it for itself.
+  const drUpdate = sliceDeclaration(source, "updateAblationControls");
+  for (const [group, mode] of [["abParamFields", "params"], ["abStreamFields", "stream"], ["abDepthFields", "depth"]]) {
+    if (!new RegExp(`getElementById\\("${group}"\\)\\.hidden\\s*=\\s*mode\\s*!==\\s*"${mode}"`).test(drUpdate))
+      drFail(`${group} is not hidden whenever the mode is not ${mode}, so an inert selector stays on screen`);
+    drChecks++;
+  }
+  const drDepthControls = panelGroupControls("abDepthFields");
+  for (const id of ["abDepthConst", "abDepthExp", "abDepthLaw"]) {
+    if (!drDepthControls.includes(id)) drFail(`${id} does not sit inside the panel group that gets hidden with the mode`);
+    // and it has to be read only where it does something
+    const reads = [...drUpdate.matchAll(new RegExp(`getElementById\\("${id}"\\)`, "g"))].length;
+    if (reads !== 1) drFail(`${id} is read ${reads} times in the update, expected exactly once -- in the depth branch`);
+    drChecks += 2;
+  }
+  if (!/\["abMode","abArch","abVariant","abPlacement","abGain","abDepthConst","abDepthExp","abDepthLaw"\]/.test(source))
+    drFail("the three new selectors are not wired to the update, so moving them would change nothing");
+  drChecks++;
+  // The mode the panel offers has to be a mode the update switch answers to. A renamed option
+  // value leaves both sides syntactically intact and the third mode permanently unreachable --
+  // it escaped the first mutation run.
+  const drModeSelect = source.slice(source.indexOf('<select class="select" id="abMode">'));
+  const drModeValues = [...drModeSelect.slice(0, drModeSelect.indexOf("</select>")).matchAll(/<option value="(\w+)"/g)].map(hit => hit[1]);
+  if (drModeValues.length !== 3)
+    drFail(`the mode selector offers ${drModeValues.length} modes, expected 3`);
+  for (const mode of ["params", "stream", "depth"])
+    if (!drModeValues.includes(mode))
+      drFail(`the mode selector does not offer "${mode}", which the update switch branches on`);
+  for (const mode of drModeValues)
+    if (!drUpdate.includes(`"${mode}"`))
+      drFail(`the panel offers the mode "${mode}" but the update switch never mentions it, so that mode is unreachable`);
+  drChecks += 1 + drModeValues.length;
+
+  // --- the boundary: what may be typed outside this card ------------------------------------------
+  const drAt = source.indexOf('{id:"depth-residual-scaling"');
+  if (drAt < 0) drFail("the card is not in the source");
+  const drSourceMinus = source.slice(0, drAt) + source.slice(source.indexOf("\n", drAt));
+  const drEnAt = englishSource.indexOf('"depth-residual-scaling": {');
+  const drEnMinus = englishSource.slice(0, drEnAt) + englishSource.slice(englishSource.indexOf("\n    },", drEnAt));
+  // `scale_depth` is Lecture 11's own token. Outside the card it may stand only where the lab
+  // names the constant it is selecting; a second declaration could drift away from the card.
+  // index.html may carry it twice: the label of the constant the lab selects, and the stage's own
+  // intro line. The English pack carries those same two strings as key and as value, so four. A
+  // third site in either file would be a second place the constant could drift away from the card.
+  for (const [label, text, allowed, why] of [
+    ["de", drSourceMinus, 2, "the lab's constant label and its stage intro"],
+    ["en", drEnMinus, 4, "those same two strings as ui key and ui value"]
+  ]) {
+    const hits = [...text.matchAll(/scale_depth/gu)].length;
+    if (hits !== allowed)
+      drFail(`${label}: scale_depth stands ${hits} times outside this card, expected ${allowed} (${why})`);
+    drChecks++;
+  }
+  // the s values are declared once each, so the ladder cannot be edited behind the card's back
+  for (const declared of [["1.4", 1], ["0.7", 1]]) {
+    const hits = [...drSourceMinus.matchAll(new RegExp(`s:\\s*${declared[0]}(?![\\d.])`, "gu"))].length;
+    if (hits !== declared[1])
+      drFail(`s: ${declared[0]} is declared ${hits} times, expected ${declared[1]}`);
+    drChecks++;
+  }
+  drChecks += 2;
+
+  // --- the card's prose: every figure pinned, in order, and token for token across languages -----
+  const drTexts = locale => locale === "de"
+    ? { read: drCard.read, purpose: drCard.purpose, dims: drCard.dims, intuition: drCard.intuition,
+        pitfall: drCard.pitfall, example: drCard.example, check: drCard.check, answer: drCard.answer,
+        title: drCard.title, expr: drCard.expr }
+    : { read: drEn.read, purpose: drEn.purpose, dims: drEn.dims, intuition: drEn.intuition,
+        pitfall: drEn.pitfall, example: drEn.example, check: drEn.check, answer: drEn.answer,
+        title: drEn.title, expr: drEn.expr };
+  // German writes 1,96 and English 1.96; both are normalised to one comparable list.
+  const drFigures = (locale, text) => [...String(text).matchAll(/\d[\d.,]*/gu)]
+    .map(hit => hit[0].replace(/[.,]$/u, ""))
+    .map(token => locale === "de"
+      ? token.replace(/\./gu, "").replace(/,/gu, ".")
+      : token.replace(/,/gu, ""));
+  const drPinned = { expr: 5, purpose: 6, dims: 5, intuition: 20, pitfall: 48, example: 114, check: 11, answer: 45 };
+  const drVerify = (where, locale, texts) => {
+    for (const [field, count] of Object.entries(drPinned)) {
+      const figures = drFigures(locale, texts[field]);
+      if (figures.length !== count)
+        drFail(`${where}/${locale}/${field}: ${figures.length} figures, expected ${count}`);
+    }
+    // the two languages must carry the same figures in the same order
+    const twin = locale === "de" ? drTexts("en") : drTexts("de");
+    const twinLocale = locale === "de" ? "en" : "de";
+    for (const field of Object.keys(drPinned)) {
+      const mine = drFigures(locale, texts[field]).join("|");
+      const theirs = drFigures(twinLocale, twin[field]).join("|");
+      if (mine !== theirs)
+        drFail(`${where}/${locale}/${field}: the figures differ between the languages -- ${mine} against ${theirs}`);
+    }
+    // The claims that carry the card, each required by name AND by how often it stands there.
+    // `includes` alone is blind wherever a token appears twice -- mutating the first occurrence
+    // then leaves the check satisfied, which is how fixtures 12 and 13 first escaped this block.
+    // The counts are the same in both languages, and that is required too.
+    const drNeed = locale => {
+      const n = figure => locale === "de" ? figure : figure.replace(/,/gu, ".");
+      return {
+        example: [[n("1,7204650534"), 2], [n("3,4248711306"), 1], [n("1,9600000000"), 2],
+                  [n("0,4041451884"), 3], [n("0,1428869017"), 3], [n("2,828427"), 1],
+                  [n("2,294560"), 1], [n("1,3333333333"), 1], [n("1,6666666667"), 1], [n("1,990666"), 1]],
+        pitfall: [[n("1,7000000000"), 2], [n("1,2038"), 1], ["4/3", 2], ["5/3", 1], [n("1,05"), 1],
+                  [n("5,0000"), 1], [n("1,000638"), 1], [n("1,010157"), 1], [n("1,078579"), 1]],
+        intuition: [[n("1,7204650534"), 1], [n("1,96"), 1], [n("1,202801"), 1], [n("0,876125"), 1], [n("1,000000"), 1]],
+        dims: [["Jensen", 1]],
+        purpose: [["scale_depth", 4], ["17", 1], ["mup-transfer", 2], ["mup-derivation", 1]],
+        answer: [[n("1,7204650534"), 1], [n("1,7000000000"), 2], [n("7,8586"), 2], [n("1,010157"), 1],
+                 [n("1,2038"), 1], [n("5,0000"), 1], ["4/3", 1]]
+      };
+    };
+    const drCount = (haystack, needle) => String(haystack).split(needle).length - 1;
+    for (const [field, tokens] of Object.entries(drNeed(locale)))
+      for (const [token, count] of tokens) {
+        const seen = drCount(texts[field], token);
+        if (seen !== count)
+          drFail(`${where}/${locale}/${field}: ${token} stands ${seen} times, expected ${count}`);
+      }
+    // the same token has to stand the same number of times in the other language
+    for (const [field, tokens] of Object.entries(drNeed(locale))) {
+      const twinTokens = drNeed(twinLocale)[field];
+      tokens.forEach(([token, count], index) => {
+        const [twinToken] = twinTokens[index];
+        if (drCount(twin[field], twinToken) !== count)
+          drFail(`${where}/${locale}/${field}: ${token} stands ${count} times but its twin ${twinToken} stands ${drCount(twin[field], twinToken)} times`);
+      });
+    }
+    // Both exponents named as such, in every field that argues about them.
+    for (const field of ["intuition", "pitfall", "example", "answer"])
+      if (!String(texts[field]).includes("1/2"))
+        drFail(`${where}/${locale}/${field}: the exponent 1/2 is not named`);
+    // The direction of each failure, per field, not pooled across fields: p = 1 makes the
+    // incoherent contribution die, p = 1/2 leaves the coherent one growing. Checking the two
+    // with an "or" made either one mutable without a catch.
+    const drDirection = locale === "de"
+      ? { example: [["stirbt", 1]], pitfall: [["verschwindet", 2]] }
+      : { example: [["dies", 1]], pitfall: [["vanishes", 1]] };
+    for (const [field, tokens] of Object.entries(drDirection))
+      for (const [token, count] of tokens) {
+        const seen = drCount(texts[field], token);
+        if (seen !== count)
+          drFail(`${where}/${locale}/${field}: the word that gives the direction (${token}) stands ${seen} times, expected ${count} -- a factor without a direction is only a magnitude`);
+      }
+  };
+  for (const locale of ["de", "en"]) drVerify("card", locale, drTexts(locale));
+  // Every id the card names in backticks has to be a real card or lab. A pinned occurrence count
+  // cannot see a dangling reference, because a renamed id still contains the old one as a prefix
+  // -- `mup-derivations` kept the count of `mup-derivation` at 1 and escaped the mutation run.
+  const drKnownIds = new Set([...base.formulas.map(item => item.id), ...base.labs.map(item => item.id)]);
+  for (const locale of ["de", "en"]) {
+    const texts = drTexts(locale);
+    const named = new Set();
+    for (const field of ["purpose", "dims", "pitfall", "example", "check", "answer", "intuition"])
+      for (const hit of String(texts[field]).matchAll(/`([a-z][a-z0-9-]{3,})`/gu)) named.add(hit[1]);
+    if (!named.size) drFail(`${locale}: the card names no other card or lab, so its place in the app is unstated`);
+    for (const id of named)
+      if (!drKnownIds.has(id))
+        drFail(`${locale}: the card points at \`${id}\`, which is neither a card nor a lab in this app`);
+    // the two it is built against, by name
+    for (const id of ["mup-transfer", "mup-derivation", "ablation-controls"])
+      if (!named.has(id))
+        drFail(`${locale}: the card no longer names \`${id}\`, which is where its gap and its stage live`);
+    drChecks += named.size + 3;
+  }
+  drChecks += Object.keys(drPinned).length * 2;
+
+  // --- curation: the card has to be reachable ----------------------------------------------------
+  const drLecture = base.lectures ? base.lectures.find(item => (item.formulas || []).includes("depth-residual-scaling")) : null;
+  const drHomes = JSON.stringify(base).match(/"depth-residual-scaling"/g) || [];
+  if (drHomes.length < 3)
+    drFail(`the card is referenced ${drHomes.length} times in the data, too few to be reachable from a lecture and a concept`);
+  const drConcept = base.concepts.find(item => (item.formulas || []).includes("depth-residual-scaling"));
+  if (!drConcept) drFail("no concept page offers the card");
+  if (drConcept.id !== "pre-post-norm")
+    drFail(`the card is curated on ${drConcept.id}, but it belongs where the residual stream is already the subject`);
+  if (!(drCard.sources || []).includes("l11"))
+    drFail("the card must name Lecture 11 as its source, since that is where the constant is printed");
+  // Where the card actually renders, stated rather than assumed. A lecture station renders the
+  // formulas it curates; a concept page renders only those its *arriving* lecture also curates.
+  // The Lecture-11 station is therefore the default render home, and the pre-post-norm entry is a
+  // relationship record like 36 others already in the data -- it is reached when the reader comes
+  // from a lecture that curates the card, and not on the default path. Both halves are pinned so
+  // nobody later reads that entry as a render site, and so the fix of adding the card to Lecture 3
+  // instead is ruled out: all 107 lecture-curated formulas name their own lecture in `sources`,
+  // and Lecture 3 is not among this card's.
+  const drStation = Object.entries(base.lectureGuides)
+    .filter(([, guide]) => (guide.formulas || []).includes("depth-residual-scaling"));
+  if (drStation.length !== 1)
+    drFail(`${drStation.length} lecture stations curate the card, expected exactly one (the Lecture 11 station)`);
+  if (!(drCard.sources || []).includes(drStation[0][0]))
+    drFail(`the station ${drStation[0][0]} curates the card although the card does not name it in sources -- all other lecture-curated formulas do`);
+  for (const [lectureId, guide] of Object.entries(base.lectureGuides))
+    for (const id of guide.formulas || []) {
+      const formula = base.formulas.find(item => item.id === id);
+      if (formula && !(formula.sources || []).includes(lectureId))
+        drFail(`${lectureId} curates ${id}, whose sources omit it -- this block rests on that invariant holding for every station`);
+    }
+  drChecks += 6;
+
+  // --- fixtures: every one has to be caught, or this block cannot see ----------------------------
+  const drBust = (locale, key, from, to) => {
+    const texts = drTexts(locale);
+    if (!texts[key] || !String(texts[key]).includes(from)) drFail(`fixture source "${from}" is not in ${locale}/${key}`);
+    try { drVerify("fixture", locale, { ...texts, [key]: String(texts[key]).replace(from, to) }); } catch { return true; }
+    return false;
+  };
+  const drCaught = [
+    drBust("de", "example", "1,7204650534", "1,7204650535"),                       // the L-free value itself
+    drBust("en", "example", "3.4248711306", "3.4248711300"),                       // what the coherent law would say
+    drBust("de", "example", "1,9600000000", "1,9600000001"),                       // the identity behind p = 1/2
+    drBust("en", "example", "2.828427", "2.828428"),                               // the ratio of the two alphas
+    drBust("de", "pitfall", "1,2038", "1,2039"),                                   // how close the two readings are
+    drBust("en", "pitfall", "4/3", "4/5"),                                         // the coincidence point
+    drBust("de", "pitfall", "5/3", "5/4"),                                         // its value
+    drBust("en", "pitfall", "1.05", "1.06"),                                       // 1.4 against 4/3
+    drBust("de", "intuition", "1,202801", "1,202802"),                             // the uniqueness sweep, one side
+    drBust("en", "intuition", "0.876125", "0.876126"),                             // and the other
+    drBust("de", "dims", "Jensen", "Cauchy"),                                      // the real reason for the width
+    drBust("en", "purpose", "scale_depth", "scale_width"),                         // the token the gap is about
+    drBust("de", "example", "stirbt", "wächst"),                                   // the direction of p = 1
+    drBust("en", "answer", "1.010157", "1.010158"),                                // the dying contribution
+    drBust("de", "answer", "7,8586", "7,8587")                                     // the growing one
+  ];
+  if (!drCaught.every(Boolean))
+    drFail(`fixture(s) ${drCaught.map((c, i) => c ? "" : i + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let drControl = true;
+  try { for (const locale of ["de", "en"]) drVerify("control", locale, drTexts(locale)); } catch { drControl = false; }
+  if (!drControl) drFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  drChecks += drCaught.length + 1;
+
+  console.log(`card depth residual scaling OK: ${drChecks} checks -- Lecture 11's MiniCPM slide prints scale_depth = ${DR_LECTURE_S} and never the exponent it multiplies; that token occurs exactly once in all 17 lecture PDFs, stood zero times in the app, and mup-transfer's own pitfall named depth scaling as not carrying over -- a disclaimer marking the hole instead of filling it, at the one place the word appeared. The card's subject is which law the exponent has to defeat: coherent contributions add lengths and need p = ${drApi.abDepthFreeExponent("coh")}, incoherent ones add squares and need p = ${drApi.abDepthFreeExponent("inc")}. Both are proved unique in both directions over ${drConsts.length} constants and the whole ladder ${drLadder.join("/")} -- the right exponent holds the stream still to 1e-12 while 9 neighbouring exponents all move it, and p = 0 runs away under both laws. The two L-free values ${drIncFree.toFixed(10)} and ${drCohFree.toFixed(10)} lie only ${drApart.toFixed(4)} % apart, and that closeness is traced to its cause rather than excused: sqrt(1+s^2) = 1 + s cos theta holds exactly at s = 4/3 with both sides at 5/3, and Lecture 11's ${DR_LECTURE_S} is exactly 1.05 times that. The incoherent law is derived here instead of imported, and the width claim is proved by exact enumeration rather than sampling -- all ${drGaps.length} widths and two depths put the mean squared length on 1 + L*alpha^2 to 1e-9, so its root is the L-free figure in every width, while the Jensen gap between mean length and that root falls from ${(drGaps[0].gap * 100).toFixed(6)} % at d = 2 to ${(drGaps[drGaps.length - 1].gap * 100).toFixed(6)} % at d = 64 and is required to halve at each doubling. That is what the card now says, and it is why it no longer blames near-orthogonality -- the reason an earlier draft of it gave, which this check refuted. All ${drLadder.length * drConsts.length * drExps.length * drLaws.length} states of the lab's new third mode render in both languages with every cell read back out of the markup and the L-free verdict required to follow the span rather than a fixed string, where before this block no guard in this file could render ablation-controls at all; its three selectors are required to sit in a group hidden outside their own mode and to be read exactly once each. ${drPinned.example} figures in the example, ${drPinned.pitfall} in the pitfalls, ${drPinned.intuition} in the intuition and ${drPinned.answer} in the answer key are held in order with pinned counts and matched token for token between the languages, with ${drCaught.length} fixtures and a control proving the block sees.`);
+}
