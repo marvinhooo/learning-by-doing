@@ -1,6 +1,112 @@
 # Activity
 
-Iteration Counter: 46
+Iteration Counter: 47
+
+## v168 - 2026-11-08 - die Konstante, deren Exponent nirgends steht (Lecture 11s scale_depth)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 46 -> 47, Branch `claude/deep-review-v168`, gebaut
+  auf dem Kettenkopf v167 (`e0ec86f`). Der zugewiesene Worktree stand auf v136 (`781cdad` =
+  `origin/main`), also **31 Versionen zurueck**; der Kettenkopf war in einem anderen Worktree
+  ausgecheckt und dort sauber (letzte Beruehrung 23 h alt, keine laufende Codex-Session), deshalb
+  wurde ueber `git worktree add -b` im Scratchpad gearbeitet. Die Ahnenpruefung ueber **alle**
+  `refs/heads` und `refs/remotes` fand **keine** Spitze ausserhalb des Kopfs; der zugewiesene
+  Branch ist Vorfahre von v167. Haupt-Checkout unberuehrt.
+- **v167s notierter Hebel wurde nachgemessen und verworfen.** Lecture 3s Konsens-Tabellen
+  (Vokabulargroessen) sind tatsaechlich eine Referenztabelle ohne Rechenweg - v167 hatte das selbst
+  so eingeschaetzt, und die Pruefung bestaetigt es. Stattdessen wurde v167s Klassenaussage ernst
+  genommen: offen sind nur noch Lecture-Aussagen **ohne** Zahl.
+- **Das Analogon zum Zahlen-Sweep, auf Begriffe gefahren.** Alle `snake_case`- und
+  `CamelCase`-Token ab sechs Zeichen aus den 23 Quell-PDFs gegen `index.html` + `i18n-en.js`:
+  **849 Token fehlen**, fast alles Rauschen (Bibliotheksnamen, Datensaetze, Paper-Slugs). Vier
+  Treffer stammen aus Lecture 11: `init_std`, `init_base`, `model_size`, `scale_depth`. Drei davon
+  sind Einsetzzahlen. `scale_depth` ist es nicht.
+- **Die Luecke.** Lecture 11s MiniCPM-Folie druckt „Scale_emb = 12, scale_depth = 1.4,
+  init_std = 0.1, lr = 0.01". `scale_depth` kommt in **allen 17 Vorlesungs-PDFs genau einmal** vor,
+  als dieses Literal, und der Exponent, den es multipliziert, steht auf keiner Folie - ohne ihn sagt
+  die Konstante, *wo* der Stream landet, nicht *ob* er mit der Tiefe irgendwo landet. Gegen den
+  Kettenkopf: `scale_depth`, `MiniCPM` und `Cerebras` je **null Mal** in beiden Dateien.
+- **Der staerkste Teil des Befunds ist ein gedruckter Ausschluss.** Das Wort „Tiefenskalierung"
+  stand in `index.html` **genau einmal**: im Fallstrick der Karte `mup-transfer` („gilt nicht
+  automatisch fuer andere Optimizer, Tiefenskalierung oder anders definierte Parameterrollen").
+  Die App nennt die Tiefenskalierung also einmal, um sie auszuschliessen. Die Breitenseite ist voll
+  ausgebaut (`mup-derivation`, `mup-transfer` ueber r = M/M_0), `scaling-transfer` ist der
+  IsoFLOPs-Offset-Fit und hat keine Tiefenachse. Umkehrung der Signatur aus
+  [[cs336-metric-is-a-suspicion]]: nicht ein Versprechen, sondern ein Dementi markiert das Loch.
+- **Neue Formelkarte `depth-residual-scaling`** (DE/EN, Antwortschluessel, Quellen `l11`/`a1`,
+  Kategorie Scaling), kuratiert in der **Lecture-11-Station** (ihr Render-Zuhause) und als Beziehung
+  im Concept `pre-post-norm`. **Beim Zaehlen aufgefallen und praezisiert:** eine Konzeptseite rendert
+  nur die Formeln, die die Lecture kuratiert, *aus der der Leser kommt*. Lecture 3 kuratiert diese
+  Karte nicht, also erscheint sie auf `pre-post-norm` nicht auf dem Standardpfad - deshalb blieb die
+  Zahl „136 auf Konzeptseiten" unveraendert. Kein Defekt, sondern bestehende Praxis: 36
+  Konzept-Formel-Eintraege verhalten sich schon so. Die naheliegende Reparatur (die Karte zusaetzlich
+  in Lecture 3 kuratieren) ist geprueft und **verworfen**, weil alle 107 von Lectures kuratierten
+  Formeln ihre Lecture selbst in `sources` nennen und Lecture 3 nicht in den Quellen dieser Karte
+  steht. Beide Haelften sind im Guard gepinnt.
+- **Der Inhalt ist nicht die Konstante, sondern welches Gesetz ihr Exponent schlagen muss.** Mit
+  alpha = s*L^(-p): kohaerent (Laengen addieren) 1 + L*alpha*cos theta, L-frei bei **p = 1** mit
+  1,7000000000; inkohaerent (Quadrate addieren) sqrt(1 + L*alpha^2), L-frei bei **p = 1/2** mit
+  1,7204650534. Beide Fehlerbilder benannt: p = 1/2 kohaerent waechst weiter (3,4249 -> 7,8586,
+  Faktor 2,294560), p = 1 inkohaerent **stirbt** (1,078579 / 1,010157 / 1,000638 bei 12 / 96 / 1536
+  Bloecken), p = 0 laeuft unter beiden weg. Eindeutigkeit gemessen: ueber 12 -> 1536 Bloecke bewegt
+  sich der inkohaerente Stream bei p = 0,45 um 1,202801, bei p = 0,55 um 0,876125, bei p = 0,5 um
+  exakt 1,000000.
+- **Die Pointe ist eine Koinzidenz, und sie wird ausgerechnet.** Die beiden L-freien Werte liegen
+  **1,2038 %** auseinander, an einem Modell nicht zu trennen - aber das ist eine Eigenschaft dieser
+  Konstante: sqrt(1 + s^2) = 1 + s*cos theta gilt genau bei s = 2*cos theta/(1 - cos^2 theta), bei
+  60 Grad also bei **s = 4/3**, und beide Seiten stehen dort exakt auf **5/3**. MiniCPMs 1,4 ist
+  genau das **1,05-fache** davon. Trennen kann sie nur die Tiefe.
+- **Eine Korrektur am eigenen Entwurf, durch Messung erzwungen.** Der erste Entwurf begruendete die
+  Breitenabhaengigkeit mit „unabhaengige Richtungen sind nur annaehernd orthogonal" und druckte zwei
+  gezogene Zahlen. Beides war nicht haltbar: E|x|^2 = 1 + L*alpha^2 gilt **exakt in jeder Breite**,
+  weil die gemischten Terme im Erwartungswert verschwinden (nachgemessen bei d = 16/64/512/4096).
+  Die Breite kommt erst bei der **mittleren Laenge** ins Spiel - eine Jensen-Luecke, die von
+  8,286542 % bei d = 2 auf 0,307008 % bei d = 64 faellt und sich je Verdopplung halbiert. Die
+  gezogenen Ziffern sind durch eine **exakte Enumeration** ersetzt (Beitraege aus den 2d signierten
+  Achsen, alle (2d)^L Zustaende), also ohne Toleranzkonstante und ohne Seed.
+- **Lab `ablation-controls` um einen dritten Modus erweitert, nicht umgebaut.** „Was eine
+  Tiefenkonstante skaliert" mit drei Reglern: s (1,4 / 4/3 / 0,7), p (0 / 1/2 / 1) und **das
+  Additionsgesetz als eigener Regler**. Das ist der didaktische Kern: der zweite Modus desselben
+  Labs rechnet ein *kohaerentes* Modell, aus dem der **falsche** Exponent folgt (p = 1). Das Lab
+  zeigt korrekt ein Gesetz, aus dem die falsche Schlussfolgerung faellt - deshalb ist das Gesetz
+  hier ein Regler. Eine Brueckenzeile sagt das ausdruecklich. Die Regel gegen inerte Regler ist
+  eingehalten (`abDepthFields` versteckt ausserhalb seines Modus) **und vom neuen Block selbst
+  geprueft**.
+- **Neuer Guard-Block `card depth residual scaling`** (827 Pruefungen, Suite 123 -> 124 gruene
+  Bloecke). Beide Gesetze unabhaengig neu geschrieben und gegen die app-eigenen Funktionen gehalten
+  (3 Konstanten x 3 Exponenten x 6 Sprossen); L-Freiheit **in beiden Richtungen** (richtiger
+  Exponent auf 1e-12 still, 9 Nachbarn bewegen ihn); die Koinzidenz als Gegenbeispiel gerechnet; das
+  inkohaerente Gesetz durch exakte Enumeration ueber 6 Breiten und 2 Tiefen samt Jensen-Luecke mit
+  beiden Enden; **alle 108 Zustaende** des neuen Modus in beiden Sprachen gerendert, jede Zelle aus
+  dem Markup zurueckgelesen, das L-frei-Urteil muss der gerechneten Spannweite folgen.
+  `ablation-controls` war vor diesem Block von **keinem** Guard der Datei renderbar.
+- **Mutationstest: 65 Mutationen, 62 gefangen, 0 entkommen, 0 unerklaert inert**, 3
+  Kontrollmutationen in bewusst ungebundenen Feldern (DE-Titel-Interpunktion, DE-Alias-Reihenfolge,
+  EN-`read`-Formulierung) blieben gruen, Kontrolllauf vor und nach jedem Durchgang gruen.
+  Schlankfassung 0,45 s gegen 103 bis 199 s. **Sieben echte Entkommer des ersten Durchgangs wurden durch
+  Nachschaerfen geschlossen:** eine gelesene Konstanten-/Exponentenliste, von der nichts verlangt
+  wurde; eine ungepinnte Leiter; eine invertierte Spannweite (am L-freien Exponenten beidseitig 1,
+  also unsichtbar, bis die gedruckte Zahl zurueckgelesen wurde); ein umbenannter Modus-Wert, den
+  Panel und Switch nie gegeneinander prueften; und `mup-derivation` -> `mup-derivations`, das eine
+  **Fundstellenzaehlung als Suffix unterlaeuft** - jetzt muss jede genannte ID existieren.
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz headless
+  in beiden Sprachen: Karte DE 12.825 / EN 12.302 Zeichen, **804 Ziffern in beiden**, 9 `vars`-Zeilen
+  in beiden, 58 Komma- gegen genau 58 Punkt-Dezimalstellen, kein `undefined`/`NaN`/Template, kein
+  leeres Feld, kein deutsches Wort im englischen Render; Lab 18 Zustaende je Sprache (88.082 bzw.
+  84.704 Zeichen, laengster 4.928), Tagpaare ueberall balanciert, 46 gegen 46 Dezimaltrenner,
+  0 Leckagen.
+- Cache-Bump auf **v145** (sw.js zweimal, index.html einmal, README); README 114 -> 115 Formeln.
+- Volle Suite gruen: **124 Bloecke**, exit 0. Laufzeit **103 bis 199 s** ueber drei vollstaendige
+  Laeufe derselben Datei auf derselben Maschine - die Suite schwankt um Faktor 1,9, eine einzelne
+  Zeitangabe ist fuer sie keine Kennzahl. Quellkommentar der Accordion-Route auf 115/358/107/136/361.
+- Report: `tmp/deep-review-2026-11-08-claude.md`. Commits: `2afcfbc` (Inhalt), Report-Commit folgt.
+- Offener Rest fuer den Menschen: Push nach `origin/main` (steht weiter auf v136). Die Begriffsachse
+  ist mit diesem Lauf so ausgemessen wie die Zahlenachse mit v167: von 849 fehlenden Token war genau
+  einer ein Hebel. Die drei Nachbarkonstanten derselben Folie (`init_std` = 0,1, `scale_emb` = 12,
+  `init_base` = 0,08) sind bewusst **nicht** aufgenommen - Einsetzzahlen ohne offene Frage. Naechster
+  pruefbarer Hebel derselben Art: Lecture 11s eigene Aussage, dass MiniCPM die Luecke zwischen
+  groesstem Suchmodell und Ziellauf mit **~5x** ueberbrueckt - eine Verhaeltniszahl ohne Rechnung in
+  der App, fuer die [[cs336-extrapolation-lever-arm]] das Werkzeug schon hat.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v167 - 2026-11-07 - das Byte, das es in zwei Formen gibt (Lecture 2s FP8-Zeile)
 

@@ -1472,3 +1472,51 @@
   (V + 2L + 1)/(2L)` - geprueft als Aequivalenz `(T < Schwelle) ⟺ (Wert > 14/6)` an allen vier
   Groessen, zusammen mit dem Vorzeichen von 2PT − F_fwd, damit die Schwelle als **Mechanismus** und
   nicht als Korrelation belegt ist.
+
+## Die Konstante ohne ihren Exponenten (v168)
+
+- **Produktentscheidung.** Die Karte `depth-residual-scaling` (Quellen `l11`/`a1`, kuratiert in der
+  Lecture-11-Station und im Concept `pre-post-norm`) deckt Lecture 11s `scale_depth` ab. Die drei
+  Nachbarkonstanten derselben Folie (`init_std` = 0,1, `scale_emb` = 12, CerebrasGPTs
+  `init_base` = 0,08) bleiben bewusst draussen: sie sind Einsetzzahlen ohne offene Frage, eine Karte
+  darueber waere eine Referenztabelle. `scale_depth` ist die einzige der vier, die ohne ihren
+  Exponenten bedeutungslos ist.
+- **Ein Dementi markiert eine Luecke so gut wie ein Versprechen.** Das Wort „Tiefenskalierung" stand
+  in `index.html` genau einmal, im Fallstrick von `mup-transfer`, und zwar um die Tiefenskalierung
+  **auszuschliessen**. Das ist die Umkehrung von [[cs336-metric-is-a-suspicion]]: nicht nur ein von
+  der App gedrucktes Versprechen ist ein starker Beleg, sondern auch ein von ihr gedruckter
+  Geltungsausschluss. Prueffrage fuer kuenftige Laeufe: **welche Themen nennt die App nur, um sie
+  wegzudefinieren?**
+- **Ein Exponent ist nicht ohne sein Additionsgesetz richtig.** Mit alpha = s*L^(-p) wird der
+  Residual Stream L-frei bei **p = 1**, wenn die Beitraege kohaerent addieren (1 + L*alpha*cos theta,
+  Wert 1,7000000000 bei s = 1,4 und 60 Grad), und bei **p = 1/2**, wenn sie inkohaerent addieren
+  (sqrt(1 + L*alpha^2), Wert 1,7204650534). Beide Fehlrichtungen sind benannt: p = 1/2 kohaerent
+  waechst wie die Wurzel der Tiefe weiter (Faktor 2,294560 von 12 auf 96 Bloecke), p = 1 inkohaerent
+  **stirbt** (1,000638 bei 1536 Bloecken). Zu stark gedaempft ist nicht stabil.
+- **Die Nahe zweier Lesarten kann eine Koinzidenz der Konstante sein.** Die beiden L-freien Werte
+  liegen bei s = 1,4 nur 1,2038 % auseinander. Der Grund: sqrt(1 + s^2) = 1 + s*cos theta gilt genau
+  bei s = 2*cos theta/(1 - cos^2 theta), bei 60 Grad also bei s = 4/3, wo beide Seiten exakt 5/3
+  geben - und 1,4 ist genau das 1,05-fache davon. Ein Guard, der eine solche Nahe erklaert, muss den
+  Koinzidenzpunkt **ausrechnen**, nicht die Erklaerung behaupten.
+- **E|x|^2 = 1 + L*alpha^2 gilt exakt in jeder Breite**, weil die gemischten Terme im Erwartungswert
+  verschwinden. Die Breite betrifft nur die **mittlere Laenge** gegen die Wurzel des mittleren
+  Quadrats - eine Jensen-Luecke (8,286542 % bei d = 2, 0,307008 % bei d = 64, Halbierung je
+  Verdopplung). Ein erster Kartenentwurf schrieb stattdessen „unabhaengige Richtungen sind nur
+  annaehernd orthogonal" und druckte zwei gezogene Zahlen; die Messung hat das widerlegt. Lehre:
+  **eine gezogene Ziffer in einer Karte ist ein Verdacht, eine exakte Enumeration ist ein Befund** -
+  Beitraege aus den 2d signierten Achsen ueber alle (2d)^L Zustaende brauchen weder Toleranzkonstante
+  noch Seed.
+- **Mutationstest-Lehren, Ergaenzung zu [[cs336-mutation-test-blind-spots]]:** (1) Eine gepinnte
+  **Fundstellenzahl** faengt keine Umbenennung, die das alte Token als Praefix enthaelt
+  (`mup-derivation` -> `mup-derivations` liess den Zaehler bei 1); dagegen hilft nur, jede genannte
+  ID gegen die echten Karten und Labs zu pruefen. (2) Eine **invertierte Spannweite** ist am L-freien
+  Exponenten unsichtbar, weil das Verhaeltnis dort beidseitig 1 ist - die gedruckte Zahl muss
+  zurueckgelesen werden. (3) Eine gelesene Konstanten- oder Reglerliste, von der der Guard **nichts
+  verlangt**, ist gegen jede Verschiebung ihrer Werte blind. (4) Panel und Update-Switch muessen
+  **gegeneinander** geprueft werden: ein umbenannter `<option value>` laesst beide Seiten intakt und
+  den Modus unerreichbar.
+- **Bewaehrter Command.** Schlankfassung fuer den Mutationstest: Suite-Setup bis `englishFormulas`
+  plus die Render-Helfer (`declarationStart`, `renderApi`, `panelGroupControls`) plus nur der neue
+  Block - 0,45 s je Lauf gegen 103 s fuer die volle Suite. Die Helfer-Scheibe muss an einer
+  Funktionsgrenze enden; endet sie auf `const renderLabs = [`, ist die Datei unbalanciert und der
+  Fehler zeigt auf den neuen Block statt auf den Schnitt.
