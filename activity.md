@@ -92,7 +92,7 @@ Iteration Counter: 48
   DE/EN-Paritaet der Karte: gleiche Felder, 6 `vars` beidseitig, **454 Ziffern in beiden**.
 - Volle Suite gruen: **125 Bloecke, exit 0**, 237 s. Cache-Bump auf **v146**; README 115 -> 116
   Formeln; Quellkommentar der Accordion-Route auf 116/360/108/136/363.
-- Report: `tmp/deep-review-2026-11-09-claude.md`.
+- Report: `tmp/deep-review-2026-11-09-claude.md`. Commit: `c08ab4a` (Inhalt und Report zusammen).
 - Offener Rest fuer den Menschen: Push nach `origin/main` (steht weiter auf v136). Die Assert-Achse
   ist mit diesem Lauf nur an ihrem Intensitaets-Cluster abgetastet, nicht ausgemessen. Naechster
   pruefbarer Hebel derselben Art: die uebrigen rechnenden Asserts der Traces, insbesondere
