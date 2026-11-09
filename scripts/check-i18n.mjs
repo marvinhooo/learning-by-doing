@@ -7835,6 +7835,36 @@ function panelGroupControls(group) {
 
 const renderLabs = [
   {
+    // kernel-contracts joined this sweep with mode C (v169). Before that no guard in this file
+    // could render it at all, although kcStageMarkup already took a binding -- so the lab that
+    // answers a2:flash_backward and a2:flash_forward had only its arithmetic held, never its
+    // screen. Modes A and B come along for free with mode C.
+    id: "kernel-contracts", entry: "kcStageMarkup", mode: "kcMode", update: "updateKernelContracts",
+    names: ["KC_SHAPES", "KC_TILES", "KC_CASES", "KC_VARIANTS", "KC_ROWS", "KC_COLS",
+      "KC_PRECISIONS", "KC_SOFTMAX_STEPS", "KC_MATMUL", "KC_TRANSPOSE", "KC_ROWSUM", "KC_TOLERANCE",
+      "kcShapeOf", "kcTileOf", "kcCaseOf", "kcVariantOf", "kcTiles", "kcTensors", "kcForward",
+      "kcBackward", "kcRowResidual", "kcCompare", "kcVerdicts", "kcRowsOf", "kcColsOf", "kcPrecOf",
+      "kcTrafficLedger", "kcMemoryLedger", "kcBlockSize", "kcMib", "kcRead", "kcFusionStage",
+      "kcStageMarkup"],
+    options: {
+      kcMode: ["grid", "gate", "fusion"], kcShape: "KC_SHAPES", kcTile: "KC_TILES",
+      kcCase: "KC_CASES", kcVariant: "KC_VARIANTS", kcRows: "KC_ROWS", kcCols: "KC_COLS",
+      kcPrec: "KC_PRECISIONS"
+    },
+    controls: {
+      kcShape: ["grid"], kcTile: ["grid"], kcCase: ["gate"], kcVariant: ["gate"],
+      kcRows: ["fusion"], kcCols: ["fusion"], kcPrec: ["fusion"]
+    },
+    anchors: [
+      [{ kcMode: "fusion", kcShape: "rect", kcTile: "16x32", kcCase: "square", kcVariant: "correct",
+        kcRows: "m2048", kcCols: "n2560", kcPrec: "fp32" }, "4.0005859375",
+        "A2's own shape has to print the traffic factor, which is above 4 and not the lecture's 4"],
+      [{ kcMode: "fusion", kcShape: "rect", kcTile: "16x32", kcCase: "square", kcVariant: "correct",
+        kcRows: "m1", kcCols: "n2560", kcPrec: "fp32" }, "2.0000000000",
+        "at one row the memory factor is exactly 2, the sharpest disagreement between the two ledgers"]
+    ]
+  },
+  {
     // shard-ledger joined this sweep with mode C (v158). Its three stage functions read the DOM
     // themselves until then, so no guard in this file had ever rendered the lab that answers
     // a2:optimizer_state_sharding_accounting -- only the arithmetic underneath it was held.
@@ -21234,10 +21264,19 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
 
   // --- the wiring, where a new card goes silently missing ---------------------------------------
   if (JSON.stringify(tgCard.sources) !== JSON.stringify(["l06"])) tgFail(`the card cites ${JSON.stringify(tgCard.sources)} instead of lecture 6 alone`);
+  // Both lists were pinned to "tile-group-order is the last element", which meant "it is the
+  // newest card" and stopped being true the moment a newer one joined (fusion-ledger, v169).
+  // What the check is actually for is the dependency order -- the card has to sit after the
+  // cards it builds on -- so that is what it now states, and a later card no longer breaks it.
   const tgL06 = base.lectureGuides.l06.formulas || [];
-  if (tgL06[tgL06.length - 1] !== "tile-group-order") tgFail("lecture 6 must curate the card, after the Triton cards it builds on");
+  if (!tgL06.includes("tile-group-order")) tgFail("lecture 6 no longer curates the card");
+  if (tgL06.indexOf("tile-group-order") < tgL06.indexOf("triton-grid-mask"))
+    tgFail("lecture 6 must curate the card after the Triton cards it builds on");
   const tgConcept = base.concepts.find(c => c.id === "fusion-tiling");
-  if (!tgConcept || tgConcept.formulas[tgConcept.formulas.length - 1] !== "tile-group-order") tgFail("the card is not last in fusion-tiling's ordered formula list -- a new card belongs at the end");
+  if (!tgConcept || !tgConcept.formulas.includes("tile-group-order"))
+    tgFail("the card is not in fusion-tiling's ordered formula list");
+  if (tgConcept.formulas.indexOf("tile-group-order") < tgConcept.formulas.indexOf("global-memory-traffic"))
+    tgFail("the card must follow global-memory-traffic, the traffic model it refines");
   if (tgConcept.formulas[0] !== "arithmetic-intensity") tgFail("fusion-tiling's first formula moved, so lectures that curate none of its cards print a different one");
   tgChecks += 4;
 
@@ -29472,4 +29511,519 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   drChecks += drCaught.length + 1;
 
   console.log(`card depth residual scaling OK: ${drChecks} checks -- Lecture 11's MiniCPM slide prints scale_depth = ${DR_LECTURE_S} and never the exponent it multiplies; that token occurs exactly once in all 17 lecture PDFs, stood zero times in the app, and mup-transfer's own pitfall named depth scaling as not carrying over -- a disclaimer marking the hole instead of filling it, at the one place the word appeared. The card's subject is which law the exponent has to defeat: coherent contributions add lengths and need p = ${drApi.abDepthFreeExponent("coh")}, incoherent ones add squares and need p = ${drApi.abDepthFreeExponent("inc")}. Both are proved unique in both directions over ${drConsts.length} constants and the whole ladder ${drLadder.join("/")} -- the right exponent holds the stream still to 1e-12 while 9 neighbouring exponents all move it, and p = 0 runs away under both laws. The two L-free values ${drIncFree.toFixed(10)} and ${drCohFree.toFixed(10)} lie only ${drApart.toFixed(4)} % apart, and that closeness is traced to its cause rather than excused: sqrt(1+s^2) = 1 + s cos theta holds exactly at s = 4/3 with both sides at 5/3, and Lecture 11's ${DR_LECTURE_S} is exactly 1.05 times that. The incoherent law is derived here instead of imported, and the width claim is proved by exact enumeration rather than sampling -- all ${drGaps.length} widths and two depths put the mean squared length on 1 + L*alpha^2 to 1e-9, so its root is the L-free figure in every width, while the Jensen gap between mean length and that root falls from ${(drGaps[0].gap * 100).toFixed(6)} % at d = 2 to ${(drGaps[drGaps.length - 1].gap * 100).toFixed(6)} % at d = 64 and is required to halve at each doubling. That is what the card now says, and it is why it no longer blames near-orthogonality -- the reason an earlier draft of it gave, which this check refuted. All ${drLadder.length * drConsts.length * drExps.length * drLaws.length} states of the lab's new third mode render in both languages with every cell read back out of the markup and the L-free verdict required to follow the span rather than a fixed string, where before this block no guard in this file could render ablation-controls at all; its three selectors are required to sit in a group hidden outside their own mode and to be read exactly once each. ${drPinned.example} figures in the example, ${drPinned.pitfall} in the pitfalls, ${drPinned.intuition} in the intuition and ${drPinned.answer} in the answer key are held in order with pinned counts and matched token for token between the languages, with ${drCaught.length} fixtures and a control proving the block sees.`);
+}
+
+// ---- card fusion ledger: the gain that is computed twice, in two books (v169) -------------------
+// Both sources compute the benefit of kernel fusion, and they do it in two different ledgers.
+// Lecture 6 counts reads and writes under "keep track of reads/writes": five steps of a naive
+// softmax, 5MN + M read and 3MN + 2M written, against the 2MN a single pass would need, and
+// writes "speedup of 4x!" beside it. A2 §3.1 answers the same question with a different kind of
+// object -- the list of tensors autograd keeps for one RMSNorm, six entries, three of them full
+// size -- and §3.1.1 prints the same list after torch.compile with three entries, one full size.
+// Measured against the chain head, neither was in the app: 5MN, 3MN, 8MN, MKN, "fused softmax"
+// and next_power_of_2 stood zero times in index.html and in i18n-en.js, and the only quantified
+// fusion statement anywhere was an invented round example on the fusion-tiling concept (a
+// 100-MB tensor, 600 MB against 200 MB). The app even named the two sections -- the activation
+// ledger's purpose says "§3.1 schaut in eine RMSNorm, §3.1.1 fusioniert sie" -- and used them
+// only to delimit what §3.2 counts, never counting them.
+// The point of the card is not either factor but that there are two, and that they do not even
+// depend on the same quantities: the traffic factor 4 + 3/(2N) is exactly free of the row count M
+// and approaches 4 from above, while the memory factor (3MN + 2M + N)/(MN + M + N) does depend on
+// M and approaches 3 from below, reaching exactly 2 at a single row. This block derives both
+// ledgers here instead of importing them, proves each freeness in both directions, and renders
+// the lab's new third mode -- kernel-contracts could not be rendered by any guard in this file
+// before, although it answers 25 points of A2.
+{
+  const fuFail = message => { throw new Error(`card fusion ledger: ${message}`); };
+  let fuChecks = 0;
+  const fuCard = base.formulas.find(item => item.id === "fusion-ledger");
+  const fuEn = englishFormulas["fusion-ledger"];
+  if (!fuCard) fuFail("the card is not in FORMULAS");
+  if (!fuEn) fuFail("the card has no English twin");
+  if (!fuCard.answer) fuFail("the card has no answer key");
+  fuChecks += 3;
+
+  // --- the lab's own constants and functions, read rather than retyped --------------------------
+  const fuNames = ["KC_ROWS", "KC_COLS", "KC_PRECISIONS", "KC_SOFTMAX_STEPS", "kcRowsOf", "kcColsOf",
+    "kcPrecOf", "kcTrafficLedger", "kcMemoryLedger", "kcBlockSize", "kcMib", "kcRead",
+    "kcFusionStage"];
+  const fuApi = renderApi(fuNames, { Math, Number });
+  const { KC_ROWS: fuRows, KC_COLS: fuCols, KC_PRECISIONS: fuPrecs, KC_SOFTMAX_STEPS: fuSteps } = fuApi;
+  if (fuSteps.length !== 5) fuFail(`the lab lists ${fuSteps.length} softmax steps; Lecture 6 prints five`);
+  if (fuRows.length < 4) fuFail(`the row ladder has ${fuRows.length} rungs, too few to show the M-freeness`);
+  if (fuCols.length < 4) fuFail(`the column ladder has ${fuCols.length} rungs, too few to show the N-dependence`);
+  // Three byte widths rather than two: at two points "free of b" cannot be told apart from
+  // "equal at these two points by coincidence", and b-freeness is the one claim the card makes
+  // about both ledgers at once. (Escaped the first mutation run at two.)
+  if (fuPrecs.length < 3) fuFail(`${fuPrecs.length} byte widths are selectable, too few to tell b-freeness from a coincidence`);
+  // The ladders have to carry the points the card's prose names, or its worked example is
+  // unreachable in the lab that is supposed to show it.
+  for (const M of [1, 2048]) if (!fuRows.some(item => item.M === M))
+    fuFail(`no selectable row count equals M = ${M}, which the card names in its own example`);
+  for (const N of [6, 2560]) if (!fuCols.some(item => item.N === N))
+    fuFail(`no selectable row length equals N = ${N}, which the card names in its own example`);
+  if (!fuPrecs.some(item => item.b === 4)) fuFail("FP32 has to stay selectable, since A2's own measurement is FP32");
+  fuChecks += 9;
+
+  // The only typed inputs are A2's own shape and byte width. Written down so it can be broken.
+  const FU_A2_M = 4 * 512, FU_A2_N = 2560, FU_A2_B = 4;
+
+  // --- Lecture 6's five steps: the per-step list has to sum to its own printed totals ------------
+  // The lecture prints both the five pairs and the two sums. A guard that only re-added the sums
+  // would never notice a changed step; one that only read the steps would never notice that they
+  // stop matching what the lecture states.
+  const fuStepRef = [
+    { key: "max", reads: (M, N) => M * N, writes: (M) => M },
+    { key: "shift", reads: (M, N) => M * N + M, writes: (M, N) => M * N },
+    { key: "exp", reads: (M, N) => M * N, writes: (M, N) => M * N },
+    { key: "sum", reads: (M, N) => M * N, writes: (M) => M },
+    { key: "norm", reads: (M, N) => M * N, writes: (M, N) => M * N }
+  ];
+  if (fuSteps.map(step => step.key).join("|") !== fuStepRef.map(step => step.key).join("|"))
+    fuFail(`the lab's steps are ${fuSteps.map(s => s.key).join("/")}, not Lecture 6's five`);
+  for (const [M, N] of [[1, 1], [1, 2560], [8, 7], [2048, 2560], [4096, 4096]]) {
+    fuSteps.forEach((step, index) => {
+      if (step.reads(M, N) !== fuStepRef[index].reads(M, N))
+        fuFail(`step ${step.key} at M=${M}, N=${N}: the lab reads ${step.reads(M, N)}, Lecture 6's own line gives ${fuStepRef[index].reads(M, N)}`);
+      if (step.writes(M, N) !== fuStepRef[index].writes(M, N))
+        fuFail(`step ${step.key} at M=${M}, N=${N}: the lab writes ${step.writes(M, N)}, Lecture 6's own line gives ${fuStepRef[index].writes(M, N)}`);
+      fuChecks += 2;
+    });
+    // and the five pairs have to add up to the two sums the lecture itself writes down
+    const reads = fuSteps.reduce((sum, step) => sum + step.reads(M, N), 0);
+    const writes = fuSteps.reduce((sum, step) => sum + step.writes(M, N), 0);
+    if (reads !== 5 * M * N + M) fuFail(`at M=${M}, N=${N} the five steps read ${reads}, and Lecture 6 sums them to 5MN + M = ${5 * M * N + M}`);
+    if (writes !== 3 * M * N + 2 * M) fuFail(`at M=${M}, N=${N} the five steps write ${writes}, and Lecture 6 sums them to 3MN + 2M = ${3 * M * N + 2 * M}`);
+    fuChecks += 2;
+  }
+
+  // --- both ledgers, written out here and held against the app's --------------------------------
+  const fuRefTraffic = (M, N, b) => {
+    const reads = 5 * M * N + M, writes = 3 * M * N + 2 * M, ideal = 2 * M * N;
+    return { reads, writes, total: reads + writes, ideal, bytes: (reads + writes) * b,
+      idealBytes: ideal * b, factor: (reads + writes) / ideal, surplus: 3 / (2 * N) };
+  };
+  const fuRefMemory = (M, N, b) => {
+    const F = M * N * b, r = M * b, w = N * b;
+    const unfused = 3 * F + 2 * r + w, fused = F + r + w;
+    return { F, r, w, unfused, fused, factor: unfused / fused, deficit: (M + 2 * N) / (M * N + M + N) };
+  };
+  for (const row of fuRows) for (const col of fuCols) for (const prec of fuPrecs) {
+    const mine = fuRefTraffic(row.M, col.N, prec.b), theirs = fuApi.kcTrafficLedger(row.M, col.N, prec.b);
+    for (const field of ["reads", "writes", "total", "ideal", "bytes", "idealBytes", "factor", "surplus"]) {
+      if (Math.abs(mine[field] - theirs[field]) > 1e-9 * Math.max(1, Math.abs(mine[field])))
+        fuFail(`traffic.${field} at M=${row.M}, N=${col.N}, b=${prec.b}: the lab gives ${theirs[field]}, an independent write-up gives ${mine[field]}`);
+      fuChecks++;
+    }
+    const myMem = fuRefMemory(row.M, col.N, prec.b), theirMem = fuApi.kcMemoryLedger(row.M, col.N, prec.b);
+    for (const field of ["F", "r", "w", "unfused", "fused", "factor", "deficit"]) {
+      if (Math.abs(myMem[field] - theirMem[field]) > 1e-9 * Math.max(1, Math.abs(myMem[field])))
+        fuFail(`memory.${field} at M=${row.M}, N=${col.N}, b=${prec.b}: the lab gives ${theirMem[field]}, an independent write-up gives ${myMem[field]}`);
+      fuChecks++;
+    }
+  }
+
+  // --- the two freenesses, each in both directions ----------------------------------------------
+  // "Free of M" is a claim with two sides: the traffic factor must not move when M moves, and it
+  // must move when N moves -- otherwise "free of M" says nothing about what it does depend on.
+  for (const col of fuCols) {
+    const values = fuRows.map(row => fuRefTraffic(row.M, col.N, FU_A2_B).factor);
+    if (Math.max(...values) - Math.min(...values) > 1e-15)
+      fuFail(`at N=${col.N} the traffic factor moves across the row ladder (${Math.min(...values)} to ${Math.max(...values)}); M is supposed to cancel out of it exactly`);
+    fuChecks++;
+  }
+  for (const row of fuRows) {
+    const values = fuCols.map(col => fuRefTraffic(row.M, col.N, FU_A2_B).factor);
+    if (Math.max(...values) - Math.min(...values) < 1e-6)
+      fuFail(`at M=${row.M} the traffic factor barely moves across the column ladder, so its N-dependence is empty`);
+    // and it has to fall strictly as the row grows longer, which is what "approaches 4" means
+    const sorted = [...fuCols].sort((a, b) => a.N - b.N).map(col => fuRefTraffic(row.M, col.N, FU_A2_B).factor);
+    for (let i = 1; i < sorted.length; i++)
+      if (!(sorted[i] < sorted[i - 1]))
+        fuFail(`at M=${row.M} the traffic factor does not fall strictly with N (${sorted[i - 1]} then ${sorted[i]})`);
+    fuChecks += 2;
+  }
+  // b is free in both ledgers -- the one quantity the card claims is free in both
+  for (const row of fuRows) for (const col of fuCols) {
+    const traffic = fuPrecs.map(prec => fuRefTraffic(row.M, col.N, prec.b).factor);
+    const memory = fuPrecs.map(prec => fuRefMemory(row.M, col.N, prec.b).factor);
+    if (Math.max(...traffic) - Math.min(...traffic) > 1e-15)
+      fuFail(`the traffic factor moves with the byte width at M=${row.M}, N=${col.N}`);
+    if (Math.max(...memory) - Math.min(...memory) > 1e-15)
+      fuFail(`the memory factor moves with the byte width at M=${row.M}, N=${col.N}`);
+    // and b has to move the byte figures, or "free in the factor" is free in nothing
+    const bytes = fuPrecs.map(prec => fuRefMemory(row.M, col.N, prec.b).unfused);
+    if (new Set(bytes).size !== fuPrecs.length)
+      fuFail(`the byte width does not move the byte figures at M=${row.M}, N=${col.N}, so its freeness in the factor is vacuous`);
+    fuChecks += 3;
+  }
+  // the memory factor, by contrast, does depend on M -- the asymmetry the card is built on
+  for (const col of fuCols) {
+    const values = fuRows.map(row => fuRefMemory(row.M, col.N, FU_A2_B).factor);
+    if (Math.max(...values) - Math.min(...values) < 0.5)
+      fuFail(`at N=${col.N} the memory factor spans only ${Math.max(...values) - Math.min(...values)} across the row ladder; the card's whole contrast is that M matters here and not in the traffic book`);
+    fuChecks++;
+  }
+
+  // --- both bounds, with their direction and their exact size ------------------------------------
+  for (const row of fuRows) for (const col of fuCols) {
+    const traffic = fuRefTraffic(row.M, col.N, FU_A2_B), memory = fuRefMemory(row.M, col.N, FU_A2_B);
+    if (!(traffic.factor > 4))
+      fuFail(`at M=${row.M}, N=${col.N} the traffic factor is ${traffic.factor}, which is not above 4 -- the lecture's 4 is a limit, not a value`);
+    if (!(memory.factor < 3))
+      fuFail(`at M=${row.M}, N=${col.N} the memory factor is ${memory.factor}, which is not below 3`);
+    // and the gap is not merely positive but exactly the term the card names
+    if (Math.abs((traffic.factor - 4) - 3 / (2 * col.N)) > 1e-15)
+      fuFail(`at N=${col.N} the surplus over 4 is ${traffic.factor - 4}, not the 3/(2N) = ${3 / (2 * col.N)} the card prints`);
+    if (Math.abs((3 - memory.factor) - memory.deficit) > 1e-12)
+      fuFail(`at M=${row.M}, N=${col.N} the shortfall below 3 is ${3 - memory.factor}, not the (M + 2N)/(MN + M + N) = ${memory.deficit} the card prints`);
+    fuChecks += 4;
+  }
+  // the two limits are approached from opposite sides, which is the sentence the card ends on
+  const fuLongest = Math.max(...fuCols.map(col => col.N)), fuMostRows = Math.max(...fuRows.map(row => row.M));
+  if (!(fuRefTraffic(fuMostRows, fuLongest, FU_A2_B).factor - 4 < 0.001))
+    fuFail("at the longest row the traffic factor is still far above 4, so the card's limit claim is not earned");
+  if (!(3 - fuRefMemory(fuMostRows, fuLongest, FU_A2_B).factor < 0.001))
+    fuFail("at the largest shape the memory factor is still far below 3, so the card's limit claim is not earned");
+  fuChecks += 2;
+
+  // --- the two exact closed forms the card and the answer key print -----------------------------
+  // (i) the traffic factor is (8N + 3)/(2N) at every M, so N = 6 gives exactly 4.25
+  for (const row of fuRows) {
+    const at6 = fuRefTraffic(row.M, 6, FU_A2_B).factor;
+    if (at6 !== 4.25) fuFail(`at M=${row.M}, N=6 the traffic factor is ${at6}, not the exactly 4.25 the self-check asks for`);
+    fuChecks++;
+  }
+  // and no N makes it 4 -- the other half of that question
+  for (const N of [1, 2, 6, 8, 64, 512, 2560, 4096, 1 << 20]) {
+    if (fuRefTraffic(2048, N, FU_A2_B).factor === 4)
+      fuFail(`N = ${N} brings the traffic factor to exactly 4, which the answer key says no finite N does`);
+    fuChecks++;
+  }
+  // (ii) the memory factor is exactly 2 at a single row, for every N and every b
+  for (const col of fuCols) for (const prec of fuPrecs) {
+    const one = fuRefMemory(1, col.N, prec.b).factor;
+    if (one !== 2) fuFail(`at M=1, N=${col.N}, b=${prec.b} the memory factor is ${one}, not the exactly 2 the answer key derives from (4N + 2)/(2N + 1)`);
+    // the closed form the answer key gives, held against the ledger itself
+    const closed = (4 * col.N + 2) / (2 * col.N + 1);
+    if (closed !== one) fuFail(`at N=${col.N} the answer key's (4N + 2)/(2N + 1) gives ${closed}, the ledger gives ${one}`);
+    fuChecks += 2;
+  }
+  // and counting entries instead of bytes gives 2 -- the mistake the self-check is about, so the
+  // real factor has to be far enough from 2 at A2's own shape for the question to have a point
+  if (!(fuRefMemory(FU_A2_M, FU_A2_N, FU_A2_B).factor > 2.9))
+    fuFail("at A2's own shape the memory factor is close to 2, so counting entries would not be the error the self-check calls it");
+  fuChecks++;
+
+  // --- A2's printed figures, reproduced from the general formula rather than typed ---------------
+  const fuA2 = fuRefMemory(FU_A2_M, FU_A2_N, FU_A2_B);
+  for (const [what, value, want] of [
+    ["the full activation tensor", fuA2.F, 20971520],
+    ["the row statistic", fuA2.r, 8192],
+    ["the weight row", fuA2.w, 10240],
+    ["§3.1's six residuals", fuA2.unfused, 62941184],
+    ["§3.1.1's three residuals", fuA2.fused, 20989952]
+  ]) {
+    if (value !== want) fuFail(`${what} at A2's shape is ${value} bytes, and the card prints ${want}`);
+    fuChecks++;
+  }
+  if (Math.abs(fuA2.factor - 2.9986340131) > 5e-11)
+    fuFail(`A2's memory factor is ${fuA2.factor}, not the 2.9986340131 the card prints`);
+  if (Math.abs(fuA2.deficit - 14 / 10249) > 1e-15)
+    fuFail(`the shortfall at A2's shape is ${fuA2.deficit}, not the 14/10249 the card prints`);
+  const fuA2Traffic = fuRefTraffic(FU_A2_M, FU_A2_N, FU_A2_B);
+  if (Math.abs(fuA2Traffic.factor - 4.0005859375) > 1e-15)
+    fuFail(`A2's traffic factor is ${fuA2Traffic.factor}, not the 4.0005859375 the card prints`);
+  if (fuA2Traffic.bytes !== 167796736 || fuA2Traffic.idealBytes !== 41943040)
+    fuFail(`A2's traffic is ${fuA2Traffic.bytes} against ${fuA2Traffic.idealBytes} bytes, and the card prints 167796736 against 41943040`);
+  if (fuApi.kcMib(fuA2Traffic.idealBytes) !== 40 || fuApi.kcMib(fuA2.F) !== 20)
+    fuFail("the two round MiB figures the card leans on (40 MiB ideal traffic, 20 MiB per full tensor) no longer come out round");
+  fuChecks += 5;
+
+  // --- the precondition the ideal rests on, and the padding neither ledger counts ---------------
+  for (const col of fuCols) {
+    const block = fuApi.kcBlockSize(col.N);
+    if (block < col.N) fuFail(`next_power_of_2(${col.N}) gives ${block}, below N -- the kernel's own assert would fail`);
+    if (block >= 2 * col.N && col.N > 1) fuFail(`next_power_of_2(${col.N}) gives ${block}, more than twice N`);
+    if ((block & (block - 1)) !== 0) fuFail(`next_power_of_2(${col.N}) gives ${block}, which is not a power of two`);
+    fuChecks += 3;
+  }
+  if (fuApi.kcBlockSize(2560) !== 4096) fuFail(`next_power_of_2(2560) is ${fuApi.kcBlockSize(2560)}, and the card prints 4096`);
+  if (100 * (4096 - 2560) / 4096 !== 37.5) fuFail("the 37.5 % of masked lanes the card prints no longer follows from 2560 and 4096");
+  if (Math.abs(100 * (4096 - 2049) / 4096 - 49.975586) > 5e-7)
+    fuFail("the 49.975586 % the card names for N = 2049 no longer follows");
+  // a power of two has to cost nothing, or "padding" is not what is being measured
+  for (const N of [8, 64, 512, 2048, 4096])
+    if (fuApi.kcBlockSize(N) !== N) fuFail(`N = ${N} is a power of two and must need no padding`);
+  fuChecks += 8;
+
+  // --- the lab's third mode renders, and every cell is read back out of the markup ---------------
+  // Before this block, kernel-contracts was rendered by no guard in this file.
+  const fuDeApi = renderApi(fuNames, { Math, Number }, true);
+  let fuStates = 0;
+  for (const row of fuRows) for (const col of fuCols) for (const prec of fuPrecs) {
+    const binding = { kcMode: "fusion", kcRows: row.key, kcCols: col.key, kcPrec: prec.key };
+    const html = fuDeApi.kcFusionStage(binding, value => String(value));
+    if (/NaN|undefined|\$\{/.test(html))
+      fuFail(`the fusion stage at ${row.key}/${col.key}/${prec.key} renders NaN, undefined or an uninterpolated template`);
+    const traffic = fuRefTraffic(row.M, col.N, prec.b), memory = fuRefMemory(row.M, col.N, prec.b);
+    const cell = name => {
+      const spec = name.includes("=") ? name : `${name}="[^"]*"`;
+      const hit = html.match(new RegExp(`data-${spec}>([^<]*)<`, "u"));
+      if (!hit) fuFail(`the fusion stage at ${row.key}/${col.key}/${prec.key} prints no ${name} cell`);
+      return hit[1];
+    };
+    const plain = text => text.replace(/[,  ]/gu, "");
+    // Every one of Lecture 6's five steps, read back off the screen. The pair is what the lecture
+    // prints, so both halves are required -- a step whose writes drifted would otherwise still
+    // leave the totals right if another step absorbed it.
+    for (const step of fuSteps) {
+      const shown = plain(cell(`kcstep="${step.key}"`));
+      for (const want of [step.reads(row.M, col.N), step.writes(row.M, col.N)])
+        if (!shown.includes(String(want)))
+          fuFail(`the step ${step.key} at ${row.key}/${col.key}/${prec.key} shows "${shown}" and not ${want}`);
+      fuChecks += 2;
+    }
+    for (const [name, want, digits] of [
+      ["kctrafficfactor", traffic.factor, 10],
+      ["kctrafficsurplus", traffic.surplus, 10],
+      ["kcmemfactor", memory.factor, 10],
+      ["kcmemdeficit", memory.deficit, 10]
+    ]) {
+      const shown = Number(plain(cell(name)));
+      if (Math.abs(shown - want) > 5 * Math.pow(10, -digits))
+        fuFail(`the fusion stage at ${row.key}/${col.key}/${prec.key} prints ${name} = ${shown}, the ledger gives ${want}`);
+      fuChecks++;
+    }
+    if (!plain(cell("kctrafficideal")).includes(String(traffic.ideal)))
+      fuFail(`the ideal cell at ${row.key}/${col.key}/${prec.key} does not carry 2MN = ${traffic.ideal}`);
+    if (!plain(cell("kcmemunfused")).includes(String(memory.unfused)))
+      fuFail(`the unfused cell at ${row.key}/${col.key}/${prec.key} does not carry ${memory.unfused} bytes`);
+    if (!plain(cell("kcmemfused")).includes(String(memory.fused)))
+      fuFail(`the fused cell at ${row.key}/${col.key}/${prec.key} does not carry ${memory.fused} bytes`);
+    if (!plain(cell("kcblock")).includes(String(fuApi.kcBlockSize(col.N))))
+      fuFail(`the block cell at ${row.key}/${col.key}/${prec.key} does not carry next_power_of_2(N)`);
+    // the verdict line has to carry both factors, since the card's point is that they differ
+    const verdict = plain(cell("kcverdict"));
+    for (const want of [traffic.factor, memory.factor])
+      if (!verdict.includes(want.toFixed(10).replace(/,/gu, "")))
+        fuFail(`the verdict line at ${row.key}/${col.key}/${prec.key} does not carry ${want.toFixed(10)}`);
+    fuChecks += 6;
+    fuStates++;
+  }
+  if (fuStates !== fuRows.length * fuCols.length * fuPrecs.length)
+    fuFail(`only ${fuStates} of the mode's states were rendered`);
+
+  // --- the three new selectors are inert outside their own mode, and the panel hides them -------
+  // The rule against inert controls is checked by the block that adds them, not borrowed.
+  const fuUpdate = sliceDeclaration(source, "updateKernelContracts");
+  const fuHiddenGroups = [...fuUpdate.matchAll(/getElementById\("(\w+)"\)\.hidden/gu)].map(hit => hit[1]);
+  if (!fuHiddenGroups.includes("kcFusionFields"))
+    fuFail("updateKernelContracts does not hide kcFusionFields, so the three selectors stay visible in modes A and B");
+  const fuGroup = panelGroupControls("kcFusionFields");
+  for (const id of ["kcRows", "kcCols", "kcPrec"]) {
+    if (!fuGroup.includes(id)) fuFail(`${id} does not sit inside the kcFusionFields group, so no mode switch can hide it`);
+    const occurrences = (source.match(new RegExp(`id="${id}"`, "gu")) || []).length;
+    if (occurrences !== 1) fuFail(`${id} is declared ${occurrences} times in the markup; a duplicated id would silently read the wrong select`);
+    fuChecks += 2;
+  }
+  if (fuGroup.length !== 3)
+    fuFail(`the kcFusionFields group carries ${fuGroup.length} controls, and this mode is written for exactly three`);
+  // the mode has to be offered, or none of the above is reachable
+  if (!source.includes('<option value="fusion">'))
+    fuFail("the mode selector does not offer the fusion mode");
+  fuChecks += 2;
+
+  // --- the figures the card is for stand nowhere else in the app --------------------------------
+  // The gap is that these numbers were absent. If one of them turns up outside the card later,
+  // this block has to say so rather than let the claim rot.
+  // The card and its answer key are cut out of both files by brace matching, and every figure the
+  // card was written for then has to stand nowhere at all. 5MN, 3MN and 8MN are deliberately not
+  // on this list: the lab's own mode C labels name those sums, which is the point of the mode.
+  const fuCutDe = text => {
+    const start = text.indexOf('{id:"fusion-ledger"');
+    if (start < 0) fuFail("the German card cannot be located for the exclusion sweep");
+    let depth = 0, end = start;
+    for (; end < text.length; end++) {
+      if (text[end] === "{") depth++;
+      else if (text[end] === "}" && !--depth) break;
+    }
+    const answer = text.indexOf('"fusion-ledger": "');
+    if (answer < 0) fuFail("the German answer key cannot be located for the exclusion sweep");
+    const answerEnd = text.indexOf('",\n', answer);
+    return text.slice(0, start) + text.slice(end + 1, answer) + text.slice(answerEnd);
+  };
+  const fuCutEn = text => {
+    const start = text.indexOf('    "fusion-ledger": {');
+    if (start < 0) fuFail("the English card cannot be located for the exclusion sweep");
+    const end = text.indexOf("\n    },\n", start);
+    if (end < 0) fuFail("the English card has no closing brace at its own indentation");
+    return text.slice(0, start) + text.slice(end + "\n    },\n".length);
+  };
+  const fuOutside = fuCutDe(source) + fuCutEn(englishSource);
+  const fuExclusive = [
+    ["2,9986340131", "2.9986340131"], ["4,0005859375", "4.0005859375"],
+    ["62.941.184", "62,941,184"], ["20.989.952", "20,989,952"],
+    ["167.796.736", "167,796,736"], ["14/10.249", "14/10,249"],
+    ["30.733/10.249", "30,733/10,249"], ["49,975586", "49.975586"],
+    ["60,025390625", "60.025390625"], ["20,017578125", "20.017578125"]
+  ];
+  for (const pair of fuExclusive) for (const token of pair) {
+    const seen = fuOutside.split(token).length - 1;
+    if (seen) fuFail(`"${token}" stands ${seen} times outside this card, so the gap it was written for has moved`);
+    fuChecks++;
+  }
+  // and the cut has to be a real cut -- if it removed nothing, the sweep above proves nothing
+  if (fuOutside.length >= source.length + englishSource.length)
+    fuFail("the exclusion sweep cut nothing out, so its zero counts are vacuous");
+  for (const [de, en] of fuExclusive) {
+    if (!source.includes(de)) fuFail(`the German card no longer prints ${de}`);
+    if (!englishSource.includes(en)) fuFail(`the English card no longer prints ${en}`);
+    fuChecks += 2;
+  }
+
+  // --- the card's own text: the figures, pinned, and matched across the two languages -----------
+  const fuTexts = locale => {
+    const card = locale === "de" ? fuCard : fuEn;
+    return { read: card.read, purpose: card.purpose, dims: card.dims, intuition: card.intuition,
+      pitfall: card.pitfall, example: card.example, check: card.check,
+      answer: locale === "de" ? fuCard.answer : fuEn.answer };
+  };
+  const fuCount = (haystack, needle) => String(haystack).split(needle).length - 1;
+  const fuNeed = locale => {
+    // German writes a decimal comma and groups with a dot; English is the mirror image. Each
+    // figure is therefore written once and transposed, so a changed separator is a failure.
+    const n = figure => locale === "de" ? figure
+      : figure.replace(/\./gu, "\u0000").replace(/,/gu, ".").replace(/\u0000/gu, ",");
+    return {
+      purpose: [["5MN + M", 1], ["3MN + 2M", 1], ["torch.compile", 1], ["HBM", 1], ["\u00a73.1", 2]],
+      intuition: [[locale === "de" ? "exakt auf 2" : "exactly 2", 1],
+                  [locale === "de" ? "\u00dcberlebende" : "survivors", 1]],
+      pitfall: [["4 + 3/(2N)", 1], [n("4,25"), 1], [n("4,0005859375"), 2], [n("2.560"), 3],
+                [n("37,5"), 1], [n("49,975586"), 1], [n("2.049"), 1], ["BLOCK_SIZE", 1]],
+      example: [["5MN + M", 1], ["3MN + 2M", 1], ["8MN + 3M", 2], [n("167.796.736"), 1],
+                [n("160,0234375"), 1], [n("41.943.040"), 1], [n("4,0005859375"), 1],
+                [n("4,1875"), 1], [n("4,0234375"), 1], [n("62.941.184"), 1],
+                [n("60,025390625"), 1], [n("20.989.952"), 1], [n("20,017578125"), 1],
+                [n("2,9986340131"), 1], [n("14/10.249"), 1]],
+      answer: [[n("4,25"), 2], ["51/12", 1], ["3/(2N)", 3], [n("2,9986340131"), 1],
+               [n("30.733/10.249"), 1], ["(4N + 2)/(2N + 1)", 1]],
+      check: [[n("4,25"), 1], [locale === "de" ? "exakt auf 2" : "exactly 2", 1]]
+    };
+  };
+  const fuVerify = (where, locale, texts) => {
+    const twinLocale = locale === "de" ? "en" : "de", twin = fuTexts(twinLocale);
+    for (const [field, tokens] of Object.entries(fuNeed(locale)))
+      for (const [token, count] of tokens) {
+        const seen = fuCount(texts[field], token);
+        if (seen !== count)
+          fuFail(`${where}/${locale}/${field}: ${token} stands ${seen} times, expected ${count}`);
+      }
+    // the same figure has to stand the same number of times in the other language
+    for (const [field, tokens] of Object.entries(fuNeed(locale))) {
+      const twinTokens = fuNeed(twinLocale)[field];
+      tokens.forEach(([token, count], index) => {
+        const [twinToken] = twinTokens[index];
+        if (fuCount(twin[field], twinToken) !== count)
+          fuFail(`${where}/${locale}/${field}: ${token} stands ${count} times but its twin ${twinToken} stands ${fuCount(twin[field], twinToken)} times`);
+      });
+    }
+    // Both ledgers named as such in every field that argues about them, and the direction of each
+    // bound given in words -- a factor without a direction is only a magnitude.
+    // Both bounds carry their direction in words, per field -- a factor without a direction is
+    // only a magnitude, and the whole sentence of this card is which side of which integer each
+    // ledger sits on.
+    const fuDirection = locale === "de"
+      ? { pitfall: [["echt gr\u00f6\u00dfer als 4", 1]], intuition: [["unter 3", 1]], answer: [["unter 3", 1]] }
+      : { pitfall: [["strictly greater than 4", 1]], intuition: [["below 3", 1]], answer: [["below 3", 1]] };
+    for (const [field, tokens] of Object.entries(fuDirection))
+      for (const [token, count] of tokens) {
+        const seen = fuCount(texts[field], token);
+        if (seen !== count)
+          fuFail(`${where}/${locale}/${field}: the words that give the direction (${token}) stand ${seen} times, expected ${count}`);
+      }
+    // and the asymmetry that is the card's point has to be stated, not left to the reader
+    for (const field of ["intuition", "pitfall"])
+      if (!/M/u.test(String(texts[field])))
+        fuFail(`${where}/${locale}/${field}: the row count M is not named, so the asymmetry between the two ledgers is unstated`);
+  };
+  for (const locale of ["de", "en"]) fuVerify("card", locale, fuTexts(locale));
+  fuChecks += Object.keys(fuNeed("de")).length * 2;
+
+  // --- curation: the card has to be reachable ---------------------------------------------------
+  // --- the lab's verdict prose carries both directions, in both languages -----------------------
+  // The callout under the two ledgers is where the reader actually meets the claim, and it is a
+  // UI string rather than a card field, so the card pins above cannot see it. Its English twin
+  // escaped the first mutation run: "lies strictly below 3" could be softened to "lies around 3"
+  // with every other check still green.
+  const fuCallout = [...source.matchAll(/data-kcverdict="1">[\s\S]{0,400}?<\/strong>\s*\$\{tr\("([^"]+)"\)\}/gu)];
+  if (fuCallout.length !== 1) fuFail(`the fusion stage carries ${fuCallout.length} verdict callouts; this check is written for one`);
+  const fuCalloutDe = fuCallout[0][1];
+  const fuCalloutEn = (pack.ui || {})[fuCalloutDe];
+  if (!fuCalloutEn) fuFail("the verdict callout has no English translation, so the English reader meets no claim at all");
+  for (const [locale, text, phrases] of [
+    ["de", fuCalloutDe, ["echt \u00fcber 4", "echt unter 3", "exakt auf 2", "nur b"]],
+    ["en", fuCalloutEn, ["strictly above 4", "strictly below 3", "exactly 2", "free in both"]]
+  ]) for (const phrase of phrases) {
+    const seen = text.split(phrase).length - 1;
+    if (seen !== 1) fuFail(`the ${locale} verdict callout says "${phrase}" ${seen} times, expected once -- both bounds, the exact 2 and the one free quantity have to be stated where the reader stands`);
+    fuChecks++;
+  }
+
+  if (!(fuCard.sources || []).includes("l06"))
+    fuFail("the card must name Lecture 6 as a source, since that is where the traffic ledger is printed");
+  if (!(fuCard.sources || []).includes("a2"))
+    fuFail("the card must name A2 as a source, since that is where the residual lists are printed");
+  const fuStation = Object.entries(base.lectureGuides)
+    .filter(([, guide]) => (guide.formulas || []).includes("fusion-ledger"));
+  if (fuStation.length !== 1)
+    fuFail(`${fuStation.length} lecture stations curate the card; it has exactly one render home`);
+  if (fuStation[0][0] !== "l06")
+    fuFail(`the card's render home is ${fuStation[0][0]}, and its ledger is printed in Lecture 6`);
+  // every lecture-curated formula names its own lecture in sources -- the invariant v168 pinned
+  for (const [lectureId, guide] of Object.entries(base.lectureGuides))
+    for (const id of guide.formulas || []) {
+      const formula = base.formulas.find(item => item.id === id);
+      if (formula && !(formula.sources || []).includes(lectureId))
+        fuFail(`${lectureId} curates ${id}, whose sources omit it -- this block rests on that invariant holding for every station`);
+    }
+  const fuConcept = base.concepts.find(item => (item.formulas || []).includes("fusion-ledger"));
+  if (!fuConcept) fuFail("no concept page offers the card");
+  if (fuConcept.id !== "fusion-tiling")
+    fuFail(`the card is curated on ${fuConcept.id}, but it belongs where fusion is already the subject`);
+  fuChecks += 6;
+
+  // --- fixtures: every one has to be caught, or this block cannot see ---------------------------
+  const fuBust = (locale, key, from, to) => {
+    const texts = fuTexts(locale);
+    if (!texts[key] || !String(texts[key]).includes(from)) fuFail(`fixture source "${from}" is not in ${locale}/${key}`);
+    try { fuVerify("fixture", locale, { ...texts, [key]: String(texts[key]).replace(from, to) }); } catch { return true; }
+    return false;
+  };
+  const fuCaught = [
+    fuBust("de", "example", "4,0005859375", "4,0005859374"),            // A2's traffic factor
+    fuBust("en", "example", "2.9986340131", "2.9986340132"),            // and its memory factor
+    fuBust("de", "example", "62.941.184", "62.941.183"),                // §3.1's six residuals
+    fuBust("en", "example", "20,989,952", "20,989,953"),                // §3.1.1's three
+    fuBust("de", "example", "8MN + 3M", "8MN + 2M"),                    // the lecture's own sum
+    fuBust("en", "example", "167,796,736", "167,796,737"),              // the same in bytes
+    fuBust("de", "pitfall", "4,25", "4,26"),                            // the exactly-4.25 point
+    fuBust("en", "pitfall", "37.5", "37.6"),                            // the padding the ledger misses
+    fuBust("de", "pitfall", "49,975586", "49,975587"),                   // its worst case
+    fuBust("en", "pitfall", "strictly greater than 4", "close to 4"),   // the direction of the bound
+    fuBust("de", "intuition", "unter 3", "über 3"),                     // and the other bound's side
+    fuBust("de", "answer", "51/12", "51/13"),                           // where 4.25 comes from
+    fuBust("en", "answer", "30,733/10,249", "30,733/10,248"),           // the memory ratio as a fraction
+    fuBust("de", "answer", "(4N + 2)/(2N + 1)", "(4N + 2)/(2N + 2)"),   // the closed form behind the 2
+    fuBust("en", "purpose", "torch.compile", "torch.jit"),              // what fuses it in A2
+    fuBust("de", "example", "14/10.249", "14/10.248")                    // the exact shortfall
+  ];
+  if (!fuCaught.every(Boolean))
+    fuFail(`fixture(s) ${fuCaught.map((caught, index) => caught ? "" : index + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let fuControl = true;
+  try { for (const locale of ["de", "en"]) fuVerify("control", locale, fuTexts(locale)); } catch { fuControl = false; }
+  if (!fuControl) fuFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  fuChecks += fuCaught.length + 1;
+
+  console.log(`card fusion ledger OK: ${fuChecks} checks -- both sources compute the gain of kernel fusion and they do it in two different books, neither of which was in the app: 5MN, 3MN, 8MN and the residual lists stood zero times against the chain head, and the only quantified fusion statement anywhere was an invented round example on the fusion-tiling concept, while the activation ledger's own purpose named §3.1 and §3.1.1 only to delimit what §3.2 counts. Lecture 6's five softmax steps are held both ways -- each pair against its own line and the five of them against the 5MN + M and 3MN + 2M the lecture sums them to -- over 5 shapes, and both ledgers are written out here rather than imported and matched against the lab's at all ${fuRows.length * fuCols.length * fuPrecs.length} selectable states. The card's point is the asymmetry, and each half is proved in both directions: the traffic factor is exactly free of the row count M at every one of ${fuCols.length} row lengths and strictly falling in N at every one of ${fuRows.length} row counts, the memory factor spans more than 0.5 across the row ladder, and the byte width is exactly free in both while moving every byte figure. Both bounds carry their direction and their exact size -- traffic above 4 by precisely 3/(2N), memory below 3 by precisely (M + 2N)/(MN + M + N) = 14/10249 at A2's shape -- so the lecture's "4x" is shown to be a limit rather than a value, reached at no finite N, while N = 6 gives exactly 4.25 at every M and a single row puts the memory factor on exactly 2 through the answer key's own (4N + 2)/(2N + 1). A2's printed figures are reproduced from the general formula instead of typed: 20,971,520 and 8,192 and 10,240 bytes give 62,941,184 against 20,989,952, hence 2.9986340131, and the traffic 167,796,736 against 41,943,040 bytes, hence 4.0005859375 -- the two ledgers disagreeing by a whole integer, and from opposite sides. The precondition the ideal rests on is held as well: next_power_of_2 is a power of two, never below N and never twice it, free for the five powers of two in the ladders, and costing the 37.5 % of masked lanes the card prints at N = 2560 and 49.975586 % just above a power of two. All ${fuRows.length * fuCols.length * fuPrecs.length} states of the lab's new third mode render with every factor, byte figure and block size read back out of the markup and both factors required on the verdict line, where before this block no guard in this file could render kernel-contracts at all although it answers 25 points of A2; its three selectors are required to sit in a group the update function hides, and to be declared exactly once each. Every figure in the purpose, intuition, pitfalls, example, self-check and answer key is pinned by occurrence count and transposed between a German decimal comma and an English decimal point rather than written twice, with ${fuCaught.length} fixtures and a control proving the block sees.`);
 }

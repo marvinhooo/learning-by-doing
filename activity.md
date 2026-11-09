@@ -1,6 +1,105 @@
 # Activity
 
-Iteration Counter: 47
+Iteration Counter: 48
+
+## v169 - 2026-11-09 - der Gewinn, der zweimal gerechnet wird (Fusion hat zwei Buecher)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 47 -> 48, Branch `claude/deep-review-v169`, gebaut
+  auf dem Kettenkopf v168 (`ffe18db`). Der zugewiesene Worktree stand auf v136 (`781cdad` =
+  `origin/main`), also **32 Versionen zurueck**; `git switch` war nicht gesperrt, der Kettenkopf
+  wurde direkt ausgecheckt. Die Ahnenpruefung ueber **alle** `refs/heads` und `refs/remotes` fand
+  **keine** Spitze ausserhalb des Kopfs. Haupt-Checkout unberuehrt, keine laufende Codex-Session.
+- **Vier Achsen gemessen, bevor gebaut wurde**, weil v167 die Zahlen- und v168 die Begriffsachse
+  erschoepft haben. (1) **Problemabdeckung:** alle 122 eindeutigen `Problem (...)` der sechs
+  Assignment-PDFs stehen im Markup, keines fehlt; die Mentionszahl hat einen strukturellen Boden
+  bei 4 und unterscheidet deshalb nichts. (2) **v166s notierter Hebel A2 §8 wurde nachgemessen und
+  verworfen** - die Kommunikationsschranken sind vollstaendig abgedeckt (Formeln `ring-allreduce`
+  und `alternate-ring-allreduce`, ein Lab-Modus, der die Gleichungen (24) bis (30) dreimal
+  wiederverwendet); der `memory.md`-Eintrag war veraltet und ist korrigiert. (3) **Neue
+  Assert-Achse:** die neun Trace-PDFs sind ausfuehrbarer Python-Code mit **95 `assert`-Zeilen**, der
+  haertesten Form einer Lecture-Behauptung; der ganze Intensitaets-Cluster (`intensity == B`,
+  `round(accelerator_intensity) == 295`, `intensity == S*T/(S + T)`, `prefill_intensity == S/2`)
+  ist abgedeckt. (4) **Quellenabdeckung je Lecture:** die duennste Stelle ist **l06 mit 3 Formeln**
+  gegen 12 bei l02 - und dort lag die Luecke.
+- **Die Luecke: beide Quellen rechnen den Gewinn der Kernel-Fusion aus, in zwei verschiedenen
+  Buechern, und keines der beiden stand in der App.** Lecture 6 zaehlt unter „keep track of
+  reads/writes" die fuenf Schritte eines naiven Softmax ab und summiert selbst zu
+  `5MN + M reads, 3MN + 2M writes`, haelt das gegen `MN reads, MN writes` und notiert
+  „speedup of 4x!". A2 §3.1 antwortet auf dieselbe Frage mit der Liste der Tensoren, die Autograd
+  fuer eine RMSNorm aufhebt - sechs Eintraege, drei in voller Aktivierungsgroesse -, §3.1.1 mit
+  derselben Liste nach `torch.compile`: drei Eintraege, einer in voller Groesse. Gegen den
+  Kettenkopf standen `5MN`, `3MN`, `8MN`, `MKN`, `next_power_of_2`, `saved_tensors` und `pack_hook`
+  in beiden Dateien **je null Mal**.
+- **Der staerkste Teil des Befunds ist, was stattdessen dastand.** Die einzige bezifferte
+  Fusionsaussage der App war ein **erfundenes Rundbeispiel** im Concept `fusion-tiling` (ein
+  100-MB-Tensor, 600 MB gegen 200 MB), daneben die qualitative Zusammenfassung „Kernel Fusion
+  reduziert Zwischenverkehr zum HBM" - eine Aussage ohne Zahl, die Signatur aus
+  [[cs336-inverted-question-gaps]]. Und die App **kennt die beiden Sektionen**: der `purpose` von
+  `activation-ledger` sagt „§3.1 schaut in eine RMSNorm, §3.1.1 fusioniert sie" - sie benutzt die
+  beiden als Abgrenzung dafuer, was §3.2 zaehlt, und zaehlt sie selbst nie.
+- **Der Inhalt sind nicht die Faktoren, sondern dass es zwei sind und sie an verschiedenen Groessen
+  haengen.** Verkehr (8N + 3)/(2N) = 4 + 3/(2N): **M kuerzt sich exakt heraus**, Grenze 4 **von
+  oben**. Speicher (3MN + 2M + N)/(MN + M + N): haengt sehr wohl an M, Grenze 3 **von unten**,
+  Abstand (M + 2N)/(MN + M + N). b ist in beiden exakt frei und bewegt jede Bytezahl. Bei A2s Form
+  (M = B·T = 2.048, N = D = 2.560, FP32): 167.796.736 gegen 41.943.040 Bytes = **4,0005859375**;
+  62.941.184 gegen 20.989.952 Bytes = **30.733/10.249 = 2,9986340131**, Abstand zu 3 exakt
+  **14/10.249**. Alles exakte Rationalzahlen, keine Toleranzkonstante, kein Seed.
+- **Zwei Pointen.** Erstens ist die 4 der Lecture eine **Grenze und kein Wert**: der Faktor ist bei
+  jedem endlichen N echt groesser als 4, bei N = 6 genau 4,25, und erreicht 4 nie. Zweitens stehen
+  die beiden Buecher bei **M = 1 maximal auseinander** - Verkehr 4,0005859375, Speicher **exakt 2**,
+  weil dann die Gewichtszeile so gross wie die Aktivierung ist und (4N + 2)/(2N + 1) = 2 fuer jedes
+  N gilt. Dieselbe Fusion, Faktor 2 gegen Faktor 4. Dazu die Vorbedingung, an der das Ideal haengt,
+  und die die Lecture selbst als `assert num_cols <= BLOCK_SIZE` hinschreibt: mit
+  `next_power_of_2(2.560)` = 4.096 startet der Kernel 1.536 maskierte Lanes, **37,5 % Leerlauf, die
+  in keinem der beiden Buecher vorkommen** (knapp ueber einer Zweierpotenz 49,975586 %).
+- **Neue Formelkarte `fusion-ledger`** (DE/EN, Antwortschluessel, Quellen `l06` und `a2`,
+  Kategorie GPU), kuratiert in der Lecture-6-Station und als Beziehung im Concept
+  `fusion-tiling`. 115 -> **116 Formeln**.
+- **Lab `kernel-contracts` um einen dritten Modus erweitert, nicht umgebaut.** „Modus C: was Fusion
+  wirklich spart" mit drei Reglern (Zeilen M, Zeilenlaenge N, Bytes je Element), die **alle drei
+  jede Bytezahl bewegen und keinen der beiden Faktoren** - der Leser dreht drei Knoepfe und sieht,
+  dass M den einen Faktor nicht anfasst und den anderen sehr wohl. Regel gegen inerte Regler
+  eingehalten und **vom neuen Block selbst geprueft**.
+- **Eine Ordnungs-Assertion eines aelteren Blocks praezisiert.** `card tile group order` verlangte,
+  dass `tile-group-order` **letztes** Element von l06s und von `fusion-tiling`s Formelliste ist;
+  gemeint war „es ist die neueste Karte", und das hoerte auf zu stimmen, sobald eine neuere dazukam.
+  Die Pruefung sagt jetzt, was sie meint: die Karte muss nach den Karten stehen, auf denen sie
+  aufbaut. Die Lehre aus [[cs336-audit-status]] ist damit eingetreten statt nur gegriffen.
+- **Neuer Guard-Block `card fusion ledger`** (3.634 Pruefungen, Suite 124 -> **125** gruene
+  Bloecke): Lecture 6s fuenf Schritte in beide Richtungen (jedes Paar gegen seine Zeile *und* die
+  fuenf gegen die Summen, zu denen die Lecture sie selbst addiert - nur die Summen zu pruefen haette
+  eine Verschiebung zwischen zwei Schritten durchgelassen); beide Buecher hier neu geschrieben statt
+  importiert und an allen 90 Zustaenden gegen die app-eigenen Funktionen gehalten; jede Freiheit in
+  beiden Richtungen; beide Schranken mit Richtung *und* exakter Groesse; A2s gedruckte Zahlen aus der
+  allgemeinen Formel reproduziert statt getippt; `next_power_of_2` als Eigenschaft geprueft; alle 90
+  Zustaende gerendert und jede Zelle aus dem Markup zurueckgelesen; die zehn unterscheidenden Zahlen
+  muessen ausserhalb der Karte in beiden Dateien null Mal stehen, und der Schnitt muss nachweislich
+  etwas entfernt haben.
+- **`kernel-contracts` in die Render-Sweep aufgenommen**: 17 -> **18 Labs**, 33.487 -> **69.937
+  Zustaende** in beiden Sprachrichtungen. Das Lab war vorher **von keinem Guard der Datei
+  renderbar**, obwohl es 25 Punkte von A2 beantwortet. Suite dadurch 163 s -> 237 s.
+- **Mutationstest: 58 Mutationen, 55 echte, 55 gefangen, 0 entkommen, 0 unerklaert inert**, 3
+  Kontrollmutationen blieben gruen, Kontrolllauf vor und nach gruen. Schlankfassung 0,5 s gegen
+  237 s. **Zwei echte Entkommer des ersten Durchgangs geschlossen:** (1) zwei Bytebreiten genuegten
+  dem Guard - an zwei Punkten ist „frei von b" nicht von „zufaellig gleich" zu unterscheiden, jetzt
+  werden drei verlangt; (2) **die Verdikt-Prosa des Labs war unbewacht** - „lies strictly below 3"
+  liess sich zu „lies around 3" abschwaechen, weil der Satz ein UI-String und kein Kartenfeld ist
+  und die Kartenpins ihn nicht sehen. Neue Blindstelle fuer
+  [[cs336-mutation-test-blind-spots]].
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz headless:
+  alle 90 Zustaende in beiden Locales, 3.874 Zeichen je Render, kein `undefined`/`NaN`/Template,
+  jede Zelle zurueckgelesen; dazu `english render` ueber 69.937 Zustaende und `panel i18n`.
+  DE/EN-Paritaet der Karte: gleiche Felder, 6 `vars` beidseitig, **454 Ziffern in beiden**.
+- Volle Suite gruen: **125 Bloecke, exit 0**, 237 s. Cache-Bump auf **v146**; README 115 -> 116
+  Formeln; Quellkommentar der Accordion-Route auf 116/360/108/136/363.
+- Report: `tmp/deep-review-2026-11-09-claude.md`.
+- Offener Rest fuer den Menschen: Push nach `origin/main` (steht weiter auf v136). Die Assert-Achse
+  ist mit diesem Lauf nur an ihrem Intensitaets-Cluster abgetastet, nicht ausgemessen. Naechster
+  pruefbarer Hebel derselben Art: die uebrigen rechnenden Asserts der Traces, insbesondere
+  `compression_ratio == 1` (Lecture 1, und die App fuehrt dafuer schon das Lab
+  `compression-ratio`, was die Pruefung billig macht) und
+  `get_memory_usage(torch.empty(12288 * 4, 12288)) == 2304 * 1024 * 1024`.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v168 - 2026-11-08 - die Konstante, deren Exponent nirgends steht (Lecture 11s scale_depth)
 

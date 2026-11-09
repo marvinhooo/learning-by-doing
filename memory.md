@@ -1520,3 +1520,51 @@
   Block - 0,45 s je Lauf gegen 103 s fuer die volle Suite. Die Helfer-Scheibe muss an einer
   Funktionsgrenze enden; endet sie auf `const renderLabs = [`, ist die Datei unbalanciert und der
   Fehler zeigt auf den neuen Block statt auf den Schnitt.
+
+## Fusion hat zwei Buecher, und sie haengen an verschiedenen Groessen (v169)
+
+- **Der Kurs rechnet den Gewinn der Kernel-Fusion zweimal aus, in zwei verschiedenen Einheiten.**
+  Lecture 6 zaehlt Speicherverkehr: die fuenf Schritte eines naiven Softmax ergeben
+  `5MN + M` Lesezugriffe und `3MN + 2M` Schreibzugriffe gegen die `2MN` eines einzigen Durchlaufs,
+  und die Lecture notiert „speedup of 4x!". A2 §3.1 zaehlt aufgehobene Tensoren: sechs Residuen
+  einer RMSNorm, drei davon in voller Aktivierungsgroesse, und §3.1.1 nach `torch.compile` drei,
+  davon einer in voller Groesse.
+- **Die beiden Faktoren sind verschieden und haengen nicht an denselben Variablen.** Verkehr
+  `(8N + 3)/(2N) = 4 + 3/(2N)`: **M kuerzt sich exakt heraus**, Grenze 4 **von oben**. Speicher
+  `(3MN + 2M + N)/(MN + M + N)` mit F = MNb, r = Mb, w = Nb: haengt sehr wohl an M, Grenze 3 **von
+  unten**, Abstand genau `(M + 2N)/(MN + M + N)`. Die Bytebreite b ist in beiden Faktoren exakt
+  frei und bewegt jede einzelne Bytezahl - die einzige Groesse, die in beiden Buechern frei ist.
+- Bei A2s eigener Form (M = B·T = 2.048, N = D = 2.560, FP32): 167.796.736 gegen 41.943.040 Bytes
+  = **4,0005859375**; 62.941.184 gegen 20.989.952 Bytes = **30.733/10.249 = 2,9986340131**, Abstand
+  zu 3 exakt **14/10.249**.
+- **Die 4 der Lecture ist eine Grenze, kein Wert:** bei jedem endlichen N echt groesser als 4, bei
+  N = 6 genau 4,25, erreicht 4 nie. Und bei **M = 1 stehen die Buecher maximal auseinander** -
+  Verkehr 4,0005859375, Speicher **exakt 2**, weil die Gewichtszeile dann so gross wie die
+  Aktivierung ist und `(4N + 2)/(2N + 1) = 2` fuer jedes N gilt.
+- **Die Vorbedingung, an der das Verkehrs-Ideal haengt, schreibt die Lecture selbst als Assert hin:**
+  `assert num_cols <= BLOCK_SIZE` mit `BLOCK_SIZE = next_power_of_2(N)`. Darueber ist ein einziger
+  Durchlauf unmoeglich (dann braucht man Online Softmax), darunter zahlt man, was **kein Buch
+  zaehlt**: `next_power_of_2(2.560)` = 4.096 startet 1.536 maskierte Lanes = **37,5 %** Leerlauf,
+  knapp ueber einer Zweierpotenz (N = 2.049) **49,975586 %**.
+- **Vgl. [[cs336-two-ledgers-same-term]]:** dort war es derselbe Term in zwei Buechern, hier ist es
+  derselbe *Eingriff*. Die Lehre ist dieselbe und schaerfer: wer nach „dem" Faktor einer Optimierung
+  fragt, hat die Frage noch nicht gestellt - erst die Einheit macht sie beantwortbar.
+
+### Zwei methodische Lehren dieses Laufs
+
+- **Eine Ordnungs-Assertion, die „letztes Element" pinnt, meint meist „neueste Karte" - und bricht
+  bei der naechsten.** `card tile group order` verlangte `tile-group-order` als letzten Eintrag von
+  l06s und von `fusion-tiling`s Formelliste. Richtig ist die Abhaengigkeitsordnung: die Karte muss
+  *nach* den Karten stehen, auf denen sie aufbaut. Beim Anhaengen einer Karte also nicht nur die
+  Ordnungs-Assertions greppen, sondern pruefen, ob sie Position oder Reihenfolge meinen.
+- **Ein Lab-Callout ist Prosa, die kein Kartenpin erreicht.** Die Verdikt-Zeile unter einem
+  Lab-Ergebnis ist ein UI-String, kein Kartenfeld; „lies strictly below 3" liess sich im
+  Mutationstest zu „lies around 3" abschwaechen, waehrend jede Kartenpruefung gruen blieb. Wo ein
+  Lab die inhaltliche Aussage selbst ausspricht, muss der Guard den Callout aus dem Markup lesen
+  und seine englische Uebersetzung aus dem Pack holen. Neu in
+  [[cs336-mutation-test-blind-spots]].
+- **Die Assert-Achse ist neu und noch nicht ausgemessen.** Die neun Trace-PDFs sind ausfuehrbarer
+  Python-Code mit **95 `assert`-Zeilen** - die haerteste Form, in der eine Lecture eine Behauptung
+  aufschreibt, und ein Format, fuer das ein Prosa-Zahlensweep blind ist. Abgetastet ist bisher nur
+  der Intensitaets-Cluster (alles abgedeckt). Offen: `compression_ratio == 1` und
+  `get_memory_usage(torch.empty(12288 * 4, 12288)) == 2304 * 1024 * 1024`.
