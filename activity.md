@@ -105,7 +105,7 @@ Iteration Counter: 49
 - Volle Suite gruen: **126 Bloecke, exit 0**, 284 s (Kettenkopf 125 Bloecke, 237 s).
   Cache-Bump auf **v147**; README 116 -> 117 Formeln; Quellkommentar der Accordion-Route auf
   117/363/109/137/366.
-- Report: `tmp/deep-review-2026-11-10-claude.md`.
+- Report: `tmp/deep-review-2026-11-10-claude.md`. Commit: `c688b7c` (Inhalt und Report zusammen).
 - Offener Rest fuer den Menschen: Push nach `origin/main` (steht weiter auf v136, inzwischen 34
   Versionen zurueck). Die Assert-Achse ist damit an ihrem dritten und letzten rechnenden Cluster
   abgearbeitet; was bleibt, sind Form- und Typzusicherungen ohne offene Frage. **Naechster
