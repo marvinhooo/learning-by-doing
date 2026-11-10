@@ -1,6 +1,121 @@
 # Activity
 
-Iteration Counter: 48
+Iteration Counter: 49
+
+## v170 - 2026-11-10 - die View, die nichts sagt (Lecture 2s Stride-Zusicherungen)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 48 -> 49, Branch `claude/deep-review-v170`, gebaut
+  auf dem Kettenkopf v169 (`267a6e5`). Der zugewiesene Worktree stand auf v136 (`781cdad` =
+  `origin/main`), also **33 Versionen zurueck**; der Kettenkopf war in einem anderen Worktree
+  ausgecheckt, deshalb `git worktree add -b` im Scratchpad. Ahnenpruefung ueber **alle**
+  `refs/heads` und `refs/remotes`: **keine** Spitze ausserhalb des Kopfs, der zugewiesene Branch ist
+  Vorfahre. Haupt-Checkout unberuehrt (6. Oktober), keine laufende Codex-Session.
+- **v169s notierte Achse ausgemessen, und beide genannten Kandidaten verworfen.** Die Assert-Achse
+  der neun Trace-PDFs hat 95 `assert`-Zeilen. `compression_ratio == 1` ist **bereits vollstaendig
+  abgedeckt** — das Lab `compression-ratio` zitiert die Zeile und rechnet sogar die Pointe aus (auf
+  reinem ASCII sind Byte- und Zeichen-Tokenizer an dieser Zahl nicht zu unterscheiden).
+  `get_memory_usage(torch.empty(12288 * 4, 12288)) == 2304 * 1024 * 1024` ist offen, aber duenn:
+  `numel · element_size` an GPT-3s Form, und die Einheitenfrage dahinter fuehrt die App schon
+  sauber (62 `GiB`, 160 `MiB`). Wieder ein Beleg fuer [[cs336-metric-is-a-suspicion]].
+- **Die Luecke lag im dritten rechnenden Cluster derselben Achse, den v169 nicht aufgefuehrt hatte:
+  Lecture 2s Stride- und View-Zusicherungen.** Gegen den Kettenkopf standen `is_contiguous`,
+  `same_storage`, `stride(0)`, `stride(1)`, die Fehlermeldung und der berechnete Index in beiden
+  Dateien **je null Mal**. Vorhanden war die Prosa samt Adressformel `base + i·stride_i + j·stride_j`
+  und **keine einzige gerechnete Zahl** — die Signatur aus [[cs336-inverted-question-gaps]].
+- **Der staerkste Teil des Befunds ist, dass die App auf der falschen Seite eines Quellenwiderspruchs
+  stand.** `DIAGNOSTIC` bot als **richtige** Antwort „view() schlaegt fehl, **weil die Strides nicht
+  mehr zusammenhaengend sind**". Das ist bei m = n falsch, und **A1 widerlegt es im eigenen
+  Handout**: `einstein_example3` ruft `view` auf einem nicht zusammenhaengenden Tensor auf und
+  bekommt mit den Strides (3.072, 32, 1, 1.024) eine Sicht zurueck. A2 braucht die Eigenschaft
+  dagegen wirklich und sichert sie: `assert x.is_contiguous()`. Vier Quellen, ein Widerspruch — und
+  ein Antwortschluessel, der die falsche Lesart zertifizierte ([[cs336-mutation-test-blind-spots]]).
+- **Der Inhalt ist, dass view nicht die Frage stellt, die man ihr unterstellt.** Nicht „ist dieser
+  Tensor zusammenhaengend", sondern „laesst sich die verlangte Form mit den vorhandenen
+  Schrittweiten beschreiben". Drei Regime: bei m = 1 oder n = 1 aendert sich nichts; **bei m = n
+  gelingt view, kopiert nichts und liefert still die transponierten Werte** (das Ergebnis teilt
+  sogar den Speicher mit dem Original); sonst wirft es. Die Ausnahme der Lecture ist kein Schutz,
+  sondern ein Gluecksfall ihres Beispiels: **2 ≠ 3**. Und der stille Fall ist kein Randfall — jede
+  T×T-Scorematrix und jede D×D-Projektion des Kurses liegt dort.
+- **Eine Zahl traegt beide Haelften: F = gcd(m−1, n−1) + 1**, die Zahl der Eintraege, die stehen
+  bleiben. `F = m·n` ist genau die Aussage „zusammenhaengend"; sonst sagt F, wie viele Werte eine
+  Pruefung unveraendert sieht. **Die praktische Pointe:** Position 0 und Position m·n − 1 sind fuer
+  **jedes** m und n feste Punkte, weil r = q = 0 und r = m−1, q = n−1 die Gleichung
+  r·(n−1) = q·(m−1) immer loesen. Bei 768×1024 bleiben von 786.432 Eintraegen genau **2** stehen —
+  und es sind `y[0,0]` und `y[−1,−1]`, die zwei Stellen, die ein Mensch zur Kontrolle ausdruckt.
+- **Die Koinzidenz, die die zwei Behauptungen trennt:** 2×3 und 3×3 lassen beide exakt 33,3333 %
+  stehen, und nur bei einem knallt es. Rate und Ausnahme sind also unabhaengig; im quadratischen
+  Fall ist die Rate exakt 1/m. Der Guard zeigt, dass das eine gewoehnliche Kollision ist und keine
+  Eigenschaft dieses Paars: **348** Formen des 40×40-Gitters teilen eine Rate mit einer anders
+  beurteilten Form. **Und `reshape` ist keine andere Regel:** es kopiert genau dann, wenn `view`
+  abgelehnt haette, repariert also die Ausnahme und nie die Reihenfolge — bei m = n kopiert es
+  nicht einmal.
+- **Extern verifiziert gegen PyTorch 2.11.0**, nicht nur hergeleitet: Lecture 2s Zusicherungen
+  laufen durch, **A1s `einstein_example3` wurde verbatim ausgefuehrt** (die Strides und das
+  Gelingen des letzten `view` sind gemessen), die drei Regeln stimmen an allen 144 waehlbaren
+  Zustaenden mit PyTorch ueberein und F ueber 1.600 Formen mit einer Brute-Force-Enumeration.
+  **PyTorch hat dabei einen eigenen Entwurf widerlegt:** der erste Ansatz behauptete, view gelinge
+  genau bei Zusammenhang — der quadratische Fall gelingt ohne, und das ist seither der Kern.
+- **Neue Formelkarte `view-order`** (DE/EN, Antwortschluessel, Quellen `l02`/`a1`/`a2`, Kategorie
+  Systems), kuratiert in der Lecture-2-Station und als Beziehung im Concept `pytorch-tensors`.
+  116 -> **117 Formeln**.
+- **Eine falsche Antwort korrigiert.** `DIAGNOSTIC`s Option nennt jetzt in beiden Sprachen die
+  Bedingung, die wirklich geprueft wird; die Erklaerung nennt den quadratischen Fall und verweist
+  auf die Karte. Die zweite, aehnliche Frage („Warum **kann** view(-1) nach transpose
+  **scheitern**?") ist korrekt und wurde nicht angefasst.
+- **Lab `pytorch-debugger` um einen dritten Modus erweitert, nicht umgebaut.** „Modus C: welche View
+  still danebengeht" mit drei Reglern (m, n, der Aufruf nach dem transpose), **144 Zustaende**; alle
+  drei Regler bewegen etwas, Regel gegen inerte Regler eingehalten **und vom neuen Block selbst
+  geprueft**.
+- **`pytorch-debugger` in die Render-Sweep aufgenommen: 18 -> 19 Labs, 69.937 -> 95.857 Zustaende.**
+  Das Lab war vorher von **keinem** Guard renderbar und in **keiner** Panel-Sweep — **deshalb
+  erreichten 15 deutsche Strings seines eigenen Panels einen englischen Bildschirm**, und nichts
+  sagte das. Alle 15 sind jetzt uebersetzt (PRD-Scope 11).
+- **Zwei Werkzeugbefunde nebenbei.** (1) `ptVerdicts` ist rein (gemessen: byte-identisch bei
+  Wiederholung und in umgekehrter Reihenfolge, `PT_FIXTURE` unveraendert), wurde aber bei jedem
+  Reglerwechsel sechsmal neu gerechnet; memoisiert faellt die Sweep von 101 s auf **4,4 s**.
+  (2) `declarationStart` kannte nur die weite `const NAME =`-Form — dieselbe Luecke, zu der
+  `sliceDeclaration` schon einen Kommentar traegt; `PT_D`, `PT_N`, `PT_STEPS` und `PT_LR` sind eng
+  geschrieben und sahen deshalb abwesend aus.
+- **Neuer Guard-Block `card view order`** (18.265 Pruefungen, Suite 125 -> **126 gruene Bloecke**):
+  jede Regel in beiden Richtungen ueber alle **1.600** Formen bis 40×40 statt nur der 36 des
+  Panels; **F auf zwei Wegen erreicht** (gcd gegen einen unabhaengig geschriebenen Euklid, und
+  Enumeration der Permutation), die beiden muessen an jeder Form uebereinstimmen; die beiden Ecken
+  durch dieselbe Enumeration als fest **bewiesen**; alle vier Aufrufe hier aus der Regel abgeleitet
+  und gegen das Lab an allen 144 Zustaenden gehalten; A1s Strides aus (64, 32, 32, 3) **hergeleitet**
+  statt getippt; alle 144 Zustaende gerendert, acht Zellen je Zustand zurueckgelesen, der Anteil
+  **aus den zwei Zahlen der Zelle selbst** nachgerechnet statt zweimal gerundet; 11 Tokens muessen
+  ausserhalb der Karte null Mal stehen — **33,3333 bewusst nicht dabei**, weil das ein nacktes
+  Drittel ist, das drei andere Karten zu Recht drucken.
+- **Mutationstest: 45 Mutationen, 42 echte, 41 von diesem Block gefangen, 0 entkommen,
+  0 unerklaert inert**, 3 Kontrollmutationen blieben gruen, Kontrolllauf vor und nach jeder
+  Mutation gruen. Schlankfassung 3,7 s gegen 284 s. **Zwei Entkommer geschlossen:** (1) `view(−1)`
+  gab `fixed` statt `total` zurueck und war **genuin inert** — die Funktion gelingt nur dort, wo der
+  Tensor schon zusammenhaengend ist, und dort ist F = m·n nach der dritten Behauptung der Karte;
+  die Gleichheit ist jetzt eine **gepruefte Invariante** des Regimes statt einer Koinzidenz zweier
+  Schreibweisen, und die Mutation wurde ersetzt. (2) Die Verdikt-Prosa war nur per **Fragment**
+  verankert: „Es knallt" ueberlebte eine geaenderte Interpunktion, die den englischen Zwilling
+  kostet. Jetzt sind alle vier Verdikt-Saetze als ganze Saetze verankert und muessen einen
+  ui-Eintrag haben. Eine Mutation (Lecture 2 verlaesst die Quellen) faengt der aeltere Block
+  `lecture guides`, dem diese Invariante gehoert.
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz headless:
+  die Render-Sweep faehrt **95.857 Zustaende ueber 19 Labs in beiden Sprachrichtungen**, dazu
+  `panel i18n` und `renderer i18n`. DE/EN-Paritaet der Karte: gleiche Felder, 6 `vars` beidseitig,
+  alle zehn Feld-Figurenfolgen identisch und in derselben Reihenfolge, **7 deutsche
+  Komma-Dezimalstellen gegen 7 englische Punkt-Dezimalstellen** nach Abzug der Code-Formen.
+- Volle Suite gruen: **126 Bloecke, exit 0**, 284 s (Kettenkopf 125 Bloecke, 237 s).
+  Cache-Bump auf **v147**; README 116 -> 117 Formeln; Quellkommentar der Accordion-Route auf
+  117/363/109/137/366.
+- Report: `tmp/deep-review-2026-11-10-claude.md`.
+- Offener Rest fuer den Menschen: Push nach `origin/main` (steht weiter auf v136, inzwischen 34
+  Versionen zurueck). Die Assert-Achse ist damit an ihrem dritten und letzten rechnenden Cluster
+  abgearbeitet; was bleibt, sind Form- und Typzusicherungen ohne offene Frage. **Naechster
+  pruefbarer Hebel derselben Art:** Lecture 14s `assert abs(estimated_jaccard - jaccard) < 0.01`
+  ist die einzige `assert`-Zeile aller neun Traces mit einer **Toleranzkonstante**, also eine
+  Aussage ueber einen Schaetzfehler statt ueber einen Wert; `estimated_jaccard` kommt null Mal vor,
+  obwohl die App `minhash`, `jaccard` und `lsh-bands` fuehrt. **Notiert, nicht behoben:** ob
+  weitere der 45 Labs ausserhalb der Render-Sweep dasselbe i18n-Problem haben wie
+  `pytorch-debugger`, ist eine eigene, billig messbare Frage.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v169 - 2026-11-09 - der Gewinn, der zweimal gerechnet wird (Fusion hat zwei Buecher)
 

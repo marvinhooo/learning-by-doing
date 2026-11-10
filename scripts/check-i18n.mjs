@@ -7798,9 +7798,10 @@ console.log(`causal-invariance OK: ${cmValues} values, A1's own first trace made
 // Declarations enter the sandbox in source order: only functions hoist, so a const that
 // another const reads has to be initialised before it is read.
 function declarationStart(name) {
-  const constIndex = source.indexOf(`const ${name} =`);
+  const spacedIndex = source.indexOf(`const ${name} =`);
+  const tightIndex = source.indexOf(`const ${name}=`);
   const functionIndex = source.indexOf(`function ${name}(`);
-  const found = [constIndex, functionIndex].filter(index => index >= 0);
+  const found = [spacedIndex, tightIndex, functionIndex].filter(index => index >= 0);
   if (!found.length) throw new Error(`render coverage: no declaration for ${name}`);
   return Math.min(...found);
 }
@@ -7862,6 +7863,37 @@ const renderLabs = [
       [{ kcMode: "fusion", kcShape: "rect", kcTile: "16x32", kcCase: "square", kcVariant: "correct",
         kcRows: "m1", kcCols: "n2560", kcPrec: "fp32" }, "2.0000000000",
         "at one row the memory factor is exactly 2, the sharpest disagreement between the two ledgers"]
+    ]
+  },
+  {
+    // pytorch-debugger joined this sweep with mode C (v170). Before that no guard in this file
+    // could render it and no panel sweep read its markup -- which is why 15 German strings of its
+    // own panel reached an English screen untranslated and nothing said so. Modes A and B come
+    // along for free with mode C. Mode A's toy run is memoised on its only input, so the product
+    // below costs seconds rather than minutes.
+    id: "pytorch-debugger", entry: "ptStageMarkup", mode: "ptMode", update: "updatePytorchDebugger",
+    names: ["PT_D", "PT_N", "PT_STEPS", "PT_LR", "PT_KEYS", "ptRng", "ptMat", "PT_FIXTURE",
+      "PT_VARIANTS", "ptVariantOf", "ptMatmulT", "ptForward", "ptLoss", "ptGrads", "ptSameKeys",
+      "ptClone", "ptTrain", "PT_EXPECTED", "ptModel", "PT_VERDICT_CACHE", "ptVerdictsOf",
+      "ptVerdicts", "PT_CHECKS", "PT_VIEW_ROWS", "PT_VIEW_COLS", "PT_VIEW_OPS", "ptViewOpOf",
+      "ptGcd", "ptViewPermuted", "ptViewCase", "PT_CONFIGS", "PT_GROUPS", "ptConfigOf",
+      "ptGroupOf", "ptLedger", "ptRead", "ptStageMarkup"],
+    options: {
+      ptMode: ["contract", "ledger", "layout"], ptVariant: "PT_VARIANTS",
+      ptConfig: "PT_CONFIGS", ptGroup: "PT_GROUPS",
+      ptViewRows: "PT_VIEW_ROWS", ptViewCols: "PT_VIEW_COLS", ptViewOp: "PT_VIEW_OPS"
+    },
+    controls: {
+      ptVariant: ["contract"], ptConfig: ["ledger"], ptGroup: ["ledger"],
+      ptViewRows: ["layout"], ptViewCols: ["layout"], ptViewOp: ["layout"]
+    },
+    anchors: [
+      [{ ptMode: "layout", ptVariant: "list", ptConfig: "toy", ptGroup: "blocks", ptViewRows: "4", ptViewCols: "4", ptViewOp: "viewSwap" },
+        "25.0000 %",
+        "the square case is the card's point: view succeeds, nothing is copied, and a quarter of a 4x4 survives"],
+      [{ ptMode: "layout", ptVariant: "list", ptConfig: "toy", ptGroup: "blocks", ptViewRows: "64", ptViewCols: "12", ptViewOp: "reshape" },
+        "0.2604 %",
+        "the coprime case: reshape copies, raises nothing, and leaves 2 of 768 entries in place"]
     ]
   },
   {
@@ -12592,7 +12624,8 @@ ${sliceDeclaration(source, "piiCountTrap")}
 {
   const scNames = ["PT_D", "PT_N", "PT_STEPS", "PT_LR", "PT_KEYS", "ptRng", "ptMat", "PT_FIXTURE",
     "PT_VARIANTS", "ptVariantOf", "ptMatmulT", "ptForward", "ptLoss", "ptGrads", "ptClone", "ptTrain",
-    "PT_EXPECTED", "ptSameKeys", "ptModel", "ptVerdicts", "PT_CHECKS", "PT_CONFIGS", "PT_GROUPS", "ptConfigOf",
+    "PT_EXPECTED", "ptSameKeys", "ptModel", "PT_VERDICT_CACHE", "ptVerdictsOf", "ptVerdicts",
+    "PT_CHECKS", "PT_CONFIGS", "PT_GROUPS", "ptConfigOf",
     "ptGroupOf", "ptLedger"];
   const sc = runInNewContext(`${numberPrelude}${scNames.map(name => sliceDeclaration(source, name)).join("\n")}; ({${scNames.join(",")}})`, {});
   let scChecks = 0;
@@ -30026,4 +30059,500 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   fuChecks += fuCaught.length + 1;
 
   console.log(`card fusion ledger OK: ${fuChecks} checks -- both sources compute the gain of kernel fusion and they do it in two different books, neither of which was in the app: 5MN, 3MN, 8MN and the residual lists stood zero times against the chain head, and the only quantified fusion statement anywhere was an invented round example on the fusion-tiling concept, while the activation ledger's own purpose named §3.1 and §3.1.1 only to delimit what §3.2 counts. Lecture 6's five softmax steps are held both ways -- each pair against its own line and the five of them against the 5MN + M and 3MN + 2M the lecture sums them to -- over 5 shapes, and both ledgers are written out here rather than imported and matched against the lab's at all ${fuRows.length * fuCols.length * fuPrecs.length} selectable states. The card's point is the asymmetry, and each half is proved in both directions: the traffic factor is exactly free of the row count M at every one of ${fuCols.length} row lengths and strictly falling in N at every one of ${fuRows.length} row counts, the memory factor spans more than 0.5 across the row ladder, and the byte width is exactly free in both while moving every byte figure. Both bounds carry their direction and their exact size -- traffic above 4 by precisely 3/(2N), memory below 3 by precisely (M + 2N)/(MN + M + N) = 14/10249 at A2's shape -- so the lecture's "4x" is shown to be a limit rather than a value, reached at no finite N, while N = 6 gives exactly 4.25 at every M and a single row puts the memory factor on exactly 2 through the answer key's own (4N + 2)/(2N + 1). A2's printed figures are reproduced from the general formula instead of typed: 20,971,520 and 8,192 and 10,240 bytes give 62,941,184 against 20,989,952, hence 2.9986340131, and the traffic 167,796,736 against 41,943,040 bytes, hence 4.0005859375 -- the two ledgers disagreeing by a whole integer, and from opposite sides. The precondition the ideal rests on is held as well: next_power_of_2 is a power of two, never below N and never twice it, free for the five powers of two in the ladders, and costing the 37.5 % of masked lanes the card prints at N = 2560 and 49.975586 % just above a power of two. All ${fuRows.length * fuCols.length * fuPrecs.length} states of the lab's new third mode render with every factor, byte figure and block size read back out of the markup and both factors required on the verdict line, where before this block no guard in this file could render kernel-contracts at all although it answers 25 points of A2; its three selectors are required to sit in a group the update function hides, and to be declared exactly once each. Every figure in the purpose, intuition, pitfalls, example, self-check and answer key is pinned by occurrence count and transposed between a German decimal comma and an English decimal point rather than written twice, with ${fuCaught.length} fixtures and a control proving the block sees.`);
+}
+
+// ---- card view order: the view that says nothing (v170) ----------------------------------------
+// Four sources talk about one line and they disagree. Lecture 2 prints a 2x3, transposes it, and
+// asserts three things: not y.is_contiguous(), then view(2,3) inside a try with assert False
+// behind it, then that the message "view size is not compatible with input tensor's size and
+// stride" is in str(e). From that one reads "after a transpose view no longer works", and this app
+// had adopted it as an answer key: DIAGNOSTIC's pytorch entry offered "view() schlaegt fehl, weil
+// die Strides nicht mehr zusammenhaengend sind" as the correct option. A1 refutes that in its own
+// handout -- einstein_example3 calls view on a non-contiguous transposed tensor and gets a view,
+// with the strides (3072, 32, 1, 1024) -- and A2 needs the property for real, writing
+// assert x.is_contiguous(), "Our pointer arithmetic will assume contiguous x". Against the chain
+// head, is_contiguous, same_storage, stride(0), stride(1), the message and the computed index
+// stood zero times in index.html and i18n-en.js; the prose was there and not one number with it.
+//
+// The rule view applies is not contiguity but "can the requested shape be described by the strides
+// I already have". The two questions come apart in exactly one place, and it is the dangerous one:
+// at m = n the swapped shape IS the unswapped shape, so view succeeds, copies nothing, and returns
+// the transposed values. This block writes all three rules out here, proves each in both
+// directions, counts the surviving entries by enumerating the permutation rather than by retyping
+// the closed form, and renders the lab's new third mode -- pytorch-debugger could not be rendered
+// by any guard in this file before, which is why 15 German strings of its own panel reached an
+// English screen untranslated.
+{
+  const voFail = message => { throw new Error(`card view order: ${message}`); };
+  let voChecks = 0;
+  const voCard = base.formulas.find(item => item.id === "view-order");
+  const voEn = englishFormulas["view-order"];
+  if (!voCard) voFail("the card is not in FORMULAS");
+  if (!voEn) voFail("the card has no English twin");
+  if (!voCard.answer) voFail("the card has no answer key");
+  if (!voEn.answer) voFail("the English twin has no answer key");
+  voChecks += 4;
+
+  // The card has to be curated where it can render, and its curating lecture has to be among its
+  // own sources -- the rule all other lecture-curated formulas obey (v168).
+  if (!base.lectureGuides.l02.formulas.includes("view-order"))
+    voFail("Lecture 2 does not curate the card, so it has no render home");
+  if (!voCard.sources.includes("l02"))
+    voFail("Lecture 2 curates the card but is not among its sources");
+  const voConcept = base.concepts.find(item => item.id === "pytorch-tensors");
+  if (!voConcept.formulas.includes("view-order"))
+    voFail("the pytorch-tensors concept does not relate the card");
+  voChecks += 3;
+
+  // --- the lab's own constants and functions, read rather than retyped --------------------------
+  const voNames = ["PT_VIEW_ROWS", "PT_VIEW_COLS", "PT_VIEW_OPS", "ptViewOpOf", "ptGcd",
+    "ptViewPermuted", "ptViewCase"];
+  const voApi = renderApi(voNames, { Math, Number, Array });
+  const { PT_VIEW_ROWS: voRows, PT_VIEW_COLS: voCols, PT_VIEW_OPS: voOps } = voApi;
+  if (voOps.length !== 4) voFail(`the lab offers ${voOps.length} calls after the transpose; the card names four`);
+  // The ladders have to carry the three regimes, or the card's own example is unreachable in the
+  // lab meant to show it: a side of 1, the lecture's 2x3, a square, and a coprime pair.
+  for (const value of [1, 2, 3, 4]) {
+    if (!voRows.includes(value)) voFail(`no selectable row count equals m = ${value}`);
+    if (!voCols.includes(value)) voFail(`no selectable column count equals n = ${value}`);
+  }
+  if (!voRows.some(m => voCols.includes(m) && m > 1))
+    voFail("the two ladders never meet above 1, so the square case -- the card's whole point -- cannot be selected");
+  if (!voRows.some(m => voCols.some(n => m !== n && m > 1 && n > 1)))
+    voFail("no selectable pair is non-square above 1, so the raising case cannot be selected");
+  voChecks += 10;
+
+  // --- the three rules, written out here, and a second way to the surviving count ---------------
+  // ptGcd is the app's; this is an independent one, so a broken Euclid cannot agree with itself.
+  const voGcdRef = (a, b) => { let x = Math.abs(a), y = Math.abs(b); while (y > 0) { const r = x % y; x = y; y = r; } return x; };
+  // The second route to F: enumerate the permutation the lab itself builds and count the places it
+  // leaves alone. Element k of the transposed-and-compacted storage is the original element
+  // (k mod m)*n + (k div m), so a fixed place is one where that equals k. No gcd anywhere.
+  const voFixedByEnumeration = (m, n) => {
+    let fixed = 0;
+    for (let k = 0; k < m * n; k++) if ((k % m) * n + Math.floor(k / m) === k) fixed++;
+    return fixed;
+  };
+  // A grid far wider than the ladders, so the rules are not proved only where they are displayed.
+  const voGrid = [];
+  for (let m = 1; m <= 40; m++) for (let n = 1; n <= 40; n++) voGrid.push([m, n]);
+  for (const [m, n] of voGrid) {
+    if (voApi.ptGcd(m - 1, n - 1) !== voGcdRef(m - 1, n - 1))
+      voFail(`gcd at ${m}x${n}: the app says ${voApi.ptGcd(m - 1, n - 1)}, an independent Euclid says ${voGcdRef(m - 1, n - 1)}`);
+    const closed = voGcdRef(m - 1, n - 1) + 1, counted = voFixedByEnumeration(m, n);
+    if (closed !== counted)
+      voFail(`F at ${m}x${n}: gcd(m-1,n-1)+1 = ${closed} but enumerating the permutation counts ${counted}`);
+    voChecks += 2;
+  }
+
+  // --- each claim in both directions ------------------------------------------------------------
+  for (const [m, n] of voGrid) {
+    const total = m * n, side = m === 1 || n === 1, square = m === n;
+    const state = voApi.ptViewCase(m, n, "contigView");
+    // 1. contiguity of the transpose: exactly a side of 1, both ways
+    if (state.flat !== side)
+      voFail(`${m}x${n}: the lab calls the transpose ${state.flat ? "contiguous" : "non-contiguous"}, and a side of 1 is ${side}`);
+    // 2. view(m,n) is describable exactly when a side is 1 or the shape is square, both ways
+    if (state.swapOk !== (side || square))
+      voFail(`${m}x${n}: the lab says view(m,n) ${state.swapOk ? "succeeds" : "raises"}, and (m=1 or n=1 or m=n) is ${side || square}`);
+    // 3. nothing moves exactly when the transpose was contiguous -- the two readings of one number
+    if ((state.fixed === total) !== side)
+      voFail(`${m}x${n}: F = total is ${state.fixed === total}, contiguous is ${side}; the card claims they are the same statement`);
+    // 4. the minimum F = 2 is exactly the coprime case, both ways
+    if ((state.fixed === 2) !== (voGcdRef(m - 1, n - 1) === 1))
+      voFail(`${m}x${n}: F = 2 is ${state.fixed === 2}, gcd(m-1,n-1) = 1 is ${voGcdRef(m - 1, n - 1) === 1}`);
+    // 5. F is never below 2 above the degenerate 1x1, and never above the total
+    if (total > 1 && state.fixed < 2) voFail(`${m}x${n}: F = ${state.fixed}, below the two corners`);
+    if (state.fixed > total) voFail(`${m}x${n}: F = ${state.fixed} exceeds the ${total} entries`);
+    // 6. the two corners are fixed for every shape, by enumeration rather than by assertion
+    for (const k of [0, total - 1])
+      if ((k % m) * n + Math.floor(k / m) !== k)
+        voFail(`${m}x${n}: position ${k} is not a fixed place, and the card's third pitfall says both corners always are`);
+    // 7. in the square case the surviving share is exactly 1/m -- held in integers, not in floats
+    if (square && state.fixed * m !== total)
+      voFail(`${m}x${m}: F = ${state.fixed}, and the card's answer key says the square share is exactly 1/m`);
+    voChecks += 8;
+  }
+
+  // --- the four calls, over every selectable state, against the rules above ----------------------
+  let voRaises = 0, voSilent = 0, voCopies = 0, voFlatRegime = 0;
+  for (const m of voRows) for (const n of voCols) {
+    const total = m * n, side = m === 1 || n === 1, square = m === n;
+    const fixed = voFixedByEnumeration(m, n);
+    for (const op of voOps) {
+      const state = voApi.ptViewCase(m, n, op.key);
+      // what each call does, derived here from the rule and not copied from the lab
+      const wantRaise = op.key === "viewSwap" ? !(side || square) : op.key === "viewFlat" ? !side : false;
+      const wantCopy = wantRaise ? null
+        : op.key === "contigView" ? !side
+        : op.key === "reshape" ? !(side || square)     // reshape copies exactly when view would refuse
+        : false;                                        // a successful view never copies
+      const wantAgree = wantRaise ? null : op.key === "viewFlat" ? total : fixed;
+      if (!!state.raised !== wantRaise)
+        voFail(`${m}x${n}/${op.key}: the lab ${state.raised ? "raises" : "succeeds"}, the rule says ${wantRaise ? "raise" : "succeed"}`);
+      if (!wantRaise) {
+        if (!!state.copied !== wantCopy)
+          voFail(`${m}x${n}/${op.key}: the lab ${state.copied ? "copies" : "does not copy"}, the rule says ${wantCopy ? "copy" : "no copy"}`);
+        if (state.agree !== wantAgree)
+          voFail(`${m}x${n}/${op.key}: the lab leaves ${state.agree} entries in place, the rule says ${wantAgree}`);
+        voChecks += 2;
+      }
+      // viewFlat succeeds only where the transpose was already contiguous, and there F = m·n by
+      // the card's own third claim -- so "total" and "fixed" are the same number in every state
+      // this branch can reach. Measured here, so that equality is a checked property of the
+      // regime rather than a coincidence two spellings happen to share.
+      if (op.key === "viewFlat" && !wantRaise) {
+        if (fixed !== total)
+          voFail(`${m}x${n}/viewFlat: the call succeeds but F = ${fixed} of ${total}, so the flat branch is no longer the regime where nothing moves`);
+        voFlatRegime++;
+        voChecks++;
+      }
+      if (state.raised) voRaises++;
+      else if (state.agree !== total) voSilent++;
+      if (state.copied) voCopies++;
+      voChecks++;
+    }
+  }
+  // All three outcomes have to occur, or the sweep above is proving a constant.
+  if (!voRaises) voFail("no selectable state raises, so the loud case is untested");
+  if (!voSilent) voFail("no selectable state reorders the values without raising, which is the card's subject");
+  if (!voCopies) voFail("no selectable state copies, so the reshape half is untested");
+  if (!voFlatRegime) voFail("view(-1) succeeds in no selectable state, so the contiguous regime is untested");
+  voChecks += 4;
+
+  // --- the silent case is the one with no trace at all, and it is reachable ----------------------
+  // This is the card's claim in one line: at m = n, view(m,n) raises nothing, copies nothing, and
+  // still changes the values. If any of the three stops being true the card is wrong.
+  const voSquares = voRows.filter(m => m > 1 && voCols.includes(m));
+  if (!voSquares.length) voFail("no square state above 1 is selectable");
+  for (const m of voSquares) {
+    const state = voApi.ptViewCase(m, m, "viewSwap");
+    if (state.raised) voFail(`${m}x${m}: view(m,n) raises, and the card says the square case is silent`);
+    if (state.copied) voFail(`${m}x${m}: view(m,n) copies, and the card says it hands back a view onto the original`);
+    if (state.agree === state.total) voFail(`${m}x${m}: view(m,n) leaves every entry in place, so there would be nothing to miss`);
+    if (state.agree !== m) voFail(`${m}x${m}: ${state.agree} entries survive, the diagonal has ${m}`);
+    // and reshape is no repair there: it does not even copy
+    const viaReshape = voApi.ptViewCase(m, m, "reshape");
+    if (viaReshape.copied) voFail(`${m}x${m}: reshape copies, and the card's second pitfall says it does not at m = n`);
+    if (viaReshape.agree !== state.agree) voFail(`${m}x${m}: reshape and view disagree on the surviving count`);
+    voChecks += 6;
+  }
+
+  // --- the coincidence, computed rather than asserted -------------------------------------------
+  // The lecture's 2x3 and the square 3x3 leave exactly the same share in place and get opposite
+  // verdicts. That is what shows the share and the exception to be two independent numbers -- and
+  // it has to be shown to be an ordinary collision, not a property of those two shapes.
+  const voShare = (m, n) => voFixedByEnumeration(m, n) / (m * n);
+  if (voShare(2, 3) !== voShare(3, 3))
+    voFail(`2x3 leaves ${voShare(2, 3)} and 3x3 leaves ${voShare(3, 3)}; the card prints the same figure for both`);
+  if (voShare(2, 3) !== 1 / 3) voFail("the shared share is not exactly one third");
+  if (voApi.ptViewCase(2, 3, "viewSwap").raised === voApi.ptViewCase(3, 3, "viewSwap").raised)
+    voFail("2x3 and 3x3 get the same verdict, so the card's coincidence has stopped separating the two claims");
+  // the share does not determine the verdict anywhere: count the collisions over the wide grid
+  const voCollisions = voGrid.filter(([m, n]) => voGrid.some(([p, q]) =>
+    (p !== m || q !== n) && voShare(p, q) === voShare(m, n)
+    && voApi.ptViewCase(p, q, "viewSwap").raised !== voApi.ptViewCase(m, n, "viewSwap").raised)).length;
+  if (voCollisions < 2)
+    voFail(`only ${voCollisions} shapes share a survival share with a differently-judged shape, so the card's point rests on one pair`);
+  voChecks += 4;
+
+  // --- A1's strides, derived from its own shapes instead of typed -------------------------------
+  // einstein_example3 holds (batch, height, width, channel) = (64, 32, 32, 3), views it as
+  // (64, 1024, 3), transposes, multiplies, transposes back and views as (64, 32, 32, 3). The last
+  // view works on a non-contiguous tensor, and this is where its strides come from: the 1024 axis
+  // has stride 1 and splits into 32x32 with strides 32 and 1, while the channel axis keeps the
+  // 1024 it got from the transpose, and the batch axis keeps height*width*channel.
+  const A1_H = 32, A1_W = 32, A1_C = 3;
+  const voA1 = [A1_H * A1_W * A1_C, A1_W * 1, 1, A1_H * A1_W];
+  if (voA1.join("|") !== "3072|32|1|1024")
+    voFail(`A1's final strides derive to (${voA1.join(", ")}), and the card prints (3072, 32, 1, 1024)`);
+  // the last axis carries the largest stride -- the reason the tensor is not contiguous
+  if (Math.max(...voA1) !== voA1[0] || voA1[3] <= voA1[1])
+    voFail("A1's strides no longer have the channel axis above the inner spatial axis, which is what makes it non-contiguous");
+  for (const [de, en] of [["3.072", "3,072"], ["1.024", "1,024"]]) {
+    if (!voCard.purpose.includes(de)) voFail(`the German purpose no longer prints ${de} from A1's strides`);
+    if (!voEn.purpose.includes(en)) voFail(`the English purpose no longer prints ${en} from A1's strides`);
+    voChecks += 2;
+  }
+  voChecks += 2;
+
+  // --- the answer key the card corrected: the false option must be gone, in both languages ------
+  // The option said view fails *because* the strides are no longer contiguous. That is false at
+  // m = n and refuted by A1's own example, so it had to state the real condition instead.
+  const voDiagnostic = readConstant("DIAGNOSTIC");
+  const voDiagIndex = voDiagnostic.findIndex(item => item.q && item.q.includes("Ein Tensor wurde transponiert"));
+  if (voDiagIndex < 0) voFail("the transposed-tensor diagnostic entry is gone");
+  const voDiag = voDiagnostic[voDiagIndex];
+  const voDiagEn = pack.diagnostic[String(voDiagIndex)];
+  if (!voDiagEn) voFail("the diagnostic entry has no English twin at its own index");
+  for (const [text, label] of [[voDiag.opts[voDiag.a], "the German correct option"], [voDiagEn.opts[voDiag.a], "the English correct option"]]) {
+    if (/zusammenh|contiguous/i.test(text))
+      voFail(`${label} still blames contiguity: "${text}" -- false at m = n and refuted by A1's einstein_example3`);
+    if (!/Umordnung|reordering/i.test(text))
+      voFail(`${label} does not name the real condition, a shape that would need a reordering: "${text}"`);
+    voChecks += 2;
+  }
+  // and the explanation has to say where the exception does not come -- and point at the card
+  for (const [why, label] of [[voDiag.why, "the German explanation"], [voDiagEn.why, "the English explanation"]]) {
+    if (!why.includes("view-order")) voFail(`${label} does not send the reader to the card that computes it`);
+    if (!/m = n/.test(why)) voFail(`${label} does not name the square case, the one place the rule it corrects is wrong`);
+    voChecks += 2;
+  }
+
+  // --- the three selectors: declared once, and in a group the update function hides --------------
+  // A selector that is inert in a mode has to be hidden there, and this block has to be what
+  // proves it for its own mode rather than borrowing the render sweep's verdict.
+  const voUpdate = sliceDeclaration(source, "updatePytorchDebugger");
+  if (!voUpdate.includes(`getElementById("ptViewFields").hidden`))
+    voFail("updatePytorchDebugger does not hide ptViewFields, so the three new selectors stay visible in modes A and B");
+  if (!/ptViewFields"\)\.hidden\s*=\s*mode\s*!==\s*"layout"/.test(voUpdate))
+    voFail("ptViewFields is hidden on something other than its own mode");
+  for (const id of ["ptViewRows", "ptViewCols", "ptViewOp"]) {
+    const declared = source.split(`id="${id}"`).length - 1;
+    if (declared !== 1) voFail(`${id} is declared ${declared} times in the markup, expected exactly once`);
+    if (!panelGroupControls("ptViewFields").includes(id))
+      voFail(`${id} does not sit inside the panel group that is hidden outside mode C`);
+    voChecks += 2;
+  }
+  if (!/<option value="layout">/.test(source)) voFail("the mode selector offers no layout mode");
+  voChecks += 3;
+
+  // --- every cell of all selectable states, read back out of the markup --------------------------
+  const voStage = renderApi([...voNames, "ptRead", "ptStageMarkup", "PT_D", "PT_N", "PT_STEPS",
+    "PT_LR", "PT_KEYS", "ptRng", "ptMat", "PT_FIXTURE", "PT_VARIANTS", "ptVariantOf", "ptMatmulT",
+    "ptForward", "ptLoss", "ptGrads", "ptSameKeys", "ptClone", "ptTrain", "PT_EXPECTED", "ptModel",
+    "PT_VERDICT_CACHE", "ptVerdictsOf", "ptVerdicts", "PT_CHECKS", "PT_CONFIGS", "PT_GROUPS",
+    "ptConfigOf", "ptGroupOf", "ptLedger"], { Math, Number, Array });
+  const voCell = (html, key) => {
+    const hit = html.match(new RegExp(`data-pv${key}="1">([^<]*)<`));
+    if (!hit) voFail(`the markup carries no ${key} cell`);
+    return hit[1];
+  };
+  const voInt = value => value.toLocaleString("en-US");
+  // The four verdict lines, as whole sentences. Each one also has to be a string the ui pack can
+  // translate: a fragment match would survive a changed full stop, and a changed full stop is
+  // exactly what costs the English reader the sentence.
+  const VO_VERDICTS = {
+    raised: "Es knallt, und das ist der freundliche Fall.",
+    silent: "Keine Ausnahme, und die Werte sind trotzdem umgeordnet.",
+    still: "Nichts hat sich bewegt.",
+    alias: "Kopiert wurde auch nichts: das Ergebnis teilt den Speicher mit x, ein Schreibzugriff trifft beide."
+  };
+  for (const [key, sentence] of Object.entries(VO_VERDICTS)) {
+    if (!source.includes(sentence)) voFail(`the ${key} verdict sentence is not in the markup as written`);
+    if (!pack.ui[sentence]) voFail(`the ${key} verdict sentence has no English entry, so an English reader would read it in German`);
+    voChecks += 2;
+  }
+  let voStates = 0;
+  for (const m of voRows) for (const n of voCols) for (const op of voOps) {
+    const state = voApi.ptViewCase(m, n, op.key);
+    const html = voStage.ptStageMarkup({ ptMode: "layout", ptViewRows: String(m), ptViewCols: String(n), ptViewOp: op.key });
+    if (voCell(html, "src") !== `(${voInt(n)}, 1)`) voFail(`${m}x${n}/${op.key}: the source strides cell reads ${voCell(html, "src")}`);
+    if (voCell(html, "dst") !== `(1, ${voInt(n)})`) voFail(`${m}x${n}/${op.key}: the transposed strides cell reads ${voCell(html, "dst")}`);
+    if (voCell(html, "flat") !== (state.flat ? "ja" : "nein")) voFail(`${m}x${n}/${op.key}: the contiguity cell disagrees with the computation`);
+    if (voCell(html, "raised") !== (state.raised ? "ja" : "nein")) voFail(`${m}x${n}/${op.key}: the exception cell disagrees with the computation`);
+    if (voCell(html, "copied") !== (state.raised ? "—" : state.copied ? "ja" : "nein")) voFail(`${m}x${n}/${op.key}: the copy cell disagrees with the computation`);
+    if (voCell(html, "fixed") !== `${voInt(state.fixed)} von ${voInt(state.total)}`) voFail(`${m}x${n}/${op.key}: the F cell reads ${voCell(html, "fixed")}`);
+    // the share is read back and recomputed from the cell's own two counts, not from a second
+    // rounding written here -- a guard that rounds again only checks itself
+    const share = Number(voCell(html, "share").replace(" %", ""));
+    if (Math.abs(share - 100 * state.fixed / state.total) > 5e-5)
+      voFail(`${m}x${n}/${op.key}: the share cell says ${share} %, the two counts give ${100 * state.fixed / state.total} %`);
+    // the verdict has to follow the computed state rather than a fixed string
+    const silent = !state.raised && state.agree !== state.total;
+    if (state.raised !== html.includes(VO_VERDICTS.raised)) voFail(`${m}x${n}/${op.key}: the raising verdict does not follow the computation`);
+    if (silent !== html.includes(VO_VERDICTS.silent))
+      voFail(`${m}x${n}/${op.key}: the silent verdict does not follow the computation`);
+    if ((!state.raised && state.agree === state.total) !== html.includes(VO_VERDICTS.still))
+      voFail(`${m}x${n}/${op.key}: the unchanged verdict does not follow the computation`);
+    // and the aliasing sentence appears exactly when the call succeeded without copying
+    if ((silent && !state.copied) !== html.includes(VO_VERDICTS.alias))
+      voFail(`${m}x${n}/${op.key}: the aliasing warning does not follow whether a copy happened`);
+    voStates++;
+    voChecks += 11;
+  }
+  if (voStates !== voRows.length * voCols.length * voOps.length)
+    voFail(`${voStates} states rendered, the panel offers ${voRows.length * voCols.length * voOps.length}`);
+
+  // the permuted grid the small states print has to be the permutation itself
+  for (const [m, n] of [[2, 3], [4, 4], [3, 2], [2, 2]]) {
+    const grid = voApi.ptViewPermuted(m, n).flat();
+    const direct = Array.from({ length: m * n }, (unused, k) => (k % m) * n + Math.floor(k / m));
+    if (grid.join("|") !== direct.join("|"))
+      voFail(`the ${m}x${n} grid the lab prints is not the permutation the count is taken over`);
+    if (new Set(grid).size !== m * n) voFail(`the ${m}x${n} grid is not a permutation at all`);
+    voChecks += 2;
+  }
+
+  // --- the figures the card was written for stand nowhere else -----------------------------------
+  // The card and its answer key are cut out of both files and every one of these has to be absent
+  // from everything that is left. 33.3333 is deliberately not on this list: it is a bare third and
+  // three other cards legitimately print it, so it is pinned in context below instead.
+  const voCutDe = text => {
+    const start = text.indexOf('{id:"view-order"');
+    if (start < 0) voFail("the German card cannot be located for the exclusion sweep");
+    let depth = 0, end = start;
+    for (; end < text.length; end++) {
+      if (text[end] === "{") depth++;
+      else if (text[end] === "}" && !--depth) break;
+    }
+    const answer = text.indexOf('"view-order": "');
+    if (answer < 0) voFail("the German answer key cannot be located for the exclusion sweep");
+    const answerEnd = text.indexOf('",\n', answer);
+    return text.slice(0, start) + text.slice(end + 1, answer) + text.slice(answerEnd);
+  };
+  const voCutEn = text => {
+    const start = text.indexOf('    "view-order": {');
+    if (start < 0) voFail("the English card cannot be located for the exclusion sweep");
+    const end = text.indexOf("\n    },\n", start);
+    if (end < 0) voFail("the English card has no closing brace at its own indentation");
+    return text.slice(0, start) + text.slice(end + "\n    },\n".length);
+  };
+  const voOutside = voCutDe(source) + voCutEn(englishSource);
+  if (voOutside.length >= source.length + englishSource.length)
+    voFail("the exclusion sweep cut nothing out, so its zero counts are vacuous");
+  const voExclusive = [
+    ["0,0977", "0.0977"], ["same_storage", "same_storage"],
+    ["[[1, 4, 2], [5, 3, 6]]", "[[1, 4, 2], [5, 3, 6]]"],
+    ["view size is not compatible", "view size is not compatible"],
+    ["gcd(1, 2) + 1", "gcd(1, 2) + 1"], ["stride(0)", "stride(0)"], ["stride(1)", "stride(1)"],
+    ["1·4 + 2·1 = 6", "1·4 + 2·1 = 6"], ["gcd(m−1, m−1) + 1", "gcd(m−1, m−1) + 1"],
+    ["768×1024", "768×1024"], ["64×12", "64×12"]
+  ];
+  for (const pair of voExclusive) for (const token of new Set(pair)) {
+    const seen = voOutside.split(token).length - 1;
+    if (seen) voFail(`"${token}" stands ${seen} times outside this card, so the gap it was written for has moved`);
+    voChecks++;
+  }
+  for (const [de, en] of voExclusive) {
+    if (!source.includes(de)) voFail(`the German card no longer prints ${de}`);
+    if (!englishSource.includes(en)) voFail(`the English card no longer prints ${en}`);
+    voChecks += 2;
+  }
+
+  // --- the card's own text: figures pinned, in order, and transposed across the languages --------
+  const voTexts = locale => {
+    const card = locale === "de" ? voCard : voEn;
+    return { expr: card.expr, read: card.read, purpose: card.purpose, dims: card.dims,
+      intuition: card.intuition, pitfall: card.pitfall, example: card.example,
+      check: card.check, answer: card.answer,
+      vars: card.vars.map(pair => pair.join(" — ")).join(" | ") };
+  };
+  const voCount = (haystack, needle) => String(haystack).split(needle).length - 1;
+  // Each figure is pinned as an explicit German/English pair rather than by transposing one
+  // separator into the other: a token like A1's stride tuple carries list commas as well as a
+  // thousands dot, and a blind swap mangles it into something neither language prints. The
+  // "written once" half of the cross-language claim is carried by the figure-sequence check
+  // below, which reads both sides out of the card itself instead of retyping either.
+  const VO_PINS = {
+    expr: [["gcd(m\u22121, n\u22121) + 1", "gcd(m\u22121, n\u22121) + 1", 1],
+           ["m = 1", "m = 1", 1], ["m = n", "m = n", 1]],
+    purpose: [["is_contiguous", "is_contiguous", 3], ["same_storage", "same_storage", 1],
+              ["stride(0)", "stride(0)", 1], ["stride(1)", "stride(1)", 1],
+              ["einstein_example3", "einstein_example3", 1],
+              ["(3.072, 32, 1, 1.024)", "(3,072, 32, 1, 1,024)", 1],
+              ["view size is not compatible", "view size is not compatible", 1],
+              ["assert False", "assert False", 1]],
+    vars: [["(4, 1)", "(4, 1)", 1], ["gcd(m\u22121, n\u22121) + 1", "gcd(m\u22121, n\u22121) + 1", 1],
+           ["Ecken", "corners", 1]],
+    intuition: [["m = n", "m = n", 1], ["keine Spur", "no trace", 1],
+                ["2 \u2260 3", "2 \u2260 3", 1]],
+    pitfall: [["einstein_example3", "einstein_example3", 1],
+              ["(3.072, 32, 1, 1.024)", "(3,072, 32, 1, 1,024)", 1],
+              ["768\u00d71024", "768\u00d71024", 1], ["786.432", "786,432", 1],
+              ["m\u00b7n \u2212 1", "m\u00b7n \u2212 1", 1], ["m = n", "m = n", 1]],
+    example: [["1\u00b74 + 2\u00b71 = 6", "1\u00b74 + 2\u00b71 = 6", 1],
+              ["[[1, 4, 2], [5, 3, 6]]", "[[1, 4, 2], [5, 3, 6]]", 1],
+              ["gcd(1, 2) + 1", "gcd(1, 2) + 1", 1],
+              ["33,3333", "33.3333", 3], ["25 %", "25 %", 2], ["8,3333", "8.3333", 1],
+              ["1,5625", "1.5625", 1], ["0,0977", "0.0977", 1], ["4.096", "4,096", 1],
+              ["1.048.576", "1,048,576", 1], ["786.432", "786,432", 1],
+              ["64\u00d712", "64\u00d712", 1], ["1/m", "1/m", 1]],
+    check: [["y[0,0]", "y[0,0]", 1], ["y[\u22121,\u22121]", "y[\u22121,\u22121]", 1]],
+    answer: [["gcd(m\u22121, m\u22121) + 1", "gcd(m\u22121, m\u22121) + 1", 1],
+             ["1.048.576", "1,048,576", 1], ["0,0977", "0.0977", 1],
+             ["r\u00b7(n\u22121) = q\u00b7(m\u22121)", "r\u00b7(n\u22121) = q\u00b7(m\u22121)", 1],
+             ["768\u00d71024", "768\u00d71024", 1], ["m\u00b7n", "m\u00b7n", 2]]
+  };
+  const voVerify = (where, locale, texts) => {
+    const twinLocale = locale === "de" ? "en" : "de", twin = voTexts(twinLocale);
+    const column = locale === "de" ? 0 : 1;
+    for (const [field, tokens] of Object.entries(VO_PINS))
+      for (const pin of tokens) {
+        const seen = voCount(texts[field], pin[column]);
+        if (seen !== pin[2]) voFail(`${where}/${locale}/${field}: ${pin[column]} stands ${seen} times, expected ${pin[2]}`);
+      }
+    // the same figure has to stand the same number of times in the other language
+    for (const [field, tokens] of Object.entries(VO_PINS))
+      for (const pin of tokens) {
+        const seen = voCount(twin[field], pin[1 - column]);
+        if (seen !== pin[2])
+          voFail(`${where}/${field}: ${pin[column]} stands ${pin[2]} times in ${locale} and ${seen} times as ${pin[1 - column]} in ${twinLocale}`);
+      }
+    // and the figures come in the same order on both sides, read out of the two texts themselves
+    const figures = text => (String(text).match(/\d[\d.,]*/g) || [])
+      .map(t => t.replace(/[.,](?=\d{3}\b)/g, "").replace(",", ".").replace(/\.$/, ""));
+    for (const field of Object.keys(VO_PINS)) {
+      const mine = figures(texts[field]), theirs = figures(twin[field]);
+      if (mine.length !== theirs.length || mine.some((value, index) => value !== theirs[index]))
+        voFail(`${where}/${field}: the two languages print different figures or a different order`);
+    }
+  };
+  for (const locale of ["de", "en"]) voVerify("card", locale, voTexts(locale));
+  voChecks += Object.values(VO_PINS).flat().length * 4;
+
+  // The German decimal comma is also its list separator, so a bare count of "digit comma digit"
+  // cannot tell a decimal from a Python call. The code forms are excluded by name, and each
+  // exclusion has to appear the same number of times on both sides -- otherwise the defect
+  // vouches for itself. (The lesson of the German decimal sweep.)
+  const VO_CODE = ["view(2, 3)", "y[0,0]", "y[−1,−1]", "(1, 2)"];
+  for (const form of VO_CODE) {
+    const inDe = voCount(JSON.stringify(voTexts("de")), form), inEn = voCount(JSON.stringify(voTexts("en")), form);
+    if (inDe !== inEn) voFail(`the code form ${form} stands ${inDe} times in German and ${inEn} times in English, so excluding it is not symmetric`);
+    voChecks++;
+  }
+  const voStrip = text => VO_CODE.reduce((acc, form) => acc.split(form).join(" "), String(text));
+  const voDeDecimals = (voStrip(JSON.stringify(voTexts("de"))).match(/\d,\d/g) || []).length;
+  const voEnDecimals = (voStrip(JSON.stringify(voTexts("en"))).match(/\d\.\d/g) || []).length;
+  if (!voDeDecimals) voFail("the German card prints no decimal at all, so the separator check is vacuous");
+  if (voDeDecimals !== voEnDecimals)
+    voFail(`${voDeDecimals} German decimal commas against ${voEnDecimals} English decimal points once the code forms are removed`);
+  // and the gegenrichtung: no German thousands dot may survive as an English thousands dot
+  if ((voStrip(JSON.stringify(voTexts("en"))).match(/\d\.\d{3}\b/g) || []).length)
+    voFail("the English card groups thousands with a dot somewhere, which is the German convention");
+  voChecks += 3;
+
+  // --- fixtures: the block has to be able to see, and a control that must stay green -------------
+  const voBust = (locale, key, from, to) => {
+    const texts = voTexts(locale);
+    if (!String(texts[key]).includes(from)) voFail(`fixture: ${locale}/${key} does not contain "${from}"`);
+    try { voVerify("fixture", locale, { ...texts, [key]: String(texts[key]).replace(from, to) }); } catch { return true; }
+    return false;
+  };
+  const voCaught = [
+    voBust("de", "example", "1·4 + 2·1 = 6", "1·4 + 2·1 = 5"),        // Lecture 2's own index assert
+    voBust("en", "example", "[[1, 4, 2], [5, 3, 6]]", "[[1, 2, 3], [4, 5, 6]]"), // the reordered values
+    voBust("de", "example", "0,0977", "0,0978"),                       // the 1024x1024 share
+    voBust("en", "example", "1,048,576", "1,048,575"),                 // and its denominator
+    voBust("de", "example", "1,5625", "1,5626"),                       // the 64x64 share
+    voBust("en", "example", "4,096", "4,095"),                         // and its denominator
+    voBust("de", "example", "33,3333", "33,3334"),                     // the coincidence, all three
+    voBust("de", "example", "gcd(1, 2) + 1", "gcd(1, 3) + 1"),         // where F comes from
+    voBust("en", "pitfall", "786,432", "786,431"),                     // the coprime worst case
+    voBust("de", "pitfall", "(3.072, 32, 1, 1.024)", "(3.072, 32, 1, 1.025)"), // A1's own strides
+    voBust("en", "purpose", "einstein_example3", "einstein_example4"), // the source of the counterexample
+    voBust("de", "purpose", "same_storage", "same_store"),             // a token that stood zero times
+    voBust("en", "answer", "r·(n−1) = q·(m−1)", "r·(n−1) = q·(m−2)"),  // the equation F solves
+    voBust("de", "answer", "gcd(m−1, m−1) + 1", "gcd(m−1, m−2) + 1"),  // its square specialisation
+    voBust("en", "expr", "m = n", "m > n"),                            // the condition itself
+    voBust("de", "intuition", "2 ≠ 3", "2 = 3")                        // why the lecture's example raises
+  ];
+  if (!voCaught.every(Boolean))
+    voFail(`fixture(s) ${voCaught.map((caught, index) => caught ? "" : index + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let voControl = true;
+  try { for (const locale of ["de", "en"]) voVerify("control", locale, voTexts(locale)); } catch { voControl = false; }
+  if (!voControl) voFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  voChecks += voCaught.length + 1;
+
+  console.log(`card view order OK: ${voChecks} checks -- four sources talk about one line and they disagree, and the app had taken the wrong one as an answer key. Lecture 2 prints a 2x3, transposes it and asserts that view(2, 3) raises "view size is not compatible with input tensor's size and stride"; A1's own einstein_example3 calls view on a non-contiguous transposed tensor and gets a view back, with the strides (${voA1.join(", ")}) this block derives from its (64, ${A1_H}, ${A1_W}, ${A1_C}) rather than typing; A2 writes assert x.is_contiguous() because its pointer arithmetic needs it. is_contiguous, same_storage, stride(0), stride(1), that message and the computed index stood zero times against the chain head, and DIAGNOSTIC's correct option read "view() fails because the strides are no longer contiguous" -- false at m = n and refuted by A1. Both languages of that option now state the condition that is actually checked, name the square case and point at this card, and the old wording may not return. The rule is held in both directions over all ${voGrid.length} shapes up to 40x40, not only the ${voRows.length * voCols.length} the panel offers: the transpose is contiguous exactly at a side of 1, view(m,n) is describable exactly at a side of 1 or a square, F = total is the same statement as contiguous, F = 2 is exactly the coprime case, and the square share is exactly 1/m held in integers. F itself is reached twice -- once as gcd(m−1, n−1) + 1 against an independently written Euclid, once by enumerating the permutation and counting the places it leaves alone -- and the two agree at every shape, so neither route can confirm itself. The two corners are proved fixed by that same enumeration at every shape, which is why the test a reader actually writes cannot fail. All four calls are derived here from the rule and matched against the lab at every one of its ${voRows.length * voCols.length * voOps.length} states: reshape is shown to copy exactly when view would have refused, so it repairs the exception and never the order, and at m = n it does not even copy. The card's subject is the one state with no trace at all, and all three of its parts are required at every selectable square: no exception, no copy, and ${voSquares.map(m => `${m} of ${m * m}`).join(" / ")} entries left in place. The coincidence that separates the two claims is computed, not asserted -- 2x3 and 3x3 both leave exactly one third in place and only one of them raises -- and shown to be an ordinary collision rather than a property of that pair, with ${voCollisions} shapes sharing a share across a verdict. Every one of the ${voRows.length * voCols.length * voOps.length} states renders with all eight cells read back out of the markup, the share recomputed from the cell's own two counts rather than rounded a second time, all four verdict lines required to follow the computation and the aliasing warning required to follow whether a copy happened -- where before this block no guard in this file could render pytorch-debugger at all, which is why 15 German strings of its own panel reached an English screen. ${voExclusive.length} figures and tokens are required to stand nowhere outside the card, the bare third deliberately not among them because three other cards print it, and every figure is pinned by occurrence count, matched token for token between the languages and required in the same order, with the German decimal comma told apart from its list use by excluding ${VO_CODE.length} code forms that have to appear equally often on both sides. ${voCaught.length} fixtures and a control prove the block sees.`);
 }

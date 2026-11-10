@@ -4270,6 +4270,47 @@ window.CS336_EN = Object.freeze({
       "answer": "(a) At N = 6. The traffic factor is 4 + 3/(2N), so for 4.25 the surplus 3/(2N) has to be 0.25, and that happens exactly at N = 6: (8 · 6 + 3)/(2 · 6) = 51/12 = 4.25. No choice of M brings it to 4, because M does not occur in the expression at all – in (8MN + 3M)/(2MN) it cancels completely. Actual traffic and ideal are both proportional to the row count, so more rows double numerator and denominator together and shift the ratio by nothing. The factor falls monotonically towards 4 as N grows and reaches it at no finite N; the surplus 3/(2N) is exactly the price of the two row statistics – the maximum and the normalisation constant – which occur per row and not per element. (b) Because the factor counts bytes and not entries. Of the six residuals §3.1 prints, only three carry the full activation shape [4, 512, 2,560]; the other three are two row vectors [4, 512, 1] and the weight row [2,560]. §3.1.1 keeps one full-size tensor, one row vector and the weight. In bytes that puts 3F + 2r + w against F + r + w with F = MNb, r = Mb and w = Nb, so the ratio is (3MN + 2M + N)/(MN + M + N) = 30,733/10,249 = 2.9986340131. Counting entries would give 6/3 = 2 and be a third too low. The memory factor reads exactly 2 at M = 1: then F = Nb is just as large as w = Nb, so the unfused side is 4Nb + 2b and the fused side 2Nb + b, and (4N + 2)/(2N + 1) = 2 for every N. That is the clean reading of the shortfall: the factor stays below 3 by (M + 2N)/(MN + M + N), and that term is large exactly when the weight row is not negligible against the activation.",
       "aliases": "fusion kernel fusion fuse traffic memory traffic reads writes residuals saved tensors autograd rmsnorm torch.compile softmax naive softmax block_size next_power_of_2 lanes masked padding two ledgers factor 4 factor 3 hbm"
     },
+    "view-order": {
+      "cat": "Systems",
+      "title": "Which view goes wrong in silence",
+      "expr": "index = Σₖ iₖ·sₖ   ·   transpose swaps strides, not memory   ·   view(m,n) after transpose succeeds ⟺ m = 1 ∨ n = 1 ∨ m = n   ·   F = gcd(m−1, n−1) + 1",
+      "latex": "\\text{index}=\\sum_k i_k\\,s_k,\\qquad \\underbrace{\\text{view}(m,n)\\ \\text{succeeds}\\iff m=1\\lor n=1\\lor m=n}_{\\text{whether it raises}},\\qquad \\underbrace{F=\\gcd(m-1,\\,n-1)+1}_{\\text{how many values stay put}}",
+      "read": "Read an element's address as a sum over the axes: index times stride, added up. transpose swaps only those strides and never touches the memory. Then do not ask whether the tensor is contiguous — ask whether the shape you want can be described with the strides that are already there. That is the question view really asks, and it is a different one. F finally counts how many of the m·n entries sit where they sat before, if the values do get reordered.",
+      "purpose": "Four sources talk about the same line and they contradict each other. Lecture 2 prints a 2×3 matrix, transposes it and writes down three assertions: assert not y.is_contiguous(), then view(2, 3) inside a try block with assert False behind it, then assert \"view size is not compatible with input tensor's size and stride\" in str(e). From that one reads the rule \"after a transpose view no longer works\" — and this app had adopted it as an answer key: in retrieval training, \"view() fails because the strides are no longer contiguous\" stood as the correct answer. A1 refutes it in its own handout. Its einstein_example3 transposes twice and then calls channels_last_flat_transformed.view(*channels_last.shape) on a non-contiguous tensor — and that succeeds, with the strides (3,072, 32, 1, 1,024), where the last axis carries the largest stride. A2 in turn genuinely needs the property and secures it explicitly: assert x.is_contiguous(), \"Our pointer arithmetic will assume contiguous x\". Measured against the chain head not one of these lines was in this app: is_contiguous, same_storage, stride(0), stride(1), the error message and the computed index stood zero times each in index.html and in i18n-en.js. What was there was the prose — storage, strides, views, the address formula base + i·stride_i + j·stride_j — and not a single computed number beside it.",
+      "dims": "m and n count entries, the strides sₖ count memory slots (not bytes), the index counts memory slots from the start of the view. F is a count of entries, F/(m·n) a pure ratio. The element size in bytes appears in none of the three statements: it scales every address in bytes and none of the rules.",
+      "vars": [
+        [
+          "m × n",
+          "Shape of the original, contiguous tensor. Lecture 2 computes with m = 4, n = 4 for the address and with m = 2, n = 3 for the exception."
+        ],
+        [
+          "sₖ",
+          "Stride of axis k: how many memory slots one step along that axis skips. A contiguous m×n tensor has s₀ = n and s₁ = 1, so Lecture 2's 4×4 has (4, 1)."
+        ],
+        [
+          "F",
+          "Number of entries that still sit in their old place after the reordering. F = m·n means nothing moved; F = 2 is the minimum, and those two are always the corners."
+        ],
+        [
+          "gcd",
+          "greatest common divisor. It appears here because the fixed places are exactly the solutions of r·(n−1) = q·(m−1), and there are gcd(m−1, n−1) + 1 of them."
+        ],
+        [
+          "contiguous",
+          "the entries lie gapless in row order. A transposed m×n tensor is contiguous exactly when m = 1 or n = 1 — and otherwise never, not even at m = n."
+        ],
+        [
+          "reshape",
+          "the convenient variant. It copies exactly when view would have refused, and otherwise not. It is therefore not a different rule but the same rule plus a copy at precisely the point where view says no."
+        ]
+      ],
+      "intuition": "view does not ask the question one assumes of it. It does not ask \"does this tensor sit tidily in memory\" but \"can I write down the shape you want with the strides I already have\". The whole case lies between those two questions. Demand the swapped shape from a transposed m×n tensor and the arrangement really has to be described anew, and then it raises. Demand the same shape it already has — and at m = n that is exactly the one you were after — and nothing has to be described anew at all: view says yes, copies nothing, and returns the transposed values. That is the dangerous case, because it leaves no trace. And it is not exotic: a T×T score matrix, a D×D projection, every square intermediate matrix in this course sits precisely there. The lecture's exception is therefore not a safeguard but a piece of luck in its example: 2 ≠ 3. Whether it gets noticed at all hangs on a number that has nothing to do with the exception — on how many values the reordering leaves in place.",
+      "pitfall": "Three pitfalls, and the third is the real one. First, \"not contiguous\" is not the reason view fails. The counterexample stands in A1's own handout: einstein_example3 calls view on a tensor with the strides (3,072, 32, 1, 1,024) and gets a view, not an exception. Second, reshape repairs only the exception and never the order. It copies exactly when view would have refused, then delivers the same values in the same order as contiguous().view — and at m = n it does not even copy but returns a view onto the transposition that keeps using the original's memory. Write into that and you write into x. Third: the two places one prints as a check are the two that can never report anything. Position 0 and position m·n − 1 are fixed points of the reordering for every m and every n. At 768×1024, of 786,432 entries exactly 2 stay put — and they are those two. So y[0,0] and y[−1,−1] always agree, precisely when everything else is wrong.",
+      "example": "All three statements on the sources' own numbers. (1) The address, Lecture 2's 4×4 matrix holding the values 0 to 15: s₀ = 4 and s₁ = 1, so (r, c) = (1, 2) sits at index = 1·4 + 2·1 = 6 — and that is where the 6 lies. (2) The exception, Lecture 2's 2×3 matrix [[1, 2, 3], [4, 5, 6]]: transposed it has shape (3, 2) and strides (1, 3). view(2, 3) demands a different shape and is refused; view(−1) likewise. contiguous().view(2, 3) succeeds and yields [[1, 4, 2], [5, 3, 6]] — the same shape as x, and not x. (3) What stays put: F = gcd(1, 2) + 1 = 2 of 6, that is 33.3333 %, and the two are the 1 and the 6, the corners. (4) The silent case, the same computation at m = n: 3×3 gives F = 3 of 9 = 33.3333 %, 4×4 gives 4 of 16 = 25 %, 12×12 gives 12 of 144 = 8.3333 %, 64×64 gives 64 of 4,096 = 1.5625 %, and a 1024×1024 score matrix gives 1,024 of 1,048,576 = 0.0977 %. In every one of those rows view(m,n) succeeds without a copy and without an exception. (5) The coincidence that separates the two halves: 2×3 and 3×3 both leave exactly 33.3333 % in place, and only one of the two raises. Survival rate and exception are therefore two different numbers — in the square case the rate is exactly 1/m. (6) The worst case is not the largest but the coprime one: 768×1024 leaves 2 of 786,432 in place and 64×12 leaves 2 of 768, while the fourteen times smaller 64×64 leaves a full 64.",
+      "check": "(a) You transpose a square score matrix and call view with its own shape. Which of the three traces — exception, copy, changed values — do you get, and which not? (b) A test compares y[0,0] and y[−1,−1] with x after the reordering. Why does it pass for every m and every n, and which number tells you how many further places it would still have to check in order to prove nothing?",
+      "answer": "(a) You get exactly one of the three traces, and it is the quietest: the values are reordered. No exception, because the requested shape is the one the transposed tensor already has — nothing has to be described anew, so view says yes. No copy, for the same reason; the result is a view and shares memory with the original, so a write also changes x. Changed are the values alone, all of them except F = gcd(m−1, m−1) + 1 = m of m² — for a 1024×1024 score matrix that is 1,024 of 1,048,576, or 0.0977 %. That it does not raise is not a property of the memory but a property of the question: m = n turns the swapped shape into the unswapped one. (b) Because position 0 and position m·n − 1 are fixed points for every m and every n. The fixed places are the solutions of r·(n−1) = q·(m−1) with 0 ≤ r < m and 0 ≤ q < n; r = q = 0 always solves it, and so does r = m−1 with q = n−1, since both sides are then (m−1)(n−1). Both corners therefore land correctly in every case. How many places the test would still have to check is told by F itself: it would have to look at more than F places, because F places can all be fixed. At 2×3, F = 2; at 1024×1024, F = 1,024; and at 768×1024 only 2 again — F does not hang on the size but on gcd(m−1, n−1), and it is maximal exactly when one of the two sides is 1: then F = m·n and nothing has moved.",
+      "aliases": "view reshape transpose contiguous is_contiguous stride strides memory layout storage permutation fixed point gcd address index row-major c-order einstein_example3 rearrange einops pointer arithmetic view size is not compatible silent failure square"
+    },
     "memory-state": {
       "cat": "Systems",
       "title": "Training State per Parameter",
@@ -7724,11 +7765,11 @@ window.CS336_EN = Object.freeze({
     "14": {
       "q": "A tensor has been transposed. What happens with view(), and what with reshape()?",
       "opts": [
-        "view() fails because the strides are no longer contiguous; reshape() copies when it has to",
+        "view() fails as soon as the requested shape would need a reordering; reshape() then copies when it has to",
         "Both always copy the data",
         "view() copies, reshape() always returns a view"
       ],
-      "why": "transpose changes only the strides, not the memory. view() demands a stride structure that can describe the new shape without a copy and raises otherwise; reshape() first attempts the same and only copies when that fails — which makes it more convenient and is why it hides the copy."
+      "why": "transpose changes only the strides, not the memory. view() demands a stride structure that can describe the new shape without a copy and raises otherwise; reshape() first attempts the same and only copies when that fails — which makes it more convenient and is why it hides the copy. Being non-contiguous is not itself the reason: ask for the shape the transposed tensor already has, and at m = n that is exactly the shape you wanted, then view succeeds without a copy and silently hands back the transposed values. The card view-order computes how many entries stay put while that happens."
     },
     "15": {
       "q": "Over which axis does Attention-Softmax normalize?",
@@ -14604,6 +14645,52 @@ window.CS336_EN = Object.freeze({
     "Sie ist immer die beste Wahl, weil sie den Erwartungswert erhält und die Varianz senkt": "It is always the best choice, because it preserves the expectation and reduces the variance",
     "Sie ist unbrauchbar, weil ein aus der Gruppe geschätztes Mittel den Schätzer verzerrt": "It is useless, because a mean estimated from the group biases the estimator",
     "gleich": "equal",
-    "Interaktive Rechnung zur Varianz des Policy-Gradient-Schätzers": "Interactive computation of the policy-gradient estimator's variance"
+    "Interaktive Rechnung zur Varianz des Policy-Gradient-Schätzers": "Interactive computation of the policy-gradient estimator's variance",
+    "Die schnelle Debugging-Leiter öffnen": "Open the quick debugging ladder",
+    "Und was davon sieht eine Prüfung?": "And which of that does a check see?",
+    "Modus A: acht Prüfungen an einem wertgleichen Modell": "Mode A: eight checks on a model with identical values",
+    "Modus B: wie viel Modell dabei stillsteht": "Mode B: how much of the model stands still while that happens",
+    "Wie der Zustand abgelegt ist": "How the state is stored",
+    "Modellgröße": "Model size",
+    "Was nicht registriert wurde": "What was not registered",
+    "6. Zwei Blöcke liegen in einer Python-Liste statt in einer nn.ModuleList. Welche Prüfungen bestehen trotzdem?": "6. Two blocks sit in a Python list instead of an nn.ModuleList. Which checks pass regardless?",
+    "Alle fünf wertförmigen — auch load_state_dict(strict=True), weil strict zwei Schlüsselmengen vergleicht und beiden dieselben Einträge fehlen": "All five value-shaped ones — including load_state_dict(strict=True), because strict compares two key sets and both are missing the same entries",
+    "Keine · ein nicht registriertes Untermodul bricht sofort den Forward Pass": "None · an unregistered submodule breaks the Forward Pass immediately",
+    "Nur der Wertvergleich; strict=True meldet die fehlenden Schlüssel": "Only the value comparison; strict=True reports the missing keys",
+    "7. Welche Prüfung fängt alle vier Fehler und läuft dabei auf der CPU?": "7. Which check catches all four faults and still runs on the CPU?",
+    "Speichern, neu starten, laden und die Ausgabewerte vergleichen": "Save, restart, load, and compare the output values",
+    ".to(device) und danach jedes Tensor-Device prüfen": ".to(device) and then check every tensor's device",
+    "Die Parameterzahl gegen die Formel P": "The parameter count against the formula P",
+    "Vorher und nachher": "Before and after",
+    "Welche View still danebengeht": "Which view goes wrong in silence",
+    "Der Tensor trägt die Werte 0 bis m·n − 1 in Zeilenfolge. Gerechnet wird, was der gewählte Aufruf auf seiner Transposition tut — und danach, wie viele Einträge noch an ihrer alten Stelle stehen.": "The tensor holds the values 0 to m·n − 1 in row order. What is computed is what the selected call does to its transposition — and after that, how many entries still sit in their old place.",
+    "Aufruf": "Call",
+    "Strides vorher · (n, 1)": "Strides before · (n, 1)",
+    "Strides nach transpose · (1, n)": "Strides after transpose · (1, n)",
+    "Transposition zusammenhängend?": "Transposition contiguous?",
+    "Adresse von (1, 2) vorher · 1·s₀ + 2·s₁": "Address of (1, 2) before · 1·s₀ + 2·s₁",
+    "außerhalb": "out of range",
+    "wirft eine Ausnahme?": "raises an exception?",
+    "kopiert?": "copies?",
+    "Einträge an alter Stelle · F = gcd(m−1, n−1) + 1": "Entries in their old place · F = gcd(m−1, n−1) + 1",
+    "Anteil unverändert": "Share unchanged",
+    "Es knallt, und das ist der freundliche Fall.": "It raises, and that is the friendly case.",
+    "Die verlangte Form lässt sich mit den vorhandenen Schrittweiten nicht beschreiben, also verweigert view sie. Genau diesen Fall druckt Lecture 2 — und nur diesen. Die Ausnahme ist hier das einzige Warnsignal, das du bekommst; reshape nimmt es dir weg und kopiert still.": "The requested shape cannot be described with the strides that are there, so view refuses it. This is exactly the case Lecture 2 prints — and the only one. Here the exception is the single warning you get; reshape takes it away from you and copies in silence.",
+    "Nichts hat sich bewegt.": "Nothing has moved.",
+    "Eine Seite ist 1, also ist schon die Transposition zusammenhängend: es gibt nur eine Reihenfolge, und transpose hat die Schrittweiten vertauscht, ohne dass das etwas bedeutet. Hier sind Shape-Test und Wertetest nicht zu unterscheiden — und deshalb beweist ein Test auf dieser Form nichts über die anderen.": "One side is 1, so even the transposition is contiguous: there is only one order, and transpose swapped the strides without that meaning anything. Here a shape test and a value test cannot be told apart — and that is why a test on this shape proves nothing about the others.",
+    "Keine Ausnahme, und die Werte sind trotzdem umgeordnet.": "No exception, and the values are reordered all the same.",
+    "Das ist der Fall ohne Spur. Die Zeile F darüber sagt, wie viele Einträge noch richtig liegen, und zwei davon sind immer die Ecken: Position 0 und Position m·n − 1 sind für jedes m und jedes n fest. Ein Test, der y[0,0] und y[−1,−1] mit x vergleicht, besteht hier also garantiert.": "This is the case without a trace. The F row above says how many entries still lie correctly, and two of them are always the corners: position 0 and position m·n − 1 are fixed for every m and every n. A test comparing y[0,0] and y[−1,−1] with x therefore passes here, guaranteed.",
+    "Kopiert wurde auch nichts: das Ergebnis teilt den Speicher mit x, ein Schreibzugriff trifft beide.": "Nothing was copied either: the result shares memory with x, and a write hits both.",
+    "Was view wirklich fragt": "What view really asks",
+    "Nicht „liegt dieser Tensor ordentlich im Speicher“, sondern „kann ich die Form, die du willst, mit den Schrittweiten aufschreiben, die ich schon habe“. A1s eigenes einstein_example3 ruft view auf einem nicht zusammenhängenden Tensor auf und bekommt mit den Strides (3.072, 32, 1, 1.024) eine Sicht zurück — dort trägt die letzte Achse die größte Schrittweite. A2 braucht die Eigenschaft dagegen wirklich und sichert sie ausdrücklich: assert x.is_contiguous() steht dort, weil die Zeigerarithmetik des Kernels sie voraussetzt.": "Not “does this tensor sit tidily in memory” but “can I write down the shape you want with the strides I already have”. A1's own einstein_example3 calls view on a non-contiguous tensor and gets a view back, with the strides (3,072, 32, 1, 1,024) — there the last axis carries the largest stride. A2, by contrast, genuinely needs the property and secures it explicitly: assert x.is_contiguous() stands there because the kernel's pointer arithmetic presupposes it.",
+    "Modus C: welche View still danebengeht": "Mode C: which view goes wrong in silence",
+    "Zeilen m": "Rows m",
+    "Spalten n": "Columns n",
+    "Was nach dem transpose gerufen wird": "What is called after the transpose",
+    "view(m, n) · die vertauschte Form zurückverlangen": "view(m, n) · demand the swapped shape back",
+    "view(−1) · flach machen": "view(−1) · flatten it",
+    "contiguous().view(m, n) · erst ordnen, dann sehen": "contiguous().view(m, n) · order first, then view",
+    "reshape(m, n) · die bequeme Variante": "reshape(m, n) · the convenient variant",
+    "Sage in Modus A vor jedem Wechsel voraus, welche der acht Prüfungen anschlägt. Vier der fünf Varianten sind fehlerhaft, und fünf Prüfungen bestehen bei allen vier. Sage in Modus C voraus, ob der Aufruf eine Ausnahme wirft — und getrennt davon, ob die Werte danach noch stimmen. Bei m = n sind das zwei verschiedene Antworten.": "In mode A, predict before every change which of the eight checks catches it. Four of the five variants are faulty, and five checks pass for all four. In mode C, predict whether the call raises an exception — and, separately from that, whether the values are still right afterwards. At m = n those are two different answers."
   }
 });

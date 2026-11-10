@@ -1568,3 +1568,30 @@
   aufschreibt, und ein Format, fuer das ein Prosa-Zahlensweep blind ist. Abgetastet ist bisher nur
   der Intensitaets-Cluster (alles abgedeckt). Offen: `compression_ratio == 1` und
   `get_memory_usage(torch.empty(12288 * 4, 12288)) == 2304 * 1024 * 1024`.
+
+## Die Frage, die view wirklich stellt (v170)
+
+- **`view` fragt nicht nach Zusammenhang.** Es fragt, ob die *verlangte* Form sich mit den
+  vorhandenen Schrittweiten beschreiben laesst. Die beiden Fragen fallen auseinander, und dort
+  liegt der ganze Fall. Fuer einen transponierten m×n-Tensor:
+  - **m = 1 oder n = 1:** die Transposition ist zusammenhaengend, nichts bewegt sich.
+  - **m = n ≠ 1:** `view(m, n)` **gelingt, wirft nicht, kopiert nicht** und liefert die
+    transponierten Werte; das Ergebnis teilt den Speicher mit dem Original. Der Fall ohne Spur.
+  - **sonst:** `view(m, n)` wirft; `view(−1)` wirft in beiden nichtzusammenhaengenden Regimen.
+  - `reshape` kopiert **genau dann, wenn `view` abgelehnt haette** — es repariert die Ausnahme und
+    nie die Reihenfolge, und bei m = n kopiert es nicht einmal.
+- **Lecture 2s Zusicherungen zeigen nur das raisende Regime** (ihr Beispiel ist 2×3, und es knallt
+  nur, weil 2 ≠ 3). Die Regel „nach transpose geht view nicht mehr" ist deshalb falsch, und **A1
+  widerlegt sie im eigenen Handout**: `einstein_example3` ruft `view` auf einem nicht
+  zusammenhaengenden Tensor auf und bekommt mit den Strides (3.072, 32, 1, 1.024) eine Sicht.
+  A2 braucht die Eigenschaft wirklich und sichert sie mit `assert x.is_contiguous()`.
+  **Jede T×T-Scorematrix und jede D×D-Projektion des Kurses liegt im stillen Regime.**
+- **Die Zahl: F = gcd(m−1, n−1) + 1** Eintraege bleiben stehen, denn die festen Stellen sind die
+  Loesungen von r·(n−1) = q·(m−1). Zwei Lesarten: `F = m·n` **ist** die Aussage
+  „zusammenhaengend"; sonst sagt F, wie viele Werte eine Pruefung unveraendert sieht. Im
+  quadratischen Fall exakt 1/m.
+- **Position 0 und Position m·n − 1 sind fuer jedes m und n feste Punkte.** `y[0,0]` und
+  `y[−1,−1]` — die zwei Stellen, die ein Mensch zur Kontrolle ausdruckt — koennen den Fehler
+  deshalb nie melden. Bei 768×1024 bleiben von 786.432 Eintraegen genau diese 2 stehen.
+- **Ueberlebensrate und Ausnahme sind unabhaengig:** 2×3 und 3×3 lassen beide exakt 33,3333 %
+  stehen, und nur eines wirft. Eine Behauptung ueber das eine ist also nie eine ueber das andere.
