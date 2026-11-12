@@ -76,7 +76,17 @@ Iteration Counter: 50
   jetzt Prosa, das woertliche Zitat steht im Lab.
 - Cache-Bump auf **v148**; README 117 -> 118 Formeln; Quellkommentar der Accordion-Route auf
   118/366/110/138/369.
-- Report: `tmp/deep-review-2026-11-12-claude.md`.
+- **v170s offene i18n-Frage gemessen und geschlossen (zweiter Commit).** Gemessen ueber alle
+  Datenkonstanten, deren Eigenschaften ein Renderer als Wert an `tr()`/`localizedUi()` gibt, durch
+  den echten Uebersetzer: **11 deutsche Strings erreichten einen englischen Bildschirm** — sechs
+  `<option>`-Labels (`MBD_RULES`, `PS_BREAKS`, `SE_PROBES` ×2, `SE_TUNING` ×2) und fuenf Notizen
+  von `DH_HORIZONS`. Keine Sweep konnte sie sehen. Alle 11 uebersetzt; neuer Block `data value
+  i18n` haelt **703** Werte ueber 34 Eigenschaftsnamen fuer alle Labs, ein blinder Uebersetzer
+  markiert alle 703. Mutationstest 5 von 5 gefangen, Kontrolle gruen; ein erster Entkommer (eine
+  Konstante aus dem Scan genommen) ist durch die Forderung geschlossen, dass der Scan die 11
+  Funde selbst erreicht. **Nur gemeldet:** `FC_PUBLISHED` wird nirgends gelesen (tote Daten).
+  Volle Suite danach gruen: **128 Bloecke, exit 0**, 296 s.
+- Report: `tmp/deep-review-2026-11-12-claude.md`. Commits: `9583ea1` (Inhalt, Lab, Guard).
 - Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v170 - 2026-11-10 - die View, die nichts sagt (Lecture 2s Stride-Zusicherungen)

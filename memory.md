@@ -1595,3 +1595,24 @@
   deshalb nie melden. Bei 768×1024 bleiben von 786.432 Eintraegen genau diese 2 stehen.
 - **Ueberlebensrate und Ausnahme sind unabhaengig:** 2×3 und 3×3 lassen beide exakt 33,3333 %
   stehen, und nur eines wirft. Eine Behauptung ueber das eine ist also nie eine ueber das andere.
+
+## Die Zusicherung, die an ihren Seeds haengt (v171)
+
+- **MinHash ist eine Muenze.** k Signaturpositionen treffen je mit Wahrscheinlichkeit J, also
+  X ~ Bin(k, J), Ĵ = X/k erwartungstreu, **SE = √(J(1−J)/k)**, und Ĵ liegt auf dem Gitter 1/k.
+  Zwei Grenzen der Genauigkeit, verschieden: Zufall (∝ 1/√k) und Arithmetik (∝ 1/k).
+- **Lecture 14s `assert abs(estimated_jaccard - jaccard) < 0.01` bei n = 100 ist eine verkleidete
+  Gleichheit:** Toleranz = Aufloesung, nur X = 60 besteht, bei zufaelligen Seeds 8,1219 %. Die
+  Lecture besteht, weil mmh3-Seeds 0..99 genau 60 geben (mit MurmurHash3 x86_32 gegen 13 Vektoren
+  nachgerechnet); die Bloecke 100..999 geben 57, 64, 64, 53, 62, 67, 58, 58, 57.
+- **In Gleitkomma ist `<` dort gleich `<=`**: 0,59 − 0,6 und 0,61 − 0,6 ergeben
+  0,010000000000000009. Die Grenze entscheidet die Rundung, nicht der Vergleichsoperator.
+- **A4s „true Jaccard" hat jetzt eine Zahl:** auf Ĵ statt J entschieden, k = 100, τ = 0,8:
+  J = 0,75 rutscht in 9,9530 % durch, J = 0,85 faellt in 10,6544 % heraus.
+- **i18n-Fehlerklasse „Datenwert":** ein deutscher String in einer Datenkonstante, den ein Renderer
+  als Wert druckt (`<option>` aus `X.map(...)`, `tr(chosen.note)`), ist fuer Panel- und
+  Renderer-Sweep unsichtbar und fuer die Render-Sweep nur, wenn sein Lab darin steht. Der Block
+  `data value i18n` haelt sie fuer alle Labs; `FC_PUBLISHED` ist tote Daten.
+- **Werkzeug:** in `runInNewContext` sind globale Namensaufloesungen (`Math`, `Infinity`) teuer —
+  eine Hashschleife 3,2 s statt 41 ms; ein Skript-lokaler Alias (`const LSH_IMUL = Math.imul`)
+  drueckt sie auf 0,5 s.

@@ -31080,3 +31080,81 @@ ${sliceDeclaration(source, "expNum")}
 
   console.log(`card minhash error OK: ${meChecks} checks -- lecture 14's assert abs(estimated_jaccard - jaccard) < 0.01 holds at n = 100 only for X = 60, which random seeds give with ${(100 * meModel[100].p).toFixed(4)} %; mmh3's own seeds 0..99 give ${meTen.join(", ")} across the first ten blocks and ${meModel[100].held} of ${meModel[100].blocks} blocks pass over a million seeds, two MurmurHash3 implementations against ${ME_VECTORS.length} published vectors, every probability exact in BigInt, the float tolerance proved equal to the integer one for every k up to 1000 and at 9000, the 95 % line at ${Math.ceil(meK95)} with the lattice swinging until ${meLastBelow}, ${meStates} mode-C states read back in German and English`);
 }
+
+// ---- data value i18n: German a lab hands to tr() as a value, outside the render sweep (v171) -----
+// renderer i18n holds every literal handed to tr(), panel i18n every static text node of a panel,
+// and the english render every state of the labs it can drive. A string a lab keeps in a data
+// constant and prints as a *value* -- tr(chosen.note), or localizedUi(entry.label) inside an
+// <option> the panel builds from data -- is seen by none of them unless its lab is in the sweep.
+// v170 left this as an open, cheap question. Measured in v171 it found eleven German strings on
+// English screens in five labs (six option labels, five notes of the decay-horizon lab) and two
+// notes in a constant that nothing reads at all.
+{
+  const dvFail = message => { throw new Error(`data value i18n: ${message}`); };
+  // every property some renderer passes to tr() or localizedUi() as a value
+  const dvProps = new Set([...source.matchAll(/(?:tr|localizedUi)\(\s*[a-zA-Z_$][\w$]*(?:\.[\w$]+)*\.([a-zA-Z_$][\w$]*)\s*\)/g)].map(hit => hit[1]));
+  for (const prop of ["label", "note", "verdict"]) if (!dvProps.has(prop)) dvFail(`no renderer passes .${prop} through tr(), so the property scan has changed shape`);
+  // translated by their own structured packs, not through the ui map
+  const DV_STRUCTURED = new Set(["ASSIGNMENTS", "DIAGNOSTIC", "QUIZ"]);
+  const dvBody = start => {
+    let index = source.indexOf("[", start), depth = 0, quote = "";
+    for (; index < source.length; index++) {
+      const char = source[index];
+      if (quote) { if (char === "\\") { index++; continue; } if (char === quote) quote = ""; continue; }
+      if (char === '"' || char === "`") { quote = char; continue; }
+      if (char === "[") depth++;
+      else if (char === "]" && !--depth) break;
+    }
+    return source.slice(start, index + 1);
+  };
+  const dvScan = translate => {
+    let values = 0, dead = 0;
+    const misses = [], seen = new Set();
+    for (const hit of source.matchAll(/const ([A-Z][A-Z0-9_]+) = \[/g)) {
+      if (DV_STRUCTURED.has(hit[1])) continue;
+      const read = source.split(hit[1]).length - 1 > 1;   // used anywhere beyond its own declaration
+      for (const pair of dvBody(hit.index).matchAll(/([a-zA-Z_]+):"((?:[^"\\]|\\.)*)"/g)) {
+        if (!dvProps.has(pair[1])) continue;
+        let text;
+        try { text = JSON.parse(`"${pair[2]}"`); } catch { text = pair[2]; }
+        if (text.length < 3 || !GERMAN_WORDS.test(text)) continue;
+        if (!read) { dead++; continue; }
+        values++;
+        seen.add(text);
+        if (GERMAN_WORDS.test(translate(text))) misses.push(`${hit[1]}.${pair[1]}: "${text.slice(0, 70)}"`);
+      }
+    }
+    return { values, dead, misses, seen };
+  };
+  const dvLive = dvScan(panelTranslator);
+  if (dvLive.misses.length)
+    dvFail(`${dvLive.misses.length} German value(s) reach an English screen untranslated -- ${dvLive.misses.slice(0, 4).join("; ")}`);
+  if (dvLive.values < 200) dvFail(`only ${dvLive.values} German values found, so a pass would be vacuous`);
+  // the block has to see: with a translator that knows nothing, every value has to be flagged
+  const dvBlind = dvScan(text => text);
+  if (dvBlind.misses.length !== dvLive.values) dvFail("a translator that translates nothing did not flag every value, so the scan cannot see");
+  // the eleven the measurement found, by name -- an edit that drops one is named, not just counted
+  const DV_FOUND = [
+    "loss unverändert · nur backward()",
+    "ja · das erste Token trägt eine eigene Markierung",
+    "0,99 · η_div · knapp unter der Schwelle",
+    "1,01 · η_div · knapp darüber",
+    "ja · die Lernrate wird für jede Batchgröße neu optimiert",
+    "nein · eine einmal getunte Lernrate für alle Läufe",
+    "Entsteht, wenn man den Horizont aus einem früheren, kürzeren Lauf übernimmt und die Schrittzahl danach erhöht. Der Lauf ist am Ende sauber heruntergefahren – und die zweite Hälfte läuft im dritten Zweig.",
+    "Die abgeschwächte Form desselben Fehlers. Sie fällt kaum auf, weil die Kurve richtig aussieht und der letzte Schritt exakt auf alpha_min landet.",
+    "A1: „we suggest adjusting the cosine learning rate decay schedule to terminate its decay (i.e., reach the minimum learning rate) at precisely step N.“ Die Tabellen darunter sagen, warum genau dieser Punkt und kein anderer.",
+    "Der häufigste Fall in der Praxis: man setzt T_c auf eine runde Zahl oder auf das ursprünglich geplante Budget und bricht den Lauf früher ab. Die Kurve sieht bis zum letzten Schritt völlig normal aus.",
+    "Zugleich die Zeile, auf der Modus B steht: genau so sieht ein Zwischencheckpoint bei Schritt 5.000 aus, wenn der Lauf für 10.000 Schritte geplant war."
+  ];
+  for (const text of DV_FOUND) {
+    if (!source.includes(`"${text}"`)) dvFail(`"${text}" is no longer a value in the app, so this pin is stale`);
+    // seen by the scan itself, not merely present in the source: a constant dropped from the scan
+    // would otherwise pass while its values went unchecked
+    if (!dvLive.seen.has(text)) dvFail(`the scan no longer reaches "${text.slice(0, 60)}"`);
+    if (!pack.ui[text]) dvFail(`"${text.slice(0, 60)}" lost its English entry`);
+  }
+  if ([...DV_STRUCTURED].join() !== "ASSIGNMENTS,DIAGNOSTIC,QUIZ") dvFail("the exclusion list grew beyond the three structured packs");
+  if (dvLive.dead !== 2) dvFail(`${dvLive.dead} German values sit in constants nothing reads; FC_PUBLISHED's two notes were the known ones`);
+  console.log(`data value i18n OK: ${dvLive.values} German values that renderers hand to tr() as data, across ${dvProps.size} property names, every one translated through the real translator; a blind translator flags all ${dvBlind.misses.length}; ${dvLive.dead} sit in FC_PUBLISHED, which nothing reads`);
+}
