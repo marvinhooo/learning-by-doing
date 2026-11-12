@@ -86,7 +86,9 @@ Iteration Counter: 50
   Konstante aus dem Scan genommen) ist durch die Forderung geschlossen, dass der Scan die 11
   Funde selbst erreicht. **Nur gemeldet:** `FC_PUBLISHED` wird nirgends gelesen (tote Daten).
   Volle Suite danach gruen: **128 Bloecke, exit 0**, 296 s.
-- Report: `tmp/deep-review-2026-11-12-claude.md`. Commits: `9583ea1` (Inhalt, Lab, Guard).
+- Report: `tmp/deep-review-2026-11-12-claude.md`. Commits: `9583ea1` (Inhalt, Lab, Guard),
+  `1ff2257` (Datenwert-Uebersetzungen, Guard `data value i18n`, Doku). Kettenkopf ist der Branch
+  `claude/dazzling-banach-a1b04c`.
 - Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v170 - 2026-11-10 - die View, die nichts sagt (Lecture 2s Stride-Zusicherungen)
