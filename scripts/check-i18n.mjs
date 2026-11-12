@@ -3030,16 +3030,17 @@ for (const required of [
   "${reports.map(report=>`<div class=\"calculation-row\"><span>${tr(report.pair.label)}</span><strong>${report.wordsA.length}",
   "<strong>${tr(flip.pair.label)}</strong> · τ = ${lshNumber(tau,1)}"
 ]) if (!lshShingleRenderer.includes(required)) throw new Error(`lsh-bands shingle renderer: must stay data-driven and show ${required}`);
-// Both stages must be reachable, and the mode switch must hide the controls that do not
-// belong to the current stage -- a select that changes nothing is a false affordance.
+// All three stages must be reachable, and the mode switch must hide the controls that do not
+// belong to the current stage -- a select that changes nothing is a false affordance. Since
+// v171 the stages take the render sweep's binding and pass it on.
 const lshStageSwitch = sliceDeclaration(source, "lshStageMarkup");
-if (!/lshMode.*shingles.*lshShingleStage\(\).*lshCurveStage\(\)/su.test(lshStageSwitch))
-  throw new Error("lsh-bands: the mode selector must reach both stages");
+if (!/lshMode.*shingles.*lshShingleStage\(binding\).*estimate.*lshEstimateStage\(binding\).*lshCurveStage\(binding\)/su.test(lshStageSwitch))
+  throw new Error("lsh-bands: the mode selector must reach all three stages");
 const lshUpdate = sliceDeclaration(source, "updateLshBands");
-for (const required of ["lshBandField", "lshRowField", "lshNormField", "lshStageMarkup()"])
+for (const required of ["lshBandField", "lshRowField", "lshNormField", "lshKField", "lshSeedField", "lshStageMarkup()"])
   if (!lshUpdate.includes(required)) throw new Error(`lsh-bands: the mode switch must control ${required}`);
 const lshPanel = source.slice(source.indexOf('if(id==="lsh-bands") return'), source.indexOf('if(id==="advantage-normalizers") return'));
-for (const required of ["LSH_BANDS.map", "LSH_ROWS.map", "LSH_TAUS.map", "id=\"lshMode\"", "id=\"lshStage\"", "id=\"lshCheck\"", "id=\"lshNorm\""])
+for (const required of ["LSH_BANDS.map", "LSH_ROWS.map", "LSH_TAUS.map", "LSH_KS.map", "LSH_SEED_STARTS.map", "id=\"lshMode\"", "id=\"lshStage\"", "id=\"lshCheck\"", "id=\"lshNorm\"", "id=\"lshK\"", "id=\"lshSeed\""])
   if (!lshPanel.includes(required)) throw new Error(`lsh-bands panel: must build ${required} from the data`);
 // The short check has to be answerable and has to persist, like every other objective lab.
 const lshCheckSource = sliceDeclaration(source, "checkLshBands");
@@ -7835,6 +7836,45 @@ function panelGroupControls(group) {
 }
 
 const renderLabs = [
+  {
+    // lsh-bands joined this sweep with mode C (v171). Until then its stage functions read the DOM
+    // themselves, so no guard in this file could render the lab that answers a4:minhash_deduplication.
+    // Modes A and B come along for free. Outside its own mode each control offers two values --
+    // enough to prove it inert there -- which keeps the product at 2,472 states instead of 44,100.
+    id: "lsh-bands", entry: "lshStageMarkup", mode: "lshMode", update: "updateLshBands",
+    names: ["LSH_BANDS", "LSH_ROWS", "LSH_TAUS", "LSH_SIMS", "LSH_LECTURE_SIMS", "LSH_LECTURE_SETTINGS",
+      "LSH_CORPUS_DOCS", "LSH_PAIRS", "lshProbMatch", "lshProbCollision", "lshThreshold", "lshPairTotal",
+      "lshCorpusReport", "lshWords", "lshNgrams", "lshJaccard", "LSH_NS", "LSH_DOC_PAIRS", "lshPairReport",
+      "lshNumber", "lshRead", "lshSelection", "lshCurveStage", "lshShingleStage", "LSH_KS",
+      "LSH_SEED_STARTS", "LSH_SET_A", "LSH_SET_B", "LSH_TOLERANCE", "LSH_SEED_SPAN", "LSH_Z95",
+      "LSH_DECISION_OFFSETS", "LSH_IMUL", "lshMurmur3", "lshMinhash", "LSH_FLAG_CACHE", "lshMatchFlags",
+      "lshMatches", "LSH_BINOM_CACHE", "lshBinomial", "lshAssertHolds", "LSH_BLOCK_CACHE", "lshBlockReport",
+      "lshEstimateReport", "lshEstimateSelection", "lshPercent", "lshEstimateStage", "lshStageMarkup"],
+    options: {
+      lshMode: ["curve", "shingles", "estimate"],
+      lshBands: (state, api) => (state.lshMode === "curve" ? api.LSH_BANDS.map(String) : ["2", "50"]),
+      lshRows: (state, api) => (state.lshMode === "curve" ? api.LSH_ROWS.map(String) : ["2", "50"]),
+      lshTau: "LSH_TAUS", lshNorm: ["on", "off"],
+      lshK: (state, api) => (state.lshMode === "estimate" ? api.LSH_KS.map(entry => entry.key) : ["k100", "k9000"]),
+      lshSeed: (state, api) => (state.lshMode === "estimate" ? api.LSH_SEED_STARTS.map(String) : ["0", "500"])
+    },
+    controls: {
+      lshBands: ["curve"], lshRows: ["curve"], lshTau: ["curve", "shingles", "estimate"],
+      lshNorm: ["shingles"], lshK: ["estimate"], lshSeed: ["estimate"]
+    },
+    anchors: [
+      [{ lshMode: "estimate", lshBands: "2", lshRows: "2", lshTau: "t08", lshNorm: "on", lshK: "k100", lshSeed: "0" },
+        'data-lshx="1">X = 60 ', "lecture 14's own seeds 0..99 have to give exactly the 60 matches its assert needs"],
+      [{ lshMode: "estimate", lshBands: "2", lshRows: "2", lshTau: "t08", lshNorm: "on", lshK: "k100", lshSeed: "0" },
+        'data-lshphold="1">8.1219 %', "the probability that the assert holds with random seeds is the card's point"],
+      [{ lshMode: "estimate", lshBands: "2", lshRows: "2", lshTau: "t08", lshNorm: "on", lshK: "k100", lshSeed: "100" },
+        'data-lshx="1">X = 57 ', "the very next block of a hundred seeds misses, and the screen has to show it"],
+      [{ lshMode: "estimate", lshBands: "2", lshRows: "2", lshTau: "t08", lshNorm: "on", lshK: "k100", lshSeed: "0" },
+        'data-lshwrong="0.75">9.9530 %', "deciding on the estimate lets a J = 0.75 pair through about one time in ten"],
+      [{ lshMode: "curve", lshBands: "10", lshRows: "10", lshTau: "t08", lshNorm: "on", lshK: "k100", lshSeed: "0" },
+        "164.87", "lecture 14's own b = 10, r = 10 still prints the candidate count the transfer answer quotes"]
+    ]
+  },
   {
     // kernel-contracts joined this sweep with mode C (v169). Before that no guard in this file
     // could render it at all, although kcStageMarkup already took a binding -- so the lab that
@@ -30555,4 +30595,488 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   voChecks += voCaught.length + 1;
 
   console.log(`card view order OK: ${voChecks} checks -- four sources talk about one line and they disagree, and the app had taken the wrong one as an answer key. Lecture 2 prints a 2x3, transposes it and asserts that view(2, 3) raises "view size is not compatible with input tensor's size and stride"; A1's own einstein_example3 calls view on a non-contiguous transposed tensor and gets a view back, with the strides (${voA1.join(", ")}) this block derives from its (64, ${A1_H}, ${A1_W}, ${A1_C}) rather than typing; A2 writes assert x.is_contiguous() because its pointer arithmetic needs it. is_contiguous, same_storage, stride(0), stride(1), that message and the computed index stood zero times against the chain head, and DIAGNOSTIC's correct option read "view() fails because the strides are no longer contiguous" -- false at m = n and refuted by A1. Both languages of that option now state the condition that is actually checked, name the square case and point at this card, and the old wording may not return. The rule is held in both directions over all ${voGrid.length} shapes up to 40x40, not only the ${voRows.length * voCols.length} the panel offers: the transpose is contiguous exactly at a side of 1, view(m,n) is describable exactly at a side of 1 or a square, F = total is the same statement as contiguous, F = 2 is exactly the coprime case, and the square share is exactly 1/m held in integers. F itself is reached twice -- once as gcd(m−1, n−1) + 1 against an independently written Euclid, once by enumerating the permutation and counting the places it leaves alone -- and the two agree at every shape, so neither route can confirm itself. The two corners are proved fixed by that same enumeration at every shape, which is why the test a reader actually writes cannot fail. All four calls are derived here from the rule and matched against the lab at every one of its ${voRows.length * voCols.length * voOps.length} states: reshape is shown to copy exactly when view would have refused, so it repairs the exception and never the order, and at m = n it does not even copy. The card's subject is the one state with no trace at all, and all three of its parts are required at every selectable square: no exception, no copy, and ${voSquares.map(m => `${m} of ${m * m}`).join(" / ")} entries left in place. The coincidence that separates the two claims is computed, not asserted -- 2x3 and 3x3 both leave exactly one third in place and only one of them raises -- and shown to be an ordinary collision rather than a property of that pair, with ${voCollisions} shapes sharing a share across a verdict. Every one of the ${voRows.length * voCols.length * voOps.length} states renders with all eight cells read back out of the markup, the share recomputed from the cell's own two counts rather than rounded a second time, all four verdict lines required to follow the computation and the aliasing warning required to follow whether a copy happened -- where before this block no guard in this file could render pytorch-debugger at all, which is why 15 German strings of its own panel reached an English screen. ${voExclusive.length} figures and tokens are required to stand nowhere outside the card, the bare third deliberately not among them because three other cards print it, and every figure is pinned by occurrence count, matched token for token between the languages and required in the same order, with the German decimal comma told apart from its list use by excluding ${VO_CODE.length} code forms that have to appear equally often on both sides. ${voCaught.length} fixtures and a control prove the block sees.`);
+}
+
+// ---- card minhash error: the assert that passes by its seeds (v171) ------------------------------
+// Lecture 14 checks its own MinHash in one line -- n = 100 seeds of mmh3.hash over A = {1,2,3,4} and
+// B = {1,2,3,5}, then assert abs(estimated_jaccard - jaccard) < 0.01. The matches are Bin(100, 3/5),
+// so the estimate has a standard error of 0.049, and at k = 100 the tolerance equals the resolution
+// 1/k: the strict < admits exactly one count, X = 60, which random seeds produce with 8.1219 %.
+// The line holds because seeds 0..99 happen to give 60; the next nine blocks of a hundred do not.
+// Against the chain head estimated_jaccard stood zero times in either file and no place in the app
+// put a number on the estimate's error -- while A4 requires checking candidates with the *true*
+// Jaccard, for a reason the app never computed.
+//
+// This block hashes a second time with its own MurmurHash3, held against published vectors, and
+// re-measures the lecture's seeds; it computes every probability exactly in BigInt instead of in
+// floats; it decides the lecture's tolerance in integers and proves the float predicate the lab
+// (and the lecture) uses agrees with it; it renders every mode-C state in both locales and reads
+// the cells back; and it pins the card's figures, all of which it derives rather than types.
+{
+  const meFail = message => { throw new Error(`card minhash error: ${message}`); };
+  let meChecks = 0;
+  const meCard = base.formulas.find(item => item.id === "minhash-error");
+  const meEn = englishFormulas["minhash-error"];
+  if (!meCard) meFail("the card is not in FORMULAS");
+  if (!meEn) meFail("the card has no English twin");
+  if (!meCard.answer) meFail("the card has no answer key");
+  if (!meEn.answer) meFail("the English twin has no answer key");
+  for (const id of ["l14", "a4"]) if (!meCard.sources.includes(id)) meFail(`the card does not cite ${id}`);
+  meChecks += 6;
+  // Curated where its source computes it, related where the dedup concept lists MinHash -- and in
+  // both lists after the card it builds on, which is a dependency and not a position.
+  const meLecture = base.lectureGuides.l14.formulas, meConcept = base.concepts.find(item => item.id === "dedup").formulas;
+  for (const [label, list] of [["lecture 14's guide", meLecture], ["the dedup concept", meConcept]]) {
+    if (!list.includes("minhash-error")) meFail(`${label} does not carry the card`);
+    if (list.indexOf("minhash-error") < list.indexOf("minhash")) meFail(`${label} lists the card before the MinHash property it rests on`);
+    meChecks += 2;
+  }
+
+  // --- the lab's own declarations, read rather than retyped --------------------------------------
+  const meNames = renderLabs.find(lab => lab.id === "lsh-bands").names;
+  const meApi = renderApi(meNames, {});
+  if (meApi.LSH_TOLERANCE !== 0.01) meFail(`the lab's tolerance is ${meApi.LSH_TOLERANCE}, trace line 595 writes 0.01`);
+  if (meApi.LSH_SET_A.join() !== "1,2,3,4" || meApi.LSH_SET_B.join() !== "1,2,3,5")
+    meFail("the lab's two sets are not lecture 14's A = {1,2,3,4} and B = {1,2,3,5}");
+  const meKs = meApi.LSH_KS.map(entry => entry.k);
+  // 100 is the lecture's n, 4 the length of A4's own signature example, 12 the lecture's band
+  // example, 9000 Lee+ 2021 as the trace quotes it (line 644).
+  for (const k of [4, 12, 100, 9000]) if (!meKs.includes(k)) meFail(`no selectable signature length equals ${k}`);
+  if (meApi.LSH_SEED_STARTS.length !== 10 || meApi.LSH_SEED_STARTS.some((start, index) => start !== 100 * index))
+    meFail("the seed blocks are not the ten blocks of a hundred starting at 0, the ones the card's pitfall lists");
+  if (meApi.LSH_SEED_SPAN !== 1000000) meFail("the measured block rate is no longer taken over the first million seeds");
+  meChecks += 9;
+
+  // --- MurmurHash3 x86_32, a second time, and against its published vectors ---------------------
+  // Written from the reference in a different style: bytes rather than char codes, the 16-bit split
+  // multiplication rather than Math.imul, unsigned throughout.
+  const meMul = (a, b) => (((a & 0xffff) * b) + ((((a >>> 16) * b) & 0xffff) << 16)) >>> 0;
+  const meRotl = (x, r) => ((x << r) | (x >>> (32 - r))) >>> 0;
+  const meMurmur = (text, seed) => {
+    const bytes = new TextEncoder().encode(text);
+    let h = seed >>> 0, i = 0;
+    for (; i + 4 <= bytes.length; i += 4) {
+      let k = (bytes[i] | (bytes[i + 1] << 8) | (bytes[i + 2] << 16) | (bytes[i + 3] << 24)) >>> 0;
+      k = meMul(meRotl(meMul(k, 0xcc9e2d51), 15), 0x1b873593);
+      h = (meMul(meRotl((h ^ k) >>> 0, 13), 5) + 0xe6546b64) >>> 0;
+    }
+    let k = 0;
+    switch (bytes.length & 3) {
+      case 3: k ^= bytes[i + 2] << 16; // falls through
+      case 2: k ^= bytes[i + 1] << 8;  // falls through
+      case 1: k ^= bytes[i]; k = meMul(meRotl(meMul(k >>> 0, 0xcc9e2d51), 15), 0x1b873593); h = (h ^ k) >>> 0;
+    }
+    h = (h ^ bytes.length) >>> 0;
+    h = meMul((h ^ (h >>> 16)) >>> 0, 0x85ebca6b);
+    h = meMul((h ^ (h >>> 13)) >>> 0, 0xc2b2ae35);
+    return ((h ^ (h >>> 16)) >>> 0) | 0;   // signed, like mmh3.hash
+  };
+  // SMHasher's MurmurHash3_x86_32 verification vectors as commonly published, plus the two calls
+  // mmh3's own documentation prints. The external anchor: two implementations agreeing with each
+  // other would prove nothing on their own.
+  const ME_VECTORS = [
+    ["", 0, 0x00000000], ["", 1, 0x514e28b7], ["", 0xffffffff, 0x81f16f39],
+    ["\u0000\u0000\u0000\u0000", 0, 0x2362f9de], ["a", 0x9747b28c, 0x7fa09ea6], ["aa", 0x9747b28c, 0x5d211726],
+    ["aaa", 0x9747b28c, 0x283e0130], ["aaaa", 0x9747b28c, 0x5a97808a], ["abc", 0, 0xb3dd93fa],
+    ["Hello, world!", 0x9747b28c, 0x24884cba],
+    ["The quick brown fox jumps over the lazy dog", 0x9747b28c, 0x2fa826cd],
+    ["foo", 0, -156908512 >>> 0], ["foo", 42, -1322301282 >>> 0]
+  ];
+  for (const [text, seed, want] of ME_VECTORS) {
+    if ((meMurmur(text, seed) >>> 0) !== want) meFail(`the guard's own MurmurHash3 misses the vector ${JSON.stringify(text)}/${seed}`);
+    if ((meApi.lshMurmur3(text, seed) >>> 0) !== want) meFail(`the lab's MurmurHash3 misses the vector ${JSON.stringify(text)}/${seed}`);
+    meChecks += 2;
+  }
+  // and the two agree beyond the vectors: every tail length, many seeds
+  const meAlphabet = "0123456789abcdefghijklmnopqrstuvwxyz ,.-";
+  for (let length = 0; length <= 13; length++) for (let seed = 0; seed < 64; seed++) {
+    let text = "";
+    for (let i = 0; i < length; i++) text += meAlphabet[(seed * 7 + i * 13 + length) % meAlphabet.length];
+    if (meMurmur(text, seed * 2654435761) !== meApi.lshMurmur3(text, seed * 2654435761))
+      meFail(`the two MurmurHash3 implementations disagree on ${JSON.stringify(text)} at seed ${seed * 2654435761}`);
+    meChecks++;
+  }
+
+  // --- the lecture's measurement, repeated with the guard's own hash ------------------------------
+  const meMin = (set, seed) => Math.min(...set.map(item => meMurmur(item, seed)));
+  const meFlags = new Uint8Array(1000000);
+  for (let seed = 0; seed < meFlags.length; seed++) meFlags[seed] = meMin(["1", "2", "3", "4"], seed) === meMin(["1", "2", "3", "5"], seed) ? 1 : 0;
+  const meLabFlags = meApi.lshMatchFlags();
+  if (meLabFlags.length !== meFlags.length) meFail("the lab measures a different number of seeds");
+  for (let seed = 0; seed < meFlags.length; seed++)
+    if (meLabFlags[seed] !== meFlags[seed]) meFail(`seed ${seed}: the lab says ${meLabFlags[seed] ? "match" : "no match"}, the guard's own hash says otherwise`);
+  meChecks += 2;
+  const meBlock = (start, k) => { let count = 0; for (let seed = start; seed < start + k; seed++) count += meFlags[seed]; return count; };
+  const meTen = Array.from({ length: 10 }, (unused, index) => meBlock(100 * index, 100));
+  // The trace runs the assert and goes on, so its own block must pass -- the one fact this whole
+  // card stands on, re-measured rather than believed.
+  if (meTen[0] !== 60) meFail(`seeds 0..99 give ${meTen[0]} matches; lecture 14's assert needs exactly 60`);
+  if (!(Math.abs(meTen[0] / 100 - 3 / 5) < 0.01)) meFail("the lecture's own float predicate rejects its own block");
+  if (meTen.slice(1).some(count => Math.abs(count / 100 - 3 / 5) < 0.01))
+    meFail("one of the next nine blocks passes, and the card's pitfall says none does");
+  meChecks += 3;
+
+  // --- exact binomial probabilities, in BigInt -----------------------------------------------------
+  // P(pick(X)) for X ~ Bin(k, a/d), as an exact fraction. term_x = C(k,x)·a^x·b^(k-x) steps to the
+  // next term by an exact division, because the next term is itself an integer.
+  const meExact = (k, a, d, pick) => {
+    const den = BigInt(d) ** BigInt(k);
+    if (a === d) return { sum: pick(k) ? den : 0n, den };
+    const A = BigInt(a), B = BigInt(d - a);
+    let term = B ** BigInt(k), sum = 0n;
+    for (let x = 0; x <= k; x++) {
+      if (pick(x)) sum += term;
+      if (x < k) term = term * BigInt(k - x) * A / (BigInt(x + 1) * B);
+    }
+    return { sum, den };
+  };
+  const meFloat = ({ sum, den }) => Number(sum * 10n ** 18n / den) / 1e18;
+  // A float that must equal an exact fraction: zero exactly when the fraction is zero, below the
+  // display floor exactly when the fraction is, and otherwise to 1e-12.
+  const meAgree = (label, value, exact) => {
+    if (exact.sum === 0n) { if (value !== 0) meFail(`${label}: exactly 0, the lab says ${value}`); return; }
+    const tiny = exact.sum * 2000000n < exact.den;   // below 5e-7, i.e. under 0.00005 %
+    if (tiny) { if (!(value > 0 && value < 5e-7)) meFail(`${label}: exactly below 5e-7, the lab says ${value}`); return; }
+    if (Math.abs(value - meFloat(exact)) > 1e-12) meFail(`${label}: exactly ${meFloat(exact)}, the lab says ${value}`);
+  };
+  // The tolerance in integers: |X/k - 3/5| < 1/100  <=>  |100·X - 60·k| < k.
+  const meAdmits = (count, k) => Math.abs(100 * count - 60 * k) < k;
+  // The lab and the lecture compare in floats. Over every k up to 1000, and over every selectable k,
+  // the float predicate has to decide every count exactly like the integer one -- otherwise a
+  // boundary count such as X = 0.59·k is misjudged.
+  for (const k of [...Array.from({ length: 1000 }, (unused, index) => index + 1), ...meKs.filter(value => value > 1000)])
+    for (let count = 0; count <= k; count++)
+      if (meApi.lshAssertHolds(count, k, 0.6) !== meAdmits(count, k)) meFail(`k = ${k}, X = ${count}: the float predicate and the exact one disagree`);
+  meChecks += 1000 + meKs.filter(value => value > 1000).length;
+  // The card's intuition says the strict < is not what rejects X = 59 and 61: in doubles both
+  // distances come out as 0.010000000000000009, so <= decides exactly like < -- over the same
+  // domain, proved here -- while exact arithmetic would admit them under <=.
+  for (const count of [59, 61]) {
+    const gap = Math.abs(count / 100 - 0.6);
+    if (String(gap) !== "0.010000000000000009") meFail(`|${count}/100 - 0.6| prints ${gap} in doubles, the card says 0.010000000000000009`);
+    if (!(gap > 0.01)) meFail(`|${count}/100 - 0.6| is not above 0.01 in doubles, so <= would admit it`);
+    if (Math.abs(100 * count - 6000) > 100) meFail(`exactly, ${count} is not within 1/100 of 3/5 under <=`);
+    meChecks += 3;
+  }
+  for (const k of [...Array.from({ length: 1000 }, (unused, index) => index + 1), ...meKs.filter(value => value > 1000)])
+    for (let count = 0; count <= k; count++)
+      if ((Math.abs(count / k - 0.6) <= 0.01) !== (Math.abs(count / k - 0.6) < 0.01)) meFail(`k = ${k}, X = ${count}: <= and < disagree in doubles, so the card's claim fails here`);
+  meChecks += 1000;
+  const meModel = {};
+  for (const k of meKs) {
+    const report = meApi.lshEstimateReport(k, 0, 0.8);
+    const admissible = Array.from({ length: k + 1 }, (unused, count) => count).filter(count => meAdmits(count, k));
+    if (report.admissible.join() !== admissible.join()) meFail(`k = ${k}: the lab admits ${report.admissible.length} counts, the integers admit ${admissible.length}`);
+    const exact = meExact(k, 3, 5, count => meAdmits(count, k));
+    meAgree(`P(assert holds) at k = ${k}`, report.pHolds, exact);
+    const blocks = Math.floor(1000000 / k);
+    let held = 0;
+    for (let index = 0; index < blocks; index++) if (meAdmits(meBlock(index * k, k), k)) held++;
+    if (report.blocks !== blocks || report.held !== held) meFail(`k = ${k}: the lab counts ${report.held} of ${report.blocks} blocks, the guard ${held} of ${blocks}`);
+    if (Math.abs(report.se - Math.sqrt(0.24 / k)) > 1e-15) meFail(`k = ${k}: the standard error is not sqrt(J(1-J)/k)`);
+    if (report.resolution !== 1 / k) meFail(`k = ${k}: the resolution is not 1/k`);
+    meModel[k] = { admissible, p: meFloat(exact), held, blocks, se: Math.sqrt(0.24 / k) };
+    meChecks += 5;
+  }
+  // The verdicts lean on three facts about the ladder, and each is held here rather than assumed.
+  for (const k of meKs) {
+    const n = meModel[k].admissible.length;
+    if ((n === 1) !== (k === 100)) meFail(`k = ${k} admits ${n} counts; the single-count verdict says "bei k = 100" and "von 101 möglichen"`);
+    if ((n === 0) !== (k < 25)) meFail(`k = ${k} admits ${n} counts; only the two short signatures may admit none`);
+    meChecks += 2;
+  }
+  if (meModel[100].admissible.join() !== "60") meFail("at k = 100 the only admissible count has to be X = 60");
+  // The empirical rate has to agree with the exact one -- mmh3 seeds behave like random permutations,
+  // which is the premise of the lecture's 'Pr[h(A) = h(B)] = Jaccard(A, B)'.
+  for (const k of meKs.filter(value => meModel[value].p > 0)) {
+    const { held, blocks, p } = meModel[k], spread = Math.sqrt(p * (1 - p) / blocks);
+    if (Math.abs(held / blocks - p) > 4 * spread) meFail(`k = ${k}: ${held} of ${blocks} blocks hold, ${(held / blocks - p) / spread} standard errors off the exact ${p}`);
+    meChecks++;
+  }
+  let meRate = 0; for (const flag of meFlags) meRate += flag;
+  if (Math.abs(meRate / 1e6 - 0.6) > 4 * Math.sqrt(0.24 / 1e6)) meFail(`mmh3 matches in ${meRate} of a million seeds, too far from 3/5`);
+  meChecks++;
+
+  // --- the 95 % line: the normal approximation, and the lattice the exact value swings on --------
+  const meLnGamma = z => {
+    const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
+      -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    z -= 1; let x = c[0];
+    for (let i = 1; i < 9; i++) x += c[i] / (z + i);
+    const t = z + 7.5;
+    return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+  };
+  const meHolds = k => {
+    let p = 0;
+    for (let count = Math.floor(0.59 * k); count <= Math.ceil(0.61 * k); count++)
+      if (meAdmits(count, k)) p += Math.exp(meLnGamma(k + 1) - meLnGamma(count + 1) - meLnGamma(k - count + 1) + count * Math.log(0.6) + (k - count) * Math.log(0.4));
+    return p;
+  };
+  // the Lanczos route has to reproduce the exact fraction where both exist
+  for (const k of [100, 1000, 9000]) if (Math.abs(meHolds(k) - meModel[k].p) > 1e-10) meFail(`the guard's lgamma route misses the exact P at k = ${k}`);
+  const meK95 = meApi.lshEstimateReport(100, 0, 0.8).k95;
+  if (Math.abs(meK95 - 1.959963984540054 ** 2 * 0.24 / 1e-4) > 1e-9) meFail("k95 is not z²·J(1−J)/ε²");
+  if (Math.ceil(meK95) !== 9220) meFail(`the normal approximation rounds up to ${Math.ceil(meK95)}, the card prints 9,220`);
+  if (!(meHolds(9220) >= 0.95)) meFail("at k = 9220 the exact probability is below 95 %, so the approximation's row misleads");
+  if (!(meModel[9000].p < 0.95)) meFail("at Lee+ 2021's k = 9000 the card says the assert holds just below 95 %");
+  let meLastBelow = 0, meClosest = 1;
+  for (let k = 9000; k <= 15000; k++) {
+    const p = meHolds(k);
+    meClosest = Math.min(meClosest, Math.abs(p - 0.95));
+    if (p < 0.95) meLastBelow = k;
+  }
+  if (meClosest < 1e-8) meFail("some k sits within 1e-8 of the 95 % line, too close to classify in floats");
+  if (meLastBelow !== 9300) meFail(`scanning k up to 15000, the last k below 95 % is ${meLastBelow}; the card says the probability swings up to 9,300`);
+  meChecks += 9;
+
+  // --- deciding on the estimate instead of the true Jaccard -----------------------------------------
+  for (const entry of meApi.LSH_TAUS) for (const k of meKs) {
+    const report = meApi.lshEstimateReport(k, 0, entry.tau), hundredths = Math.round(100 * entry.tau);
+    if (report.decisions.length !== 4) meFail("the decision table must show four pairs");
+    report.decisions.forEach((row, index) => {
+      const a = hundredths + [-10, -5, 5, 10][index];
+      if (Math.round(100 * row.j) !== a) meFail(`tau ${entry.tau}: row ${index} shows J = ${row.j}, expected ${a / 100}`);
+      if (row.truth !== a > hundredths) meFail(`tau ${entry.tau}, J = ${row.j}: the true verdict is not J > tau`);
+      // the estimate says duplicate exactly when X/k > tau, i.e. 100·X > hundredths·k in integers
+      const exact = meExact(k, a, 100, count => (100 * count > hundredths * k) !== row.truth);
+      meAgree(`wrong decisions at tau ${entry.tau}, k = ${k}, J = ${row.j}`, row.wrong, exact);
+      meChecks += 3;
+    });
+  }
+  const meWrong = (k, tau, j) => meApi.lshEstimateReport(k, 0, tau).decisions.find(row => Math.abs(row.j - j) < 1e-9).wrong;
+  // the A4 pitfall: at k = 100 the two pairs one step from the threshold land wrong about one time in ten
+  for (const j of [0.75, 0.85]) if (!(meWrong(100, 0.8, j) > 0.09 && meWrong(100, 0.8, j) < 0.11)) meFail(`at k = 100, tau = 0.8 the pair J = ${j} is no longer wrong about one time in ten`);
+  if (!(meWrong(1000, 0.8, 0.75) < 0.001)) meFail("at k = 1000 the J = 0.75 pair should almost never be wrong");
+  meChecks += 3;
+
+  // --- every mode-C state, rendered in both locales, read back -------------------------------------
+  const meRender = (locale, translate) => {
+    const ordered = [...meNames].sort((a, b) => declarationStart(a) - declarationStart(b));
+    const stubs = `
+      const esc = value => String(value ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+      const localeCode = () => "${locale}";
+${sliceDeclaration(source, "fixedNum")}
+${sliceDeclaration(source, "expNum")}
+`;
+    return runInNewContext(`${stubs}${ordered.map(name => sliceDeclaration(source, name)).join("\n")}; ({${ordered.join(",")}})`,
+      { localizedUi: translate });
+  };
+  const meDe = meRender("de-DE", value => String(value)), meEnApi = meRender("en-US", panelTranslator);
+  const meCell = (html, key) => {
+    const hit = html.match(new RegExp(`data-lsh${key}="1">([^<]*)<`));
+    if (!hit) meFail(`the markup carries no ${key} cell`);
+    return hit[1];
+  };
+  const ME_VERDICTS = {
+    none: "Bei dieser Signaturlänge gibt es keine Trefferzahl, mit der die Zusicherung hält. Die Schätzung kann nur Vielfache von 1/k annehmen, und keines liegt näher als 0,01 an 0,6. Sie schlägt deshalb bei jedem Seed fehl – nicht aus Pech, sondern wegen der Auflösung.",
+    oneHolds: "Die Zusicherung hält – aber nur, weil genau eine Trefferzahl sie erfüllt und dieser Block sie trifft. Bei k = 100 ist die Toleranz 0,01 genau die Auflösung 1/k, und das strikte < lässt von 101 möglichen Trefferzahlen eine einzige zu.",
+    oneFails: "Die Zusicherung schlägt fehl, obwohl MinHash genau das tut, was es soll. Bei k = 100 ist die Toleranz 0,01 genau die Auflösung 1/k: von 101 möglichen Trefferzahlen besteht eine einzige, und dieser Block hat sie nicht.",
+    seed: "Ein Test mit dieser Toleranz prüft den Seed, nicht den Algorithmus.",
+    manyHolds: "Die Zusicherung hält in diesem Block. Das ist ein Ereignis mit der Wahrscheinlichkeit darüber und keine Eigenschaft von MinHash; über ihren Ausgang entscheidet, wie viele Standardfehler die Toleranz breit ist.",
+    manyFails: "Die Zusicherung schlägt in diesem Block fehl, obwohl die Schätzung erwartungstreu ist, also im Mittel genau J trifft. Wie weit sie daneben liegt, steht oben in Standardfehlern – und wie oft das vorkommt, in der Wahrscheinlichkeit darüber."
+  };
+  for (const [key, sentence] of Object.entries(ME_VERDICTS)) {
+    if (!source.includes(sentence)) meFail(`the ${key} verdict is not in the markup as written`);
+    if (!pack.ui[sentence]) meFail(`the ${key} verdict has no English entry`);
+    meChecks += 2;
+  }
+  const ME_LESSON = "Ein Test für Zufallscode braucht seine Toleranz in Standardfehlern, nicht in Nachkommastellen. Für eine eigene MinHash-Prüfung in A4 heißt das: bei J = 0,6 und k = 100 ist ein Standardfehler rund 0,05 breit. Eine Toleranz von drei Standardfehlern prüft den Algorithmus, eine von 0,01 prüft, welche Seeds man erwischt hat.";
+  if (!source.includes(ME_LESSON)) meFail("the lesson sentence is not in the markup as written");
+  if (!pack.ui[ME_LESSON]) meFail("the lesson sentence has no English entry");
+  // the panel opens on the lecture's own state, which the observe text tells the reader to start from
+  if (!/LSH_KS\.map\(entry=>`<option value="\$\{entry\.key\}" \$\{entry\.key==="k100"\?"selected":""\}/.test(source)) meFail("the signature selector does not open on k = 100");
+  if (!/LSH_SEED_STARTS\.map\(value=>`<option value="\$\{value\}" \$\{value===0\?"selected":""\}/.test(source)) meFail("the seed selector does not open on the lecture's block");
+  meChecks += 4;
+  const meNum = (value, digits, locale) => Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  let meStates = 0;
+  const meExactMemo = new Map();
+  for (const kEntry of meApi.LSH_KS) for (const start of meApi.LSH_SEED_STARTS) for (const tauEntry of meApi.LSH_TAUS) {
+    const k = kEntry.k, x = meBlock(start, k), model = meModel[k];
+    const state = { lshMode: "estimate", lshBands: "2", lshRows: "2", lshTau: tauEntry.key, lshNorm: "on", lshK: kEntry.key, lshSeed: String(start) };
+    const html = meDe.lshStageMarkup(state), english = meEnApi.lshStageMarkup(state);
+    // the count and its two derived figures, with German separators
+    if (meCell(html, "x") !== `X = ${meNum(x, 0, "de-DE")} von ${meNum(k, 0, "de-DE")}`) meFail(`k ${k}/seed ${start}: the count cell reads ${meCell(html, "x")}, the guard's hash counts ${x}`);
+    if (meCell(html, "j") !== "J = 3/5 = 0,6") meFail(`k ${k}/seed ${start}: the Jaccard cell reads ${meCell(html, "j")}`);
+    const seeds = html.match(/mmh3\.hash\(x, seed\) · seed = ([\d.]+) … ([\d.]+)<\/strong>/);
+    if (!seeds || seeds[1] !== meNum(start, 0, "de-DE") || seeds[2] !== meNum(start + k - 1, 0, "de-DE"))
+      meFail(`k ${k}/seed ${start}: the hash row names seeds ${seeds ? seeds.slice(1).join(" … ") : "none"}, the count runs over ${start} … ${start + k - 1}`);
+    if (meCell(html, "est") !== meNum(x / k, 6, "de-DE")) meFail(`k ${k}/seed ${start}: the estimate cell reads ${meCell(html, "est")}`);
+    if (meCell(html, "err") !== meNum(Math.abs(x / k - 0.6), 6, "de-DE")) meFail(`k ${k}/seed ${start}: the distance cell reads ${meCell(html, "err")}`);
+    if (meCell(html, "errse") !== meNum(Math.abs(x / k - 0.6) / model.se, 4, "de-DE")) meFail(`k ${k}/seed ${start}: the distance in standard errors reads ${meCell(html, "errse")}`);
+    const holds = meAdmits(x, k);
+    if (meCell(html, "holds") !== (holds ? "hält" : "schlägt fehl")) meFail(`k ${k}/seed ${start}: the assert cell disagrees with the integer predicate`);
+    if (meCell(english, "holds") !== (holds ? "holds" : "fails")) meFail(`k ${k}/seed ${start}: the English assert cell disagrees with the integer predicate`);
+    if (meCell(html, "se") !== meNum(model.se, 6, "de-DE")) meFail(`k ${k}: the standard error cell reads ${meCell(html, "se")}`);
+    if (meCell(html, "res") !== meNum(1 / k, 6, "de-DE")) meFail(`k ${k}: the resolution cell reads ${meCell(html, "res")}`);
+    if (meCell(html, "tolse") !== meNum(0.01 / model.se, 4, "de-DE")) meFail(`k ${k}: the tolerance-in-SE cell reads ${meCell(html, "tolse")}`);
+    // the admissible counts, from the integers
+    const adm = model.admissible, wantAllowed = !adm.length ? "keine"
+      : adm.length === 1 ? `X = ${meNum(adm[0], 0, "de-DE")} · nur diese eine`
+      : `${meNum(adm[0], 0, "de-DE")} … ${meNum(adm[adm.length - 1], 0, "de-DE")} · ${meNum(adm.length, 0, "de-DE")} Werte`;
+    if (meCell(html, "allowed") !== wantAllowed) meFail(`k ${k}: the admissible cell reads ${meCell(html, "allowed")}, the integers say ${wantAllowed}`);
+    // the probability and the measured rate, read back as numbers and held against the exact model
+    const percent = text => text === "0 %" ? 0 : text.startsWith("&lt;") ? -1 : Number(text.replace(" %", "").replace(/\./g, "").replace(",", ".")) / 100;
+    const shown = percent(meCell(html, "phold"));
+    if (model.p === 0 ? shown !== 0 : Math.abs(shown - model.p) > 5e-7) meFail(`k ${k}: the probability cell reads ${meCell(html, "phold")}, exactly ${model.p}`);
+    const heldText = meCell(html, "held");
+    if (!heldText.startsWith(`${meNum(model.held, 0, "de-DE")} von ${meNum(model.blocks, 0, "de-DE")} = `)) meFail(`k ${k}: the measured cell reads ${heldText}`);
+    if (Math.abs(percent(heldText.split(" = ")[1]) - model.held / model.blocks) > 5e-7) meFail(`k ${k}: the measured rate is not the two counts of its own cell`);
+    if (meCell(html, "k95") !== "≈ 9.220") meFail(`the 95 % row reads ${meCell(html, "k95")}`);
+    // the decision rows, one per pair
+    for (const offset of [-10, -5, 5, 10]) {
+      const j = (Math.round(100 * tauEntry.tau) + offset) / 100;
+      const hit = html.match(new RegExp(`data-lshwrong="${meNum(j, 2, "de-DE")}">([^<]*)<`));
+      if (!hit) meFail(`k ${k}, tau ${tauEntry.tau}: no decision cell for J = ${j}`);
+      const memo = `${k}|${Math.round(100 * j)}|${Math.round(100 * tauEntry.tau)}`;
+      if (!meExactMemo.has(memo))
+        meExactMemo.set(memo, meExact(k, Math.round(100 * j), 100, count => (100 * count > Math.round(100 * tauEntry.tau) * k) !== (j > tauEntry.tau)));
+      const exact = meExactMemo.get(memo);
+      const value = percent(hit[1]);
+      if (exact.sum === 0n ? value !== 0 : value === -1 ? !(exact.sum * 2000000n < exact.den) : Math.abs(value - meFloat(exact)) > 5e-7)
+        meFail(`k ${k}, tau ${tauEntry.tau}, J = ${j}: the decision cell reads ${hit[1]}, exactly ${meFloat(exact)}`);
+    }
+    // which verdict, from the integers and the guard's hash -- not from the lab's own report
+    const want = !adm.length ? ["none"] : adm.length === 1 ? [holds ? "oneHolds" : "oneFails", "seed"] : [holds ? "manyHolds" : "manyFails"];
+    for (const [key, sentence] of Object.entries(ME_VERDICTS))
+      if (html.includes(sentence.replace(/</g, "&lt;")) !== want.includes(key)) meFail(`k ${k}/seed ${start}: the ${key} verdict does not follow the computation`);
+    if (/undefined|NaN/.test(html + english)) meFail(`k ${k}/seed ${start}: undefined or NaN on the screen`);
+    if (!html.includes(ME_LESSON)) meFail(`k ${k}/seed ${start}: the lesson is missing from the screen`);
+    meStates++;
+    meChecks += 20;
+  }
+  if (meStates !== 150) meFail(`${meStates} mode-C states rendered, the panel offers 150`);
+
+  // --- the panel: two selectors, each once, each in a group hidden outside mode C -------------------
+  const meUpdate = sliceDeclaration(source, "updateLshBands");
+  for (const [group, id] of [["lshKField", "lshK"], ["lshSeedField", "lshSeed"]]) {
+    if (!new RegExp(`${group}"\\)\\.hidden=mode!=="estimate"`).test(meUpdate)) meFail(`${group} is not hidden exactly outside the estimate mode`);
+    if (source.split(`id="${id}"`).length - 1 !== 1) meFail(`${id} is not declared exactly once`);
+    if (!panelGroupControls(group).includes(id)) meFail(`${id} does not sit inside ${group}`);
+    meChecks += 3;
+  }
+  if (!source.includes('<option value="estimate">Wie genau die Schätzung ist</option>')) meFail("the mode selector offers no estimate mode");
+  meChecks++;
+
+  // --- the card's figures, derived above and pinned in both languages -------------------------------
+  const meTexts = locale => {
+    const card = locale === "de" ? meCard : meEn;
+    return { read: card.read, purpose: card.purpose, vars: card.vars.map(pair => pair.join(" — ")).join(" | "),
+      intuition: card.intuition, pitfall: card.pitfall, example: card.example, check: card.check, answer: card.answer };
+  };
+  const meCount = (haystack, needle) => String(haystack).split(needle).length - 1;
+  const de = (value, digits) => meNum(value, digits, "de-DE"), en = (value, digits) => meNum(value, digits, "en-US");
+  const pct = p => [`${de(100 * p, 4)} %`, `${en(100 * p, 4)} %`];
+  const meP002 = meFloat(meExact(100, 3, 5, count => Math.abs(count / 100 - 0.6) < 0.02));
+  const me3se = 3 * meModel[100].se, me3seCounts = Array.from({ length: 101 }, (u, c) => c).filter(c => Math.abs(c / 100 - 0.6) < me3se);
+  const meP3se = meFloat(meExact(100, 3, 5, count => Math.abs(count / 100 - 0.6) < me3se));
+  const meLattice4 = [0, 1, 2, 3, 4].map(c => c / 4);
+  const meTrim = (text, sep) => text.replace(/0+$/, "").replace(new RegExp(`\\${sep}$`), "");
+  const meRest = meTen.slice(1);
+  const ME_PINS = {
+    read: [["1,96", "1.96", 1]],
+    purpose: [["estimated_jaccard", "estimated_jaccard", 1], [de(meModel[100].se, 4), en(meModel[100].se, 4), 1],
+      [`X = ${meModel[100].admissible[0]}`, `X = ${meModel[100].admissible[0]}`, 1], [...pct(meModel[100].p), 1],
+      ["101", "101", 1], ["80/100 = 0,8", "80/100 = 0.8", 1]],
+    vars: [["n = 100", "n = 100", 1], ["3/5 = 0,6", "3/5 = 0.6", 1], ["J = 0,5", "J = 0.5", 1], ["z = 1,96", "z = 1.96", 1]],
+    intuition: [["1/√k", "1/√k", 2], ["k = 100", "k = 100", 1], ["0,010000000000000009", "0.010000000000000009", 1],
+      ["59 und 61", "59 and 61", 1], ["0,59 − 0,6", "0.59 − 0.6", 1], [...pct(meP002), 1]],
+    pitfall: [[`${meRest.slice(0, -1).join(", ")} und ${meRest[meRest.length - 1]}`, `${meRest.slice(0, -1).join(", ")} and ${meRest[meRest.length - 1]}`, 1],
+      ["k = 4", "k = 4", 1], ["[1, 2, 3, 2]", "[1, 2, 3, 2]", 1], ["[5, 2, 3, 4]", "[5, 2, 3, 4]", 1],
+      [`${meLattice4.slice(0, -1).map(v => meTrim(de(v, 2), ",")).join(", ")} oder 1`,
+        `${meLattice4.slice(0, -1).map(v => meTrim(en(v, 2), ".")).join(", ")} or 1`, 1],
+      [...pct(meWrong(100, 0.8, 0.75)), 1], [...pct(meWrong(100, 0.8, 0.85)), 1],
+      ["compute the true ngram Jaccard similarity", "compute the true ngram Jaccard similarity", 1]],
+    example: [[de(meModel[100].se, 4), en(meModel[100].se, 4), 1], [de(0.01 / meModel[100].se, 4), en(0.01 / meModel[100].se, 4), 1],
+      [...pct(meModel[100].p), 1],
+      [`${de(meModel[100].held, 0)} von ${de(meModel[100].blocks, 0)}`, `${en(meModel[100].held, 0)} of ${en(meModel[100].blocks, 0)}`, 1],
+      [...pct(meModel[100].held / meModel[100].blocks), 1], [de(meModel[1000].se, 4), en(meModel[1000].se, 4), 1],
+      [`${meModel[1000].admissible[0]} bis ${meModel[1000].admissible.at(-1)}`, `${meModel[1000].admissible[0]} to ${meModel[1000].admissible.at(-1)}`, 1],
+      [`${meModel[1000].admissible.length} Werte`, `${meModel[1000].admissible.length} values`, 1], [...pct(meModel[1000].p), 1],
+      [de(Math.ceil(meK95), 0), en(Math.ceil(meK95), 0), 1], [`k = ${de(meLastBelow, 0)}`, `k = ${en(meLastBelow, 0)}`, 1],
+      ["644", "644", 1], ["k = 9.000", "k = 9,000", 1], [...pct(meModel[9000].p), 1],
+      [...pct(meWrong(100, 0.8, 0.7)), 1], [...pct(meWrong(100, 0.8, 0.75)), 1], [...pct(meWrong(100, 0.8, 0.85)), 1],
+      [...pct(meWrong(100, 0.8, 0.9)), 1], [...pct(meWrong(1000, 0.8, 0.75)), 1], ["999.999", "999,999", 1]],
+    check: [["k = 100", "k = 100", 2], ["0,02", "0.02", 1], ["0,01", "0.01", 2]],
+    answer: [[...pct(meModel[100].p), 1], [de(meModel[100].se, 4), en(meModel[100].se, 4), 1], [de(me3se, 4), en(me3se, 4), 1],
+      [`X = ${me3seCounts[0]} bis ${me3seCounts.at(-1)}`, `X = ${me3seCounts[0]} to ${me3seCounts.at(-1)}`, 1], [...pct(meP3se), 1],
+      ["X = 59, 60 und 61", "X = 59, 60 and 61", 1], [...pct(meP002), 1]]
+  };
+  const meVerify = (where, locale, texts) => {
+    const column = locale === "de" ? 0 : 1;
+    for (const [field, pins] of Object.entries(ME_PINS))
+      for (const pin of pins) {
+        const seen = meCount(texts[field], pin[column]);
+        if (seen !== pin[2]) meFail(`${where}/${locale}/${field}: "${pin[column]}" stands ${seen} times, expected ${pin[2]}`);
+      }
+    // the figures come in the same order in both languages, read out of the two texts themselves
+    const twin = meTexts(locale === "de" ? "en" : "de");
+    const figures = (text, lang) => (String(text).match(/\d+(?:[.,]\d+)*/g) || [])
+      .map(token => lang === "de" ? token.replace(/\.(?=\d{3}\b)/g, "").replace(",", ".") : token.replace(/,(?=\d{3}\b)/g, ""));
+    for (const field of Object.keys(ME_PINS)) {
+      const mine = figures(texts[field], locale), theirs = figures(twin[field], locale === "de" ? "en" : "de");
+      if (mine.join("|") !== theirs.join("|")) meFail(`${where}/${field}: the two languages print different figures or a different order`);
+    }
+  };
+  for (const locale of ["de", "en"]) meVerify("card", locale, meTexts(locale));
+  meChecks += Object.values(ME_PINS).flat().length * 2 + 16;
+  // the lab's lesson sentence quotes the standard error at k = 100 as "about 0.05"
+  if (!(Math.abs(meModel[100].se - 0.05) < 0.0015)) meFail("the lesson's 'rund 0,05' no longer matches the standard error at k = 100");
+  meChecks++;
+
+  // --- the figures the card was written for stand nowhere else ---------------------------------------
+  const meCutDe = text => {
+    // The card prints set braces such as {1, 2, 3, 4} inside its strings, so it is cut by its own
+    // line rather than by balancing braces.
+    const start = text.indexOf('{id:"minhash-error"');
+    if (start < 0) meFail("the German card cannot be located for the exclusion sweep");
+    const end = text.indexOf("\n", start);
+    const answer = text.indexOf('"minhash-error": "');
+    if (answer < 0 || answer < end) meFail("the German answer key cannot be located for the exclusion sweep");
+    return text.slice(0, start) + text.slice(end, answer) + text.slice(text.indexOf('",\n', answer));
+  };
+  const meCutEn = text => {
+    const start = text.indexOf('    "minhash-error": {');
+    if (start < 0) meFail("the English card cannot be located for the exclusion sweep");
+    return text.slice(0, start) + text.slice(text.indexOf("\n    },\n", start) + "\n    },\n".length);
+  };
+  const meOutside = meCutDe(source) + meCutEn(englishSource);
+  if (meOutside.length >= source.length + englishSource.length) meFail("the exclusion sweep cut nothing out");
+  for (const p of [meModel[100].p, meModel[1000].p, meModel[9000].p, meWrong(100, 0.8, 0.75), meWrong(100, 0.8, 0.85), meP002, meP3se])
+    for (const token of pct(p)) {
+      // a bare figure, not a substring of a longer one: 448,1219 GB/s elsewhere is not 8,1219 %
+      const bare = token.replace(" %", "").replace(/[.,]/g, "\\$&");
+      const seen = (meOutside.match(new RegExp(`(?<![\\d.,])${bare}(?![\\d])`, "g")) || []).length;
+      if (seen) meFail(`"${token}" stands ${seen} times outside this card, so the gap it was written for has moved`);
+      meChecks++;
+    }
+
+  // --- fixtures: the block has to be able to see, and a control that must stay green ----------------
+  const meBust = (locale, key, from, to) => {
+    const texts = meTexts(locale);
+    if (!String(texts[key]).includes(from)) meFail(`fixture: ${locale}/${key} does not contain "${from}"`);
+    try { meVerify("fixture", locale, { ...texts, [key]: String(texts[key]).replace(from, to) }); } catch { return true; }
+    return false;
+  };
+  const meCaught = [
+    meBust("de", "purpose", "8,1219 %", "8,1218 %"),          // the probability the card is about
+    meBust("en", "example", "840 of 10,000", "841 of 10,000"), // the measured blocks
+    meBust("de", "pitfall", "57, 64, 64, 53", "57, 64, 63, 53"), // the nine blocks after the lecture's
+    meBust("en", "example", "591 to 609", "590 to 609"),       // the admissible window at k = 1000
+    meBust("de", "example", "9.220", "9.219"),                 // the normal approximation
+    meBust("en", "example", "k = 9,300", "k = 9,301"),         // the lattice's last swing
+    meBust("de", "example", "94,5869 %", "95,5869 %"),         // Lee+ 2021's k, just below 95 %
+    meBust("en", "pitfall", "10.6544 %", "10.6545 %"),         // the missed J = 0.85 pair
+    meBust("de", "answer", "24,0345 %", "24,0346 %"),          // why 0.02 barely helps
+    meBust("en", "answer", "X = 46 to 74", "X = 45 to 74"),    // the three-SE window
+    meBust("de", "pitfall", "0, 0,25, 0,5, 0,75 oder 1", "0, 0,25, 0,6, 0,75 oder 1"), // A4's lattice at k = 4
+    meBust("en", "purpose", "estimated_jaccard", "estimate_jaccard") // the token that stood zero times
+  ];
+  if (!meCaught.every(Boolean))
+    meFail(`fixture(s) ${meCaught.map((caught, index) => caught ? "" : index + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let meControl = true;
+  try { for (const locale of ["de", "en"]) meVerify("control", locale, meTexts(locale)); } catch { meControl = false; }
+  if (!meControl) meFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  meChecks += meCaught.length + 1;
+
+  console.log(`card minhash error OK: ${meChecks} checks -- lecture 14's assert abs(estimated_jaccard - jaccard) < 0.01 holds at n = 100 only for X = 60, which random seeds give with ${(100 * meModel[100].p).toFixed(4)} %; mmh3's own seeds 0..99 give ${meTen.join(", ")} across the first ten blocks and ${meModel[100].held} of ${meModel[100].blocks} blocks pass over a million seeds, two MurmurHash3 implementations against ${ME_VECTORS.length} published vectors, every probability exact in BigInt, the float tolerance proved equal to the integer one for every k up to 1000 and at 9000, the 95 % line at ${Math.ceil(meK95)} with the lattice swinging until ${meLastBelow}, ${meStates} mode-C states read back in German and English`);
 }

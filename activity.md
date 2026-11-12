@@ -1,6 +1,83 @@
 # Activity
 
-Iteration Counter: 49
+Iteration Counter: 50
+
+## v171 - 2026-11-12 - die Zusicherung, die an ihren Seeds haengt (Lecture 14s MinHash-Toleranz)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 49 -> 50, gebaut auf dem Kettenkopf v170
+  (`ce70024`) im zugewiesenen Worktree `dazzling-banach-a1b04c` (Branch
+  `claude/dazzling-banach-a1b04c`, per `git merge --ff-only` von v136 aufgeholt, also **34
+  Versionen zurueck**). Der Branch `claude/deep-review-v171` existierte schon auf derselben SHA wie
+  v170, sein Scratchpad-Worktree war sauber und ohne Report: ein abgebrochener Lauf vom 11.11. ohne
+  Arbeit, nichts zu bergen. Ahnenpruefung ueber alle `refs/heads` und `refs/remotes`: keine Spitze
+  ausserhalb des Kopfs. Die uncommitteten Altstaende (Haupt-Checkout, `charming-mccarthy` 09.10.,
+  `xenodochial-jones` 28.09., `frosty-swirles` 17.08.) sind bekannt und unberuehrt.
+- **v170s notierter Hebel nachgemessen und bestaetigt.** Lecture 14 prueft ihr MinHash mit
+  `assert abs(estimated_jaccard - jaccard) < 0.01` ueber n = 100 Seeds von `mmh3.hash`, an
+  A = {1,2,3,4} und B = {1,2,3,5} mit J = 3/5. `estimated_jaccard` stand null Mal in der App, und
+  **keine Stelle bezifferte den Fehler der Schaetzung**: die MinHash-Karte nennt eine Komponente
+  „sehr verrauscht" und rechnet 80/100 = 0,8 ohne Streuung, `lsh-bands` sagt, nur MinHash sei eine
+  Schaetzung, und rechnet nur die Bandkurve. A4 verlangt die Verification auf dem *wahren* Jaccard,
+  und die App rechnete nie, warum.
+- **Der Inhalt:** die Treffer sind Bin(100, 3/5), der Standardfehler ist 0,0490, die Toleranz also
+  nur 0,2041 Standardfehler breit — und bei k = 100 ist 0,01 genau die Aufloesung 1/k, also laesst
+  das strikte < von 101 Trefferzahlen nur **X = 60** zu. Bei zufaelligen Seeds haelt die Zeile mit
+  **8,1219 %**. Sie haelt in der Lecture, weil die Seeds 0 bis 99 genau 60 Treffer geben; die
+  naechsten neun Hunderterbloecke geben 57, 64, 64, 53, 62, 67, 58, 58 und 57, keiner besteht.
+  Bei k = 1.000 haelt sie mit 46,0249 %, bei Lee+ 2021s k = 9.000 (derselbe Trace, Zeile 644) mit
+  94,5869 %; die Normalnaeherung sagt 9.220 fuer 95 %, exakt pendelt die Wahrscheinlichkeit wegen
+  des Gitters bis k = 9.300. **Die A4-Seite:** wer auf der Uebereinstimmungsrate statt auf dem
+  wahren Jaccard entscheidet, laesst bei k = 100 und τ = 0,8 ein Paar mit J = 0,75 in 9,9530 % der
+  Faelle durch und verpasst eines mit J = 0,85 in 10,6544 %.
+- **Extern verifiziert, nicht nur hergeleitet.** MurmurHash3 x86_32 zweimal implementiert (Python
+  und JS) und gegen **13 veroeffentlichte Vektoren** gehalten (SMHasher-Liste plus die beiden
+  `mmh3.hash("foo")`-Beispiele der mmh3-Dokumentation); damit ist die Lecture-Zeile mit ihrer
+  eigenen Hashfunktion nachgerechnet: Seeds 0 bis 99 geben **genau 60**. Ueber die erste Million
+  Seeds halten **840 von 10.000** disjunkten Bloecken (8,40 % gegen exakt 8,12 %), die Gesamtrate
+  ist 0,599171 — mmh3-Seeds verhalten sich wie unabhaengige Permutationen, die Praemisse der Lecture.
+- **Ein Befund, den erst der Mutationstest zeigte:** `<` → `<=` in der Zusicherung ist in
+  Gleitkomma **aequivalent**, weil 0,59 − 0,6 und 0,61 − 0,6 den Betrag 0,010000000000000009
+  haben. Das strikte < ist also nicht der Grund, warum 59 und 61 durchfallen — exakt gerechnet
+  liesse ≤ sie zu (dann 24,0345 %). Das steht jetzt in der Karte und ist vom Guard bewiesen.
+- **Neue Formelkarte `minhash-error`** (DE/EN, Antwortschluessel, Quellen `l14`/`a4`, Kategorie
+  Daten), kuratiert in der Lecture-14-Station und im Concept `dedup` jeweils nach `minhash`.
+  117 -> **118 Formeln**. Der Kurzcheck fragt, was ein eigener gruener Test mit dieser Toleranz
+  prueft und warum 0,02 kaum hilft (X = 59, 60, 61: 24,0345 %; drei Standardfehler: 99,7100 %).
+- **Lab `lsh-bands` um Modus C erweitert:** „Wie genau die Schaetzung ist", Regler k (4, 12, 100,
+  1.000, 9.000 — jede Stufe aus einer Quelle ausser 1.000), Seed-Block (0 bis 900) und τ;
+  **150 Zustaende**. Die Lecture-Zeile laeuft live mit MurmurHash3 im Browser (eine Million Seeds,
+  einmal je Sitzung, rund 40 ms), die Wahrscheinlichkeiten exakt aus der Binomialverteilung.
+- **`lsh-bands` in die Render-Sweep aufgenommen: 19 -> 20 Labs**, 95.857 -> **98.329** Zustaende im
+  englischen Render. Dafuer reichen die Stage-Funktionen jetzt ein Binding durch (`lshRead`), und
+  das Ausblenden laeuft ueber `.hidden` statt `style.display`, damit die Sweep die Reglergruppen
+  pruefen kann. Ausserhalb ihres Modus bieten Regler zwei Werte (2.472 statt 44.100 Zustaende).
+  Der aeltere Block `lsh-bands` verlangte Stage-Aufrufe ohne Argument und ist auf drei Stages mit
+  Binding nachgezogen.
+- **Werkzeugbefund:** in `runInNewContext` kostet jede globale Namensaufloesung (`Math`,
+  `Infinity`) ein Vielfaches — dieselbe Hashschleife lief dort in 3,2 s statt 41 ms. Ein lokaler
+  Alias `LSH_IMUL = Math.imul` drueckt sie auf 0,5 s; im Browser ist es ohnehin schnell.
+- **Neuer Guard-Block `card minhash error`** (6.361 Pruefungen): eigene MurmurHash3 in anderem Stil
+  gegen die 13 Vektoren und gegen die des Labs ueber 896 Strings aller Restlaengen; die Million
+  Flags byteweise gegen das Lab; jede Wahrscheinlichkeit **exakt in BigInt** (auch bei k = 9.000);
+  die Toleranz in ganzen Zahlen (|100X − 60k| < k) und der Gleitkomma-Vergleich an jedem k bis 1.000
+  und bei 9.000 als gleich bewiesen; die 95-%-Linie per Lanczos-lgamma bis k = 15.000 abgetastet;
+  alle 150 Zustaende in beiden Locales gerendert und zwoelf Zellen je Zustand zurueckgelesen; die
+  Kartenzahlen aus dem Modell abgeleitet und in beiden Sprachen in derselben Reihenfolge verankert.
+- **Mutationstest: 62 Mutationen in zwei Laeufen, 57 gefangen, 3 Kontrollen gruen,
+  2 aequivalent, 0 entkommen**, Kontrolllauf vor und nach jedem Lauf gruen, Schlankfassung rund
+  7 s gegen gut 4 min. Aequivalent sind `<` → `<=` (der Gleitkomma-Befund oben, jetzt Inhalt und
+  vom Guard ueber den ganzen Bereich bewiesen) und `length===1` → `<=1` im Verdikt (der Null-Zweig
+  steht davor; ersetzt durch `length===0` → `<0`, gefangen). Ein Anker war doppelt — dieselbe
+  Minimum-Zeile steht in einem anderen Lab — und wurde enger gefasst.
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz headless:
+  Render-Sweep und englischer Render ueber 20 Labs, dazu die 150 Modus-C-Zustaende in DE und EN.
+- Volle Suite gruen: **127 Bloecke, exit 0**, 297 s (Kettenkopf 126 Bloecke). Unterwegs fing der
+  aeltere Block `card numerals` ein Python-Literal `< 0.01` in der deutschen Karte; die Stelle ist
+  jetzt Prosa, das woertliche Zitat steht im Lab.
+- Cache-Bump auf **v148**; README 117 -> 118 Formeln; Quellkommentar der Accordion-Route auf
+  118/366/110/138/369.
+- Report: `tmp/deep-review-2026-11-12-claude.md`.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v170 - 2026-11-10 - die View, die nichts sagt (Lecture 2s Stride-Zusicherungen)
 
