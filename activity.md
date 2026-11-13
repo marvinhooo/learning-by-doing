@@ -59,7 +59,8 @@ Iteration Counter: 51
   `no_grad`, sonst 1 - sigma(2) = 0,1192), L17 Sortier-Rewards (Teilpunkte: [0, 3, 1, 2] 1 gegen 6),
   L17 Zeile 555 (Std-Normalisierung als Laengenbias statt Schwierigkeitsgewicht bezeichnet), L14
   Bloom (`num_mistakes / (len(items) + num_mistakes)` ist FP/(TP+FP), keine FPR).
-- Report: `tmp/deep-review-2026-11-13-claude.md`.
+- Report: `tmp/deep-review-2026-11-13-claude.md`. Commit: `558e8f7` (Inhalt, Lab, Guard, Doku).
+  Kettenkopf ist der Branch `claude/modest-lamarr-feb5ac`.
 - Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v171 - 2026-11-12 - die Zusicherung, die an ihren Seeds haengt (Lecture 14s MinHash-Toleranz)
