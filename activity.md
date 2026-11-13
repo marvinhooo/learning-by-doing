@@ -1,6 +1,66 @@
 # Activity
 
-Iteration Counter: 50
+Iteration Counter: 51
+
+## v172 - 2026-11-13 - das Mass, das die Baseline nicht sehen kann (Lecture 17s zwei Zustaende)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 50 -> 51, gebaut auf dem Kettenkopf v171
+  (`9215211`) im zugewiesenen Worktree `modest-lamarr-feb5ac` (Branch
+  `claude/modest-lamarr-feb5ac`, per `git merge --ff-only` von v136 aufgeholt). Ahnenpruefung ueber
+  alle `refs/heads` und `refs/remotes`: keine Spitze ausserhalb des Kopfs; die Worktrees der
+  juengsten Laeufe (`dazzling-banach`, `wt171`) sauber. Keine laufende Codex-Session.
+- **v171s notierter Hebel nachgemessen und ausgemessen:** die `@inspect`-Zeilen der neun Traces
+  (312). L01, L02 (143,93 Tage; groesstes Modell auf 8 H100), L10 (Llama 2 13B komplett), L14
+  (Bloom, DSIR, LSH) sind abgedeckt, L06 ist hardwareabhaengig, L08 trivial. Die Luecken liegen
+  in Lecture 17.
+- **Der Befund:** Lecture 17 (Zeilen 84-100) begruendet die Baseline mit `torch.std([11, 9, 0, 2])`
+  = 5,323 gegen `torch.std([1, -1, -1, 1])` = 1,155. `torch.std` ist verschiebungsinvariant: fuer
+  **jede** Konstante c druckt es 5,3229, die "naive" Zahl ist also schon die mit dem globalen
+  Mittel 5,5 als Baseline. Der Schaetzer streut um die Null (Score je Zustand mit Mittelwert null),
+  also zaehlt das zweite Moment: E[(R - c)^2] = innerhalb 1 + zwischen 20,25 + Versatz (5,5 - c)^2.
+  Als Varianz: **51 ohne, 20,75 global, 0,5 je Zustand** (Faktoren 2,4578 und 102), Konstante 10:
+  41, vertauscht: 81,5. Das Lecture-Verhaeltnis 85/3 : 4/3 = 21,25 ist genau global gegen
+  zustandsweise. Policy: ein Logit je Zustand, pi(a1|s) = sigma(2 theta_s), Score +-1 (Autograd);
+  Monte Carlo 200.000 je Baseline trifft. Zustandsmittel = varianzoptimal nur bei Gleichverteilung
+  (bei q = 0,8: 9,4 statt 10,6).
+- **Warum v141 es als abgedeckt fuehrte:** `baseline-variance` ist ein Ein-Zustands-Modell und dort
+  tiefer als die Lecture (b* = 1 - p), traegt den Term zwischen den Zustaenden aber nicht - genau
+  den Grund fuer ein Gruppenmittel je Prompt. Die Karte `advantage` sagte dazu nur "reduziert
+  meist das Rauschen zwischen unterschiedlich schweren Prompts", ohne Zahl.
+- **Neue Formelkarte `baseline-two-states`** (DE/EN, Antwortschluessel, `l17`/`a5`), kuratiert in
+  der Lecture-17-Station und im Concept `policy-gradient` jeweils nach `advantage`. 118 -> **119
+  Formeln**.
+- **Lab `baseline-variance` um Modus C erweitert** ("Zwei Zustaende · Lecture 17s eigenes
+  Beispiel"): fuenf Baselines x vier n = 20 Zustaende, je Stichprobe Beitrag und Richtung, die
+  Zerlegung, Var_1, Var_n, Faktor gegen b = 0 und Lecture 17s `torch.std` daneben; vierte
+  Kurzcheck-Frage. Render-Sweep: Modus C registriert, zehn neue Anker, die 18 alten Anker tragen
+  den neuen (dort inerten) Regler - die volle Suite fing sie zuerst als "state not one the panel
+  can produce".
+- **Neuer Guard-Block `card baseline two states`**: Rewards einmal aus dem Trace, Score per finiter
+  Differenz, `torch.std` mit Bessel gegen die zwei gedruckten Zahlen (Populationsform druckt sie
+  nicht), Invarianz auf 161 Konstanten, Zerlegung und Unverzerrtheit auf 1.369 Baselines, Optimum
+  per Rastersuche bei q = 0,5 und 0,8, Modus C zellweise zurueckgelesen, Lab-Funktionen auf 841
+  Raster-Baselines, Kartenzahlen feldgebunden in beiden Sprachen.
+- **Mutationstest: 59 Mutationen, 56 gefangen, 2 Kontrollen gruen, 1 aequivalent, 0 inert**
+  (Schlankfassung 0,5 s je Lauf). Aequivalent: Versatz-Zeile mit b[1] statt b[0] - sie erscheint
+  nur fuer Konstanten, und das beweist der Block. Zwei Entkommer des ersten Laufs haben den Block
+  verschaerft (Raster fuer die Null-Beitraege; feldgebundene Phrasen statt Gesamttext).
+- **Kein Browsertest** (unbeaufsichtigt gesperrt). Ersatz headless: Render-Sweep und englischer
+  Render ueber den echten Uebersetzer, alle Modus-C-Zustaende.
+- Volle Suite gruen: **129 Bloecke, exit 0**, 306 s (Kettenkopf 128). Unterwegs fingen drei
+  aeltere Bloecke je einen echten Fehler: die Render-Sweep die 18 alten Anker ohne den neuen Regler,
+  `card numerals` die Aliasse "5.323 1.155" in der deutschen Karte (deutsch gelesen
+  Tausendergruppen, jetzt mit Komma), und `data value i18n` die Eigenschaft `title` der neuen
+  Lab-Daten - `tr(x.title)` haette den Scan auf 82 anderswo uebersetzte Titel ausgeweitet; jetzt
+  `heading`, der Scan haelt 723 Werte ueber 35 Eigenschaften. Accordion-Kommentar auf
+  119/369/111/139/372. Render coverage 20 Labs / **104.569** Zustaende (vorher 98.329).
+- Cache-Bump auf **v149**; README 118 -> 119 Formeln.
+- **Gemessene naechste Hebel (nicht gebaut):** L17 `freezing_parameters` (Gradient exakt 0 ohne
+  `no_grad`, sonst 1 - sigma(2) = 0,1192), L17 Sortier-Rewards (Teilpunkte: [0, 3, 1, 2] 1 gegen 6),
+  L17 Zeile 555 (Std-Normalisierung als Laengenbias statt Schwierigkeitsgewicht bezeichnet), L14
+  Bloom (`num_mistakes / (len(items) + num_mistakes)` ist FP/(TP+FP), keine FPR).
+- Report: `tmp/deep-review-2026-11-13-claude.md`.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v171 - 2026-11-12 - die Zusicherung, die an ihren Seeds haengt (Lecture 14s MinHash-Toleranz)
 

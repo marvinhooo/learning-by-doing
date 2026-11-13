@@ -8785,83 +8785,123 @@ const renderLabs = [
       "bvVarSingle", "bvVar", "bvClosedMean", "bvClosedVarPlain", "bvClosedVarBaseline",
       "bvClosedGainMean", "BV_BASELINES", "BV_MODES", "bvNumber", "bvFind", "bvPick",
       "bvLabel", "bvCell", "bvRead", "bvSelection", "bvLedgerStage", "bvCrossoverStage",
+      "BV_STATES", "BV_STATE_BASELINES", "bvStateScore", "bvStateSamples", "bvStateMean",
+      "bvStateSecond", "bvStateVar", "bvStateMu", "bvStateMuBar", "bvStateWithin", "bvStateMiss",
+      "bvStateBetween", "bvStateLectureStd", "bvStateBetter", "bvStateWrong", "bvStatesStage",
       "bvStageMarkup"],
     options: {
-      bvMode: ["ledger", "crossover"], bvN: "BV_N_LADDER", bvP: "BV_P_LADDER",
-      bvBaseline: "BV_BASELINES", bvCompare: ["mean", "optimal", "half", "max"]
+      bvMode: ["ledger", "crossover", "states"], bvN: "BV_N_LADDER", bvP: "BV_P_LADDER",
+      bvBaseline: "BV_BASELINES", bvCompare: ["mean", "optimal", "half", "max"],
+      bvStateBaseline: "BV_STATE_BASELINES"
     },
     // Mode A works one (p, b) case in full; mode B sweeps every p and has no single case at
     // all. Nothing mode A selects may reach the sweep, or the crossover the reader reads off
     // would silently depend on the case left standing in the other panel. n is the one control
     // both modes show, and it has to move both.
-    controls: { bvN: ["ledger", "crossover"], bvP: ["ledger"], bvBaseline: ["ledger"], bvCompare: ["crossover"] },
+    // Mode C (v172) is lecture 17's own two-state example: it has its own baseline control and
+    // shares only n with the other two.
+    controls: { bvN: ["ledger", "crossover", "states"], bvP: ["ledger"], bvBaseline: ["ledger"], bvCompare: ["crossover"],
+      bvStateBaseline: ["states"] },
     anchors: [
       // Part (a) on screen: with no baseline the variance is p(1-p)^3, and outcome A = 0
       // contributes literally nothing because its reward is zero.
-      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "none", bvCompare: "mean" },
+      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
         '<strong data-bv-var1="0.0008999999999999993">0.0009000000</strong>',
         "the reference variance of part (a) is what every later comparison is measured against"],
-      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "none", bvCompare: "mean" },
+      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
         '<strong data-bv-outcome0="0">0.000000</strong>',
         "the wrong answer reporting nothing at all is the reason the plain estimator spreads"],
       // Part (c), the finding: at p = 0.9 the population mean costs 64 times the variance of
       // no baseline, while the expectation beside it does not move by a digit.
-      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "mean", bvCompare: "mean" },
+      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "mean", bvCompare: "mean", bvStateBaseline: "none" },
         '<strong data-bv-var1="0.0576">0.0576000000</strong>',
         "the population-mean variance at p = 0.9 is the number the lab card quotes"],
-      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "mean", bvCompare: "mean" },
+      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "mean", bvCompare: "mean", bvStateBaseline: "none" },
         '<strong data-bv-ratio="64.00000000000004">64.000000×</strong>',
         "64 times is the claim in both language cards and has to be legible on screen, not only true"],
-      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "mean", bvCompare: "mean" },
+      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "mean", bvCompare: "mean", bvStateBaseline: "none" },
         '<strong data-bv-mean="0.08999999999999998">0.0900000000</strong>',
         "unbiasedness is the other half of the lesson: the expectation has to stand still while the variance moves"],
       // The ratio is a property of p alone -- n divides both sides -- so it has to survive n.
-      [{ bvMode: "ledger", bvN: "16", bvP: "0.75", bvBaseline: "mean", bvCompare: "mean" },
+      [{ bvMode: "ledger", bvN: "16", bvP: "0.75", bvBaseline: "mean", bvCompare: "mean", bvStateBaseline: "none" },
         '<strong data-bv-ratio="4">4.000000×</strong>',
         "the ratio may not move with n, or the reader would read the sample count as part of the finding"],
-      [{ bvMode: "ledger", bvN: "16", bvP: "0.75", bvBaseline: "mean", bvCompare: "mean" },
+      [{ bvMode: "ledger", bvN: "16", bvP: "0.75", bvBaseline: "mean", bvCompare: "mean", bvStateBaseline: "none" },
         '<strong data-bv-varn="0.0029296875">0.0029296875</strong>',
         "while the variance beside it does divide by n -- one cell without the other teaches the wrong rule"],
       // The variance-optimal baseline: both outcomes collapse onto the same number, so the
       // estimator is deterministic. This is the answer to question 2 of the quick check.
-      [{ bvMode: "ledger", bvN: "1", bvP: "0.75", bvBaseline: "optimal", bvCompare: "mean" },
+      [{ bvMode: "ledger", bvN: "1", bvP: "0.75", bvBaseline: "optimal", bvCompare: "mean", bvStateBaseline: "none" },
         '<strong data-bv-outcome1="0.1875">0.187500</strong>',
         "at b = 1 - p the two outcomes have to print the same value, or the zero variance is unexplained"],
-      [{ bvMode: "ledger", bvN: "1", bvP: "0.75", bvBaseline: "optimal", bvCompare: "mean" },
+      [{ bvMode: "ledger", bvN: "1", bvP: "0.75", bvBaseline: "optimal", bvCompare: "mean", bvStateBaseline: "none" },
         '<strong data-bv-outcome0="0.1875">0.187500</strong>',
         "and the second of the two, since a single cell does not show the collapse"],
-      [{ bvMode: "ledger", bvN: "1", bvP: "0.75", bvBaseline: "optimal", bvCompare: "mean" },
+      [{ bvMode: "ledger", bvN: "1", bvP: "0.75", bvBaseline: "optimal", bvCompare: "mean", bvStateBaseline: "none" },
         '<strong data-bv-var1="0">0.0000000000</strong>',
         "the minimum of the variance over b is exactly zero, and that has to be on the screen"],
       // Mode B: four baselines, four different answers to "does a baseline reduce variance".
-      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean" },
+      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
         '<strong data-bv-crossover="0.6666666666666666">0.666667</strong>',
         "p = 2/3 is the threshold the lab card names and the sweep has to print it"],
-      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean" },
+      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
         '<strong data-bv-worse="2">2 von 6</strong>',
         "the count of harmful rows has to agree with the threshold beside it"],
-      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean" },
+      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
         'gleich · Δ = 0.0000000000',
         "exactly at the threshold the baseline is a wash, and rounding that to \"better\" would be the wrong lesson"],
-      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "optimal" },
+      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "optimal", bvStateBaseline: "none" },
         '<strong data-bv-worse="0">0 von 6</strong>',
         "the variance-optimal baseline is the only one that is never worse, which is what makes the other three a warning"],
-      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "half" },
+      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "half", bvStateBaseline: "none" },
         '<strong data-bv-crossover="0.75">0.750000</strong>',
         "a fixed baseline has its own threshold -- three different numbers is the point of the mode"],
-      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "max" },
+      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "max", bvStateBaseline: "none" },
         '<strong data-bv-crossover="0.5">0.500000</strong>',
         "and the maximum-reward baseline a third one"],
       // Two columns of the same row, and the mutation that swapped one of them survived every
       // ledger anchor: the sweep recomputing its reference column from the selected baseline
       // prints Delta = 0 in every row, and the threshold beside it is a declared field, so it
       // does not move either. Both numbers of the row that decides are read back.
-      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean" },
+      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
         "Var(b=0) = 0.0009000000 · Var(b) = 0.0576000000",
         "the row where the population mean costs the most has to print both of its numbers, not only their difference"],
-      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean" },
+      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
         '<strong data-bv-gain="-0.0567">schlechter · Δ = -0.0567000000</strong>',
-        "and the signed gap beside them, or a sweep of zeroes would read as agreement"]
+        "and the signed gap beside them, or a sweep of zeroes would read as agreement"],
+      // Mode C, lecture 17's two states (v172). The lecture's measure torch.std has to print the
+      // same number with and without a constant baseline -- that blindness is the finding -- while
+      // the variance of the estimator beside it moves from 51 to 20.75.
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
+        '<strong data-bv-var1="51">51.0000</strong>',
+        "the variance without a baseline is what every baseline of the mode is measured against"],
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
+        '<strong data-bv-lecture="5.32290647422377">5.3229</strong>',
+        "lecture 17's own first figure has to be on the screen, or the comparison has nothing to compare"],
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "global" },
+        '<strong data-bv-lecture="5.32290647422377">5.3229</strong>',
+        "with the global mean subtracted torch.std has to print the very same number -- it subtracts that mean itself"],
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "global" },
+        '<strong data-bv-var1="20.75">20.7500</strong>',
+        "while the variance of the estimator drops, which is what torch.std cannot see"],
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "global" },
+        '<strong data-bv-offset="0">0.0000</strong>',
+        "and the row that names what the global mean removed has to read zero"],
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "state" },
+        '<strong data-bv-lecture="1.1547005383792515">1.1547</strong>',
+        "lecture 17's second figure belongs to the per-state baseline"],
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "state" },
+        '<strong data-bv-var1="0.5">0.5000</strong>',
+        "and the variance it really reaches is 0.5, a factor of 102 below no baseline"],
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "state" },
+        '<strong data-bv-wrong="0">0 von 4</strong>',
+        "with the state means every sample pushes toward the better action of its state -- the 9 > 2 of the lecture resolved"],
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "swapped" },
+        '<strong data-bv-var1="81.5">81.5000</strong>',
+        "the swapped per-state baseline has to land above no baseline, or depending on the state would read as enough"],
+      [{ bvMode: "states", bvN: "4", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "global" },
+        '<strong data-bv-varn="5.1875">5.1875</strong>',
+        "n divides the variance in this mode too, or the shared control would be dead here"]
     ]
   },
 ];
@@ -31157,4 +31197,266 @@ ${sliceDeclaration(source, "expNum")}
   if ([...DV_STRUCTURED].join() !== "ASSIGNMENTS,DIAGNOSTIC,QUIZ") dvFail("the exclusion list grew beyond the three structured packs");
   if (dvLive.dead !== 2) dvFail(`${dvLive.dead} German values sit in constants nothing reads; FC_PUBLISHED's two notes were the known ones`);
   console.log(`data value i18n OK: ${dvLive.values} German values that renderers hand to tr() as data, across ${dvProps.size} property names, every one translated through the real translator; a blind translator flags all ${dvBlind.misses.length}; ${dvLive.dead} sit in FC_PUBLISHED, which nothing reads`);
+}
+
+// ---- card baseline two states: what torch.std cannot see about a baseline (v172) ----------------
+// Lecture 17 (policy_gradient, trace lines 84-100) motivates the baseline with two states -- s1 pays
+// 11 or 9, s2 pays 0 or 2, uniform over (s, a), "|grad pi(a|s)| = 1" -- and prints torch.std of the
+// four rewards against torch.std after b(s1) = 10, b(s2) = 1: "Variance reduced from 5.323 to 1.155".
+// Both figures are right, and the measure is the wrong one. torch.std is shift-invariant, so it
+// cannot see a constant baseline at all, and its "naive" figure already has the global mean 5.5
+// subtracted. The estimator multiplies R - b(s) by a score whose mean is zero in every state -- the
+// licence for any baseline -- so its spread is the second moment of R - b(s) about zero: as variances
+// 51 without, 20.75 with the global mean, 0.5 with the state means. Against the chain head "5,323",
+// "1,155", a constant baseline and a second moment stood nowhere in the RL pages, and the advantage
+// card said only that centering "meist" lowers the noise between prompts of different difficulty.
+//
+// This block types the trace's four rewards once and derives everything else with a model of its
+// own: the score comes from a finite difference of log sigmoid(2 theta), not from a typed +-1; the
+// estimator is enumerated as a vector over the four samples; torch.std is re-implemented with Bessel's
+// correction and held against the two figures the PDF prints; the decomposition and the optimum are
+// measured on grids; then the lab's mode C and the card's figures in both locales are read back.
+{
+  const btFail = message => { throw new Error(`card baseline two states: ${message}`); };
+  let btChecks = 0;
+  const btCard = base.formulas.find(item => item.id === "baseline-two-states");
+  const btEn = englishFormulas["baseline-two-states"];
+  if (!btCard) btFail("the card is not in FORMULAS");
+  if (!btEn) btFail("the card has no English twin");
+  if (!btCard.answer || !btEn.answer) btFail("the card or its English twin has no answer key");
+  for (const id of ["l17", "a5"]) if (!btCard.sources.includes(id)) btFail(`the card does not cite ${id}`);
+  btChecks += 5;
+  // Curated where its source computes it and on the concept page that carries the advantage card --
+  // after the card it builds on, which is a dependency and not a position.
+  for (const [label, list] of [["lecture 17's guide", base.lectureGuides.l17.formulas],
+    ["the policy-gradient concept", base.concepts.find(item => item.id === "policy-gradient").formulas]]) {
+    if (!list.includes("baseline-two-states")) btFail(`${label} does not carry the card`);
+    if (list.indexOf("baseline-two-states") < list.indexOf("advantage")) btFail(`${label} lists the card before the advantage card it rests on`);
+    btChecks += 2;
+  }
+
+  // --- the trace's example, typed once, and a model of this block's own -------------------------
+  const BT_REWARDS = [[11, 9], [0, 2]];   // trace lines 85-86: s1 -> 11 or 9, s2 -> 0 or 2
+  const BT_PRINTED = ["5.323", "1.155"];  // trace line 100, as the PDF prints them
+  const BT_LECTURE_B = [10, 1];           // trace line 98
+  const btLogPi = (theta, action) => { const p = 1 / (1 + Math.exp(-2 * theta)); return Math.log(action === 0 ? p : 1 - p); };
+  const btScoreRaw = action => (btLogPi(1e-6, action) - btLogPi(-1e-6, action)) / 2e-6;
+  for (const action of [0, 1])
+    if (Math.abs(Math.abs(btScoreRaw(action)) - 1) > 1e-6) btFail(`the score of action ${action} is ${btScoreRaw(action)}, not of magnitude 1 as the lecture assumes`);
+  if (Math.abs(btScoreRaw(0) + btScoreRaw(1)) > 1e-6) btFail("the score does not average to zero within a state at the uniform policy");
+  const btScore = [0, 1].map(action => Math.round(btScoreRaw(action)));
+  const btStates = BT_REWARDS.length, btN = BT_REWARDS.flat().length;
+  const btSamples = b => BT_REWARDS.flatMap((rewards, s) => rewards.map((r, a) => ({ s, a, r, shifted: r - b[s],
+    g: BT_REWARDS.map((_, k) => (k === s ? btScore[a] * (r - b[s]) : 0)) })));
+  const btMean = b => btSamples(b).reduce((m, x) => m.map((value, k) => value + x.g[k] / btN), BT_REWARDS.map(() => 0));
+  const btSecond = b => btSamples(b).reduce((sum, x) => sum + x.g.reduce((a, v) => a + v * v, 0) / btN, 0);
+  const btVar = b => { const m = btMean(b); return btSamples(b).reduce((sum, x) => sum + x.g.reduce((a, v, k) => a + (v - m[k]) ** 2, 0) / btN, 0); };
+  const btTorchStd = values => { const mean = values.reduce((a, v) => a + v, 0) / values.length;
+    return Math.sqrt(values.reduce((a, v) => a + (v - mean) ** 2, 0) / (values.length - 1)); };
+  const btShifted = b => btSamples(b).map(x => x.shifted);
+  const btMu = BT_REWARDS.map(rewards => rewards.reduce((a, r) => a + r, 0) / rewards.length);
+  const btMuBar = btMu.reduce((a, m) => a + m, 0) / btStates;
+  const btWithin = btSamples(btMu).reduce((a, x) => a + x.shifted ** 2 / btN, 0);
+  const btBetween = btMu.reduce((a, m) => a + (m - btMuBar) ** 2, 0) / btStates;
+  const btClose = (a, b, tol = 1e-12) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(a), Math.abs(b));
+  const btConst = c => BT_REWARDS.map(() => c);
+  // the trace's own choice is the state means -- derived, then held against the typed line 98
+  if (btMu.join() !== BT_LECTURE_B.join()) btFail(`the state means are ${btMu.join(", ")}, but trace line 98 subtracts ${BT_LECTURE_B.join(", ")}`);
+  btChecks += 4;
+
+  // 1. the two printed figures are torch.std with Bessel's n - 1 of exactly these values -- and the
+  //    population form would not print them, so the n - 1 is the lecture's and not this block's choice
+  if (btTorchStd(btShifted(btConst(0))).toFixed(3) !== BT_PRINTED[0]) btFail(`torch.std of the rewards is ${btTorchStd(btShifted(btConst(0)))}, the trace prints ${BT_PRINTED[0]}`);
+  if (btTorchStd(btShifted(btMu)).toFixed(3) !== BT_PRINTED[1]) btFail(`torch.std after the state means is ${btTorchStd(btShifted(btMu))}, the trace prints ${BT_PRINTED[1]}`);
+  const btPopStd = values => btTorchStd(values) * Math.sqrt((values.length - 1) / values.length);
+  if (btPopStd(btShifted(btConst(0))).toFixed(3) === BT_PRINTED[0]) btFail("the population std prints the lecture's figure too, so the Bessel claim decides nothing");
+  btChecks += 3;
+
+  // 2. torch.std is blind to every constant: one number for c on a grid from -20 to 20
+  const btStd0 = btTorchStd(btShifted(btConst(0)));
+  for (let k = -80; k <= 80; k++) {
+    if (!btClose(btTorchStd(btShifted(btConst(k / 4))), btStd0, 1e-12)) btFail(`torch.std moves with the constant ${k / 4}`);
+    btChecks++;
+  }
+  //    while the estimator's variance is not: it moves with c and has its minimum at the global mean
+  const btConstVars = Array.from({ length: 161 }, (_, k) => ({ c: (k - 80) / 4, v: btVar(btConst((k - 80) / 4)) }));
+  const btConstBest = btConstVars.reduce((best, row) => (row.v < best.v ? row : best));
+  if (btConstBest.c !== btMuBar) btFail(`over constants the variance is smallest at ${btConstBest.c}, not at the global mean ${btMuBar}`);
+  if (new Set(btConstVars.map(row => row.v)).size < 80) btFail("the estimator's variance does not move with the constant, so torch.std's blindness would be harmless");
+  btChecks += 2;
+
+  // 3. unbiasedness and the decomposition, on a grid of state-dependent baselines (b1, b2)
+  const btTruth = btMean(btConst(0));
+  for (let i = -12; i <= 24; i++) for (let j = -12; j <= 24; j++) {
+    const b = [i / 2, j / 2], m = btMean(b);
+    if (m.some((value, k) => !btClose(value, btTruth[k]))) btFail(`the baseline ${b.join(", ")} moves the expectation`);
+    const miss = btMu.reduce((a, mu, k) => a + (mu - b[k]) ** 2, 0) / btStates;
+    if (!btClose(btSecond(b), btWithin + miss)) btFail(`E|g|^2 is not within + miss at ${b.join(", ")}`);
+    if (!btClose(btVar(b), btSecond(b) - btTruth.reduce((a, v) => a + v * v, 0))) btFail(`Var is not E|g|^2 - |grad J|^2 at ${b.join(", ")}`);
+    if (b[0] === b[1] && !btClose(miss, btBetween + (btMuBar - b[0]) ** 2)) btFail(`a constant's miss is not between + offset at ${b[0]}`);
+    btChecks += 4;
+  }
+  //    the minimum over all (b1, b2) is at the state means -- here, at the uniform policy
+  let btBest = null;
+  for (let i = -40; i <= 80; i++) for (let j = -40; j <= 80; j++) {
+    const b = [i / 4, j / 4], v = btVar(b);
+    if (!btBest || v < btBest.v) btBest = { b, v };
+  }
+  if (btBest.b.join() !== btMu.join()) btFail(`the variance minimum is at ${btBest.b.join(", ")}, not at the state means`);
+  btChecks++;
+  //    and that is a property of the uniform policy, which the card's third pitfall says: at
+  //    pi(a1|s) = q the score is 2(1 - q) and -2q, and the optimum leaves the mean
+  const btVarAt = (q, b) => {
+    const rows = BT_REWARDS.flatMap((rewards, s) => rewards.map((r, a) => ({ s, p: (a === 0 ? q : 1 - q) / btStates,
+      g: BT_REWARDS.map((_, k) => (k === s ? (a === 0 ? 2 * (1 - q) : -2 * q) * (r - b[s]) : 0)) })));
+    const m = rows.reduce((acc, x) => acc.map((v, k) => v + x.p * x.g[k]), BT_REWARDS.map(() => 0));
+    return rows.reduce((acc, x) => acc + x.p * x.g.reduce((a, v, k) => a + (v - m[k]) ** 2, 0), 0);
+  };
+  for (const q of [0.5, 0.8]) {
+    const means = BT_REWARDS.map(rewards => q * rewards[0] + (1 - q) * rewards[1]);
+    let best = null;
+    for (let i = 0; i <= 1200; i++) for (const s of [0, 1]) {
+      const b = [...means]; b[s] = i / 100;
+      const v = btVarAt(q, b);
+      if (!best || !best[s] || v < best[s].v) { best = best || []; best[s] = { at: i / 100, v }; }
+    }
+    const atMean = best.every((row, s) => Math.abs(row.at - means[s]) < 1e-9);
+    if (q === 0.5 && !atMean) btFail("at the uniform policy the optimum is not the state mean");
+    if (q === 0.8 && atMean) btFail("at pi(a1|s) = 0.8 the optimum still sits on the state mean, so the card's third pitfall would be wrong");
+    btChecks++;
+  }
+
+  // 4. the lecture's comparison is global mean against state means: the ratio of its two sample
+  //    variances is exactly the ratio of those two second moments
+  const btLectureRatio = btTorchStd(btShifted(btConst(0))) ** 2 / btTorchStd(btShifted(btMu)) ** 2;
+  if (!btClose(btLectureRatio, btSecond(btConst(btMuBar)) / btSecond(btMu), 1e-12)) btFail("the lecture's variance ratio is not E[(R - muBar)^2] / E[(R - mu(s))^2]");
+  if (!btClose(btLectureRatio, btSecond(btConst(btMuBar)))) btFail("the per-state second moment is no longer 1, so the ratio and the global second moment part ways");
+  btChecks += 2;
+
+  // 5. the lab's mode C against this model -- its data first, then every baseline it offers
+  const btNames = renderLabs.find(lab => lab.id === "baseline-variance").names;
+  const btApi = renderApi(btNames, {});
+  if (JSON.stringify(btApi.BV_STATES.map(state => state.rewards)) !== JSON.stringify(BT_REWARDS)) btFail("the lab's two states are not the trace's rewards");
+  const btOffered = btApi.BV_STATE_BASELINES;
+  const btWant = { none: btConst(0), global: btConst(btMuBar), state: btMu };
+  for (const [key, b] of Object.entries(btWant)) {
+    const entry = btOffered.find(item => item.key === key);
+    if (!entry || entry.b.join() !== b.join()) btFail(`the lab's ${key} baseline is not ${b.join(", ")}`);
+  }
+  if (!btOffered.some(entry => entry.b[0] === entry.b[1] && entry.b[0] !== 0 && entry.b[0] !== btMuBar)) btFail("no constant other than 0 and the global mean is offered, so the blindness is shown on two points only");
+  if (!btOffered.some(entry => entry.b.join() === [...btMu].reverse().join())) btFail("the swapped per-state baseline is gone, so 'depends on the state' would read as enough");
+  btChecks += 6;
+  const btBetterOf = s => (BT_REWARDS[s][0] >= BT_REWARDS[s][1] ? 0 : 1);
+  const btWrong = b => btSamples(b).filter(x => x.g[x.s] !== 0 && (x.g[x.s] > 0 ? 0 : 1) !== btBetterOf(x.s)).length;
+  // The offered baselines put a zero contribution only where it happens not to matter (s2 -> a1 at
+  // b = 0, whose would-be direction a2 is the better one anyway), so the lab's functions are held on
+  // a grid of baselines too -- including b(s1) = 11 and 9, where a sample of the other state is zero.
+  for (let i = -4; i <= 24; i++) for (let j = -4; j <= 24; j++) {
+    const b = [i / 2, j / 2];
+    if (btApi.bvStateWrong(b) !== btWrong(b)) btFail(`at ${b.join(", ")} the lab counts ${btApi.bvStateWrong(b)} wrong-way samples, the model ${btWrong(b)}`);
+    if (!btClose(btApi.bvStateVar(b, 1), btVar(b)) || !btClose(btApi.bvStateLectureStd(b), btTorchStd(btShifted(b))))
+      btFail(`at ${b.join(", ")} the lab's variance or torch.std drifted`);
+    btChecks += 2;
+  }
+  for (const entry of btOffered) {
+    const b = entry.b;
+    if (!btClose(btApi.bvStateSecond(b), btSecond(b))) btFail(`${entry.key}: the lab's second moment drifted`);
+    if (!btClose(btApi.bvStateVar(b, 1), btVar(b))) btFail(`${entry.key}: the lab's variance drifted`);
+    if (btApi.bvStateMean(b).some((v, k) => !btClose(v, btTruth[k]))) btFail(`${entry.key}: the lab's expectation drifted`);
+    if (!btClose(btApi.bvStateLectureStd(b), btTorchStd(btShifted(b)))) btFail(`${entry.key}: the lab's torch.std is not Bessel-corrected over the four shifted rewards`);
+    if (!btClose(btApi.bvStateWithin(), btWithin) || !btClose(btApi.bvStateBetween(), btBetween)) btFail("the lab's within or between part drifted");
+    const wrong = btWrong(b);
+    if (btApi.bvStateWrong(b) !== wrong) btFail(`${entry.key}: the lab counts ${btApi.bvStateWrong(b)} wrong-way samples, the model ${wrong}`);
+    for (const n of btApi.BV_N_LADDER) {
+      const html = btApi.bvStageMarkup({ bvMode: "states", bvN: String(n), bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: entry.key });
+      const cell = name => { const hit = html.match(new RegExp(`data-bv-${name}="([^"]*)">([^<]*)<`)); return hit ? { raw: Number(hit[1]), text: hit[2] } : null; };
+      for (const [name, want, digits] of [["var1", btVar(b), 4], ["varn", btVar(b) / n, 4], ["second", btSecond(b), 4], ["within", btWithin, 4],
+        ["miss", btMu.reduce((a, mu, k) => a + (mu - b[k]) ** 2, 0) / btStates, 4], ["lecture", btTorchStd(btShifted(b)), 4],
+        ["ratio", btVar(b) / btVar(btConst(0)), 4], ["g1", btTruth[0], 4], ["g2", btTruth[1], 4]]) {
+        const got = cell(name);
+        if (!got || !btClose(got.raw, want)) btFail(`${entry.key}, n = ${n}: the ${name} cell holds ${got && got.raw}, the model says ${want}`);
+        if (got.text !== `${want.toFixed(digits)}${name === "ratio" ? "×" : ""}`) btFail(`${entry.key}, n = ${n}: the ${name} cell prints ${got.text}`);
+        btChecks += 2;
+      }
+      // the split into between and offset is printed exactly when the baseline is a constant
+      const split = cell("between") !== null, offset = cell("offset");
+      if (split !== (b[0] === b[1])) btFail(`${entry.key}: the between/offset rows ${split ? "appear" : "are missing"} for a ${b[0] === b[1] ? "constant" : "per-state"} baseline`);
+      if (split && !btClose(offset.raw, (btMuBar - b[0]) ** 2)) btFail(`${entry.key}: the offset cell is not (muBar - c)^2`);
+      // every sample row, its value read back from its own cell
+      for (const x of btSamples(b)) {
+        const got = cell(`s${x.s + 1}a${x.a + 1}`);
+        if (!got || !btClose(got.raw, x.g[x.s])) btFail(`${entry.key}: the sample s${x.s + 1}/a${x.a + 1} prints ${got && got.raw}, the model ${x.g[x.s]}`);
+        btChecks++;
+      }
+      btChecks += 2;
+    }
+  }
+
+  // 6. the card's figures, every one recomputed, in both locales -- bound to the phrase that carries
+  //    it, because a bare number such as 51 or 1 stands in these texts more than once
+  const btFmt = (locale, x, d) => (locale === "de" ? x.toFixed(d).replace(".", ",") : x.toFixed(d));
+  const btText = card => ["purpose", "pitfall", "example", "answer", "read", "intuition"].map(key => card[key]).join(" ");
+  const btVar0 = btVar(btConst(0)), btVarG = btVar(btConst(btMuBar)), btVarS = btVar(btMu);
+  const btVar10 = btVar(btConst(btMu[0])), btVarSwap = btVar([...btMu].reverse());
+  if (![btVar0, btVar10].every(Number.isInteger)) btFail("the figures the cards print as integers are no longer integers");
+  if (!Number.isInteger(btVar0 / btVarS)) btFail("the factor between no baseline and the state means is no longer an integer, but the cards print it as one");
+  const btList = (locale, values) => `[${values.map(v => String(v).replace("-", "−")).join(locale === "de" ? "; " : ", ")}]`;
+  for (const [locale, card] of [["de", btCard], ["en", btEn]]) {
+    const f = (x, d) => btFmt(locale, x, d), de = locale === "de";
+    const and = de ? "und" : "and";
+    // Each figure is bound to the field that prints it: several stand in the example and again in
+    // the answer, and a search over the joined text would let one of the two drift unseen.
+    const phrases = [
+      ["purpose", `${btList(locale, BT_REWARDS.flat())} = ${BT_PRINTED[0].replace(".", de ? "," : ".")}`],
+      ["purpose", `${btList(locale, btShifted(btMu))} = ${BT_PRINTED[1].replace(".", de ? "," : ".")}`],
+      ["pitfall", `${f(btVar0, 0)}, ${f(btVarG, 2)} ${and} ${f(btVar10, 0)}`],
+      ["pitfall", `85/3 ${and} 4/3`],
+      ["pitfall", `${de ? "ihr Verhältnis ist" : "their ratio is"} ${f(btLectureRatio, 2)}`],
+      ["pitfall", `${f(btVarSwap, 1)}${de ? " über dem Wert ohne Baseline" : ", above the value without a baseline"}`],
+      ["example", `= ${BT_REWARDS.flat().reduce((a, r) => a + r * r, 0)}/${btN} = ${f(btSecond(btConst(0)), 1)}`],
+      ["example", `Var(ĝ) = ${f(btVar0, 0)}`],
+      ["example", `)²)/2 = ${f(btBetween, 2)}`],
+      ["example", `(${f(btMuBar, 1)} − 0)² = ${f(btMuBar ** 2, 2)}`],
+      ["example", `E|ĝ|² = ${f(btSecond(btConst(btMuBar)), 2)}`],
+      ["example", `Var(ĝ) = ${f(btVarG, 2)}`],
+      ["example", `${de ? "um den Faktor" : "by a factor of"} ${f(btVar0 / btVarG, 4)}`],
+      ["example", `√(85/3) = ${f(btStd0, 4)}`],
+      ["example", `Var(ĝ) = ${f(btVarS, 1)}`],
+      ["example", `${de ? "um den Faktor" : "by a factor of"} ${f(btVar0 / btVarS, 0)}`],
+      ["example", `√(4/3) = ${f(btTorchStd(btShifted(btMu)), 4)}`],
+      ["answer", `${BT_PRINTED[0].replace(".", de ? "," : ".")}`],
+      ["answer", `${f(btSecond(btConst(0)), 1)} ${de ? "ohne gegen" : "without against"} ${f(btSecond(btConst(btMuBar)), 2)}`],
+      ["answer", `${f(btVar0, 0)} ${de ? "gegen" : "against"} ${f(btVarG, 2)}`],
+      ["answer", `(μ̄ − 0)² = ${f(btMuBar ** 2, 2)}`],
+      ["answer", `)²)/2 = ${f(btBetween, 2)}`],
+      ["answer", `${de ? "hier" : ""} ${f(btWithin, 0)}${de ? "." : " here."}`.trim()]
+    ];
+    for (const [field, phrase] of phrases) {
+      if (!String(card[field]).includes(phrase)) btFail(`the ${locale} ${field} no longer states "${phrase}"`);
+      btChecks++;
+    }
+    // the sample variances behind the lecture's two figures are what the card names
+    if (!btClose(btStd0 ** 2, 85 / 3) || !btClose(btTorchStd(btShifted(btMu)) ** 2, 4 / 3)) btFail("85/3 and 4/3 are no longer the two sample variances");
+    // the gradient the vars line names
+    const grad = locale === "de" ? `(${f(btTruth[0], 1)}; ${f(btTruth[1], 1).replace("-", "−")})` : `(${f(btTruth[0], 1)}, ${f(btTruth[1], 1).replace("-", "−")})`;
+    if (!card.vars.some(row => row[1].includes(grad))) btFail(`the ${locale} card no longer names the gradient ${grad}`);
+    btChecks += 2;
+  }
+  // the German card writes German decimals only: none of its decimal figures in English form
+  for (const figure of [btVarG, btBetween, btMuBar ** 2, btVar0 / btVarG].map(x => x.toFixed(2)))
+    if (btText(btCard).includes(figure)) btFail(`the German card prints ${figure} with a decimal point`);
+  btChecks++;
+
+  // 7. the quick check: its key, and the two wrong options refuted by numbers on the screen
+  const btKey = source.match(/"baseline-variance":\{[^}]*\}/)?.[0] || "";
+  if (!btKey.includes('bvCheckStates:"shiftBlind"')) btFail("the quick check's answer key does not hold the fourth question");
+  for (const value of ["shiftBlind", "biased", "rounding"])
+    if (!source.includes(`<option value="${value}">`)) btFail(`the option ${value} is gone from the panel`);
+  // "biased": the expectation is the same under every offered baseline (checked above), and
+  // "rounding": the three constants' variances differ by far more than the four digits shown
+  const btThree = [btVar0, btVarG, btVar10];
+  if (Math.min(...btThree.flatMap((a, i) => btThree.slice(i + 1).map(b => Math.abs(a - b)))) < 1) btFail("two of the constants' variances are close enough that 'rounding' could be argued");
+  btChecks += 5;
+
+  console.log(`card baseline two states OK: ${btChecks} checks -- lecture 17's torch.std prints ${btStd0.toFixed(4)} for every constant on a grid of 161, while the estimator's variance runs ${btVar0} -> ${btVarG} -> ${btVarS} (none, global mean, state means; factors ${(btVar0 / btVarG).toFixed(4)} and ${btVar0 / btVarS}); the lecture's own ratio ${btLectureRatio.toFixed(2)} is global against per-state, the decomposition within ${btWithin} + between ${btBetween} + offset holds on a grid of ${37 * 37} baselines, the optimum sits on the state means at the uniform policy and leaves them at 0.8, and mode C reads back in ${btOffered.length} baselines x ${btApi.BV_N_LADDER.length} sample counts`);
 }

@@ -1616,3 +1616,23 @@
 - **Werkzeug:** in `runInNewContext` sind globale Namensaufloesungen (`Math`, `Infinity`) teuer —
   eine Hashschleife 3,2 s statt 41 ms; ein Skript-lokaler Alias (`const LSH_IMUL = Math.imul`)
   drueckt sie auf 0,5 s.
+
+## Das Mass, das die Baseline nicht sehen kann (v172)
+
+- **`torch.std` ist verschiebungsinvariant und deshalb kein Mass fuer eine Baseline.** Lecture 17s
+  "Variance reduced from 5.323 to 1.155" vergleicht in Wahrheit die globale mit der zustandsweisen
+  Baseline: fuer jede Konstante c ist `torch.std(R - c)` = 5,3229. Der Schaetzer
+  ∇log π·(R - b(s)) streut um die Null, weil der Score je Zustand Mittelwert null hat - also zaehlt
+  das zweite Moment, nicht die Varianz von R - b.
+- **Zerlegung:** E[(R - c)^2] = E[(R - μ(s))^2] + Var(μ(s)) + (μ̄ - c)^2, im Beispiel
+  1 + 20,25 + 30,25. Eine Konstante nimmt nur den Versatz, nur eine Baseline je Zustand (je Prompt,
+  das GRPO-Gruppenmittel) nimmt den Zwischenteil. Varianzen 51 / 20,75 / 0,5.
+- **Das Zustandsmittel ist nur bei Gleichverteilung varianzoptimal** (gleiche Score-Betraege);
+  sonst b* = (1 - q)R₁ + qR₂ - dieselbe Koinzidenz wie p = 0,5 in `baseline-variance`.
+- **Prueffrage fuer Abgleich-Urteile: "abgedeckt" auf welcher Achse?** v141 fuehrte das Beispiel
+  als abgedeckt, weil ein Lab die Frage innerhalb eines Zustands tiefer behandelt; den Term
+  zwischen den Zustaenden trug kein Lab. Ein tieferes Modell in einer Dimension deckt die andere
+  nicht ab.
+- **Werkzeug:** ein neuer Regler in einem Lab der Render-Sweep macht jeden alten Anker dieses Labs
+  unerzeugbar ("not one the panel can produce"), bis der Anker den Regler mit seinem Startwert
+  traegt.
