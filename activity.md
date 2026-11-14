@@ -1,6 +1,68 @@
 # Activity
 
-Iteration Counter: 51
+Iteration Counter: 52
+
+## v173 - 2026-11-14 - der Nenner, der mitlernt (Lecture 17s freezing_parameters)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 51 -> 52, gebaut auf dem Kettenkopf v172
+  (`0b0ce71`) im zugewiesenen Worktree `quizzical-hodgkin-0f8596` (Branch
+  `claude/quizzical-hodgkin-0f8596`, per `git merge --ff-only` von v136 aufgeholt). Ahnenpruefung
+  ueber alle `refs/heads` und `refs/remotes`: keine Spitze ausserhalb des Kopfs; die Worktrees der
+  juengsten Laeufe (`modest-lamarr`, `dazzling-banach`) sauber. Keine laufende Codex-Session.
+- **v172s erster notierter Hebel nachgemessen:** Lecture 17, `freezing_parameters` (Trace-Zeilen
+  218-235) rechnet `ratio = p/p_old` mit p = p_old = sigma(w) bei w = 2 und inspiziert `w.grad`
+  einmal ohne, einmal mit `torch.no_grad` - die PDF druckt die Werte nicht: **0 und
+  1 - sigma(2) = 0,1192**. A5 schreibt dreimal, man muesse "a few lines to your training script"
+  ergaenzen, um `old_log_probs` zu rechnen, und nirgends, dass sie keinen Graphen tragen duerfen.
+  Die App meinte mit "eingefroren" ueberall nur den **Zeitpunkt** (Modus B, Vertrag "recompute");
+  `no_grad` stand nur in zwei fremden Zusammenhaengen, und `rl-memory-copies` behauptete
+  "an Speicher praktisch nichts" ohne die Bedingung, unter der das gilt.
+- **Der Befund, per PyTorch 2.11 bestaetigt:** grad rho = rho * (grad log pi_theta - grad log pi_old).
+  Eingefroren ist das am ersten inneren Schritt genau grad log pi_theta, also rechnen noclip, grpo
+  und gspo dort exakt den Gradienten von none (Gradientennorm identisch). Mit Graph am selben theta
+  ist rho als Funktion identisch eins: **Schritt 1 Gradient exakt 0 bei identischem Loss, Schritt 2
+  RuntimeError "modified by an inplace operation"** (der Old-Graph der zweiten Gruppe haengt an
+  Gewichten, die optimizer.step() veraendert hat). Vor jedem Schritt neu **und** mit Graph (oder
+  on-policy mit Graph): Gradient 0 an jedem Schritt, nie ein Fehler, die Policy bewegt sich nie.
+  Speicher: mit Graph haelt der Old-Forward mindestens M_logits(k = 1) = 262.144*V Byte fest -
+  genau den Tensor, den gradient_accumulation_steps = 32 teilen soll.
+- **Neue Formelkarte `ratio-freeze-gradient`** (DE/EN, Antwortschluessel, `l17`/`a5`), kuratiert in
+  der Lecture-17-Station (nach `grpo-advantage`), im Concept `off-policy` (nach `importance-ratio`)
+  und in `rlvr-systems` (nach `rl-memory-copies`). 119 -> **120 Formeln**. Lecture 17 bietet
+  jetzt auch das Lab `rlvr-system-transfer` an.
+- **Lab `rlvr-system-transfer` um Modus D erweitert** ("was eingefroren heisst - Zeitpunkt und
+  Graph"): train_batch_size (256/64/32/8) x Zeitpunkt x Graph = 16 Zustaende, exakt statt Modell;
+  Lecture 17s Beispiel (0 gegen 0,119203), die Schrittleiter des ersten Rollout-Batches, Schritte
+  mit Lernsignal, davon korrigiert, Abbruch, Lernschritte ueber den Lauf (6.400 / 6.400 gegen 0),
+  gleichzeitig lebende Old-Graphen; bei 256 sagt der Modus, dass der Zeitpunkt kein Regler ist.
+  Vierte Kurzcheck-Frage, fuenfter Irrtum im Lab-Text.
+- `rl-memory-copies` Beispiel (7) traegt jetzt die Bedingung "solange dieser Forward unter
+  torch.no_grad laeuft" (DE/EN).
+- **Neuer Guard-Block `card ratio freeze gradient`**: w einmal aus dem Trace, alles andere ueber
+  eigene Wege - zentrale Differenzen auf 33 w-Werten, die Identitaet auf 120 Softmax-Faellen, die
+  Schritt-1-Gleichheit von none/noclip/grpo/gspo auf 12 Sequenzen beider Vorzeichen (und ihr Ende,
+  sobald die Policy sich bewegt), ein Replay der Trainingsschleife mit Versionszaehler je
+  optimizer.step() gegen rsFreezePlan in allen 16 Zustaenden, 32 Renderzustaende zellweise
+  zurueckgelesen, Kartenzahlen feldgebunden in beiden Sprachen, vier Fixtures und eine Kontrolle.
+  Der Modus-C-Block zaehlt jetzt vier Modi, der Block `clip fraction` liest die
+  Kurzcheck-Aufloesung mit optionalem viertem Feld; Accordion-Kommentar auf 120/371/112/139/374.
+- **Mutationstest: 48 Mutationen gefangen, 0 entkommen, 0 inert, 2 Kontrollen gruen**
+  (Schlankfassung, 1,7 s je Lauf). Der erste Lauf hatte 3 Entkommer und 1 inerte Mutation, alle
+  echte Blindstellen: Erklaersatz der Speicherzeile ungeprueft; englische Statustexte ueber den
+  Sprachpack verglichen und damit selbstbestaetigend (jetzt Schluesselwort je Status, fremde
+  ausgeschlossen); `value="same"` steht auch in Frage 3 (jetzt im eigenen Select gelesen); eine
+  doppelt stehende EN-Phrase. Zwei redundante Ausdruecke in `rsFreezePlan` vorher entfernt statt
+  als aequivalent gezaehlt.
+- Kein Browsertest (unbeaufsichtigt gesperrt). Ersatz headless: Modus D in DE und EN gerendert und
+  gelesen; Render-Sweep und englischer Render ueber den echten Uebersetzer in der vollen Suite.
+- Volle Suite gruen: **130 Bloecke, exit 0**, 311 s (Kettenkopf 129); render coverage unveraendert
+  20 Labs / 104.569 Zustaende.
+- Cache-Bump auf **v150**; README 119 -> 120 Formeln.
+- **Gemessene naechste Hebel (nicht gebaut):** L17 Sortier-Rewards (dazu: konstante Antworten wie
+  [2, 2, 2, 2] bekommen 4 von 7, mehr als [7, 2, 2, 5] mit 3 - ein lokales Optimum), L17 Zeile 555
+  (Std-Normalisierung als Laengenbias bezeichnet), L14 Bloom (FP/(TP+FP) statt FPR).
+- Report: `tmp/deep-review-2026-11-14-claude.md`.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v172 - 2026-11-13 - das Mass, das die Baseline nicht sehen kann (Lecture 17s zwei Zustaende)
 

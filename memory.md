@@ -1636,3 +1636,24 @@
 - **Werkzeug:** ein neuer Regler in einem Lab der Render-Sweep macht jeden alten Anker dieses Labs
   unerzeugbar ("not one the panel can produce"), bis der Anker den Regler mit seinem Startwert
   traegt.
+
+## Der Nenner, der mitlernt (v173)
+
+- **"Eingefroren" hat zwei Achsen.** Zeitpunkt: `old_log_probs` einmal je Rollout-Batch statt vor
+  jedem Schritt. Graph: unter `torch.no_grad` statt mit Graph. Die App kannte bis v172 nur die
+  erste; Lecture 17s `freezing_parameters` lehrt die zweite (w.grad 0 statt 1 - sigma(2) =
+  0,1192), A5 verlangt die "few lines" dreimal und warnt nirgends.
+- **grad rho = rho * (grad log pi_theta - grad log pi_old).** Eingefroren am ersten Schritt genau
+  der Score, also rechnen noclip/grpo/gspo dort exakt den Gradienten von none. Mit Graph am selben
+  theta ist rho als *Funktion* identisch eins: Gradient 0, bei *demselben* Loss-Wert.
+- **Folgen in A5 (PyTorch 2.11 bestaetigt):** einmal + Graph bei 32 Schritten: Schritt 1 Gradient
+  0, Schritt 2 RuntimeError "modified by an inplace operation" (Versionszaehler der Gewichte).
+  Vor jedem Schritt neu + Graph, oder on-policy + Graph: nie ein Fehler, nie ein Gradient - der
+  leiseste Fall. Speicher mit Graph: mindestens M_logits(k = 1) = 262.144*V Byte.
+- **Prueffrage: unterscheidet die geprueft Groesse ueberhaupt die Faelle?** Werte, Ratios und Loss
+  sind in allen Graph-Varianten gleich; nur die Gradientennorm trennt sie. Eine Aussage "kostet
+  praktisch nichts" (`rl-memory-copies`) kann eine stille Bedingung tragen - hier `no_grad`.
+- **Werkzeug:** ein Replay der Schleife mit Versionszaehler je `optimizer.step()` ist ein
+  unabhaengiger Rechenweg fuer jede "wann bricht es ab"-Aussage; der Mutationstest fand zwei
+  Selbstbuergen (eine EN-Statusuebersetzung, die sich selbst bestaetigt, und eine Option
+  `value="same"`, die Frage 3 schon traegt).

@@ -14207,8 +14207,10 @@ ${sliceDeclaration(source, "piiCountTrap")}
     const grpoMoves = rs.RS_SIGMAS.some(sigma => rsTable[`${sigma.key}/gspo02`].some(row => row.clipped > 0));
     rsEq(wide, wideZero && grpoMoves ? "zero" : "same", "the accepted answer to question 3");
     // The reveal must fill in the same triple the checker accepts.
-    const reveal = source.match(/\["rsCheckGroup","rsCheckMore","rsCheckWide"\]\.forEach\(\(x,index\)=>\{[^}]*\}\);?\s*[^;]*?\["(\w+)","(\w+)","(\w+)"\]\[index\]/u)
-      || source.match(/\["rsCheckGroup","rsCheckMore","rsCheckWide"\][\s\S]{0,160}?\["(\w+)","(\w+)","(\w+)"\]\[index\]/u);
+    // v173 appended a fourth question (rsCheckFreeze); its answer is held by `card ratio freeze
+    // gradient`, so here the first three fields are read and the fourth only allowed.
+    const reveal = source.match(/\["rsCheckGroup","rsCheckMore","rsCheckWide"(?:,"rsCheckFreeze")?\]\.forEach\(\(x,index\)=>\{[^}]*\}\);?\s*[^;]*?\["(\w+)","(\w+)","(\w+)"(?:,"\w+")?\]\[index\]/u)
+      || source.match(/\["rsCheckGroup","rsCheckMore","rsCheckWide"(?:,"rsCheckFreeze")?\][\s\S]{0,160}?\["(\w+)","(\w+)","(\w+)"(?:,"\w+")?\]\[index\]/u);
     if (!reveal) rsFail("the reveal of the short check is not readable");
     rsEq(reveal.slice(1, 4).join(","), [group, more, wide].join(","), "the reveal against the checker");
   }
@@ -14547,7 +14549,8 @@ ${sliceDeclaration(source, "piiCountTrap")}
   const olSelect = /<select class="select" id="rsMode">([\s\S]*?)<\/select>/.exec(olMarkup);
   if (!olSelect) olFail("rlvr-system-transfer's own mode select is gone");
   if (!/<option value="lr">/.test(olSelect[1])) olFail("mode C cannot be selected in this lab's own mode select");
-  olEq((olSelect[1].match(/<option /g) || []).length, 3, "the lab offers exactly three modes");
+  // v173 added mode D (Lecture 17's freezing_parameters); its own block holds the option itself.
+  olEq((olSelect[1].match(/<option /g) || []).length, 4, "the lab offers exactly four modes");
   olChecks += 3;
 
   // --- the lab copy, in both languages ---------------------------------------------------------
@@ -31459,4 +31462,341 @@ ${sliceDeclaration(source, "expNum")}
   btChecks += 5;
 
   console.log(`card baseline two states OK: ${btChecks} checks -- lecture 17's torch.std prints ${btStd0.toFixed(4)} for every constant on a grid of 161, while the estimator's variance runs ${btVar0} -> ${btVarG} -> ${btVarS} (none, global mean, state means; factors ${(btVar0 / btVarG).toFixed(4)} and ${btVar0 / btVarS}); the lecture's own ratio ${btLectureRatio.toFixed(2)} is global against per-state, the decomposition within ${btWithin} + between ${btBetween} + offset holds on a grid of ${37 * 37} baselines, the optimum sits on the state means at the uniform policy and leaves them at 0.8, and mode C reads back in ${btOffered.length} baselines x ${btApi.BV_N_LADDER.length} sample counts`);
+}
+
+// ---- card ratio freeze gradient: the gradient of a ratio whose denominator learns along (v173) ------
+// Lecture 17 (freezing_parameters, trace lines 218-235) builds p = sigmoid(w) and p_old = sigmoid(w)
+// at w = 2, calls (p / p_old).backward() once without and once with torch.no_grad around p_old, and
+// inspects w.grad both times. The PDF prints the code, never the two values: 0 and 1 - sigmoid(2) =
+// 0.1192. A5 says three times that "a few lines" in the training script compute old_log_probs and
+// never that they must not carry a graph. Against the chain head the app used "frozen" only for the
+// timing axis (once per rollout batch, Modus B's "recompute" contract) and "no_grad" only in two
+// unrelated places; rl-memory-copies even stated "practically nothing in memory" without the
+// condition that makes it true.
+//
+// This block types the trace's w once and derives the rest by its own routes: central differences on
+// sigmoid ratios instead of the quotient rule, a softmax policy with three logits for the identity
+// grad rho = rho * (grad log pi - grad log pi_old), a three-token sequence for the step-1 equivalence
+// of none, noclip, grpo and gspo, and an explicit replay of the training loop -- old forward, backward,
+// optimizer.step() bumping a version counter -- for every state of the lab's mode D, held against
+// rsFreezePlan and read back out of the rendered stage in both languages.
+{
+  const rfFail = message => { throw new Error(`card ratio freeze gradient: ${message}`); };
+  let rfChecks = 0;
+  const rfCard = base.formulas.find(item => item.id === "ratio-freeze-gradient");
+  const rfEn = englishFormulas["ratio-freeze-gradient"];
+  if (!rfCard) rfFail("the card is not in FORMULAS");
+  if (!rfEn) rfFail("the card has no English twin");
+  if (!rfCard.answer || !rfEn.answer) rfFail("the card or its English twin has no answer key");
+  for (const id of ["l17", "a5"]) if (!rfCard.sources.includes(id)) rfFail(`the card does not cite ${id}`);
+  rfChecks += 5;
+  // Curated where its source computes it and on both concept pages that carry the ratio -- after the
+  // cards it rests on, which is a dependency and not a position.
+  const rfAfter = (label, list, before) => {
+    if (!list.includes("ratio-freeze-gradient")) rfFail(`${label} does not carry the card`);
+    if (list.indexOf(before) < 0) rfFail(`${label} no longer carries ${before}, the card this one rests on`);
+    if (list.indexOf("ratio-freeze-gradient") < list.indexOf(before)) rfFail(`${label} lists the card before ${before}`);
+    rfChecks += 3;
+  };
+  rfAfter("lecture 17's guide", base.lectureGuides.l17.formulas, "policy-gradient");
+  rfAfter("the off-policy concept", base.concepts.find(item => item.id === "off-policy").formulas, "importance-ratio");
+  rfAfter("the rlvr-systems concept", base.concepts.find(item => item.id === "rlvr-systems").formulas, "rl-memory-copies");
+  if (!base.lectureGuides.l17.labs.includes("rlvr-system-transfer")) rfFail("lecture 17's page does not offer the lab whose mode D computes its freezing_parameters");
+  rfChecks += 1;
+
+  // --- 1. the trace's example, typed once, by central differences ----------------------------------
+  const RF_W = 2;                                   // trace line 221: w = torch.tensor(2., requires_grad=True)
+  const rfSig = x => 1 / (1 + Math.exp(-x));
+  const rfDiff = (fn, x, h = 1e-6) => (fn(x + h) - fn(x - h)) / (2 * h);
+  const rfGraphGrad = w0 => rfDiff(w => rfSig(w) / rfSig(w), w0);              // p_old shares the graph
+  const rfFrozenGrad = w0 => { const old = rfSig(w0); return rfDiff(w => rfSig(w) / old, w0); };
+  const rfScore = w0 => rfDiff(w => Math.log(rfSig(w)), w0);
+  for (let w = -4; w <= 4.0001; w += 0.25) {
+    if (rfGraphGrad(w) !== 0) rfFail(`with a graph the ratio's difference quotient is ${rfGraphGrad(w)} at w = ${w}, not exactly 0`);
+    if (Math.abs(rfFrozenGrad(w) - rfScore(w)) > 1e-8) rfFail(`frozen, d rho/dw = ${rfFrozenGrad(w)} at w = ${w} is not the score ${rfScore(w)}`);
+    if (Math.abs(rfFrozenGrad(w) - (1 - rfSig(w))) > 1e-8) rfFail(`frozen, d rho/dw at w = ${w} is not 1 - sigmoid(w)`);
+    rfChecks += 3;
+  }
+  const rfP = rfSig(RF_W), rfDp = rfDiff(rfSig, RF_W), rfG = rfFrozenGrad(RF_W);
+
+  // --- 2. the identity on a softmax policy, frozen and with a graph -----------------------------------
+  let rfSeed = 173;
+  const rfRand = () => { rfSeed = (rfSeed * 1103515245 + 12345) % 2147483648; return rfSeed / 2147483648 - 0.5; };
+  const rfSoftmax = z => { const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), s = e.reduce((a, b) => a + b, 0); return e.map(v => v / s); };
+  const rfGradOf = (fn, theta, h = 1e-6) => theta.map((_, i) => {
+    const up = theta.slice(), down = theta.slice(); up[i] += h; down[i] -= h; return (fn(up) - fn(down)) / (2 * h);
+  });
+  for (let trial = 0; trial < 40; trial++) {
+    const theta = [rfRand() * 4, rfRand() * 4, rfRand() * 4], old = [rfRand() * 4, rfRand() * 4, rfRand() * 4];
+    for (let a = 0; a < 3; a++) {
+      const piOld = rfSoftmax(old)[a], pi = rfSoftmax(theta), rho = pi[a] / piOld;
+      const fd = rfGradOf(t => rfSoftmax(t)[a] / piOld, theta);
+      const closed = theta.map((_, i) => rho * ((i === a ? 1 : 0) - pi[i]));   // rho * grad log pi_theta(a)
+      fd.forEach((v, i) => { if (Math.abs(v - closed[i]) > 1e-7 * Math.max(1, Math.abs(closed[i]))) rfFail(`frozen: grad rho differs from rho * grad log pi at trial ${trial}, action ${a}`); });
+      const fdGraph = rfGradOf(t => rfSoftmax(t)[a] / rfSoftmax(t)[a], theta);
+      if (fdGraph.some(v => v !== 0)) rfFail(`with a graph: grad rho is not exactly zero at trial ${trial}, action ${a}`);
+      rfChecks += 2;
+    }
+  }
+
+  // --- 3. step 1: the four methods compute none's gradient, and only while rho is one ----------------
+  // Three tokens, a logit vector per position; the loss forms of A5's compute_policy_gradient_loss with
+  // a sequence mean, written out here rather than read from any lab.
+  const RF_L = 3, RF_V = 3, rfTokens = [0, 2, 1];
+  const rfLogp = (flat, t) => Math.log(rfSoftmax(flat.slice(t * RF_V, t * RF_V + RF_V))[rfTokens[t]]);
+  const rfObjective = (method, flat, oldLogp, adv, eps) => {
+    const deltas = Array.from({ length: RF_L }, (_, t) => rfLogp(flat, t) - oldLogp[t]);
+    if (method === "none") return Array.from({ length: RF_L }, (_, t) => adv * rfLogp(flat, t)).reduce((a, b) => a + b, 0) / RF_L;
+    if (method === "noclip") return deltas.map(d => adv * Math.exp(d)).reduce((a, b) => a + b, 0) / RF_L;
+    if (method === "grpo") return deltas.map(d => { const r = Math.exp(d); return Math.min(adv * r, adv * Math.min(Math.max(r, 1 - eps), 1 + eps)); }).reduce((a, b) => a + b, 0) / RF_L;
+    const s = Math.exp(deltas.reduce((a, b) => a + b, 0) / RF_L);
+    return Math.min(adv * s, adv * Math.min(Math.max(s, 1 - eps), 1 + eps));
+  };
+  for (const adv of [0.7, -0.4]) for (let trial = 0; trial < 6; trial++) {
+    const theta = Array.from({ length: RF_L * RF_V }, () => rfRand() * 3);
+    const frozenOld = Array.from({ length: RF_L }, (_, t) => rfLogp(theta, t));
+    const naive = rfGradOf(f => rfObjective("none", f, frozenOld, adv, 0.2), theta, 1e-7);
+    for (const [method, eps] of [["noclip", 0.2], ["grpo", 0.2], ["gspo", 3e-4]]) {
+      const frozen = rfGradOf(f => rfObjective(method, f, frozenOld, adv, eps), theta, 1e-7);
+      frozen.forEach((v, i) => { if (Math.abs(v - naive[i]) > 1e-6) rfFail(`${method} at step 1 is not none's gradient (A = ${adv}, trial ${trial}, parameter ${i})`); });
+      // With a graph the denominator is the same function of the same parameters.
+      const graph = rfGradOf(f => rfObjective(method, f, Array.from({ length: RF_L }, (_, t) => rfLogp(f, t)), adv, eps), theta, 1e-7);
+      if (graph.some(v => v !== 0)) rfFail(`${method} with a graph has a nonzero gradient (A = ${adv}, trial ${trial})`);
+      rfChecks += 2;
+    }
+    // ...and the equality is a property of step 1, not of the methods: once rho has moved, noclip departs.
+    const moved = theta.map(v => v + 0.3 * rfRand());
+    const naiveMoved = rfGradOf(f => rfObjective("none", f, frozenOld, adv, 0.2), moved, 1e-7);
+    const noclipMoved = rfGradOf(f => rfObjective("noclip", f, frozenOld, adv, 0.2), moved, 1e-7);
+    if (Math.max(...noclipMoved.map((v, i) => Math.abs(v - naiveMoved[i]))) < 1e-4) rfFail(`noclip still equals none after the policy moved (trial ${trial}), so "corrected" would name nothing`);
+    rfChecks += 1;
+  }
+
+  // --- 4. the lab's mode D against a replay of the training loop --------------------------------------
+  const rfNames = ["RS_ROLLOUT", "RS_TRAIN", "RS_STEPS", "rsFind", "RS_FREEZE_W", "RS_FREEZE_L", "RS_FREEZE_TRAIN",
+    "RS_FREEZE_WHEN", "RS_FREEZE_GRAPH", "RS_FREEZE_VERDICTS", "rsFreezeToy", "rsFreezePlan", "rsRead", "rsStageMarkup"];
+  const rfUi = JSON.stringify(pack.ui);
+  const rfPrelude = locale => `const localeCode = () => "${locale}";\n${sliceDeclaration(source, "fixedNum")}\n${sliceDeclaration(source, "expNum")}\nconst esc=value=>String(value);const rfPack=${locale === "en-US" ? rfUi : "{}"};const localizedUi=value=>Object.prototype.hasOwnProperty.call(rfPack,value)?rfPack[value]:value;`
+    + rfNames.map(name => sliceDeclaration(source, name)).join("\n") + "\n";
+  const rf = runInNewContext(`${rfPrelude("de-DE")}; ({RS_ROLLOUT, RS_GROUP, RS_MICRO, RS_ROLLOUT_STEPS, RS_TRAIN, RS_STEPS, RS_FREEZE_W, RS_FREEZE_L, RS_FREEZE_TRAIN, RS_FREEZE_WHEN, RS_FREEZE_GRAPH, RS_FREEZE_VERDICTS, rsFreezeToy, rsFreezePlan})`, {});
+  const rfRender = (binding, locale) => runInNewContext(`${rfPrelude(locale)}; rsStageMarkup(${JSON.stringify(binding)})`, {});
+  if (rf.RS_FREEZE_W !== RF_W) rfFail(`the lab's w is ${rf.RS_FREEZE_W}, the trace's is ${RF_W}`);
+  if (rf.RS_FREEZE_L !== 512) rfFail("the lab's L is not A5's sampling_max_tokens = 512");
+  if (rf.RS_FREEZE_TRAIN.map(entry => entry.tb).join() !== "256,64,32,8") rfFail(`mode D offers ${rf.RS_FREEZE_TRAIN.map(entry => entry.tb)} -- every train_batch_size that cuts on group boundaries, and only those`);
+  rfChecks += 3;
+  for (const graph of [false, true]) {
+    const toy = rf.rsFreezeToy(graph);
+    if (Math.abs(toy.p - rfP) > 1e-12 || Math.abs(toy.dp - rfDp) > 1e-9) rfFail("the lab's sigmoid(2) or its derivative differ from the difference quotient");
+    if (graph ? toy.grad !== 0 : Math.abs(toy.grad - rfG) > 1e-8) rfFail(`the lab's w.grad ${graph ? "with" : "without"} a graph is ${toy.grad}`);
+    rfChecks += 2;
+  }
+  // The replay: weights carry a version that every optimizer.step() bumps in place, as PyTorch's
+  // version counter does even for a zero update; an old graph remembers the version it was built at.
+  const rfReplay = (tb, when, withGraph) => {
+    const steps = 256 / tb, perStep = tb / 8;
+    let version = 0, crash = null, signal = 0, peak = 0;
+    const first = [];
+    for (let rollout = 0; rollout < 200 && crash === null; rollout++) {
+      let olds = [];
+      if (when === "once") olds = Array.from({ length: steps }, () => ({ version, micro: perStep }));
+      for (let k = 0; k < steps; k++) {
+        if (when === "each") olds[k] = { version, micro: perStep };
+        // graphs alive right now: every built old forward whose backward has not run yet
+        const alive = withGraph ? olds.slice(k).filter(Boolean).reduce((a, o) => a + o.micro, 0) : 0;
+        peak = Math.max(peak, alive);
+        const old = olds[k];
+        let status;
+        if (withGraph && old.version !== version) { status = "crash"; crash = k + 1; }
+        else if (withGraph) status = "zero";
+        else status = old.version === version ? "naive" : "corrected";
+        if (rollout === 0) first.push(status);
+        if (status === "naive" || status === "corrected") signal++;
+        if (crash !== null) break;
+        version++;
+      }
+    }
+    while (first.length < steps) first.push("never");
+    return { first, crash, signal, peak };
+  };
+  const rfStates = [];
+  for (const train of rf.RS_FREEZE_TRAIN) for (const when of rf.RS_FREEZE_WHEN) for (const graph of rf.RS_FREEZE_GRAPH) {
+    const plan = rf.rsFreezePlan(train.tb, when.key, graph.key), replay = rfReplay(train.tb, when.key, graph.graph);
+    const where = `${train.tb}/${when.key}/${graph.key}`;
+    if (plan.statuses.join() !== replay.first.join()) rfFail(`${where}: the lab says ${plan.statuses.join()} for the first rollout batch, the replay ${replay.first.join()}`);
+    if (plan.crashAt !== replay.crash) rfFail(`${where}: the lab aborts at ${plan.crashAt}, the replay at ${replay.crash}`);
+    if (plan.runSignal !== replay.signal) rfFail(`${where}: the lab counts ${plan.runSignal} learning steps over the run, the replay ${replay.signal}`);
+    if (plan.heldMicro !== replay.peak) rfFail(`${where}: the lab holds ${plan.heldMicro} old graphs at once, the replay ${replay.peak}`);
+    if (plan.runSteps !== 200 * 256 / train.tb) rfFail(`${where}: the run plans ${plan.runSteps} optimizer steps`);
+    if (plan.oldNumbers !== (plan.once ? 256 : train.tb) * 512 || plan.oldBytes !== plan.oldNumbers * 4) rfFail(`${where}: old_log_probs are not B * L numbers of four bytes`);
+    rfChecks += 6;
+    rfStates.push({ train, when, graph, plan, replay });
+  }
+  // The claims the card and the lab make in prose, held as properties of the replay.
+  const rfAt = (tb, when, graph) => rfStates.find(s => s.train.tb === tb && s.when.key === when && s.graph.key === graph).replay;
+  if (rfAt(8, "once", "graph").crash !== 2 || rfAt(8, "once", "graph").first[0] !== "zero") rfFail("§6.4 with a graph must carry gradient 0 at step 1 and abort at step 2");
+  if (rfAt(8, "each", "graph").crash !== null || rfAt(8, "each", "graph").signal !== 0) rfFail("recomputed with a graph must never abort and never learn");
+  if (rfAt(256, "once", "graph").crash !== null || rfAt(256, "once", "graph").signal !== 0) rfFail("on-policy with a graph must never abort and never learn");
+  if (rfAt(8, "once", "nograd").first.filter(s => s === "corrected").length !== 31) rfFail("§6.4 frozen must correct 31 of 32 steps");
+  if (rfAt(8, "each", "nograd").first.some(s => s !== "naive")) rfFail("recomputed without a graph must be none's gradient at every step");
+  if (rfAt(8, "once", "graph").peak * 8 !== 256 || rfAt(8, "each", "graph").peak !== 1) rfFail("the old graphs held at once must be all 256 responses once, one microbatch recomputed");
+  rfChecks += 6;
+  // The timing control is idle at one step per rollout batch, and the stage has to say so rather than
+  // show two different numbers for the same run.
+  const rfCells = html => [...html.matchAll(/data-rsfreeze="([^"]+)">([^<]*)</g)].map(m => [m[1], m[2]]);
+  for (const graph of ["nograd", "graph"]) for (const locale of ["de-DE", "en-US"]) {
+    const once = rfRender({ rsMode: "freeze", rsFrTrain: "256", rsFrWhen: "once", rsFrGraph: graph }, locale);
+    const each = rfRender({ rsMode: "freeze", rsFrTrain: "256", rsFrWhen: "each", rsFrGraph: graph }, locale);
+    if (JSON.stringify(rfCells(once)) !== JSON.stringify(rfCells(each))) rfFail(`at train_batch_size 256 the timing changes a cell (${graph}, ${locale}), although both are the same run`);
+    if (!/callout warning/.test(once)) rfFail(`at train_batch_size 256 the stage does not say the timing is idle (${graph}, ${locale})`);
+    rfChecks += 2;
+  }
+
+  // --- 5. every state of mode D, rendered and read back in both languages -----------------------------
+  const rfUiOf = (text, locale) => (locale === "en-US" ? pack.ui[text] : text);
+  const RF_STATUS = {
+    naive: "Gradient von none · ρ = 1 und ∇ρ = ∇log π_θ", corrected: "echte Importance-Korrektur · ρ ≠ 1",
+    zero: "Gradient exakt 0 · ρ ≡ 1 als Funktion der Gewichte", crash: "RuntimeError · Gewichte seit dem Old-Forward in-place verändert",
+    never: "nicht erreicht" };
+  for (const text of Object.values(RF_STATUS)) if (!pack.ui[text]) rfFail(`the status "${text}" has no English entry`);
+  const rfFmt = (locale, value, digits) => Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  let rfRendered = 0;
+  const RS_STEPS_SHOWN = tb => rf.RS_STEPS.filter(step => step <= 256 / tb);
+  const RF_HELD_ALL = source.match(/tr\("(alle 256 Antworten: mindestens M_logits[^"]*)"\)/)[1];
+  const RF_HELD_STEP = source.match(/tr\("(nur die Antworten dieses Schritts[^"]*)"\)/)[1];
+  // The English statuses are compared through the pack above, so a translation that says the wrong
+  // thing would vouch for itself: each has to carry its own keyword and none of the others'.
+  const RF_STATUS_EN = { naive: "gradient of none", corrected: "importance correction", zero: "exactly 0", crash: "RuntimeError", never: "not reached" };
+  for (const [key, word] of Object.entries(RF_STATUS_EN)) {
+    const english = pack.ui[RF_STATUS[key]];
+    if (!english.includes(word)) rfFail(`the English status for ${key} lost "${word}": "${english}"`);
+    for (const [other, otherWord] of Object.entries(RF_STATUS_EN)) if (other !== key && english.includes(otherWord)) rfFail(`the English status for ${key} says "${otherWord}"`);
+    rfChecks += 5;
+  }
+  for (const state of rfStates) for (const locale of ["de-DE", "en-US"]) {
+    const { train, when, graph, replay } = state;
+    const html = rfRender({ rsMode: "freeze", rsFrTrain: train.key, rsFrWhen: when.key, rsFrGraph: graph.key }, locale);
+    const cells = Object.fromEntries(rfCells(html)), where = `${train.tb}/${when.key}/${graph.key}/${locale}`;
+    const n = value => rfFmt(locale, value, 0), f6 = value => rfFmt(locale, value, 6);
+    if (cells.p !== f6(rfP) || cells.dp !== f6(rfDp) || cells.ratio !== "1") rfFail(`${where}: the trace's p, sigmoid' or ratio reads ${cells.p} / ${cells.dp} / ${cells.ratio}`);
+    if (graph.graph ? !cells.grad.endsWith(`= ${f6(0)}`) : !cells.grad.includes(`= ${f6(rfG)} = 1 − σ(2)`)) rfFail(`${where}: w.grad reads "${cells.grad}"`);
+    if (graph.graph && cells.grad.includes(f6(rfG))) rfFail(`${where}: the graph state still prints the frozen gradient`);
+    const shown = RS_STEPS_SHOWN(train.tb);
+    for (const k of shown) {
+      const expect = rfUiOf(RF_STATUS[replay.first[k - 1]], locale);
+      if (cells[`step${k}`] !== expect) rfFail(`${where}: step ${k} reads "${cells[`step${k}`]}", the replay says ${replay.first[k - 1]}`);
+    }
+    if (Object.keys(cells).filter(key => /^step\d+$/.test(key)).length !== shown.length) rfFail(`${where}: the ladder shows a step beyond the ${train.tb === 256 ? "one" : 256 / train.tb} steps of this plan`);
+    const signalFirst = replay.first.filter(s => s === "naive" || s === "corrected").length;
+    if (cells.signal !== `${n(signalFirst)} ${rfUiOf("von", locale)} ${n(256 / train.tb)}`) rfFail(`${where}: the signal row reads "${cells.signal}"`);
+    if (cells.corrected !== n(replay.first.filter(s => s === "corrected").length)) rfFail(`${where}: the corrected row reads "${cells.corrected}"`);
+    if (cells.zero !== n(replay.first.filter(s => s === "zero").length)) rfFail(`${where}: the zero row reads "${cells.zero}"`);
+    if (replay.crash === null ? cells.crash !== rfUiOf("kein Abbruch", locale) : !cells.crash.startsWith(`${rfUiOf("an Schritt", locale)} ${n(replay.crash)} `)) rfFail(`${where}: the abort row reads "${cells.crash}"`);
+    if (cells.run !== `${n(replay.signal)} ${rfUiOf("von", locale)} ${n(200 * 256 / train.tb)}`) rfFail(`${where}: the run row reads "${cells.run}"`);
+    const responses = state.plan.once ? 256 : train.tb;
+    if (!cells.numbers.startsWith(`${n(responses)} · ${n(512)} = ${n(responses * 512)} · ${n(responses * 2048)} `)) rfFail(`${where}: the numbers row reads "${cells.numbers}"`);
+    if (graph.graph ? !cells.held.startsWith(`${n(replay.peak)} `) : cells.held !== rfUiOf("keiner · die Zahlen hängen an keinem Graphen", locale)) rfFail(`${where}: the held row reads "${cells.held}"`);
+    // ...and the sentence after the count says which of the two it is: all 256 responses, or only this step's
+    if (graph.graph) {
+      const all = replay.peak * 8 === 256, mine = all ? RF_HELD_ALL : RF_HELD_STEP, theirs = all ? RF_HELD_STEP : RF_HELD_ALL;
+      if (!cells.held.endsWith(rfUiOf(mine, locale)) || cells.held.includes(rfUiOf(theirs, locale))) rfFail(`${where}: the held row explains ${all ? "a single step" : "all 256 responses"} for ${replay.peak} microbatches`);
+      rfChecks++;
+    }
+    if ((train.tb === 256) !== /callout warning/.test(html)) rfFail(`${where}: the idle-timing callout must appear exactly at train_batch_size 256`);
+    // the verdict printed is the one for this combination
+    const verdictKey = train.tb === 256 ? `single/${graph.key}` : `${when.key}/${graph.key}`;
+    const verdict = rf.RS_FREEZE_VERDICTS.find(entry => entry.key === verdictKey).note;
+    if (!html.includes(rfUiOf(verdict, locale))) rfFail(`${where}: the verdict for ${verdictKey} is not on the stage`);
+    for (const other of rf.RS_FREEZE_VERDICTS) if (other.key !== verdictKey && html.includes(rfUiOf(other.note, locale))) rfFail(`${where}: the verdict for ${other.key} is printed as well`);
+    rfChecks += 14 + shown.length; rfRendered++;
+  }
+  // The memory line is A5's own M_logits at k = 1, in the convention of rl-memory-copies (b_log = 2).
+  const rfLogitBytes = 256 * 512 * 2;
+  const rfHeldDe = "alle 256 Antworten: mindestens M_logits(k = 1) = " + rfFmt("de-DE", rfLogitBytes, 0) + "·V Byte";
+  if (!source.includes(rfHeldDe)) rfFail(`the held row no longer states "${rfHeldDe}"`);
+  if (!pack.ui[source.match(/tr\("(alle 256 Antworten: mindestens M_logits[^"]*)"\)/)[1]].includes(rfFmt("en-US", rfLogitBytes, 0) + "·V bytes")) rfFail("the English held row lost 262,144·V bytes");
+  rfChecks += 2;
+
+  // --- 6. wiring: a fourth mode in this lab's own select, three controls that each move the stage -----
+  const rfMarkup = sliceDeclaration(source, "rlvrSystemMarkup");
+  const rfSelect = /<select class="select" id="rsMode">([\s\S]*?)<\/select>/.exec(rfMarkup);
+  if (!rfSelect || !/<option value="freeze">/.test(rfSelect[1])) rfFail("mode D cannot be selected in this lab's own mode select");
+  if (!/document\.getElementById\("rsFreezeFields"\)\.hidden = mode !== "freeze"/.test(source)) rfFail("mode D's controls are not shown exactly in mode D");
+  const rfBase = { rsMode: "freeze", rsFrTrain: "8", rsFrWhen: "once", rsFrGraph: "nograd" };
+  for (const [id, other] of [["rsFrTrain", "64"], ["rsFrWhen", "each"], ["rsFrGraph", "graph"]]) {
+    if (!new RegExp(`id="${id}"`).test(rfMarkup)) rfFail(`the control ${id} is not in the markup`);
+    if (!new RegExp(`\\["rsMode"[^\\]]*"${id}"[^\\]]*\\]\\.forEach\\(x=>document\\.getElementById\\(x\\)\\.oninput=updateRlvrSystem\\)`).test(source)) rfFail(`the control ${id} is not wired to updateRlvrSystem`);
+    if (rfRender({ ...rfBase, [id]: other }, "de-DE") === rfRender(rfBase, "de-DE")) rfFail(`the control ${id} does not move the stage`);
+    rfChecks += 3;
+  }
+  rfChecks += 2;
+
+  // --- 7. the quick check's fourth question: key, wiring, and wrong options refuted by the stage ------
+  if (!/<select class="select" id="rsCheckFreeze">/.test(rfMarkup)) rfFail("the fourth question is not in the panel");
+  // The options are read inside this question's own select: question 3 also offers value="same".
+  const rfQ4 = /<select class="select" id="rsCheckFreeze">([\s\S]*?)<\/select>/.exec(rfMarkup);
+  if (!rfQ4) rfFail("the fourth question's select cannot be read");
+  for (const value of ["zeroThenCrash", "same", "naive"]) if (!rfQ4[1].includes(`<option value="${value}">`)) rfFail(`the option ${value} is gone from the fourth question`);
+  if ((rfQ4[1].match(/<option /g) || []).length !== 4) rfFail("the fourth question offers a different number of options than its empty one and three answers");
+  if (!/freeze==="zeroThenCrash"\)\{user\.labChecks\["rlvr-system-transfer"\]=true/.test(source)) rfFail("checkRlvrSystem does not require the fourth answer");
+  if (!/\["rsCheckGroup","rsCheckMore","rsCheckWide","rsCheckFreeze"\]\.forEach\(\(x,index\)=>\{const field=document\.getElementById\(x\);if\(field\)field\.value=\["oneGroup","average","zero","zeroThenCrash"\]\[index\]/.test(source)) rfFail("the solved state does not fill the fourth answer");
+  // "same" is refuted by the signal row, "naive" by the zero row at §6.4's own setting
+  if (rfAt(8, "once", "graph").signal === rfAt(8, "once", "nograd").signal) rfFail("'same as correct' would not be refuted by the stage");
+  if (rfAt(8, "once", "graph").first[0] === "naive") rfFail("'every step computes none' would not be refuted by the stage");
+  rfChecks += 8;
+
+  // --- 8. the card's figures, in both languages, bound to their fields --------------------------------
+  const RF_SAMPLE = 32000;               // the vocabulary rl-memory-copies already prints next to its 8.3886 GB
+  for (const [locale, card, answer] of [["de-DE", rfCard, rfCard.answer], ["en-US", rfEn, rfEn.answer]]) {
+    const de = locale === "de-DE", f = (v, d) => rfFmt(locale, v, d);
+    const phrases = [
+      ["purpose", `${de ? "Trace-Zeilen 218 bis 235" : "trace lines 218 to 235"}`],
+      ["purpose", `w = ${RF_W}`],
+      ["purpose", `1 − σ(2) = ${f(rfG, 4)}`],
+      ["example", `p = σ(2) = ${f(rfP, 4)}`],
+      ["example", `σ′(2) = σ(2)·(1 − σ(2)) = ${f(rfDp, 4)}`],
+      ["example", "(σ′·σ − σ·σ′)/σ² = 0"],
+      ["example", `σ′(2)/σ(2) = ${f(rfDp, 4)}/${f(rfP, 4)} = ${f(rfG, 4)} = 1 − σ(2)`],
+      ["example", `${de ? "die Schritte 2 bis" : "steps 2 to"} ${256 / 8}`],
+      ["pitfall", `M_logits(k = 1) = ${f(rfLogitBytes, 0)}·V ${de ? "Byte" : "bytes"}`],
+      ["pitfall", de ? `bei V = ${f(RF_SAMPLE, 0)} schon ${f(rfLogitBytes * RF_SAMPLE / 1e9, 4)} GB` : `already ${f(rfLogitBytes * RF_SAMPLE / 1e9, 4)} GB at V = ${f(RF_SAMPLE, 0)}`],
+      ["pitfall", "gradient_accumulation_steps = 32"]
+    ];
+    for (const [field, phrase] of phrases) { if (!String(card[field]).includes(phrase)) rfFail(`the ${locale} ${field} no longer states "${phrase}"`); rfChecks++; }
+    if (!answer.includes(`1 − σ(2) = ${f(rfG, 4)}`)) rfFail(`the ${locale} answer key lost 1 − σ(2) = ${f(rfG, 4)}`);
+    if (!/train_batch_size = 256/.test(card.check)) rfFail(`the ${locale} check lost the on-policy setting its answer rests on`);
+    rfChecks += 2;
+  }
+  // The German card writes German decimals only.
+  for (const figure of [rfG, rfP, rfDp].map(x => x.toFixed(4)))
+    if (JSON.stringify(rfCard).includes(figure) || rfCard.answer.includes(figure)) rfFail(`the German card prints ${figure} with a decimal point`);
+  // The 8.3886 GB is the same figure rl-memory-copies prints for V = 32,000, so the two cards cannot drift apart silently.
+  if (!baseFormulas["rl-memory-copies"].example.includes(`${rfFmt("de-DE", rfLogitBytes * RF_SAMPLE / 1e9, 4)} GB`)) rfFail("rl-memory-copies no longer prints the 8,3886 GB this card borrows");
+  // ...and rl-memory-copies now states the condition its "practically nothing" rests on.
+  if (!/praktisch nichts, solange dieser Forward unter torch\.no_grad läuft/.test(baseFormulas["rl-memory-copies"].example)) rfFail("rl-memory-copies states 'practically nothing in memory' without the no_grad condition");
+  if (!/practically nothing, as long as that forward runs under torch\.no_grad/.test(englishFormulas["rl-memory-copies"].example)) rfFail("the English rl-memory-copies lost the no_grad condition");
+  rfChecks += 6;
+
+  // --- 9. fixtures: the comparisons above have to see a broken plan, and leave the real one alone ------
+  const rfProbe = planFn => {
+    for (const train of rf.RS_FREEZE_TRAIN) for (const when of rf.RS_FREEZE_WHEN) for (const graph of rf.RS_FREEZE_GRAPH) {
+      const plan = planFn(train.tb, when.key, graph.key), replay = rfReplay(train.tb, when.key, graph.graph);
+      if (plan.statuses.join() !== replay.first.join() || plan.crashAt !== replay.crash || plan.runSignal !== replay.signal || plan.heldMicro !== replay.peak) throw new Error("mismatch");
+    }
+  };
+  const rfBust = (name, planFn) => {
+    let caught = false;
+    try { rfProbe(planFn); } catch { caught = true; }
+    if (!caught) rfFail(`the fixture "${name}" passes, so the replay comparison proves nothing`);
+    rfChecks++;
+  };
+  rfBust("a graph that never aborts", (tb, w, g) => ({ ...rf.rsFreezePlan(tb, w, g), crashAt: null }));
+  rfBust("the timing ignored", (tb, w, g) => rf.rsFreezePlan(tb, "once", g));
+  rfBust("the graph ignored", (tb, w, g) => rf.rsFreezePlan(tb, w, "nograd"));
+  rfBust("old graphs counted per step", (tb, w, g) => { const p = rf.rsFreezePlan(tb, w, g); return { ...p, heldMicro: g === "graph" ? tb / 8 : 0 }; });
+  let rfControl = true;
+  try { rfProbe(rf.rsFreezePlan); } catch { rfControl = false; }
+  if (!rfControl) rfFail("the control fixture fired on the real plan");
+  rfChecks++;
+
+  console.log(`card ratio freeze gradient OK: ${rfChecks} checks -- lecture 17's freezing_parameters prints the code and not its two answers: by central differences w.grad is exactly 0 when p_old shares the graph and ${rfG.toFixed(6)} = 1 - sigmoid(2) = the score of log sigmoid(w) when it is frozen, on a grid of 33 values of w; the identity grad rho = rho * grad log pi holds on 120 softmax cases and collapses to exactly 0 with a graph; at step 1 noclip, grpo and gspo give none's gradient to 1e-6 on 12 sequences under both signs of A, and depart from it once the policy has moved; a replay of the loop that bumps a version counter on every optimizer.step() agrees with the lab's plan in all ${rfStates.length} states -- with a graph §6.4's run carries gradient 0 at step 1 and aborts at step 2, recomputed or on-policy it never aborts and learns in 0 of 6,400 or 200 steps, and the graph holds all 256 responses (at least ${rfLogitBytes.toLocaleString("en-US")}·V bytes) at once; ${rfRendered} rendered states read back cell by cell, four fixtures caught and the control green`);
 }
