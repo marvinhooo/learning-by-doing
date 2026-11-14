@@ -61,7 +61,8 @@ Iteration Counter: 52
 - **Gemessene naechste Hebel (nicht gebaut):** L17 Sortier-Rewards (dazu: konstante Antworten wie
   [2, 2, 2, 2] bekommen 4 von 7, mehr als [7, 2, 2, 5] mit 3 - ein lokales Optimum), L17 Zeile 555
   (Std-Normalisierung als Laengenbias bezeichnet), L14 Bloom (FP/(TP+FP) statt FPR).
-- Report: `tmp/deep-review-2026-11-14-claude.md`.
+- Report: `tmp/deep-review-2026-11-14-claude.md`. Commit: `c8466dd` (Inhalt, Lab, Guard, Doku).
+  Kettenkopf ist der Branch `claude/quizzical-hodgkin-0f8596`.
 - Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v172 - 2026-11-13 - das Mass, das die Baseline nicht sehen kann (Lecture 17s zwei Zustaende)
