@@ -8904,6 +8904,36 @@ const renderLabs = [
         "n divides the variance in this mode too, or the shared control would be dead here"]
     ]
   },
+  {
+    // reward-landscape (v174): lecture 17's two sorting rewards and a binary one side by side. Mode A
+    // has its curated answer and the deviation eps, mode B only the group size G; neither may move
+    // the other's render, and the panel hides whichever pair is dead.
+    id: "reward-landscape", entry: "rwlStageMarkup", mode: "rwlMode", update: "updateRewardLandscape",
+    names: ["RWL_PROMPT", "RWL_DIGITS", "RWL_TRAIN_PROMPT", "RWL_TRAIN_OTHERS", "RWL_TRAIN_DIGITS", "RWL_LECTURE_GROUP",
+      "RWL_EPS_LADDER", "RWL_G_LADDER", "RWL_MODES", "RWL_REWARDS", "RWL_CLASSES", "RWL_ANSWERS", "rwlSorted", "rwlInclusion",
+      "rwlOrdering", "rwlMatches", "rwlReward", "rwlMax", "rwlSpace", "rwlNeighbours", "rwlClassify", "rwlBestMove", "RWL_TABLES",
+      "rwlTable", "rwlEscape", "rwlOdds", "RWL_CENSUS", "rwlCensus", "rwlHistogram", "rwlSilent", "rwlNumber", "rwlPercent", "rwlProb",
+      "rwlEpsLabel", "rwlList", "rwlRead", "rwlFind", "rwlPick", "rwlSelection", "rwlCell", "rwlHead", "rwlCensusRows",
+      "rwlAnswerStage", "rwlDensityStage", "rwlStageMarkup"],
+    options: { rwlMode: ["answer", "density"], rwlAnswer: "RWL_ANSWERS", rwlEps: "RWL_EPS_LADDER", rwlGroup: "RWL_G_LADDER" },
+    controls: { rwlAnswer: ["answer"], rwlEps: ["answer"], rwlGroup: ["density"] },
+    anchors: [
+      [{ rwlMode: "answer", rwlAnswer: "third", rwlEps: "0.1", rwlGroup: "10" }, 'data-rwl-class-inclusion="trap"',
+        "the lecture's own third answer has to be a trap under the reward the lecture prefers for it"],
+      [{ rwlMode: "answer", rwlAnswer: "third", rwlEps: "0.1", rwlGroup: "10" }, 'data-rwl-class-distance="step"',
+        "and an ordinary step under the reward it gives less credit, or the contrast the lab exists for is gone"],
+      [{ rwlMode: "answer", rwlAnswer: "third", rwlEps: "0.1", rwlGroup: "10" }, 'data-rwl-escape-inclusion="3"',
+        "the sorted answer is three positions away from the third answer, the number the transfer answer quotes"],
+      [{ rwlMode: "answer", rwlAnswer: "strict", rwlEps: "0.1", rwlGroup: "10" }, 'data-rwl-class-inclusion="strict"',
+        "the curated strict trap has to be one"],
+      [{ rwlMode: "answer", rwlAnswer: "third", rwlEps: "0.1", rwlGroup: "10" }, 'data-rwl-census-trap-distance="0"',
+        "the reward with one term per position has no trap at all"],
+      [{ rwlMode: "density", rwlAnswer: "third", rwlEps: "0.1", rwlGroup: "10" }, 'data-rwl-signal-binary="0.0771',
+        "at the lecture's num_responses = 10 the binary reward carries signal in about one group in thirteen"],
+      [{ rwlMode: "density", rwlAnswer: "third", rwlEps: "0.1", rwlGroup: "10" }, 'data-rwl-census-trap-inclusion="16"',
+        "the training prompt [1, 0, 2] has 16 traps under the partial-credit reward the lecture trains with"]
+    ]
+  }
 ];
 
 let renderStates = 0, renderChecks = 0, renderNaN = 0;
@@ -31799,4 +31829,434 @@ ${sliceDeclaration(source, "expNum")}
   rfChecks++;
 
   console.log(`card ratio freeze gradient OK: ${rfChecks} checks -- lecture 17's freezing_parameters prints the code and not its two answers: by central differences w.grad is exactly 0 when p_old shares the graph and ${rfG.toFixed(6)} = 1 - sigmoid(2) = the score of log sigmoid(w) when it is frozen, on a grid of 33 values of w; the identity grad rho = rho * grad log pi holds on 120 softmax cases and collapses to exactly 0 with a graph; at step 1 noclip, grpo and gspo give none's gradient to 1e-6 on 12 sequences under both signs of A, and depart from it once the policy has moved; a replay of the loop that bumps a version counter on every optimizer.step() agrees with the lab's plan in all ${rfStates.length} states -- with a graph §6.4's run carries gradient 0 at step 1 and aborts at step 2, recomputed or on-policy it never aborts and learns in 0 of 6,400 or 200 steps, and the graph holds all 256 responses (at least ${rfLogitBytes.toLocaleString("en-US")}·V bytes) at once; ${rfRendered} rendered states read back cell by cell, four fixtures caught and the control green`);
+}
+
+// ---- card partial credit landscape: what partial credit buys and what it costs (v174) ---------------
+// Lecture 17's simple_task (trace lines 144-164) defines sort_distance_reward and
+// sort_inclusion_ordering_reward and inspects them on three answers to [3, 1, 0, 2] without printing
+// one value; the lecture justifies the second by the extra credit it gives the third answer, and its
+// experiments end "stuck in local optima" (line 550). Against the chain head the app had neither
+// reward, no simple_task, and only A5's sentence that there is no partial credit -- never why.
+//
+// This block types the trace's prompt and its three answers once and transcribes the two reward
+// functions from the trace's Python (sorted, zip, `x in response`, `x <= y`) as its own reference.
+// Everything else is derived by routes of its own: answers built by recursion instead of the lab's
+// base conversion, classes from explicit neighbour loops and a global maximum instead of the sorted
+// answer, sampling odds from Hamming distances instead of per-position products, the group odds from
+// the alternating binomial series instead of expm1/log1p, the silent-group share of the binary reward
+// against the closed form p^G + (1 - p)^G, and the permutation theorem the lab's prose rests on
+// checked change by change. The rendered stage is read back cell by cell in both languages.
+{
+  const pwFail = message => { throw new Error(`card partial credit landscape: ${message}`); };
+  let pwChecks = 0;
+  const pwCard = base.formulas.find(item => item.id === "partial-credit-landscape");
+  const pwEn = englishFormulas["partial-credit-landscape"];
+  const pwLab = base.labs.find(item => item.id === "reward-landscape");
+  const pwLabEn = pack.labs["reward-landscape"];
+  if (!pwCard) pwFail("the card is not in FORMULAS");
+  if (!pwEn) pwFail("the card has no English twin");
+  if (!pwCard.answer || !pwEn.answer) pwFail("the card or its English twin has no answer key");
+  for (const id of ["l17", "a5"]) if (!pwCard.sources.includes(id)) pwFail(`the card does not cite ${id}`);
+  if (!pwLab || !pwLabEn) pwFail("the lab reward-landscape or its English twin is missing");
+  if (!pwLab.transferAnswer || !pwLabEn.transferAnswer) pwFail("the lab has no transfer answer in one of the languages");
+  pwChecks += 7;
+  // Curated where its source computes it: after the card that defines R, a dependency and not a position.
+  for (const [label, list] of [["lecture 17's guide", base.lectureGuides.l17.formulas],
+    ["the rl-setup concept", base.concepts.find(item => item.id === "rl-setup").formulas]]) {
+    if (!list.includes("partial-credit-landscape")) pwFail(`${label} does not carry the card`);
+    if (list.indexOf("partial-credit-landscape") < list.indexOf("expected-reward")) pwFail(`${label} lists the card before expected-reward, the card that defines R`);
+    pwChecks += 2;
+  }
+  if (!base.lectureGuides.l17.labs.includes("reward-landscape")) pwFail("lecture 17 computes simple_task and its guide does not offer the lab");
+  for (const [id, lecture] of Object.entries(base.lectureGuides))
+    if (id !== "l17" && (lecture.labs || []).includes("reward-landscape")) pwFail(`${id} claims the lab, only lecture 17 defines the two sorting rewards`);
+  if (!base.modules.find(module => module.id === "rlvr").labs.includes("reward-landscape")) pwFail("the lab is not listed in the rlvr module");
+  if (!sliceDeclaration(source, "OBJECTIVE_LAB_IDS").includes('"reward-landscape"')) pwFail("the lab is not an objective lab, so its check never counts");
+  if (!/"reward-landscape":\["rl-setup","grpo"\]/.test(sliceDeclaration(source, "LAB_CONCEPTS"))) pwFail("LAB_CONCEPTS does not route the lab to rl-setup and grpo");
+  pwChecks += 5;
+
+  // --- 1. the trace, typed once, and the reference transcribed from its Python ----------------------
+  const PW_PROMPT = [3, 1, 0, 2];                                  // trace lines 155-162
+  const PW_LECTURE = [[0, 1, 2, 3], [7, 2, 2, 5], [0, 3, 1, 2]];   // the three answers, in order
+  const PW_TRAIN = [[1, 0, 2], [3, 2, 4], [1, 2, 3]];              // run_policy_gradient, line 443
+  const PW_TRAIN_VOCAB = Math.max(...PW_TRAIN.flat()) + 1;          // line 444: prompts.max() + 1
+  const PW_GROUP = 10;                                             // line 422: num_responses = 10
+  const pwSortedOf = prompt => [...prompt].sort((a, b) => a - b);
+  const PW_REF = {
+    // sum(1 for x, y in zip(response, ground_truth) if x == y)
+    distance: (prompt, r) => { const truth = pwSortedOf(prompt); let n = 0; for (let i = 0; i < r.length; i++) if (r[i] === truth[i]) n++; return n; },
+    // sum(1 for x in prompt if x in response) + sum(1 for x, y in zip(response, response[1:]) if x <= y)
+    inclusion: (prompt, r) => prompt.filter(x => r.indexOf(x) >= 0).length + r.slice(1).filter((y, i) => r[i] <= y).length,
+    binary: (prompt, r) => (r.join() === pwSortedOf(prompt).join() ? 1 : 0)
+  };
+  const PW_KEYS = Object.keys(PW_REF);
+  const pwInc = (prompt, r) => prompt.filter(x => r.indexOf(x) >= 0).length;
+  const pwOrd = r => r.slice(1).filter((y, i) => r[i] <= y).length;
+  const pwAll = (digits, n) => { const out = []; const walk = prefix => { if (prefix.length === n) { out.push(prefix); return; } for (let d = 0; d < digits; d++) walk([...prefix, d]); }; walk([]); return out; };
+  const pwHamming = (a, b) => a.reduce((sum, x, i) => sum + (x !== b[i] ? 1 : 0), 0);
+
+  // The app's functions, sliced out of index.html, in a sandbox per locale.
+  const pwNames = ["RWL_PROMPT", "RWL_DIGITS", "RWL_TRAIN_PROMPT", "RWL_TRAIN_OTHERS", "RWL_TRAIN_DIGITS", "RWL_LECTURE_GROUP",
+    "RWL_EPS_LADDER", "RWL_G_LADDER", "RWL_MODES", "RWL_REWARDS", "RWL_CLASSES", "RWL_ANSWERS", "rwlSorted", "rwlInclusion",
+    "rwlOrdering", "rwlMatches", "rwlReward", "rwlMax", "rwlSpace", "rwlNeighbours", "rwlClassify", "rwlBestMove", "RWL_TABLES",
+    "rwlTable", "rwlEscape", "rwlOdds", "RWL_CENSUS", "rwlCensus", "rwlHistogram", "rwlSilent", "rwlNumber", "rwlPercent", "rwlProb",
+    "rwlEpsLabel", "rwlList", "rwlRead", "rwlFind", "rwlPick", "rwlSelection", "rwlCell", "rwlHead", "rwlCensusRows",
+    "rwlAnswerStage", "rwlDensityStage", "rwlStageMarkup"];
+  const pwUi = JSON.stringify(pack.ui);
+  const pwPrelude = locale => `const localeCode = () => "${locale}";\n${sliceDeclaration(source, "fixedNum")}\n${sliceDeclaration(source, "expNum")}\nconst esc=value=>String(value);const pwPack=${locale === "en-US" ? pwUi : "{}"};const localizedUi=value=>Object.prototype.hasOwnProperty.call(pwPack,value)?pwPack[value]:value;\n`
+    + pwNames.map(name => sliceDeclaration(source, name)).join("\n") + "\n";
+  const pw = runInNewContext(`${pwPrelude("de-DE")}; ({${pwNames.join(",")}})`, {});
+  const pwRenderers = { "de-DE": runInNewContext(`${pwPrelude("de-DE")}; rwlStageMarkup`, {}), "en-US": runInNewContext(`${pwPrelude("en-US")}; rwlStageMarkup`, {}) };
+  if (pw.RWL_PROMPT.join() !== PW_PROMPT.join()) pwFail(`the lab's prompt is ${pw.RWL_PROMPT}, the trace's is ${PW_PROMPT}`);
+  if (pw.RWL_TRAIN_PROMPT.join() !== PW_TRAIN[0].join() || JSON.stringify(pw.RWL_TRAIN_OTHERS) !== JSON.stringify(PW_TRAIN.slice(1))) pwFail("the lab's training prompts are not run_policy_gradient's");
+  if (pw.RWL_TRAIN_DIGITS !== PW_TRAIN_VOCAB) pwFail(`mode B draws from ${pw.RWL_TRAIN_DIGITS} digits, the trace's vocab_size is ${PW_TRAIN_VOCAB}`);
+  if (pw.RWL_LECTURE_GROUP !== PW_GROUP || !pw.RWL_G_LADDER.includes(PW_GROUP) || !pw.RWL_G_LADDER.includes(8)) pwFail("the group sizes must carry the lecture's num_responses = 10 and A5's group_size = 8");
+  if (Math.max(...PW_LECTURE.flat()) >= pw.RWL_DIGITS) pwFail("mode A's digits cannot spell all three of the lecture's answers");
+  if (pw.RWL_REWARDS.map(entry => entry.key).join() !== PW_KEYS.join()) pwFail("the lab's reward columns are not distance, inclusion, binary");
+  pwChecks += 6;
+
+  // --- 2. the six values the lecture inspects and never prints --------------------------------------
+  const pwSix = PW_KEYS.slice(0, 2).map(key => PW_LECTURE.map(r => PW_REF[key](PW_PROMPT, r)));
+  for (const [k, key] of PW_KEYS.entries()) for (const r of [...PW_LECTURE, ...pw.RWL_ANSWERS.map(entry => entry.r)]) {
+    if (pw.rwlReward(key, PW_PROMPT, r) !== PW_REF[key](PW_PROMPT, r)) pwFail(`${key} of ${r} is ${pw.rwlReward(key, PW_PROMPT, r)}, the trace's code gives ${PW_REF[key](PW_PROMPT, r)}`);
+    pwChecks++;
+  }
+  for (const r of PW_LECTURE) if (!pw.RWL_ANSWERS.some(entry => entry.r.join() === r.join())) pwFail(`the lecture's answer ${r} is not selectable`);
+  for (const entry of pw.RWL_ANSWERS) if (!entry.label.startsWith(`[${entry.r.join(", ")}]`)) pwFail(`the answer ${entry.key} is labelled with another sequence than it computes`);
+  // the lecture's own sentence, line 164: the second reward gives the third answer more credit
+  if (!(pwSix[1][2] / 7 > pwSix[0][2] / 4)) pwFail("the lecture's line 164 no longer holds on the reference");
+  pwChecks += 4;
+
+  // --- 3. the landscape, by a route of its own ------------------------------------------------------
+  const pwClassify = (key, prompt, r, digits, globalMax) => {
+    const own = PW_REF[key](prompt, r);
+    if (own === globalMax) return "optimum";
+    let up = false, down = false;
+    for (let i = 0; i < r.length; i++) for (let d = 0; d < digits; d++) {
+      if (d === r[i]) continue;
+      const v = PW_REF[key](prompt, r.map((x, j) => (j === i ? d : x)));
+      if (v > own) up = true; else if (v < own) down = true;
+    }
+    if (up) return "step";
+    if (!down) return "plateau";
+    let all = true;
+    for (let i = 0; i < r.length; i++) for (let d = 0; d < digits; d++) if (d !== r[i] && PW_REF[key](prompt, r.map((x, j) => (j === i ? d : x))) >= own) all = false;
+    return all ? "strict" : "trap";
+  };
+  const pwSetups = [
+    { label: "mode A", prompt: PW_PROMPT, digits: pw.RWL_DIGITS },
+    ...PW_TRAIN.map((prompt, i) => ({ label: `mode B prompt ${i + 1}`, prompt, digits: PW_TRAIN_VOCAB }))
+  ];
+  const pwLand = {};
+  for (const setup of pwSetups) {
+    const space = pwAll(setup.digits, setup.prompt.length);
+    for (const key of PW_KEYS) {
+      const values = space.map(r => PW_REF[key](setup.prompt, r));
+      const globalMax = Math.max(...values);
+      if (globalMax !== PW_REF[key](setup.prompt, pwSortedOf(setup.prompt)) || values.filter(v => v === globalMax).length !== 1) pwFail(`${setup.label} ${key}: the sorted answer is not the unique optimum`);
+      const census = { optimum: 0, step: 0, plateau: 0, trap: 0, strict: 0 }, classes = new Map();
+      for (const r of space) { const c = pwClassify(key, setup.prompt, r, setup.digits, globalMax); census[c]++; classes.set(r.join(), c); }
+      const app = pw.rwlCensus(key, setup.prompt, setup.digits);
+      if (JSON.stringify(app) !== JSON.stringify(census)) pwFail(`${setup.label} ${key}: the lab counts ${JSON.stringify(app)}, the reference ${JSON.stringify(census)}`);
+      for (const r of space) if (pw.rwlClassify(key, setup.prompt, r, setup.digits) !== classes.get(r.join())) pwFail(`${setup.label} ${key}: ${r} is classed ${pw.rwlClassify(key, setup.prompt, r, setup.digits)}, the reference says ${classes.get(r.join())}`);
+      pwLand[`${setup.label}|${key}`] = { space, values, globalMax, census, classes };
+      pwChecks += 2 + space.length;
+    }
+  }
+  const pwA = key => pwLand[`mode A|${key}`], pwB = key => pwLand[`mode B prompt 1|${key}`];
+  // separable: one term per position, so every non-optimal answer is a step -- in every setup
+  for (const setup of pwSetups) { const c = pwLand[`${setup.label}|distance`].census; if (c.optimum !== 1 || c.step !== setup.digits ** setup.prompt.length - 1) pwFail(`${setup.label}: sort_distance_reward has a trap or a plateau`); pwChecks++; }
+  // the binary reward has plateaus and steps, never a trap
+  for (const setup of pwSetups) { const c = pwLand[`${setup.label}|binary`].census; if (c.trap || c.strict || !c.plateau) pwFail(`${setup.label}: the binary reward must have plateaus and no trap`); pwChecks++; }
+
+  // --- 4. the permutation theorem the lab's prose rests on ------------------------------------------
+  // A single change on a permutation of a prompt with distinct numbers costs exactly one inclusion
+  // point and wins at most one ordering point, so no unsorted permutation can be improved by one change.
+  const pwPerms = list => list.length <= 1 ? [list] : list.flatMap((x, i) => pwPerms([...list.slice(0, i), ...list.slice(i + 1)]).map(rest => [x, ...rest]));
+  let pwPermCount = 0;
+  for (const setup of pwSetups) {
+    const unsorted = pwPerms(setup.prompt).filter(q => q.join() !== pwSortedOf(setup.prompt).join());
+    for (const q of unsorted) {
+      for (let i = 0; i < q.length; i++) for (let d = 0; d < setup.digits; d++) {
+        if (d === q[i]) continue;
+        const s = q.map((x, j) => (j === i ? d : x));
+        if (pwInc(setup.prompt, s) !== pwInc(setup.prompt, q) - 1) pwFail(`${setup.label}: changing ${q} at ${i} to ${d} does not cost exactly one inclusion point`);
+        if (pwOrd(s) > pwOrd(q) + 1) pwFail(`${setup.label}: changing ${q} at ${i} to ${d} wins more than one ordering point`);
+        pwChecks += 2;
+      }
+      const c = pwLand[`${setup.label}|inclusion`].classes.get(q.join());
+      if (c !== "trap" && c !== "strict") pwFail(`${setup.label}: the unsorted permutation ${q} is a ${c}, the prose calls every one a trap`);
+      pwChecks++;
+    }
+    if (setup.label === "mode A") pwPermCount = unsorted.length;
+  }
+  if (pwPermCount !== 23) pwFail(`mode A has ${pwPermCount} unsorted permutations, the card says 23`);
+  // The ordering half holds for every answer, not only permutations: a change touches two neighbour
+  // pairs, and repairing both would need r[i-1] <= v <= r[i+1] < r[i-1]. Checked on every change.
+  for (const r of pwA("inclusion").space) for (let i = 0; i < r.length; i++) for (let d = 0; d < pw.RWL_DIGITS; d++)
+    if (d !== r[i] && pwOrd(r.map((x, j) => (j === i ? d : x))) > pwOrd(r) + 1) pwFail(`changing ${r} at ${i} to ${d} wins two ordering points`);
+  pwChecks += 2;
+
+  // --- 5. escape orders and sampling odds -----------------------------------------------------------
+  const pwEscape = (land, r) => { const own = land.values[land.space.findIndex(s => s.join() === r.join())]; let best = Infinity; land.space.forEach((s, i) => { if (land.values[i] > own) best = Math.min(best, pwHamming(s, r)); }); return best; };
+  const pwOddsRef = (land, r, digits, eps, group) => {
+    const own = land.values[land.space.findIndex(s => s.join() === r.join())]; let better = 0, worse = 0;
+    land.space.forEach((s, i) => { const d = pwHamming(s, r), p = (1 - eps) ** (r.length - d) * (eps / (digits - 1)) ** d; if (land.values[i] > own) better += p; else if (land.values[i] < own) worse += p; });
+    let any = 0, binom = 1;
+    for (let j = 1; j <= group; j++) { binom = binom * (group - j + 1) / j; any += (j % 2 ? 1 : -1) * binom * better ** j; }
+    return { better, worse, group: any };
+  };
+  const pwClose = (a, b, rel, what) => { if (!(Math.abs(a - b) <= rel * Math.max(Math.abs(a), Math.abs(b)) + 1e-300)) pwFail(`${what}: ${a} against ${b}`); pwChecks++; };
+  for (const entry of pw.RWL_ANSWERS) for (const key of PW_KEYS) {
+    const land = pwA(key), e = pwEscape(land, entry.r);
+    if (pw.rwlEscape(key, PW_PROMPT, entry.r, pw.RWL_DIGITS) !== e) pwFail(`${entry.key} ${key}: escape order ${pw.rwlEscape(key, PW_PROMPT, entry.r, pw.RWL_DIGITS)} against ${e}`);
+    for (const eps of pw.RWL_EPS_LADDER) {
+      const app = pw.rwlOdds(key, PW_PROMPT, entry.r, pw.RWL_DIGITS, eps, PW_GROUP), ref = pwOddsRef(land, entry.r, pw.RWL_DIGITS, eps, PW_GROUP);
+      pwClose(app.better, ref.better, 1e-9, `${entry.key} ${key} ε=${eps} better`);
+      pwClose(app.worse, ref.worse, 1e-9, `${entry.key} ${key} ε=${eps} worse`);
+      pwClose(app.group, ref.group, 1e-6, `${entry.key} ${key} ε=${eps} group`);
+    }
+    pwChecks++;
+  }
+  for (const r of pwB("inclusion").space) for (const key of PW_KEYS) {
+    if (pw.rwlEscape(key, PW_TRAIN[0], r, PW_TRAIN_VOCAB) !== pwEscape(pwB(key), r)) pwFail(`mode B ${key}: escape order of ${r} differs`);
+    pwChecks++;
+  }
+  // the third answer: only the sorted one beats it under inclusion and under binary, so the two
+  // "better" numbers are one closed form, (1 - eps)*(eps/7)^3, and must coincide exactly
+  const pwThird = PW_LECTURE[2];
+  const pwTenth = pwOddsRef(pwA("inclusion"), pwThird, pw.RWL_DIGITS, 0.1, PW_GROUP);
+  pwClose(pwTenth.better, 0.9 * (0.1 / 7) ** 3, 1e-12, "the third answer's better draw against (1 - ε)(ε/7)³");
+  for (const eps of pw.RWL_EPS_LADDER) {
+    const a = pw.rwlOdds("inclusion", PW_PROMPT, pwThird, pw.RWL_DIGITS, eps, PW_GROUP), b = pw.rwlOdds("binary", PW_PROMPT, pwThird, pw.RWL_DIGITS, eps, PW_GROUP);
+    if (a.better !== b.better) pwFail(`at ε = ${eps} the better draw of [0, 3, 1, 2] differs between inclusion and binary, the fourth question says it is the same number`);
+    if (b.worse !== 0 || !(a.worse > 1000 * a.better)) pwFail(`at ε = ${eps} the binary plateau must have no worse draw, and in the trap worse draws must outnumber better ones by orders of magnitude`);
+    pwChecks += 2;
+  }
+  if (!(pwTenth.worse > 0.3 && pwTenth.worse < 1 / 3)) pwFail(`"knapp ein Drittel" needs a worse share just below a third, it is ${pwTenth.worse}`);
+  pwChecks++;
+
+  // --- 6. density in the training run ---------------------------------------------------------------
+  const pwHist = (land, n) => { const h = new Map(); land.values.forEach(v => h.set(v, (h.get(v) || 0) + 1)); return [...h.entries()].sort((a, b) => a[0] - b[0]); };
+  const pwSilentRef = (land, group) => pwHist(land).reduce((sum, [, c]) => sum + (c / land.space.length) ** group, 0);
+  for (const key of PW_KEYS) for (const group of pw.RWL_G_LADDER) {
+    pwClose(pw.rwlSilent(key, PW_TRAIN[0], PW_TRAIN_VOCAB, group), pwSilentRef(pwB(key), group), 1e-12, `mode B ${key} G=${group} silent share`);
+  }
+  for (const group of pw.RWL_G_LADDER) { const p = 1 / PW_TRAIN_VOCAB ** 3; pwClose(pwSilentRef(pwB("binary"), group), p ** group + (1 - p) ** group, 1e-12, `binary silent share against p^G + (1-p)^G at G=${group}`); }
+  for (let i = 1; i < PW_TRAIN.length; i++) for (const key of PW_KEYS)
+    if (JSON.stringify(pwHist(pwLand[`mode B prompt ${i + 1}|${key}`])) !== JSON.stringify(pwHist(pwB(key)))) pwFail(`prompt ${PW_TRAIN[i]} does not share the histogram of ${PW_TRAIN[0]} under ${key}, the lab says it does`);
+  pwChecks += PW_KEYS.length * 2;
+  const pwSignal = key => 1 - pwSilentRef(pwB(key), PW_GROUP);
+  if (Math.round(1 / pwSignal("binary")) !== 13) pwFail(`"etwa jede dreizehnte Gruppe" needs 1/P(signal) to round to 13, it is ${1 / pwSignal("binary")}`);
+  if (!(pwSignal("distance") > 0.99 && pwSignal("inclusion") > 0.99 && pwSignal("binary") < 0.1)) pwFail("density: the partial-credit rewards must carry signal in almost every group and the binary one rarely");
+  pwChecks += 2;
+
+  // --- 7. every number the prose prints, from the reference, in both languages ----------------------
+  const pwSup = { "-": "⁻", 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" };
+  const pwF = (locale, value, digits) => value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const pwSci = (locale, value) => { const exp = Math.floor(Math.log10(value)); return `${pwF(locale, value / 10 ** exp, 4)}·10${String(exp).split("").map(c => pwSup[c]).join("")}`; };
+  const pwPct = (locale, value, digits) => `${pwF(locale, 100 * value, digits)} %`;
+  const pwN = (locale, value) => pwF(locale, value, 0);
+  const pwCensusA = key => pwA(key).census, pwCensusB = key => pwB(key).census;
+  const pwTrapsIo = pwCensusA("inclusion").trap + pwCensusA("inclusion").strict;
+  const pwStrictSet = pwA("inclusion").space.filter(r => pwA("inclusion").classes.get(r.join()) === "strict").map(r => `[${r.join(", ")}]`);
+  if (pwStrictSet.join(" ") !== "[1, 3, 0, 2] [2, 3, 0, 1]") pwFail(`the strict traps are ${pwStrictSet}, the prose names [1, 3, 0, 2] and [2, 3, 0, 1]`);
+  const pwMeanShare = key => pwB(key).values.reduce((s, v) => s + v, 0) / pwB(key).space.length / pwB(key).globalMax;
+  const pwTwo = [2, 2, 2, 2], pwSeven = [7, 7, 7, 7], pwTrainConst = [2, 2, 2];
+  const pwFacts = locale => {
+    const de = locale === "de-DE", and = de ? "und" : "and";
+    const lect = pwSix, incs = PW_LECTURE.map(r => pwInc(PW_PROMPT, r)), ords = PW_LECTURE.map(pwOrd);
+    return {
+      example: [
+        de ? `R_dist gibt [0, 1, 2, 3], [7, 2, 2, 5] und [0, 3, 1, 2] die Werte ${lect[0][0]}, ${lect[0][1]} und ${lect[0][2]}` : `R_dist gives [0, 1, 2, 3], [7, 2, 2, 5] and [0, 3, 1, 2] the values ${lect[0][0]}, ${lect[0][1]} and ${lect[0][2]}`,
+        de ? `R_io gibt ${lect[1][0]}, ${lect[1][1]} und ${lect[1][2]}, nämlich Inklusion ${incs[0]} + Ordnung ${ords[0]}, ${incs[1]} + ${ords[1]} und ${incs[2]} + ${ords[2]}` : `R_io gives ${lect[1][0]}, ${lect[1][1]} and ${lect[1][2]}, namely inclusion ${incs[0]} + ordering ${ords[0]}, ${incs[1]} + ${ords[1]} and ${incs[2]} + ${ords[2]}`,
+        `${pwInc(PW_PROMPT, pwTwo)} + ${pwOrd(pwTwo)} = ${PW_REF.inclusion(PW_PROMPT, pwTwo)} ${de ? "von" : "of"} ${pwA("inclusion").globalMax}`,
+        `${pwInc(PW_PROMPT, pwSeven)} + ${pwOrd(pwSeven)} = ${PW_REF.inclusion(PW_PROMPT, pwSeven)}`,
+        de ? `Dasselbe gilt für alle ${pwPermCount} unsortierten Permutationen` : `The same holds for all ${pwPermCount} unsorted permutations`,
+        de ? `Position 2 auf 1 gibt ${PW_REF.distance(PW_PROMPT, [0, 1, 1, 2])} statt ${lect[0][2]}` : `setting position 2 to 1 gives ${PW_REF.distance(PW_PROMPT, [0, 1, 1, 2])} instead of ${lect[0][2]}`,
+        de ? `R_io hat ${pwN(locale, pwTrapsIo)} Fallen, davon ${pwCensusA("inclusion").strict} strikt (${pwStrictSet.join(" und ")})` : `R_io has ${pwN(locale, pwTrapsIo)} traps, ${pwCensusA("inclusion").strict} of them strict (${pwStrictSet.join(" and ")})`,
+        de ? `R_bin hat ${pwN(locale, pwCensusA("binary").plateau)} Plateaus` : `R_bin has ${pwN(locale, pwCensusA("binary").plateau)} plateaus`,
+        `${pwN(locale, pwA("inclusion").space.length)} ${de ? "mögliche Antworten" : "possible answers"}`,
+        `(1 − ε)·(ε/7)³ = ${pwSci(locale, pwTenth.better)} ${de ? "besser und mit" : "and worse with"} ${pwPct(locale, pwTenth.worse, 2)}`,
+        de ? `1 − (124/125)¹⁰ − (1/125)¹⁰ = ${pwPct(locale, pwSignal("binary"), 4)} Signal, unter R_dist mit ${pwPct(locale, pwSignal("distance"), 4)} und unter R_io mit ${pwPct(locale, pwSignal("inclusion"), 4)}` : `1 − (124/125)¹⁰ − (1/125)¹⁰ = ${pwPct(locale, pwSignal("binary"), 4)}, under R_dist with ${pwPct(locale, pwSignal("distance"), 4)} and under R_io with ${pwPct(locale, pwSignal("inclusion"), 4)}`
+      ],
+      answer: [
+        de ? `bekommt unter R_io schon ${PW_REF.inclusion(PW_TRAIN[0], pwTrainConst)} von ${pwB("inclusion").globalMax}, unter R_dist ${PW_REF.distance(PW_TRAIN[0], pwTrainConst)} von ${pwB("distance").globalMax}` : `already gets ${PW_REF.inclusion(PW_TRAIN[0], pwTrainConst)} of ${pwB("inclusion").globalMax} under R_io, ${PW_REF.distance(PW_TRAIN[0], pwTrainConst)} of ${pwB("distance").globalMax} under R_dist`,
+        de ? `im Mittel bei ${pwPct(locale, pwMeanShare("inclusion"), 2)} des Höchstwerts, unter R_dist bei ${pwPct(locale, pwMeanShare("distance"), 2)}` : `on average at ${pwPct(locale, pwMeanShare("inclusion"), 2)} of the maximum under R_io and at ${pwPct(locale, pwMeanShare("distance"), 2)} under R_dist`,
+        de ? `also ${pwSci(locale, pwTenth.better)} je Ziehung und ${pwSci(locale, pwTenth.group)} unter zehn Antworten` : `it is ${pwSci(locale, pwTenth.better)} per draw and ${pwSci(locale, pwTenth.group)} among ten answers`,
+        de ? `Gleichzeitig sind ${pwPct(locale, pwTenth.worse, 2)} der Ziehungen schlechter` : `At the same time ${pwPct(locale, pwTenth.worse, 2)} of the draws are worse`
+      ],
+      transfer: [
+        de ? `im Trainingsaufbau ${pwCensusB("inclusion").trap + pwCensusB("inclusion").strict} von ${pwN(locale, pwB("inclusion").space.length)} für den Prompt [1, 0, 2], in Lecture 17s Beispiel ${pwN(locale, pwTrapsIo)} von ${pwN(locale, pwA("inclusion").space.length)}` : `${pwCensusB("inclusion").trap + pwCensusB("inclusion").strict} of ${pwN(locale, pwB("inclusion").space.length)} for the prompt [1, 0, 2] in the training setup, ${pwN(locale, pwTrapsIo)} of ${pwN(locale, pwA("inclusion").space.length)} in lecture 17's example`,
+        de ? `[0, 3, 1, 2] mit Ausweg-Ordnung ${pwEscape(pwA("inclusion"), pwThird)}` : `[0, 3, 1, 2] with escape order ${pwEscape(pwA("inclusion"), pwThird)}`,
+        de ? `bei ε = 0,1 unter zehn Antworten ${pwSci(locale, pwTenth.group)}` : `at ε = 0.1 is ${pwSci(locale, pwTenth.group)} among ten answers`,
+        de ? `${pwPct(locale, pwSignal("distance"), 2)} gegen ${pwPct(locale, pwSignal("inclusion"), 2)} Gruppen mit Signal bei G = 10` : `${pwPct(locale, pwSignal("distance"), 2)} against ${pwPct(locale, pwSignal("inclusion"), 2)} groups with signal at G = 10`
+      ]
+    };
+  };
+  for (const locale of ["de-DE", "en-US"]) {
+    const facts = pwFacts(locale), card = locale === "de-DE" ? pwCard : pwEn, lab = locale === "de-DE" ? pwLab : pwLabEn;
+    for (const phrase of facts.example) { if (!card.example.includes(phrase)) pwFail(`${locale}: the card's example no longer prints "${phrase}"`); pwChecks++; }
+    for (const phrase of facts.answer) { if (!card.answer.includes(phrase)) pwFail(`${locale}: the card's answer key no longer prints "${phrase}"`); pwChecks++; }
+    for (const phrase of facts.transfer) { if (!lab.transferAnswer.includes(phrase)) pwFail(`${locale}: the lab's transfer answer no longer prints "${phrase}"`); pwChecks++; }
+    const purpose = card.purpose;
+    for (const [key, k] of [["distance", 0], ["inclusion", 1]]) if (!purpose.includes(`${pwSix[k][0]}, ${pwSix[k][1]} ${locale === "de-DE" ? "und" : "and"} ${pwSix[k][2]}`)) pwFail(`${locale}: the card's purpose lost the ${key} triple`);
+    pwChecks += 2;
+  }
+  // the neighbourhood sizes in the symbol lists: n·(V − 1) in each mode
+  const pwN1 = [PW_PROMPT.length * (pw.RWL_DIGITS - 1), PW_TRAIN[0].length * (PW_TRAIN_VOCAB - 1)];
+  if (!pwLab.symbols.some(([sym, text]) => sym === "N₁(r)" && text.includes(`${pwN1[0]} in Modus A, ${pwN1[1]} in Modus B`))) pwFail("the German symbol N₁(r) lost its two sizes");
+  if (!pwLabEn.symbols.some(([sym, text]) => sym === "N₁(r)" && text.includes(`${pwN1[0]} in mode A, ${pwN1[1]} in mode B`))) pwFail("the English symbol N₁(r) lost its two sizes");
+  pwChecks += 2;
+  // the notes of the curated answers make claims the reference has to back
+  const pwAt = (key, r) => pwA(key).classes.get(r.join());
+  const pwAnswer = key => pw.RWL_ANSWERS.find(entry => entry.key === key).r;
+  const pwNoteFacts = [
+    ["sorted", PW_KEYS.every(key => pwAt(key, pwAnswer("sorted")) === "optimum")],
+    ["garbage", PW_REF.distance(PW_PROMPT, pwAnswer("garbage")) === PW_REF.distance(PW_PROMPT, pwThird) && pwAt("distance", pwAnswer("garbage")) === "step" && pwAt("inclusion", pwAnswer("garbage")) === "step" && pwAt("binary", pwAnswer("garbage")) === "plateau"],
+    ["third", pwAt("inclusion", pwThird) === "trap" && pwAt("distance", pwThird) === "step" && pwEscape(pwA("inclusion"), pwThird) === 3],
+    ["near", PW_KEYS.every(key => pwAt(key, pwAnswer("near")) === "step") && PW_REF.inclusion(PW_PROMPT, pwAnswer("near")) === PW_REF.inclusion(PW_PROMPT, pwThird)],
+    ["constant", PW_REF.inclusion(PW_PROMPT, pwTwo) > PW_REF.inclusion(PW_PROMPT, PW_LECTURE[1]) && pwOrd(pwTwo) > pwInc(PW_PROMPT, pwTwo) && pwAt("inclusion", pwTwo) === "step" && PW_REF.inclusion(PW_PROMPT, [2, 2, 2, 3]) > PW_REF.inclusion(PW_PROMPT, pwTwo)],
+    ["copy", pwAt("inclusion", PW_PROMPT) === "trap" && pwOrd(PW_PROMPT) === 1 && pwEscape(pwA("inclusion"), PW_PROMPT) === 2],
+    ["reversed", PW_REF.distance(PW_PROMPT, pwAnswer("reversed")) === 0 && pwInc(PW_PROMPT, pwAnswer("reversed")) === 4 && pwAt("inclusion", pwAnswer("reversed")) === "trap"],
+    ["strict", pwAt("inclusion", pwAnswer("strict")) === "strict" && pwEscape(pwA("inclusion"), pwAnswer("strict")) === PW_PROMPT.length],
+    ["absent", PW_REF.inclusion(PW_PROMPT, pwSeven) === PW_REF.inclusion(PW_PROMPT, PW_LECTURE[1]) && pwInc(PW_PROMPT, pwSeven) === 0 && PW_REF.distance(PW_PROMPT, pwSeven) === 0]
+  ];
+  for (const [key, holds] of pwNoteFacts) { if (!holds) pwFail(`the note of the answer ${key} claims what the reference does not back`); pwChecks++; }
+  if (pw.RWL_ANSWERS.map(entry => entry.key).join() !== pwNoteFacts.map(([key]) => key).join()) pwFail("every curated answer needs its note backed here, and only those");
+  if (!pw.RWL_ANSWERS.find(entry => entry.key === "strict").note.includes(`Unter den ${pwN("de-DE", pwA("inclusion").space.length)} Antworten sind nur diese und [2, 3, 0, 1] so gebaut`)) pwFail("the strict note lost its count or its twin");
+  pwChecks += 2;
+
+  // The notes, the observe text and question 3 spell their numbers as words; each word is the reference's.
+  const PW_WORDS = { "de-DE": { 2: "zwei", 3: "drei", 4: "vier", 13: "dreizehnte" }, "en-US": { 2: "two", 3: "three", 4: "four", 13: "thirteenth" } };
+  for (const locale of ["de-DE", "en-US"]) {
+    const w = PW_WORDS[locale], de = locale === "de-DE", note = key => { const text = pw.RWL_ANSWERS.find(entry => entry.key === key).note; return de ? text : pack.ui[text] || ""; };
+    const words = [
+      [note("third"), de ? `Die sortierte Antwort liegt ${w[pwEscape(pwA("inclusion"), pwThird)]} Positionen entfernt` : `The sorted answer is ${w[pwEscape(pwA("inclusion"), pwThird)]} positions away`],
+      [note("copy"), de ? `die nächste bessere Antwort liegt ${w[pwEscape(pwA("inclusion"), PW_PROMPT)]} Positionen entfernt` : `the nearest better answer is ${w[pwEscape(pwA("inclusion"), PW_PROMPT)]} positions away`],
+      [note("strict"), de ? `unterscheidet sich in allen ${w[pwEscape(pwA("inclusion"), pwAnswer("strict"))]} Positionen` : `differs in all ${w[pwEscape(pwA("inclusion"), pwAnswer("strict"))]} positions`],
+      [de ? pwLab.observe : pwLabEn.observe, de ? `eine Falle mit Ausweg-Ordnung ${pwEscape(pwA("inclusion"), pwThird)}` : `a trap with escape order ${pwEscape(pwA("inclusion"), pwThird)}`],
+      [de ? source : pack.ui["3. In Modus B trägt bei G = 10 mit dem binären Reward nur etwa jede dreizehnte Gruppe Signal. Was kaufen die Teilpunkte, und was kosten sie?"] || "",
+        de ? `nur etwa jede ${w[Math.round(1 / pwSignal("binary"))]} Gruppe Signal` : `only about every ${w[Math.round(1 / pwSignal("binary"))]} group carries signal`]
+    ];
+    for (const [text, phrase] of words) { if (!text.includes(phrase)) pwFail(`${locale}: "${phrase}" is no longer printed where the reference puts it`); pwChecks++; }
+  }
+
+  // --- 8. the rendered stage, read back cell by cell, in both languages ------------------------------
+  // The class words are typed here, not read from RWL_CLASSES: a lab that swapped two labels would
+  // otherwise certify itself.
+  const PW_CLASS_WORDS = {
+    "de-DE": { optimum: "Optimum", step: "Stufe ·", plateau: "Plateau ·", trap: "Falle ·", strict: "strikte Falle ·" },
+    "en-US": { optimum: "Optimum", step: "step ·", plateau: "plateau ·", trap: "trap ·", strict: "strict trap ·" }
+  };
+  // Same for the row labels of the landscape table: the label is read next to the cell it names.
+  const PW_CENSUS_WORDS = {
+    "de-DE": { optimum: "Optimum", step: "Stufen", plateau: "Plateaus", trap: "Fallen", strict: "strikte Fallen" },
+    "en-US": { optimum: "Optimum", step: "Steps", plateau: "Plateaus", trap: "Traps", strict: "strict traps" }
+  };
+  const pwCensusLabels = (html, locale, where) => {
+    const rows = [...html.matchAll(/<th scope="row">([^<]*)<\/th><td data-rwl-census-([a-z]+)-distance=/g)];
+    if (rows.length !== 5) pwFail(`${locale} ${where}: the landscape table has ${rows.length} rows, not five`);
+    for (const [, label, kind] of rows) if (label !== PW_CENSUS_WORDS[locale][kind]) pwFail(`${locale} ${where}: the row for ${kind} is labelled "${label}"`);
+    pwChecks += 6;
+  };
+  const pwCells = html => Object.fromEntries([...html.matchAll(/data-rwl-([a-z-]+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
+  let pwRendered = 0;
+  for (const locale of ["de-DE", "en-US"]) {
+    const render = pwRenderers[locale];
+    for (const entry of pw.RWL_ANSWERS) for (const eps of pw.RWL_EPS_LADDER) {
+      const html = render({ rwlMode: "answer", rwlAnswer: entry.key, rwlEps: String(eps), rwlGroup: "10" }), cells = pwCells(html);
+      if (/undefined|NaN|\[object/.test(html)) pwFail(`${locale} ${entry.key}: the stage prints undefined or NaN`);
+      for (const key of PW_KEYS) {
+        const land = pwA(key), own = PW_REF[key](PW_PROMPT, entry.r), cls = land.classes.get(entry.r.join()), ref = pwOddsRef(land, entry.r, pw.RWL_DIGITS, eps, PW_GROUP);
+        if (Number(cells[`reward-${key}`]) !== own) pwFail(`${locale} ${entry.key} ${key}: the reward cell reads ${cells[`reward-${key}`]}`);
+        if (cells[`class-${key}`] !== cls) pwFail(`${locale} ${entry.key} ${key}: the class cell reads ${cells[`class-${key}`]}, the reference ${cls}`);
+        const move = cells[`move-${key}`];
+        if (cls === "optimum" ? move !== "none" : cls === "plateau" ? move !== `all:${own}` : (() => { const [pos, digit, value] = move.split(":").map(Number); const best = Math.max(...[...Array(entry.r.length).keys()].flatMap(i => [...Array(pw.RWL_DIGITS).keys()].filter(d => d !== entry.r[i]).map(d => PW_REF[key](PW_PROMPT, entry.r.map((x, j) => (j === i ? d : x)))))); return value !== best || PW_REF[key](PW_PROMPT, entry.r.map((x, j) => (j === pos - 1 ? digit : x))) !== best || digit === entry.r[pos - 1]; })())
+          pwFail(`${locale} ${entry.key} ${key}: the best single change ${move} is not the reference's best neighbour`);
+        const esc = pwEscape(land, entry.r);
+        if (cells[`escape-${key}`] !== (esc === Infinity ? "none" : String(esc))) pwFail(`${locale} ${entry.key} ${key}: escape cell ${cells[`escape-${key}`]} against ${esc}`);
+        pwClose(Number(cells[`better-${key}`]), ref.better, 1e-9, `${locale} ${entry.key} ${key} rendered better`);
+        pwClose(Number(cells[`worse-${key}`]), ref.worse, 1e-9, `${locale} ${entry.key} ${key} rendered worse`);
+        for (const kind of ["optimum", "step", "plateau", "trap", "strict"]) if (Number(cells[`census-${kind}-${key}`]) !== land.census[kind]) pwFail(`${locale} ${key}: the census cell ${kind} reads ${cells[`census-${kind}-${key}`]}`);
+        const word = html.match(new RegExp(`data-rwl-class-${key}="[a-z]+">([^<]*)<`))?.[1] || "";
+        if (!word.startsWith(PW_CLASS_WORDS[locale][cls]) || (cls === "trap" && word.startsWith(PW_CLASS_WORDS[locale].strict)))
+          pwFail(`${locale} ${entry.key} ${key}: the class cell says "${word}" for a ${cls}`);
+        pwChecks += 11;
+      }
+      pwCensusLabels(html, locale, entry.key);
+      // the printed share of worse draws has to be the one the cell carries, in the reader's locale
+      if (!html.includes(pwPct(locale, pwOddsRef(pwA("inclusion"), entry.r, pw.RWL_DIGITS, eps, PW_GROUP).worse, 2))) pwFail(`${locale} ${entry.key}: the worse share is not printed in the reader's locale`);
+      pwRendered++;
+    }
+    for (const group of pw.RWL_G_LADDER) {
+      const html = render({ rwlMode: "density", rwlAnswer: "third", rwlEps: "0.1", rwlGroup: String(group) }), cells = pwCells(html);
+      if (/undefined|NaN|\[object/.test(html)) pwFail(`${locale} G=${group}: the stage prints undefined or NaN`);
+      for (const key of PW_KEYS) {
+        const land = pwB(key), silent = pwSilentRef(land, group);
+        if (Number(cells[`max-${key}`]) !== land.globalMax) pwFail(`${locale} G=${group} ${key}: max cell`);
+        if (cells[`hist-${key}`] !== pwHist(land).map(([v, c]) => `${v}:${c}`).join(",")) pwFail(`${locale} G=${group} ${key}: histogram cell`);
+        pwClose(Number(cells[`silent-${key}`]), silent, 1e-12, `${locale} G=${group} ${key} rendered silent share`);
+        pwClose(Number(cells[`signal-${key}`]), 1 - silent, 1e-12, `${locale} G=${group} ${key} rendered signal share`);
+        pwClose(Number(cells[`mean-${key}`]), pwMeanShare(key), 1e-12, `${locale} G=${group} ${key} rendered mean share`);
+        for (const kind of ["optimum", "step", "plateau", "trap", "strict"]) if (Number(cells[`census-${kind}-${key}`]) !== land.census[kind]) pwFail(`${locale} G=${group} ${key}: census cell ${kind}`);
+        pwChecks += 6;
+      }
+      pwCensusLabels(html, locale, `G=${group}`);
+      const others = [...html.matchAll(/data-rwl-other-traps="(\d+)"/g)].map(m => Number(m[1]));
+      const othersRef = [1, 2].map(i => pwLand[`mode B prompt ${i + 1}|inclusion`].census.trap + pwLand[`mode B prompt ${i + 1}|inclusion`].census.strict);
+      if (others.join() !== othersRef.join()) pwFail(`${locale} G=${group}: the other prompts' trap counts read ${others}, the reference ${othersRef}`);
+      const verdictOne = `${locale === "de-DE" ? "also etwa eine von" : "so about one in"} ${Math.round(1 / (1 - pwSilentRef(pwB("binary"), group)))}`;
+      if (!html.includes(verdictOne)) pwFail(`${locale} G=${group}: the verdict does not say "${verdictOne}"`);
+      pwChecks += 2;
+      pwRendered++;
+    }
+  }
+  // English is English: the rendered mode A carries none of the German class words
+  const pwEnThird = pwRenderers["en-US"]({ rwlMode: "answer", rwlAnswer: "third", rwlEps: "0.1", rwlGroup: "10" });
+  for (const german of ["Falle", "Stufe", "Einzeländerung", "Ziehung", "Antworten aus den Ziffern"]) if (pwEnThird.includes(german)) pwFail(`the English stage still prints "${german}"`);
+  pwChecks += 5;
+
+  // --- 9. the short check: the right answers are the ones the numbers support -----------------------
+  const pwPanel = source.slice(source.indexOf('if(id==="reward-landscape") return `'), source.indexOf('return `<div class="panel">Lab folgt.</div>`;'));
+  const pwCheckFn = sliceDeclaration(source, "checkRewardLandscape");
+  const pwKey = { rwlCheckThird: "trap3", rwlCheckSeparable: "separable", rwlCheckDensity: "densityTraps", rwlCheckDepth: "pullsBack" };
+  for (const [select, value] of Object.entries(pwKey)) {
+    const own = pwPanel.slice(pwPanel.indexOf(`id="${select}"`), pwPanel.indexOf("</select>", pwPanel.indexOf(`id="${select}"`)));
+    if (!own.includes(`<option value="${value}">`)) pwFail(`the select ${select} does not offer its correct answer ${value}`);
+    if ((own.match(/<option value="[a-zA-Z0-9]+">/g) || []).length !== 3) pwFail(`the select ${select} must offer exactly three answers`);
+    if (!pwCheckFn.includes(`${select.replace("rwlCheck", "").replace(/^./, c => c.toLowerCase())}==="${value}"`)) pwFail(`checkRewardLandscape does not accept ${value} for ${select}`);
+    if (!sliceDeclaration(source, "restorePassedLab").includes(`${select}:"${value}"`)) pwFail(`restorePassedLab does not restore ${value} for ${select}`);
+    pwChecks += 4;
+  }
+  if (!pwCheckFn.includes('user.labChecks["reward-landscape"]=true') || !pwCheckFn.includes("saveUser(true)")) pwFail("the short check never records a pass");
+  pwChecks++;
+
+  // --- 10. fixtures: the reference comparison has to see a broken lab, and leave the real one alone ---
+  const pwProbe = (reward, classify, odds) => {
+    for (const entry of pw.RWL_ANSWERS) for (const key of PW_KEYS) {
+      if (reward(key, PW_PROMPT, entry.r) !== PW_REF[key](PW_PROMPT, entry.r)) throw new Error("reward");
+      if (classify(key, PW_PROMPT, entry.r, pw.RWL_DIGITS) !== pwAt(key, entry.r)) throw new Error("class");
+      const app = odds(key, PW_PROMPT, entry.r, pw.RWL_DIGITS, 0.1, PW_GROUP), ref = pwOddsRef(pwA(key), entry.r, pw.RWL_DIGITS, 0.1, PW_GROUP);
+      if (Math.abs(app.better - ref.better) > 1e-9 * Math.max(app.better, ref.better) + 1e-300 || Math.abs(app.worse - ref.worse) > 1e-9) throw new Error("odds");
+    }
+  };
+  const pwBust = (name, reward, classify, odds) => {
+    let caught = false;
+    try { pwProbe(reward, classify, odds); } catch { caught = true; }
+    if (!caught) pwFail(`the fixture "${name}" passes, so the reference comparison proves nothing`);
+    pwChecks++;
+  };
+  const pwReal = [pw.rwlReward, pw.rwlClassify, pw.rwlOdds];
+  pwBust("distance against the prompt's order", (key, p, r) => (key === "distance" ? r.filter((x, i) => x === p[i]).length : pw.rwlReward(key, p, r)), pwReal[1], pwReal[2]);
+  pwBust("inclusion counted with multiplicity", (key, p, r) => (key === "inclusion" ? r.filter(x => p.includes(x)).length + pw.rwlOrdering(r) : pw.rwlReward(key, p, r)), pwReal[1], pwReal[2]);
+  pwBust("ordering strict instead of <=", (key, p, r) => (key === "inclusion" ? pw.rwlInclusion(p, r) + r.slice(1).filter((y, i) => r[i] < y).length : pw.rwlReward(key, p, r)), pwReal[1], pwReal[2]);
+  pwBust("a trap read as a plateau", pwReal[0], (...args) => (pw.rwlClassify(...args) === "trap" ? "plateau" : pw.rwlClassify(...args)), pwReal[2]);
+  pwBust("the deviation spread over V instead of V - 1", pwReal[0], pwReal[1], (key, p, r, digits, eps, group) => pw.rwlOdds(key, p, r, digits + 1, eps, group));
+  let pwControl = true;
+  try { pwProbe(...pwReal); } catch { pwControl = false; }
+  if (!pwControl) pwFail("the control fixture fired on the real lab");
+  pwChecks++;
+
+  console.log(`card partial credit landscape OK: ${pwChecks} checks -- lecture 17's two sorting rewards transcribed from the trace give its three answers ${pwSix[0].join("/")} and ${pwSix[1].join("/")}; over all ${pwA("inclusion").space.length} answers sort_distance_reward has no trap and no plateau, sort_inclusion_ordering_reward ${pwTrapsIo} traps (${pwCensusA("inclusion").strict} strict) and the binary reward ${pwCensusA("binary").plateau} plateaus; every one of the ${pwPermCount} unsorted permutations is a trap because a single change costs exactly one inclusion point and wins at most one ordering point; from [0, 3, 1, 2] at ε = 0.1 a better draw has ${pwTenth.better.toExponential(4)} under inclusion and binary alike while ${(100 * pwTenth.worse).toFixed(2)} % are worse only under inclusion; in the training run a group carries signal with ${(100 * pwSignal("binary")).toFixed(4)} % binary against ${(100 * pwSignal("distance")).toFixed(4)} % and ${(100 * pwSignal("inclusion")).toFixed(4)} %; ${pwRendered} rendered states read back cell by cell in both languages, five fixtures caught and the control green`);
 }

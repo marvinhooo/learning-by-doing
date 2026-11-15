@@ -1,6 +1,13 @@
 # Activity
 
-Iteration Counter: 52
+Iteration Counter: 53
+
+## v174 - 2026-11-15 - die Antwort, die mehr Credit bekommt (Lecture 17s Sortier-Rewards)
+
+- Status: in Arbeit, geplanter Lauf, Zaehler 52 -> 53, gebaut auf dem Kettenkopf v173
+  (`87e7be2`) im zugewiesenen Worktree `suspicious-wilson-522915` (Branch
+  `claude/suspicious-wilson-522915`, per `git merge --ff-only` von v136 aufgeholt).
+- Cache-Bump auf **v151**; README 120 -> 121 Formeln, 64 -> 65 Labs.
 
 ## v173 - 2026-11-14 - der Nenner, der mitlernt (Lecture 17s freezing_parameters)
 

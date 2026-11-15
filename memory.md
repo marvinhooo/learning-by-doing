@@ -1657,3 +1657,29 @@
   unabhaengiger Rechenweg fuer jede "wann bricht es ab"-Aussage; der Mutationstest fand zwei
   Selbstbuergen (eine EN-Statusuebersetzung, die sich selbst bestaetigt, und eine Option
   `value="same"`, die Frage 3 schon traegt).
+
+## Die Antwort, die mehr Credit bekommt (v174)
+
+- **Lecture 17s Sortier-Rewards waren nicht in der App.** `simple_task` (Trace-Zeilen 144-164)
+  definiert `sort_distance_reward` und `sort_inclusion_ordering_reward` und inspiziert sie auf drei
+  Antworten zu [3, 1, 0, 2], ohne Werte zu drucken: 4, 1, 1 und 7, 3, 6. A5 §3.3 sagt nur, *dass*
+  es keine Teilpunkte gibt, nie warum. Jetzt: Karte `partial-credit-landscape`, Lab
+  `reward-landscape` (Modus A eine Antwort / drei Rewards, Modus B Signaldichte im Trainingslauf).
+- **Credit und Form sind zwei Fragen.** Lecture 17 begruendet den zweiten Reward mit der dritten
+  Antwort [0, 3, 1, 2] (6 von 7 statt 1 von 4) - und genau sie ist unter ihm eine Falle: keine
+  Einzelaenderung verbessert, Ausweg-Ordnung 3. Unter dem Distanz-Reward ist sie eine Stufe.
+- **Der Satz dahinter (erschoepfend geprueft):** auf einer Permutation des Prompts kostet jede
+  Einzelaenderung genau einen Inklusionspunkt und gewinnt hoechstens einen Ordnungspunkt (sie
+  beruehrt zwei Nachbarpaare und kann nie beide reparieren - das gilt fuer jede Antwort). Also ist
+  *jede* unsortierte Permutation unverbesserbar; die vernuenftigen Zwischenstaende sind die Fallen.
+  Ziffern 0-7: R_dist 0 Fallen/0 Plateaus, R_io 149 Fallen (2 strikt), R_bin 4.067 Plateaus.
+- **Falle ist nicht Plateau.** Aus [0, 3, 1, 2] ist eine bessere Ziehung unter R_io und R_bin
+  *exakt gleich* wahrscheinlich ((1 - eps)(eps/7)^3 = 2,6239e-6 bei eps = 0,1), aber nur unter
+  R_io sind 32,19 % schlechter und ziehen mit negativem Advantage zurueck.
+- **Dichte:** im Trainingslauf (vocab 5, 3 Positionen, G = 10, gleichverteilte Policy) traegt
+  eine Gruppe mit 7,7181 % (binaer) gegen 99,8692 % (R_dist) und 99,9682 % (R_io) Signal. Der
+  separable Distanz-Reward kauft die Dichte ohne Fallen.
+- **Werkzeug-Lehre:** ein Guard darf Klassen- und Zeilenwoerter nicht aus der App-Tabelle lesen,
+  sonst bestaetigt ein Label-Tausch sich selbst (Mutationstest fand die Zeilenbeschriftung der
+  Landschaftstabelle); und eine "grosse Anteil"-Annahme im Guard war bei eps = 0,01 falsch (3,66 %)
+  - die tragende Aussage ist "schlechter ueberwiegt besser um Groessenordnungen".
