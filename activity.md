@@ -4,10 +4,63 @@ Iteration Counter: 53
 
 ## v174 - 2026-11-15 - die Antwort, die mehr Credit bekommt (Lecture 17s Sortier-Rewards)
 
-- Status: in Arbeit, geplanter Lauf, Zaehler 52 -> 53, gebaut auf dem Kettenkopf v173
+- Status: abgeschlossen, geplanter Lauf, Zaehler 52 -> 53, gebaut auf dem Kettenkopf v173
   (`87e7be2`) im zugewiesenen Worktree `suspicious-wilson-522915` (Branch
-  `claude/suspicious-wilson-522915`, per `git merge --ff-only` von v136 aufgeholt).
+  `claude/suspicious-wilson-522915`, per `git merge --ff-only` von v136 aufgeholt). Ahnenpruefung
+  ueber alle `refs/heads` und `refs/remotes`: keine Spitze ausserhalb des Kopfs; keine
+  uncommittete Arbeit in den Worktrees der juengsten Laeufe. Keine laufende Codex-Session.
+- **v173s erster notierter Hebel nachgemessen:** Lecture 17s `simple_task` (Trace-Zeilen 144-164)
+  und seine zwei Rewards (`sort_distance_reward`, Zeilen 254-261; `sort_inclusion_ordering_reward`,
+  Zeilen 264-276) kamen in der App null Mal vor, ebenso `simple_task` und `max_rewards`. A5 §3.3
+  stand nur als "keine Teilpunkte" in der App, ohne Begruendung.
+- **Der Befund:** Die Lecture inspiziert die sechs Werte nicht gedruckt (4, 1, 1 und 7, 3, 6) und
+  lobt den zweiten Reward fuer die dritte Antwort [0, 3, 1, 2] - genau diese ist unter ihm eine
+  Falle (keine Einzelaenderung verbessert, Ausweg-Ordnung 3), unter dem Distanz-Reward eine Stufe.
+  Satz: eine Einzelaenderung kann nie beide Nachbarpaare reparieren (Ordnung +1 hoechstens, fuer
+  jede Antwort), und auf einer Permutation kostet sie genau einen Inklusionspunkt - also ist jede
+  der 23 unsortierten Permutationen unverbesserbar. Ziffern 0-7: R_dist 0 Fallen/0 Plateaus, R_io
+  149 Fallen (2 strikt), R_bin 4.067 Plateaus. Aus [0, 3, 1, 2] ist eine bessere Ziehung unter R_io
+  und R_bin exakt gleich wahrscheinlich ((1 - eps)(eps/7)^3 = 2,6239e-6 bei eps = 0,1), aber nur
+  unter R_io sind 32,19 % schlechter. Trainingslauf (vocab 5, G = 10): Gruppen mit Signal 7,7181 %
+  binaer gegen 99,8692 % / 99,9682 %.
+- **Neue Formelkarte `partial-credit-landscape`** (DE/EN, Antwortschluessel, `l17`/`a5`), kuratiert
+  in der Lecture-17-Station (nach `grpo-advantage`) und im Concept `rl-setup` (nach
+  `expected-reward`). 120 -> **121 Formeln**.
+- **Neues Lab `reward-landscape`** ("Teilpunkte im Reward: Signaldichte gegen Fallen", Modul rlvr,
+  Lecture 17): Modus A (9 kuratierte Antworten x 3 eps, drei Reward-Spalten mit Reward, Anteil,
+  Zerlegung, Klasse, beste Einzelaenderung, Ausweg-Ordnung, P(besser), P(schlechter), P(mind. eine
+  bessere unter 10), dazu die Landschaftstabelle aller 4.096 Antworten), Modus B (G-Leiter 2-64:
+  Verteilung, mittlerer Anteil, P(Optimum), P(Gruppe ohne/mit Signal), Klassen der 125 Antworten,
+  die zwei anderen Trainingsprompts). Vier Kurzcheck-Fragen, LAB_CONCEPTS rl-setup/grpo,
+  objektives Lab. 64 -> **65 Labs**.
+- **Neuer Guard-Block `card partial credit landscape`** (18.897 Pruefungen): Prompt und drei
+  Antworten einmal aus dem Trace, die Rewards aus dessen Python transkribiert; Antworten per
+  Rekursion, Klassen per Nachbarschleife und globalem Maximum, Ziehungschancen ueber
+  Hamming-Abstaende, Gruppenchance ueber die alternierende Binomialreihe, binaere Stille gegen
+  p^G + (1 - p)^G; der Permutationssatz Aenderung fuer Aenderung; jede Prosa-Zahl aus der Referenz
+  in DE und EN (Karte, Antwortschluessel, Transferantwort, Notizen, Beobachtungstext, Frage 3); 68
+  Renderzustaende zellweise in beiden Sprachen, Klassen- und Zeilenwoerter gegen feste Woerter; fuenf
+  Fixtures und eine Kontrolle. Dazu Eintrag im Render-Sweep: **21 Labs / 104.947 Zustaende**.
+- **Mutationstest: 48 Mutationen gefangen, 0 entkommen, 0 inert, 2 Kontrollen gruen**
+  (Schlankfassung, ~1 s je Lauf). Der erste Lauf hatte 1 Entkommer (vertauschte
+  Zeilenbeschriftungen der Landschaftstabelle - die Zahlen stimmten, die Beschriftung las niemand)
+  und 1 inerte Mutation (mehrdeutiger Anker im Test selbst); beide geschlossen.
+- Unterwegs fingen aeltere Bloecke sechs Stellen: deutsche Woerter in den englischen Aliases, zwei
+  fehlende EN-Eintraege (`nur`, zwei Funktionsnamen), ein Identitaetseintrag `Position`, der auf der
+  Liste "in beiden Sprachen gleich" steht, die README-Versionszeile, der Akkordeon-Kommentar (jetzt
+  121/373/113/139/377) und **ein echtes rohes `<` im Karten-expr**, das `formulaMarkup` ungeescaped
+  einsetzt (jetzt `&lt;`). Der eigene Block fing eine eigene falsche Annahme (bei eps = 0,01 sind nur
+  3,66 % schlechter; geprueft wird jetzt "schlechter ueberwiegt besser um Groessenordnungen").
+- Kein Browsertest (unbeaufsichtigt gesperrt). Ersatz headless: beide Modi in DE und EN gerendert
+  und gelesen; Render-Sweep und englischer Render ueber den echten Uebersetzer in der vollen Suite.
+- Volle Suite gruen: **131 Bloecke, exit 0**, 319 s (Kettenkopf 130).
 - Cache-Bump auf **v151**; README 120 -> 121 Formeln, 64 -> 65 Labs.
+- Commit: `7092f2e` (Inhalt).
+- Offen / naechste Hebel (gemessen, nicht gebaut): L17 Zeile 555 (Std-Normalisierung als
+  Laengenbias bezeichnet), L14 Bloom (FP/(TP+FP) statt FPR), L17 `max_rewards` (unter binaerem
+  Reward gleich RFTs Indikator, unter Teilpunkten "das Gruppenbeste, wie schlecht es auch ist"),
+  A5-Format-Teilpunkt c unter MaxRL (Gewicht 1/p -> (1 - c)/(c + (1 - c)p), gedeckelt bei
+  (1 - c)/c). Push nach `origin/main` bleibt Entscheidung des Menschen.
 
 ## v173 - 2026-11-14 - der Nenner, der mitlernt (Lecture 17s freezing_parameters)
 
