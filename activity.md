@@ -55,7 +55,7 @@ Iteration Counter: 53
   und gelesen; Render-Sweep und englischer Render ueber den echten Uebersetzer in der vollen Suite.
 - Volle Suite gruen: **131 Bloecke, exit 0**, 319 s (Kettenkopf 130).
 - Cache-Bump auf **v151**; README 120 -> 121 Formeln, 64 -> 65 Labs.
-- Commit: `7092f2e` (Inhalt).
+- Commits: `7092f2e` (Inhalt), `3c1f276` (Report).
 - Offen / naechste Hebel (gemessen, nicht gebaut): L17 Zeile 555 (Std-Normalisierung als
   Laengenbias bezeichnet), L14 Bloom (FP/(TP+FP) statt FPR), L17 `max_rewards` (unter binaerem
   Reward gleich RFTs Indikator, unter Teilpunkten "das Gruppenbeste, wie schlecht es auch ist"),
