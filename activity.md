@@ -1,6 +1,12 @@
 # Activity
 
-Iteration Counter: 53
+Iteration Counter: 54
+
+## v175 - 2026-11-16 - das Gruppenmittel zaehlt die eigene Antwort mit (A5 Gl. (24), endliches G)
+
+- Status: in Arbeit, geplanter Lauf, Zaehler 53 -> 54, gebaut auf dem Kettenkopf v174 (`0ff8b89`)
+  im zugewiesenen Worktree `trusting-bun-47f796` (per `git merge --ff-only` von v136 aufgeholt).
+- Cache-Bump auf **v152**.
 
 ## v174 - 2026-11-15 - die Antwort, die mehr Credit bekommt (Lecture 17s Sortier-Rewards)
 

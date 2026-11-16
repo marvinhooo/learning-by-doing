@@ -2083,7 +2083,7 @@ console.log(`offpolicy-clip OK: ${offValues} values, every wrong version hidden 
 // and each normalizer is a reweighting over prompts rather than a rescaling.
 const advNames = ["ADV_EPS", "ADV_LENGTHS", "ADV_MAX_LEN", "ADV_Z", "ADV_GROUPS", "ADV_VARIANTS",
   "ADV_LOSS_NORMS", "ADV_EPS_MODES", "advMean", "advSampleStd", "advAdvantages", "advSeqWeights",
-  "advPrunedShare", "ADV_LADDER", "ADV_CONVENTIONS", "advPromptWeight", "advEqualAdvantagePair"];
+  "advPrunedShare", "ADV_LADDER", "ADV_SIZES", "advGroupAdvantage", "advPromptWeight", "advEqualAdvantagePair"];
 const advApi = runInNewContext(`${numberPrelude}${advNames.map(name => sliceDeclaration(source, name)).join("\n")}; ({${advNames.join(",")}})`, {});
 const advShow = value => (Number.isNaN(value) ? "NaN" : value.toFixed(6));
 let advValues = 0;
@@ -2219,43 +2219,47 @@ for (const group of advApi.ADV_GROUPS) {
     throw new Error(`advantage-normalizers ${group.key}: with the sequence mean both responses must weigh exactly the same, that is what cancels the length`);
 }
 
-// derive_difficulty_reweightings, equations (41) to (43) with Z = G and G to infinity.
-for (const convention of advApi.ADV_CONVENTIONS)
-  for (const eta of advApi.ADV_LADDER) {
-    advValues += 3;
-    if (advApi.advPromptWeight(eta, "none", convention.size) !== 1)
-      throw new Error("advantage-normalizers: Dr. GRPO must reweight nothing, its answer to (a) is w = 1");
-    if (!Object.is(advApi.advPromptWeight(eta, "mean", convention.size), 1 / eta))
-      throw new Error("advantage-normalizers: the MaxRL weight must be exactly 1/eta, that is the answer to (c)");
-    const population = 1 / Math.sqrt(eta * (1 - eta));
-    const want = convention.size === Infinity ? population : population / Math.sqrt(convention.size / (convention.size - 1));
-    if (!Object.is(advApi.advPromptWeight(eta, "std", convention.size), want))
-      throw new Error("advantage-normalizers: the GRPO weight must be 1/std, that is the answer to (b)");
-  }
-for (const convention of advApi.ADV_CONVENTIONS) {
-  if (advShow(advApi.advPromptWeight(0.125, "std", convention.size)) !== advShow(advApi.advPromptWeight(0.875, "std", convention.size)))
-    throw new Error("advantage-normalizers: 1/std must be mirror-symmetric in eta, that is the second short-check answer");
-  if (advApi.advPromptWeight(0.125, "mean", convention.size) / advApi.advPromptWeight(0.875, "mean", convention.size) !== 7)
-    throw new Error("advantage-normalizers: MaxRL must weigh the hard group exactly seven times the easy one");
-  const weights = advApi.ADV_LADDER.map(eta => advApi.advPromptWeight(eta, "std", convention.size));
-  if (Math.min(...weights) !== weights[advApi.ADV_LADDER.indexOf(0.5)])
-    throw new Error("advantage-normalizers: 1/std must be smallest at eta = 0.5, the lab claims it penalises the groups with the most signal");
-}
-// The convention cancels in the relative column, which is why the derivation may use either.
+// derive_difficulty_reweightings, equations (41) to (43) with Z = G and G to infinity. Until v175 the
+// "G = 8" option of this control applied the limit's answers with the std convention swapped, and this
+// block certified exactly that (Dr. GRPO 1, MaxRL 1/eta at G = 8). A5's own equation (24) says the group
+// mean preserves the expectation only up to (G-1)/G, so at a finite G the option now shows the exact
+// expected weight, and that is held -- independently, by enumeration -- in "card group mean rescaling".
+// What stays here is the limit, which is the derivation's answer and has to be the textbook one.
+const advLimit = advApi.ADV_SIZES.find(entry => entry.size === Infinity);
+if (!advLimit) throw new Error("advantage-normalizers: the limit G -> infinity, the derivation's own question, is gone from the control");
 for (const eta of advApi.ADV_LADDER) {
-  const relative = advApi.ADV_CONVENTIONS.map(convention =>
-    advApi.advPromptWeight(eta, "std", convention.size) / advApi.advPromptWeight(0.5, "std", convention.size));
-  if (advShow(relative[0]) !== advShow(relative[1]))
-    throw new Error("advantage-normalizers: sample and population std may differ only by a constant factor, the lab claims it cancels in the relative column");
+  advValues += 4;
+  if (advApi.advPromptWeight(eta, "none", Infinity) !== 1 || advApi.advPromptWeight(eta, "rft", Infinity) !== 1)
+    throw new Error("advantage-normalizers: in the limit Dr. GRPO and RFT must reweight nothing, the answer to (a) is w = 1");
+  if (!Object.is(advApi.advPromptWeight(eta, "mean", Infinity), 1 / eta))
+    throw new Error("advantage-normalizers: in the limit the MaxRL weight must be exactly 1/eta, that is the answer to (c)");
+  if (!Object.is(advApi.advPromptWeight(eta, "std", Infinity), 1 / Math.sqrt(eta * (1 - eta))))
+    throw new Error("advantage-normalizers: in the limit the GRPO weight must be 1/std, that is the answer to (b)");
 }
+// The two claims of the second short-check answer hold at every offered G except G = 2, where both
+// columns are flat and the stage says so instead.
+for (const entry of advApi.ADV_SIZES) {
+  if (advShow(advApi.advPromptWeight(0.125, "std", entry.size)) !== advShow(advApi.advPromptWeight(0.875, "std", entry.size)))
+    throw new Error(`advantage-normalizers: 1/std must be mirror-symmetric in eta at G = ${entry.key}, that is the second short-check answer`);
+  if (entry.size === 2) continue;
+  const weights = advApi.ADV_LADDER.map(eta => advApi.advPromptWeight(eta, "std", entry.size));
+  if (Math.min(...weights) !== weights[advApi.ADV_LADDER.indexOf(0.5)])
+    throw new Error(`advantage-normalizers: 1/std must be smallest at eta = 0.5 at G = ${entry.key}, the lab claims it penalises the groups with the most signal`);
+  const maxrl = advApi.ADV_LADDER.map(eta => advApi.advPromptWeight(eta, "mean", entry.size));
+  if (maxrl.some((value, index) => index && !(value < maxrl[index - 1])))
+    throw new Error(`advantage-normalizers: MaxRL must fall strictly with eta at G = ${entry.key}, the lab says only it weights monotonically by difficulty`);
+  advValues += 3;
+}
+if (advApi.advPromptWeight(0.125, "mean", Infinity) / advApi.advPromptWeight(0.875, "mean", Infinity) !== 7)
+  throw new Error("advantage-normalizers: in the limit MaxRL must weigh the hard group exactly seven times the easy one");
 for (const eta of advApi.ADV_LADDER)
   if (!advApi.ADV_LADDER.some(other => Math.abs(other + eta - 1) < 1e-12))
     throw new Error(`advantage-normalizers: the ladder must be symmetric about eta = 0.5, ${eta} has no mirror row and the symmetry claim would have nothing to point at`);
 for (const eta of [0.125, 0.875])
   if (!advApi.ADV_LADDER.includes(eta))
     throw new Error(`advantage-normalizers: eta = ${eta} must stay in the ladder, both the short check and the transfer answer name it`);
-if (advApi.ADV_CONVENTIONS.find(entry => entry.key === "sample").size !== 8)
-  throw new Error("advantage-normalizers: the finite convention must be the G = 8 the variant mode computes with");
+if (advApi.ADV_SIZES.find(entry => entry.key === "8")?.size !== 8)
+  throw new Error("advantage-normalizers: the finite option must include the G = 8 the variant mode computes with");
 
 // Renderer guards: a number that is computed but never shown teaches nothing.
 const advVariantRenderer = sliceDeclaration(source, "advVariantStage");
@@ -2265,11 +2269,12 @@ for (const required of ["advNumber(100*report.pruned,1)", "advNumber(report.weig
   if (!advVariantRenderer.includes(required)) throw new Error(`advantage-normalizers variant renderer: must stay data-driven and show ${required}`);
 const advWeightRenderer = sliceDeclaration(source, "advWeightStage");
 for (const required of ["advPromptWeight(eta,column.key,size)", "advNumber(weight/refWeights[index],3)", "ADV_LADDER.map",
-  "advNumber(symmetricLow)", "advNumber(symmetricHigh)", "advNumber(maxLow,4)", "advNumber(maxHigh,4)", "advNumber(factor)"])
+  "advNumber(symmetricLow)", "advNumber(symmetricHigh)", "advNumber(maxLow,4)", "advNumber(maxHigh,4)", "advNumber(factor)",
+  "advNumber(maxLow/maxHigh,4)", "advNumber(drWeight,4)", "advNumber((size-1)/Math.sqrt(size),4)"])
   if (!advWeightRenderer.includes(required)) throw new Error(`advantage-normalizers weight renderer: must stay data-driven and show ${required}`);
 // Every verdict, label, and hint the data carries has to reach the screen.
 const advPanel = source.slice(source.indexOf('if(id==="advantage-normalizers") return'), source.indexOf('if(id==="shard-ledger") return'));
-for (const required of ["ADV_GROUPS.map", "ADV_LOSS_NORMS.map", "ADV_EPS_MODES.map", "ADV_LADDER.map", "ADV_CONVENTIONS.map"])
+for (const required of ["ADV_GROUPS.map", "ADV_LOSS_NORMS.map", "ADV_EPS_MODES.map", "ADV_LADDER.map", "ADV_SIZES.map"])
   if (!advPanel.includes(required)) throw new Error(`advantage-normalizers panel: the control ${required} must be built from the data`);
 if (!advVariantRenderer.includes("tr(group.hint)")) throw new Error("advantage-normalizers: every group hint must be rendered, otherwise it is dead data");
 
@@ -2284,7 +2289,8 @@ const advMission = base.assignments.find(entry => entry.id === "a5").missions.fi
 if (advMission.labs[0] !== "advantage-normalizers") throw new Error("advantage-normalizers: the lab belongs first in the a5:variants mission, the other three are borrowed");
 if (!sliceDeclaration(source, "OBJECTIVE_LAB_IDS").includes('"advantage-normalizers"')) throw new Error("advantage-normalizers: the lab must offer an objective short check");
 for (const key of ["Vier Varianten auf denselben acht Rollouts", "Welches Gewicht jeder Normalisierer einem Prompt gibt",
-  "Die Std ist symmetrisch, das Gruppenmittel nicht", "Warum die Konvention die Antwort nicht ändert", "Was der Loss-Nenner mit der Länge macht"])
+  "Die Std ist symmetrisch, das Gruppenmittel nicht", "Warum die Konvention die Antwort nicht ändert", "Was der Loss-Nenner mit der Länge macht",
+  "Der Gruppenmittelwert zählt die eigene Antwort mit"])
   if (typeof pack.ui?.[key] !== "string" || !pack.ui[key].trim() || pack.ui[key] === key)
     throw new Error(`ui.${key}: English translation is missing for the advantage-normalizers lab`);
 console.log(`advantage-normalizers OK: ${advValues} values, all four settings identical on the all-wrong group and distinct on every mixed one, GRPO weighs eta=0.125 and eta=0.875 alike at ${advShow(advApi.advPromptWeight(0.125, "std", Infinity))} while MaxRL splits them 8 to ${advApi.advPromptWeight(0.875, "mean", Infinity).toFixed(4)}`);
@@ -8667,15 +8673,15 @@ const renderLabs = [
     id: "advantage-normalizers", entry: "advStageMarkup", mode: "advMode", update: "updateAdvantageNormalizers",
     names: ["ADV_EPS", "ADV_LENGTHS", "ADV_MAX_LEN", "ADV_Z", "ADV_GROUPS", "ADV_VARIANTS", "ADV_LOSS_NORMS",
       "ADV_EPS_MODES", "advMean", "advSampleStd", "advAdvantages", "advSeqWeights", "advPrunedShare",
-      "ADV_LADDER", "ADV_CONVENTIONS", "advPromptWeight", "advEqualAdvantagePair", "advNumber", "advFind",
+      "ADV_LADDER", "ADV_SIZES", "advGroupAdvantage", "advPromptWeight", "advEqualAdvantagePair", "advNumber", "advFind",
       "advRead", "advSelection", "advVariantStage", "advWeightStage", "advStageMarkup"],
     options: {
-      advMode: ["variant", "weight"], advConvention: "ADV_CONVENTIONS", advEps: "ADV_EPS_MODES",
+      advMode: ["variant", "weight"], advSize: "ADV_SIZES", advEps: "ADV_EPS_MODES",
       advGroup: "ADV_GROUPS", advLossNorm: "ADV_LOSS_NORMS", advRef: "ADV_LADDER"
     },
     controls: {
       advGroup: ["variant"], advLossNorm: ["variant"], advEps: ["variant"],
-      advConvention: ["weight"], advRef: ["weight"]
+      advSize: ["weight"], advRef: ["weight"]
     },
     // Turning the guard term off on a zero-variance group is 0/0. The lab is built to show
     // that, so here the screen must carry NaN precisely when the arithmetic does.
@@ -8683,21 +8689,21 @@ const renderLabs = [
       api.advAdvantages(api.ADV_GROUPS.find(group => group.key === state.advGroup).rewards, variant.key,
         api.ADV_EPS_MODES.find(mode => mode.key === state.advEps).eps).adv.some(Number.isNaN)),
     anchors: [
-      [{ advMode: "weight", advConvention: "sample", advEps: "guard", advGroup: "mixed", advLossNorm: "constant", advRef: "0.125" }, "1.1429",
+      [{ advMode: "weight", advSize: "8", advEps: "guard", advGroup: "mixed", advLossNorm: "constant", advRef: "0.125" }, "1.1429",
         "MaxRL's split between the two equal-advantage responses has to be printed, it is the whole comparison"],
-      [{ advMode: "weight", advConvention: "population", advEps: "guard", advGroup: "mixed", advLossNorm: "constant", advRef: "0.125" }, "3.023716",
+      [{ advMode: "weight", advSize: "inf", advEps: "guard", advGroup: "mixed", advLossNorm: "constant", advRef: "0.125" }, "3.023716",
         "the weight GRPO gives both members of the equal-advantage pair has to be printed"],
       // A row whose advantages are NaN used to print "no gradient: 0.0 %" -- the reading a
       // healthy group gives -- in the one state built to show why advantage_eps exists. The
       // same group with the guard term on prints 100.0 %, so the number flipped the lesson.
-      [{ advMode: "variant", advConvention: "sample", advEps: "none", advGroup: "allWrong", advLossNorm: "constant", advRef: "0.125" }, "Gradient undefiniert · 0/0",
+      [{ advMode: "variant", advSize: "8", advEps: "none", advGroup: "allWrong", advLossNorm: "constant", advRef: "0.125" }, "Gradient undefiniert · 0/0",
         "a row of NaN advantages must say the gradient is undefined, not report a share of pruned rollouts"],
-      [{ advMode: "variant", advConvention: "sample", advEps: "guard", advGroup: "allWrong", advLossNorm: "constant", advRef: "0.125" }, "ohne Gradient: 100.0 %",
+      [{ advMode: "variant", advSize: "8", advEps: "guard", advGroup: "allWrong", advLossNorm: "constant", advRef: "0.125" }, "ohne Gradient: 100.0 %",
         "with the guard term the same group prunes completely, and that is the number the row must print"]
     ],
     // and the misleading pair must not come back
     forbid: [
-      [{ advMode: "variant", advConvention: "sample", advEps: "none", advGroup: "allWrong", advLossNorm: "constant", advRef: "0.125" }, "ohne Gradient: 0.0 %",
+      [{ advMode: "variant", advSize: "8", advEps: "none", advGroup: "allWrong", advLossNorm: "constant", advRef: "0.125" }, "ohne Gradient: 0.0 %",
         "a NaN advantage is not a rollout that still carries a gradient"]
     ]
   },
@@ -32259,4 +32265,335 @@ ${sliceDeclaration(source, "expNum")}
   pwChecks++;
 
   console.log(`card partial credit landscape OK: ${pwChecks} checks -- lecture 17's two sorting rewards transcribed from the trace give its three answers ${pwSix[0].join("/")} and ${pwSix[1].join("/")}; over all ${pwA("inclusion").space.length} answers sort_distance_reward has no trap and no plateau, sort_inclusion_ordering_reward ${pwTrapsIo} traps (${pwCensusA("inclusion").strict} strict) and the binary reward ${pwCensusA("binary").plateau} plateaus; every one of the ${pwPermCount} unsorted permutations is a trap because a single change costs exactly one inclusion point and wins at most one ordering point; from [0, 3, 1, 2] at ε = 0.1 a better draw has ${pwTenth.better.toExponential(4)} under inclusion and binary alike while ${(100 * pwTenth.worse).toFixed(2)} % are worse only under inclusion; in the training run a group carries signal with ${(100 * pwSignal("binary")).toFixed(4)} % binary against ${(100 * pwSignal("distance")).toFixed(4)} % and ${(100 * pwSignal("inclusion")).toFixed(4)} %; ${pwRendered} rendered states read back cell by cell in both languages, five fixtures caught and the control green`);
+}
+
+// ---- card group mean rescaling: the group mean counts the own response (v175) ---------------------
+// A5 section 4.1.5 (equations (20) to (24), p. 11) says the group-mean baseline preserves the
+// expectation only up to a rescaling (G-1)/G, because mu depends on the responses. Lecture 16 (slide
+// 35) says Dr. GRPO comes close to REINFORCE with a leave-one-out baseline; exactly, r_j - mu =
+// ((G-1)/G)(r_j - mu_-j), response by response. think_about_rft asks whether RFT and Dr. GRPO have the
+// same expectation, derive_difficulty_reweightings asks for G -> infinity. Against the chain head the
+// app named the factor nowhere, and advantage-normalizers printed under "G = 8 ... was dein Code
+// rechnet" the limit's answers with the std convention swapped: Dr. GRPO 1 where the run has 0.875,
+// MaxRL 1/eta = 8 at eta = 0.125 where it has 4.8584 -- and the old guard certified both.
+//
+// This block builds its own reference by a different route than the lab. The lab conditions on the
+// m hits among the other G-1 rollouts; the reference enumerates whole groups -- every binary reward
+// vector up to G = 16, and the group's own count K ~ Bin(G, eta) beyond that -- computes every
+// advantage the way torch would from the vector (mean, Bessel std, the four settings of section 5.4,
+// a zero numerator staying zero as advantage_eps -> 0), and weights each response by the score of a
+// Bernoulli(eta). On that it holds the closed forms, the per-response identity, lecture 17's four
+// compute_deltas modes, the lab's weights, every rendered cell in both languages, the card's prose
+// numbers, the fourth short-check question, and five fixtures with a control.
+{
+  const gmFail = message => { throw new Error(`card group mean rescaling: ${message}`); };
+  let gmChecks = 0;
+  const gmCard = base.formulas.find(item => item.id === "group-mean-rescaling");
+  const gmEn = englishFormulas["group-mean-rescaling"];
+  if (!gmCard) gmFail("the card is not in FORMULAS");
+  if (!gmEn) gmFail("the card has no English twin");
+  if (!gmCard.answer || !gmEn.answer) gmFail("the card or its English twin has no answer key");
+  if (JSON.stringify(gmCard.sources) !== JSON.stringify(["a5", "l16", "l17"])) gmFail(`the card cites ${JSON.stringify(gmCard.sources)} instead of A5, lecture 16 and lecture 17`);
+  if (gmCard.cat !== "RL" || gmEn.cat !== "RL") gmFail("the card is filed outside RL in one of the two languages");
+  if (base.formulaRefs.group_mean_rescaling !== "A5 S. 11, 28–29 · L16 S. 35 · L17 S. 7–8"
+    || !englishSource.includes(`"group_mean_rescaling": "A5 p. 11, 28–29 · L16 p. 35 · L17 p. 7–8"`)) gmFail("the page references are missing in one language");
+  gmChecks += 6;
+  // Curated after the card it builds on in every list that carries it -- a dependency, not a position.
+  const gmAfter = (label, list, before) => {
+    if (!list.includes("group-mean-rescaling")) gmFail(`${label} does not carry the card`);
+    if (list.indexOf(before) < 0) gmFail(`${label} no longer carries ${before}, the card this one rests on`);
+    if (list.indexOf("group-mean-rescaling") < list.indexOf(before)) gmFail(`${label} lists the card before ${before}`);
+    gmChecks += 3;
+  };
+  gmAfter("lecture 16's guide", base.lectureGuides.l16.formulas, "grpo-variants");
+  gmAfter("lecture 17's guide", base.lectureGuides.l17.formulas, "grpo-advantage");
+  gmAfter("the grpo-variants concept", base.concepts.find(item => item.id === "grpo-variants").formulas, "grpo-variants");
+  const gmFind = (node, id) => { if (!node || typeof node !== "object") return null; if (node.id === id) return node; for (const v of Object.values(node)) { const hit = gmFind(v, id); if (hit) return hit; } return null; };
+  const gmStep = gmFind(readConstant("QUICK_PATH"), "a5-variants");
+  if (!gmStep || !gmStep.formulas.includes("group-mean-rescaling")) gmFail("the quick-path step that carries think_about_rft does not carry the card");
+  for (const problem of ["think_about_rft", "derive_difficulty_reweightings"]) if (!gmStep.core.includes(problem)) gmFail(`the quick-path step no longer carries ${problem}, the problem the card answers`);
+  for (const id of ["l16", "l17"]) if (!base.lectureGuides[id].labs.includes("advantage-normalizers")) gmFail(`${id} no longer offers the lab whose weight mode this card computes`);
+  gmChecks += 5;
+
+  // --- 1. the reference: whole groups, advantages as torch computes them from the vector ------------
+  const GM_SETTINGS = { rft: ["none", "none"], none: ["mean", "none"], std: ["mean", "std"], mean: ["mean", "mean"] };
+  const GM_KEYS = Object.keys(GM_SETTINGS);
+  const gmMean = v => v.reduce((a, b) => a + b, 0) / v.length;
+  const gmStd = v => { const m = gmMean(v); return Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0) / (v.length - 1)); };
+  const gmPopStd = v => { const m = gmMean(v); return Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0) / v.length); };
+  const gmAdv = (rewards, key, std = gmStd) => {
+    const [baseline, normalizer] = GM_SETTINGS[key];
+    const mu = gmMean(rewards), b = baseline === "mean" ? mu : 0;
+    const c = normalizer === "std" ? std(rewards) : normalizer === "mean" ? mu : 1;
+    return rewards.map(r => (r - b === 0 ? 0 : (r - b) / c));
+  };
+  // d/d eta of log Bernoulli(eta)
+  const gmScore = (r, eta) => (r ? 1 / eta : -1 / (1 - eta));
+  const gmEnumWeight = (G, eta, key, std = gmStd) => {
+    let total = 0;
+    for (let bits = 0; bits < 2 ** G; bits++) {
+      const r = Array.from({ length: G }, (_, j) => (bits >> j) & 1);
+      const k = r.reduce((a, b) => a + b, 0), a = gmAdv(r, key, std);
+      total += eta ** k * (1 - eta) ** (G - k) * r.reduce((s, rj, j) => s + a[j] * gmScore(rj, eta), 0) / G;
+    }
+    return total;
+  };
+  const gmChoose = (n, k) => { let c = 1; for (let i = 1; i <= k; i++) c = c * (n - k + i) / i; return c; };
+  const gmCountWeight = (G, eta, key, std = gmStd) => {
+    let total = 0;
+    for (let k = 0; k <= G; k++) {
+      const a = gmAdv(Array.from({ length: G }, (_, j) => (j < k ? 1 : 0)), key, std);
+      const hit = k ? a[0] : 0, miss = k < G ? a[G - 1] : 0;
+      total += gmChoose(G, k) * eta ** k * (1 - eta) ** (G - k) * (k * hit / eta - (G - k) * miss / (1 - eta)) / G;
+    }
+    return total;
+  };
+  const GM_LIMIT = { rft: () => 1, none: () => 1, mean: eta => 1 / eta, std: eta => 1 / Math.sqrt(eta * (1 - eta)) };
+  const gmRef = (G, eta, key) => (G === Infinity ? GM_LIMIT[key](eta) : gmCountWeight(G, eta, key));
+  const gmClose = (a, b, tol = 1e-12) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+  const GM_ETAS = [0.01, 0.125, 0.25, 0.3, 0.5, 0.75, 0.875, 0.99];
+  // the two routes agree wherever both can run
+  for (const G of [2, 3, 4, 8, 16]) for (const eta of GM_ETAS) for (const key of GM_KEYS) {
+    const e = gmEnumWeight(G, eta, key), c = gmCountWeight(G, eta, key);
+    if (!gmClose(e, c, 1e-10)) gmFail(`G = ${G}, eta = ${eta}, ${key}: enumeration ${e} against the count route ${c}`);
+    gmChecks++;
+  }
+  // the closed forms of the card's read field
+  for (const G of [2, 3, 4, 8, 16, 64]) for (const eta of GM_ETAS) {
+    if (!gmClose(gmCountWeight(G, eta, "rft"), 1)) gmFail(`RFT's weight at G = ${G}, eta = ${eta} is not 1`);
+    if (!gmClose(gmCountWeight(G, eta, "none"), (G - 1) / G)) gmFail(`Dr. GRPO's weight at G = ${G}, eta = ${eta} is not (G-1)/G`);
+    if (!gmClose(gmCountWeight(G, eta, "mean"), (1 - (1 - eta) ** (G - 1)) / eta, 1e-10)) gmFail(`MaxRL's weight at G = ${G}, eta = ${eta} is not (1 - (1-eta)^(G-1))/eta`);
+    let series = 0; for (let t = 0; t <= G - 2; t++) series += (1 - eta) ** t;
+    if (!gmClose(series, (1 - (1 - eta) ** (G - 1)) / eta, 1e-10)) gmFail(`the truncated series at G = ${G} is not the closed form`);
+    if (!(series < G - 1 || G === 2)) gmFail(`MaxRL reaches the cap G - 1 at G = ${G}, eta = ${eta}`);
+    gmChecks += 5;
+  }
+  // the edges the lab and the card print: MaxRL tends to G - 1, GRPO to (G-1)/sqrt(G), neither passes it
+  for (const G of [2, 4, 8, 16, 64]) {
+    if (Math.abs(gmCountWeight(G, 1e-7, "mean") - (G - 1)) > 1e-4 * G) gmFail(`MaxRL does not tend to G - 1 = ${G - 1} at the hard edge`);
+    if (Math.abs(gmCountWeight(G, 1e-7, "std") - (G - 1) / Math.sqrt(G)) > 1e-4 * G) gmFail(`GRPO does not tend to (G-1)/sqrt(G) at the hard edge, G = ${G}`);
+    for (let i = 1; i < 200; i++) {
+      const eta = i / 200;
+      if (gmCountWeight(G, eta, "std") > (G - 1) / Math.sqrt(G) + 1e-12) gmFail(`GRPO passes (G-1)/sqrt(G) at G = ${G}, eta = ${eta}`);
+      if (gmCountWeight(G, eta, "mean") > G - 1 + 1e-12) gmFail(`MaxRL passes G - 1 at G = ${G}, eta = ${eta}`);
+    }
+    gmChecks += 2 + 2 * 199;
+  }
+  // and the limit is approached: every column moves towards its G -> infinity answer as G grows
+  for (const key of GM_KEYS) for (const eta of [0.125, 0.25, 0.5]) {
+    const gaps = [8, 16, 64, 256].map(G => Math.abs(gmCountWeight(G, eta, key) - GM_LIMIT[key](eta)));
+    if (gaps.some((gap, i) => i && gap > gaps[i - 1] + 1e-15)) gmFail(`${key} at eta = ${eta} does not approach its limit as G grows: ${gaps.map(g => g.toExponential(2))}`);
+    gmChecks++;
+  }
+  // the stage's convention box: at a fixed finite G the population std scales every weight alike
+  for (const G of [2, 4, 8, 16, 64]) {
+    const ratios = GM_ETAS.map(eta => gmCountWeight(G, eta, "std", gmPopStd) / gmCountWeight(G, eta, "std"));
+    if (ratios.some(r => !gmClose(r, Math.sqrt(G / (G - 1)), 1e-10))) gmFail(`at G = ${G} the population std does not scale every weight by sqrt(G/(G-1)), so "the convention cancels" would be false`);
+    gmChecks++;
+  }
+
+  // --- 2. the per-response identity, and lecture 17's compute_deltas on the same groups -------------
+  // trace lines 357-386: rewards; centered_rewards = r - mean; normalized_rewards = (r - mean)/(std + 1e-5)
+  // with torch.std; max_rewards = where(r == max, r, 0)
+  const gmDeltas = (r, mode) => {
+    const mu = gmMean(r);
+    if (mode === "rewards") return r.slice();
+    if (mode === "centered_rewards") return r.map(x => x - mu);
+    if (mode === "normalized_rewards") { const sd = gmStd(r); return r.map(x => (x - mu) / (sd + 1e-5)); }
+    const top = Math.max(...r); return r.map(x => (x === top ? x : 0));
+  };
+  for (let G = 2; G <= 10; G++) for (let bits = 0; bits < 2 ** G; bits++) {
+    const r = Array.from({ length: G }, (_, j) => (bits >> j) & 1);
+    const centered = gmAdv(r, "none");
+    r.forEach((x, j) => {
+      const others = (r.reduce((a, b) => a + b, 0) - x) / (G - 1);
+      if (!gmClose(centered[j], (G - 1) / G * (x - others), 1e-14)) gmFail(`r_j - mu is not ((G-1)/G)(r_j - mu_-j) at G = ${G}, vector ${r.join("")}`);
+    });
+    if (gmDeltas(r, "max_rewards").join() !== gmDeltas(r, "rewards").join()) gmFail(`max_rewards differs from rewards on the binary vector ${r.join("")}`);
+    if (gmDeltas(r, "rewards").join() !== gmAdv(r, "rft").join()) gmFail("rewards is not RFT's advantage");
+    if (gmDeltas(r, "centered_rewards").some((d, j) => !gmClose(d, centered[j], 1e-15))) gmFail("centered_rewards is not Dr. GRPO's advantage");
+    const grpo = gmAdv(r, "std");
+    if (gmDeltas(r, "normalized_rewards").some((d, j) => Math.abs(d - grpo[j]) > 1e-4 * Math.max(1, Math.abs(grpo[j])))) gmFail(`normalized_rewards is not GRPO's advantage up to the 1e-5 guard, vector ${r.join("")}`);
+    gmChecks += G + 4;
+  }
+  // the "under a binary reward" in the card is a condition, not decoration: with partial credit it fails
+  if (gmDeltas([1, 2], "max_rewards").join() === gmDeltas([1, 2], "rewards").join()) gmFail("max_rewards equals rewards on [1, 2] too, so the card's binary qualifier would be idle");
+  gmChecks++;
+
+  // --- 3. the lab's weights against the reference ---------------------------------------------------
+  const gmNames = ["ADV_EPS", "ADV_LENGTHS", "ADV_MAX_LEN", "ADV_Z", "ADV_GROUPS", "ADV_VARIANTS", "ADV_LOSS_NORMS", "ADV_EPS_MODES",
+    "ADV_LADDER", "ADV_SIZES", "advGroupAdvantage", "advPromptWeight", "advNumber", "advFind", "advRead", "advSelection",
+    "advWeightStage", "advStageMarkup"];
+  const gmOrdered = [...gmNames].sort((a, b) => declarationStart(a) - declarationStart(b));
+  const gmUi = JSON.stringify(pack.ui);
+  const gmPrelude = locale => `const localeCode = () => "${locale}";\n${sliceDeclaration(source, "fixedNum")}\n${sliceDeclaration(source, "expNum")}\n`
+    + `const esc = value => String(value ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));\n`
+    + `const gmPack = ${locale === "en-US" ? gmUi : "{}"};\nconst localizedUi = value => Object.prototype.hasOwnProperty.call(gmPack, value) ? gmPack[value] : value;\n`
+    + gmOrdered.map(name => sliceDeclaration(source, name)).join("\n") + "\n";
+  const gm = runInNewContext(`${gmPrelude("de-DE")}; ({ADV_LADDER, ADV_SIZES, advPromptWeight})`, { Math, Number });
+  const gmRender = (binding, locale) => runInNewContext(`${gmPrelude(locale)}; advStageMarkup(${JSON.stringify(binding)})`, { Math, Number });
+  if (JSON.stringify(gm.ADV_SIZES.map(entry => [entry.key, entry.size])) !== JSON.stringify([["2", 2], ["4", 4], ["8", 8], ["16", 16], ["64", 64], ["inf", null]]))
+    gmFail(`the group-size control offers ${JSON.stringify(gm.ADV_SIZES.map(entry => entry.key))}`);
+  if (gm.ADV_SIZES[5].size !== Infinity) gmFail("the last option is not the limit G -> infinity");
+  if (JSON.stringify([...gm.ADV_LADDER]) !== JSON.stringify([0.125, 0.25, 0.5, 0.75, 0.875])) gmFail("the eta ladder moved, and the card's numbers are read off it");
+  const gmPanel = source.slice(source.indexOf('if(id==="advantage-normalizers") return'), source.indexOf('if(id==="shard-ledger") return'));
+  if (!gmPanel.includes('<select class="select" id="advSize">${ADV_SIZES.map((entry,index)=>`<option value="${entry.key}" ${index===2?"selected":""}>'))
+    gmFail("the panel does not preselect G = 8, A5's group_size");
+  if (!sliceDeclaration(source, "advSelection").includes('groupSize:advFind(ADV_SIZES,read("advSize"),2)')) gmFail("advSelection does not fall back to G = 8");
+  if (gm.ADV_SIZES[2].size !== 8) gmFail("index 2 of the control is not G = 8");
+  gmChecks += 6;
+  for (const entry of gm.ADV_SIZES) for (const eta of gm.ADV_LADDER) for (const key of GM_KEYS) {
+    const lab = gm.advPromptWeight(eta, key, entry.size), ref = gmRef(entry.size, eta, key);
+    if (!gmClose(lab, ref, 1e-12)) gmFail(`G = ${entry.key}, eta = ${eta}, ${key}: the lab prints ${lab}, the reference has ${ref}`);
+    gmChecks++;
+  }
+
+  // --- 4. every state of the weight mode, rendered and read back in both languages -----------------
+  const gmFmt = (locale, value, digits) => Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const gmCells = (html, attr) => Object.fromEntries([...html.matchAll(new RegExp(`data-${attr}="([^"]+)">([^<]*)<`, "g"))].map(m => [m[1], m[2]]));
+  // a label without German words ("G = 2") has no entry and is the same in both languages
+  const gmUiOf = (text, locale) => (locale === "en-US" ? (pack.ui[text] ?? text) : text);
+  const gmEsc = value => String(value).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const GM_SHAPE_TWO = source.match(/tr\("(Bei G = 2 gewichtet keiner der vier Normalisierer[^"]*)"\)/)[1];
+  const GM_SHAPE_ANY = source.match(/tr\("(Nur die Division durch μ gewichtet monoton nach Schwierigkeit;[^"]*)"\)/)[1];
+  const GM_OWN_LIMIT = source.match(/tr\("(Im Grenzfall verschwinden beide Effekte[^"]*)"\)/)[1];
+  const GM_OWN_FINITE = source.match(/tr\("(Zerlegt man μ in den eigenen Reward[^"]*)"\)/)[1];
+  const GM_LINK_FINITE = source.match(/tr\("(Bei endlichem G steckt in diesen Zahlen schon[^"]*)"\)/)[1];
+  const GM_LINK_LIMIT = source.match(/tr\("(Diese Gewichte gelten im Grenzfall G → ∞\.[^"]*)"\)/)[1];
+  const GM_INTRO_FINITE = source.match(/tr\("(Bei endlichem G steht hier stattdessen das exakte Gewicht[^"]*)"\)/)[1];
+  for (const text of [GM_SHAPE_TWO, GM_SHAPE_ANY, GM_OWN_LIMIT, GM_OWN_FINITE, GM_LINK_FINITE, GM_LINK_LIMIT, GM_INTRO_FINITE])
+    if (typeof pack.ui[text] !== "string" || pack.ui[text] === text) gmFail(`"${text.slice(0, 60)}" has no English entry`);
+  const gmStrip = html => html.replace(/<[^>]+>/g, " ");
+  let gmRendered = 0;
+  for (const entry of gm.ADV_SIZES) for (const refEta of gm.ADV_LADDER) for (const locale of ["de-DE", "en-US"]) {
+    const html = gmRender({ advMode: "weight", advSize: entry.key, advRef: String(refEta), advGroup: "mixed", advLossNorm: "constant", advEps: "guard" }, locale);
+    const where = `G = ${entry.key}, reference ${refEta}, ${locale}`;
+    const finite = entry.size !== Infinity, f = (v, d) => gmFmt(locale, v, d);
+    const weights = gmCells(html, "adv-weight"), relative = gmCells(html, "adv-relative");
+    if (Object.keys(weights).length !== 20 || Object.keys(relative).length !== 20) gmFail(`${where}: the table shows ${Object.keys(weights).length} weights and ${Object.keys(relative).length} ratios, not 4 columns times 5 rows`);
+    // the cells are read by key, so the order they stand in and the header above them need their own check
+    const order = [...html.matchAll(/data-adv-weight="([a-z]+)\|/g)].map(m => m[1]).join();
+    if (order !== Array(5).fill("rft,none,std,mean").join()) gmFail(`${where}: the cells run in the order ${order}`);
+    const header = ["RFT · b = 0", "Dr. GRPO · c = 1", "GRPO · c = std", "MaxRL · c = μ"].map(label => gmEsc(gmUiOf(label, locale))).join(" · ");
+    if (!html.includes(header)) gmFail(`${where}: the column header does not name RFT, Dr. GRPO, GRPO and MaxRL in the order of the cells`);
+    for (const key of GM_KEYS) for (const eta of gm.ADV_LADDER) {
+      const w = gmRef(entry.size, eta, key), w0 = gmRef(entry.size, refEta, key);
+      if (weights[`${key}|${eta}`] !== f(w, 4)) gmFail(`${where}: ${key} at eta = ${eta} reads ${weights[`${key}|${eta}`]}, the reference ${f(w, 4)}`);
+      if (relative[`${key}|${eta}`] !== f(w / w0, 3)) gmFail(`${where}: ${key} at eta = ${eta} reads ${relative[`${key}|${eta}`]}× against the reference point, the reference ${f(w / w0, 3)}×`);
+      gmChecks += 2;
+    }
+    const split = gmCells(html, "adv-split").maxrl;
+    if (split !== f(gmRef(entry.size, 0.125, "mean") / gmRef(entry.size, 0.875, "mean"), 4)) gmFail(`${where}: MaxRL's edge ratio reads ${split}`);
+    const own = gmCells(html, "adv-own");
+    if (finite) {
+      if (own.dr !== f((entry.size - 1) / entry.size, 4)) gmFail(`${where}: the box prints Dr. GRPO at ${own.dr}, not (G-1)/G`);
+      if (own.maxrl !== f(gmRef(entry.size, 0.125, "mean"), 4)) gmFail(`${where}: the box prints MaxRL at eta = 0.125 as ${own.maxrl}`);
+      if (own.cap !== f(entry.size - 1, 0)) gmFail(`${where}: the box caps MaxRL at ${own.cap}, not G - 1`);
+      if (own.edge !== f((entry.size - 1) / Math.sqrt(entry.size), 4)) gmFail(`${where}: the box bounds GRPO at ${own.edge}, not (G-1)/sqrt(G)`);
+    } else if (Object.keys(own).length) gmFail(`${where}: the limit prints finite-G numbers in the group-mean box`);
+    // each sentence exactly where it is true, and its rival nowhere
+    const has = text => html.includes(gmEsc(gmUiOf(text, locale)));
+    const pairs = [[entry.size === 2, GM_SHAPE_TWO, GM_SHAPE_ANY], [finite, GM_OWN_FINITE, GM_OWN_LIMIT], [finite, GM_LINK_FINITE, GM_LINK_LIMIT]];
+    for (const [condition, yes, no] of pairs) {
+      const [shown, hidden] = condition ? [yes, no] : [no, yes];
+      if (!has(shown)) gmFail(`${where}: "${shown.slice(0, 50)}" is missing`);
+      if (has(hidden)) gmFail(`${where}: "${hidden.slice(0, 50)}" is printed where it is false`);
+    }
+    if (has(GM_INTRO_FINITE) !== finite) gmFail(`${where}: the finite-G introduction ${finite ? "is missing" : "is printed in the limit"}`);
+    if (!html.includes(gmEsc(gmUiOf(entry.label, locale)))) gmFail(`${where}: the heading does not name the selected G`);
+    if (locale === "en-US" && GERMAN_WORDS.test(gmStrip(html))) gmFail(`${where}: German on the English stage: "${gmStrip(html).match(GERMAN_WORDS)[0]}"`);
+    gmChecks += 16; gmRendered++;
+  }
+
+  // --- 5. the quick check's fourth question ---------------------------------------------------------
+  const gmQ4 = /<select class="select" id="advCheckFinite">([\s\S]*?)<\/select>/.exec(gmPanel);
+  if (!gmQ4) gmFail("the fourth question is not in the panel");
+  for (const value of ["sameDirection", "exact", "otherDirection"]) if (!gmQ4[1].includes(`<option value="${value}">`)) gmFail(`the option ${value} is gone from the fourth question`);
+  if ((gmQ4[1].match(/<option /g) || []).length !== 4) gmFail("the fourth question offers a different number of options than its empty one and three answers");
+  if (!/finite==="sameDirection"\)\{user\.labChecks\["advantage-normalizers"\]=true/.test(source)) gmFail("checkAdvantageNormalizers does not require the fourth answer");
+  if (!source.includes('"advantage-normalizers":{advCheckUniform:"zeroNumerator",advCheckSymmetry:"mirrored",advCheckLength:"five",advCheckFinite:"sameDirection"}')) gmFail("the solved state does not fill the fourth answer");
+  // the wrong options are refuted by the stage itself: Dr. GRPO is not 1 at G = 8, and its column is flat
+  if (gmRef(8, 0.125, "none") === 1) gmFail("'exactly the same expectation' would not be refuted at G = 8");
+  if (gm.ADV_LADDER.some(eta => !gmClose(gmRef(8, eta, "none"), gmRef(8, 0.5, "none")))) gmFail("'another direction' would not be refuted: Dr. GRPO's column is not flat");
+  gmChecks += 8;
+
+  // --- 6. the lab's own words ------------------------------------------------------------------------
+  const gmLab = base.labs.find(item => item.id === "advantage-normalizers"), gmLabEn = pack.labs["advantage-normalizers"];
+  const gmMu = gmLab.symbols.find(pair => pair[0] === "μ")[1], gmMuEn = gmLabEn.symbols.find(pair => pair[0] === "μ")[1];
+  if (/zugleich die Trefferquote/.test(gmMu) || !/den Reward der eigenen Antwort mitzählt/.test(gmMu)) gmFail(`the lab still calls the group mean the success rate itself: "${gmMu}"`);
+  if (/which is also the success rate/.test(gmMuEn) || !/counts the reward of the own response/.test(gmMuEn)) gmFail("the English symbol still calls the group mean the success rate itself");
+  if (gmLab.symbols.length !== gmLabEn.symbols.length || !gmLab.symbols.some(pair => pair[0] === "G")) gmFail("the symbol G is missing or the two languages list different symbols");
+  if (!gmLab.formula.includes("w_G(η) = E_{m∼Bin(G−1, η)}[A(1, m+1) − A(0, m)]") || !gmLabEn.formula.includes("w_G(η) = E_{m∼Bin(G−1, η)}[A(1, m+1) − A(0, m)]")) gmFail("the lab's formula no longer states the finite-G weight");
+  const gmVerdict = readConstant("ADV_VARIANTS").find(v => v.key === "drgrpo").verdict;
+  if (/kein zusätzlicher Faktor/.test(gmVerdict) || !gmVerdict.includes("(G−1)/G-Fache") || !gmVerdict.includes(`bei G = 8 also ${gmFmt("de-DE", gmRef(8, 0.5, "none"), 3)}`)) gmFail(`Dr_GRPO's verdict still says there is no factor: "${gmVerdict}"`);
+  if (!pack.ui[gmVerdict] || !pack.ui[gmVerdict].includes(`so ${gmFmt("en-US", gmRef(8, 0.5, "none"), 3)} at G = 8`)) gmFail("the English verdict of Dr_GRPO lost 0.875");
+  const gmCount = (text, needle) => text.split(needle).length - 1;
+  for (const stale of ["was dein Code rechnet", "what your code computes", "Konvention für die Standardabweichung"]) {
+    if (gmCount(source, stale) !== (gmCard.purpose.includes(stale) ? 1 : 0)) gmFail(`the old label "${stale}" survives in the app outside the card that quotes it`);
+    if (gmCount(englishSource, stale) !== (gmEn.purpose.includes(stale) ? 1 : 0)) gmFail(`the old label "${stale}" survives in the English pack outside the card that quotes it`);
+  }
+  gmChecks += 7;
+
+  // --- 7. the card's figures, in both languages, bound to their fields -------------------------------
+  const G8 = 8, gmHard = gmRef(G8, 0.125, "mean"), gmEasy = gmRef(G8, 0.875, "mean");
+  for (const [locale, card] of [["de-DE", gmCard], ["en-US", gmEn]]) {
+    const de = locale === "de-DE", f = (v, d) => gmFmt(locale, v, d);
+    const phrases = [
+      ["pitfall", de ? `keinem Prompt mehr als das Gewicht ${f(G8 - 1, 0)}` : `no prompt more than the weight ${f(G8 - 1, 0)}`],
+      ["pitfall", de ? `GRPO keinem mehr als ${f((G8 - 1) / Math.sqrt(G8), 4)}` : `GRPO none more than ${f((G8 - 1) / Math.sqrt(G8), 4)}`],
+      ["pitfall", de ? `beträgt das Gewicht ${f(gmHard, 4)}, nicht 8` : `the weight is ${f(gmHard, 4)}, not 8`],
+      ["pitfall", `${f(100 * (1 - 0.125) ** G8, 2)} %`],
+      ["example", `w = 1 − 1/8 = ${f(gmRef(G8, 0.3, "none"), 3)}`],
+      ["example", `${f(100 * (1 - gmRef(G8, 0.3, "none")), 1)} %`],
+      ["example", `w = (1 − ${f(0.875, 3)}⁷)/${f(0.125, 3)} = (1 − ${f(0.875 ** 7, 6)})/${f(0.125, 3)} = ${f(gmHard, 4)}`],
+      ["example", `${f(100 * gmHard / 8, 2)} %`],
+      ["example", `${f(gmEasy, 6)} ${de ? "gegen" : "against"} 8/7 = ${f(8 / 7, 6)}`],
+      ["example", `${f(gmHard / gmEasy, 4)} ${de ? "statt" : "instead of"} 7`],
+      ["example", `${f(gmRef(G8, 0.125, "std"), 4)} ${de ? "bei" : "at"} η = ${f(0.125, 3)}`],
+      ["example", `${f(gmRef(G8, 0.5, "std"), 4)} ${de ? "bei" : "at"} η = ${f(0.5, 1)}`],
+      ["example", `${f(gmRef(Infinity, 0.125, "std"), 4)} ${de ? "und" : "and"} 2`],
+      ["example", `${f(gmRef(64, 0.125, "mean"), 4)}`],
+      ["example", de ? `bei G = 2 gewichtet es dagegen jeden Prompt mit ${f(gmRef(2, 0.125, "mean"), 0)}` : `at G = 2, by contrast, it weights every prompt with ${f(gmRef(2, 0.125, "mean"), 0)}`],
+      ["read", "w = 1 − 1/G"],
+      ["read", de ? "centered_rewards ist Dr. GRPO" : "centered_rewards is Dr. GRPO"],
+      ["read", de ? "rewards wie max_rewards sind bei binärem Reward exakt RFT" : "rewards as well as max_rewards are exactly RFT under a binary reward"],
+      ["purpose", de ? "Gleichungen (21) bis (24)" : "equations (21) to (24)"],
+      ["purpose", de ? "Folie 35" : "slide 35"]
+    ];
+    for (const [field, phrase] of phrases) { if (!String(card[field]).includes(phrase)) gmFail(`the ${locale} ${field} no longer states "${phrase}"`); gmChecks++; }
+    const answer = card.answer;
+    for (const phrase of [`(7/8)·(r_j − μ₋ⱼ)`, `${f(gmRef(G8, 0.5, "none"), 3)} ${de ? "gegen RFTs 1" : "against RFT's 1"}`, de ? "Gleichung (24)" : "equation (24)"])
+      if (!answer.includes(phrase)) gmFail(`the ${locale} answer key lost "${phrase}"`);
+    if (!/group_size = 8/.test(card.check)) gmFail(`the ${locale} check lost the group size its answer rests on`);
+    gmChecks += 4;
+  }
+  // the factor 7/8 in the answer key is the reference's (G-1)/G at G = 8, not a typed fraction
+  if (!gmClose(7 / 8, gmRef(G8, 0.5, "none"))) gmFail("7/8 is not Dr. GRPO's weight at G = 8");
+  for (const figure of [gmHard, gmEasy, gmHard / gmEasy, gmRef(G8, 0.125, "std"), gmRef(G8, 0.5, "std")].map(x => x.toFixed(4)))
+    if (JSON.stringify(gmCard).includes(figure)) gmFail(`the German card prints ${figure} with a decimal point`);
+  gmChecks += 6;
+
+  // --- 8. fixtures: the comparison of section 3 has to see a broken weight, and leave the real one alone
+  const gmProbe = weightFn => {
+    for (const entry of gm.ADV_SIZES) for (const eta of gm.ADV_LADDER) for (const key of GM_KEYS)
+      if (!gmClose(weightFn(eta, key, entry.size), gmRef(entry.size, eta, key), 1e-12)) throw new Error("mismatch");
+  };
+  const gmBust = (name, weightFn) => {
+    let caught = false;
+    try { gmProbe(weightFn); } catch { caught = true; }
+    if (!caught) gmFail(`the fixture "${name}" passes, so the comparison proves nothing`);
+    gmChecks++;
+  };
+  // the v174 function: the limit with the std convention swapped
+  gmBust("the old hybrid", (eta, key, G) => key === "mean" ? 1 / eta : key !== "std" ? 1 : 1 / (G === Infinity ? Math.sqrt(eta * (1 - eta)) : Math.sqrt(eta * (1 - eta)) * Math.sqrt(G / (G - 1))));
+  gmBust("Dr. GRPO without its factor", (eta, key, G) => key === "none" ? 1 : gm.advPromptWeight(eta, key, G));
+  gmBust("MaxRL as 1/eta at every G", (eta, key, G) => key === "mean" ? 1 / eta : gm.advPromptWeight(eta, key, G));
+  gmBust("conditioning on Bin(G, eta) instead of Bin(G-1, eta)", (eta, key, G) => G === Infinity ? gm.advPromptWeight(eta, key, G) : gm.advPromptWeight(eta, key, G + 1));
+  gmBust("the population std at a finite G", (eta, key, G) => key === "std" && G !== Infinity ? gm.advPromptWeight(eta, key, G) * Math.sqrt(G / (G - 1)) : gm.advPromptWeight(eta, key, G));
+  let gmControl = true;
+  try { gmProbe(gm.advPromptWeight); } catch { gmControl = false; }
+  if (!gmControl) gmFail("the control fixture fired on the real weight function");
+  gmChecks++;
+
+  console.log(`card group mean rescaling OK: ${gmChecks} checks -- A5's equation (24) per response: r_j - mu = ((G-1)/G)(r_j - mu_-j) on every binary group up to G = 10; enumerating whole groups and the group's own count agree on 160 weights, and give RFT 1, Dr. GRPO (G-1)/G (${gmRef(8, 0.5, "none")} at G = 8) and MaxRL the truncated series (1 - (1-eta)^(G-1))/eta (${gmHard.toFixed(4)} at eta = 0.125 against 8 in the limit), capped below G - 1 while GRPO stays below (G-1)/sqrt(G) = ${((G8 - 1) / Math.sqrt(G8)).toFixed(4)}; lecture 17's centered_rewards is Dr. GRPO, normalized_rewards GRPO, and max_rewards equals rewards = RFT on every binary group and not on [1, 2]; the lab's ${gm.ADV_SIZES.length * 20} weights match, ${gmRendered} rendered states read back cell by cell in both languages, the fourth short-check question is wired, five fixtures caught and the control green`);
 }
