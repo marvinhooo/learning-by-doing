@@ -4,9 +4,56 @@ Iteration Counter: 54
 
 ## v175 - 2026-11-16 - das Gruppenmittel zaehlt die eigene Antwort mit (A5 Gl. (24), endliches G)
 
-- Status: in Arbeit, geplanter Lauf, Zaehler 53 -> 54, gebaut auf dem Kettenkopf v174 (`0ff8b89`)
-  im zugewiesenen Worktree `trusting-bun-47f796` (per `git merge --ff-only` von v136 aufgeholt).
+- Status: abgeschlossen, geplanter Lauf, Zaehler 53 -> 54, gebaut auf dem Kettenkopf v174 (`0ff8b89`)
+  im zugewiesenen Worktree `trusting-bun-47f796` (Branch `claude/trusting-bun-47f796`, per
+  `git merge --ff-only` von v136 aufgeholt). Ahnenpruefung ueber alle `refs/heads` und
+  `refs/remotes`: keine Spitze ausserhalb des Kopfs; keine uncommittete Arbeit in den Worktrees der
+  juengsten Laeufe. Keine laufende Codex-Session. Commits: `3d558e1` (Inhalt), Doku als Folgecommit.
+- **v174s Kandidaten nachgemessen:** der A5-Format-Teilpunkt unter MaxRL ist hypothetisch (A5 §3.3
+  gibt keine Teilpunkte); L17 `max_rewards` hatte 0 Treffer und ist mit diesem Lauf geschlossen
+  (unter binaerem Reward exakt `rewards` = RFT); L17 Zeile 555 und L14 Bloom bleiben offen.
+- **Der Befund:** A5 §4.1.5, Gl. (20)-(24), S. 11: die Gruppenmittel-Baseline erhaelt den
+  Erwartungswert nur bis auf (G-1)/G. Die App nannte den Faktor nirgends (0 Treffer fuer (G-1)/G,
+  leave-one-out, RLOO). Lecture 16, Folie 35 ("pretty close to reinforce w/ leave-one-out") ist
+  exakt: r_j - mu = ((G-1)/G)(r_j - mu_-j). Das Lab `advantage-normalizers` druckte unter "G = 8 mit
+  Stichproben-Std · was dein Code rechnet" die Grenzwerte mit getauschter Std-Konvention (Dr. GRPO 1
+  statt 0,875; MaxRL 8 statt 4,8584 bei eta = 0,125; GRPO 2,8284 statt 2,1180), und der alte Guard
+  zertifizierte genau das. Allgemein (binaer, Z = G, eps -> 0): w_G(eta) =
+  E_{m~Bin(G-1,eta)}[A(1,m+1) - A(0,m)]; RFT 1, Dr. GRPO (G-1)/G, MaxRL (1 - (1-eta)^(G-1))/eta =
+  abgebrochene Reihe von 1/eta, < G - 1; GRPO symmetrisch, <= (G-1)/sqrt(G) = 2,4749 bei G = 8;
+  bei G = 2 sind alle Spalten flach.
+- **Lab `advantage-normalizers`, Gewichtungsmodus:** Regler "Gruppengroesse G" (2, 4, 8, 16, 64, inf;
+  Vorauswahl 8) statt der Std-Konvention; exaktes Gewicht bei endlichem G, Grenzfall bei inf;
+  RFT-Spalte; Kasten "Der Gruppenmittelwert zaehlt die eigene Antwort mit"; G-abhaengige Saetze;
+  MaxRL-Randverhaeltnis gerechnet (4,2511 bei G = 8 statt "genau das Siebenfache"); vierte
+  Kurzcheck-Frage (think_about_rft); Symbol mu, Symbol G, Formelzeile und Dr_GRPO-Urteil korrigiert.
+  Render coverage jetzt **21 Labs / 105.747 Zustaende**.
+- **Neue Formelkarte `group-mean-rescaling`** (DE/EN, Antwortschluessel, Seiten A5 S. 11, 28-29 ·
+  L16 S. 35 · L17 S. 7-8), kuratiert in L16 (nach `pruning-denominator`), L17 (nach
+  `grpo-advantage`), Concept `grpo-variants` (nach seiner Primer-Karte) und im Schnellpfad-Schritt
+  `a5-variants`. 121 -> **122 Formeln**. Akkordeon-Kommentar jetzt 122/377/115/140/381.
+- **Neuer Guard-Block `card group mean rescaling`** (32.607 Pruefungen): Referenz ueber ganze Gruppen
+  (jeder binaere Vektor bis G = 16, darueber K ~ Bin(G, eta)), anderer Rechenweg als das Lab;
+  geschlossene Formen, Schranken auf einem 199-Punkte-Gitter, Annaeherung an den Grenzfall,
+  Konventions-Kasten bei endlichem G, Identitaet je Antwort, Lecture 17s vier compute_deltas-Modi,
+  120 Lab-Gewichte, 60 Renderzustaende zellweise in DE und EN samt Spaltenreihenfolge, Kartenzahlen
+  in beiden Sprachen, Frage 4, fuenf Fixtures + Kontrolle. Der alte Block haelt nur noch den
+  Grenzfall und Symmetrie/Monotonie bei jedem G.
+- **Mutationstest: 54 gefangen, 0 entkommen, 0 inert, 2 Kontrollen gruen** (Schlankfassung, ~4 s je
+  Lauf). Vertauschte Spaltenbeschriftungen waren als Blindstelle absehbar (Zellen werden nach
+  Schluessel gelesen) und wurden vor dem Lauf mit einer Reihenfolgepruefung geschlossen.
+- Unterwegs fingen aeltere Bloecke: die Reihenfolge der englischen Formelkarten, die README-Zahl der
+  Formeln. Ein eigener Skriptfehler (der Ankerkommentar "Renderer guards" steht dreimal in der
+  Suite) brach vor dem Schreiben ab.
+- Volle Suite gruen: 132 Bloecke, exit 0, 331 s (Lauf vor der Reihenfolgepruefung) und
+  326 s (finaler Lauf auf dem Commit-Stand, neuer Block 32.607 Pruefungen).
+- Kein Browsertest (unbeaufsichtigt gesperrt). Ersatz headless: alle 60 Zustaende des
+  Gewichtungsmodus in DE und EN gerendert, EN auf deutsche Woerter geprueft.
 - Cache-Bump auf **v152**.
+- **Naechster gemessener Kandidat:** think_about_rfts zweite Teilfrage - bei G = 8 hat Dr. GRPO nur
+  fuer eta < 12/19 = 0,6316 die kleinere relative Varianz als RFT (bei eta = 0,875: 0,6786 gegen
+  0,0179); `baseline-variance` rechnet nur mit dem Orakel b = p. Danach L17 Zeile 555, L14 Bloom.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v174 - 2026-11-15 - die Antwort, die mehr Credit bekommt (Lecture 17s Sortier-Rewards)
 

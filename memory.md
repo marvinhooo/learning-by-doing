@@ -1683,3 +1683,27 @@
   sonst bestaetigt ein Label-Tausch sich selbst (Mutationstest fand die Zeilenbeschriftung der
   Landschaftstabelle); und eine "grosse Anteil"-Annahme im Guard war bei eps = 0,01 falsch (3,66 %)
   - die tragende Aussage ist "schlechter ueberwiegt besser um Groessenordnungen".
+
+## Das Gruppenmittel zaehlt die eigene Antwort mit (v175)
+
+- **A5 Gl. (24) stand nirgends in der App.** A5 §4.1.5 (S. 11) sagt, die Gruppenmittel-Baseline
+  erhaelt den Erwartungswert nur bis auf (G-1)/G. Exakt und je Antwort:
+  r_j - mu = ((G-1)/G)(r_j - mu_-j); mu_-j (Leave-one-out) ist eine echte Baseline, mu nicht. Damit
+  ist Lecture 16s "pretty close to reinforce w/ leave-one-out" (Folie 35) ein exakter Faktor, und
+  think_about_rfts "derselbe Erwartungswert?" hat die Antwort: dieselbe Richtung, 7/8 der Laenge.
+- **Die Antworten von derive_difficulty_reweightings sind Grenzwerte.** Bei binaerem Reward,
+  Z = G und eps -> 0 gilt fuer jede Variante aus §5.4
+  w_G(eta) = E_{m~Bin(G-1,eta)}[A(1, m+1) - A(0, m)]. RFT 1, Dr. GRPO (G-1)/G, MaxRL
+  (1 - (1-eta)^(G-1))/eta = 1 + (1-eta) + ... + (1-eta)^(G-2) (abgebrochene Reihe von 1/eta, < G - 1),
+  GRPO symmetrisch und <= (G-1)/sqrt(G). Bei A5s G = 8: MaxRL 4,8584 statt 8 bei eta = 0,125,
+  Randverhaeltnis 4,2511 statt 7; GRPO 2,1180/1,7358 statt 3,0237/2. Bei G = 2 gewichtet kein
+  Normalisierer nach Schwierigkeit.
+- **Das Lab hatte das Gegenteil behauptet** ("G = 8 mit Stichproben-Std · was dein Code rechnet" =
+  Grenzwert mal sqrt(7/8)), und der alte Guard zertifizierte es. Ein Antwortschluessel, der eine
+  Konvention prueft, prueft nicht, ob die Groesse ueberhaupt die richtige ist.
+- **Lecture 17s compute_deltas = A5s Varianten:** centered_rewards = Dr. GRPO, normalized_rewards =
+  GRPO, rewards = max_rewards = RFT unter binaerem Reward (auf [1, 2] nicht).
+- **Werkzeug-Lehre:** ein Ankerkommentar kann in der 2,6-MB-Suite mehrfach stehen; `s.index(b)`
+  ohne Startposition liefert dann einen leeren Ausschnitt, und `replace("", x)` haette die Datei
+  zerstoert - Ausschnitte immer ab der Startmarke suchen und auf plausible Laenge pruefen. Und:
+  wer Zellen nach Schluessel liest, muss Reihenfolge und Kopfzeile separat pruefen.
