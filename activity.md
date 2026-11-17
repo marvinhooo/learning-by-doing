@@ -1,6 +1,93 @@
 # Activity
 
-Iteration Counter: 54
+Iteration Counter: 55
+
+## v176 - 2026-11-17 - die Baseline, die aus der Gruppe selbst kommt (think_about_rfts zweite Frage)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 54 -> 55, gebaut auf dem Kettenkopf v175 (`df8b19f`)
+  per `git worktree add -b` im Scratchpad; der zugewiesene Worktree stand auf v136 plus
+  Leseposition-Sync (`781cdad`). Ahnenpruefung ueber alle `refs/heads` und `refs/remotes`: keine
+  Spitze ausserhalb des Kopfs. Keine laufende Codex-Session (Haupt-Checkout seit dem 6. Oktober
+  unberuehrt, die uncommittete Arbeit dort unangetastet).
+- **v175s notierter Kandidat nachgemessen und gebaut.** `think_about_rft` (A5 §5.2, S. 27, 2 Punkte)
+  stellt drei Fragen an die Gleichungen (35) und (36); v175 beantwortete die erste mit (G-1)/G.
+  Die zweite - welcher Schaetzer weniger streut - rechnete die App nur fuer eine **Konstante**:
+  A5s Problem (baseline_calcs) (S. 9-10) vergleicht b = 0 gegen b = p und b = 1 - p, und Teil (c)
+  findet die Schwelle p = 2/3. Das Handout fuehrt die Gruppenmittel-Baseline erst auf der
+  **naechsten** Seite ein (Gl. (20)) und rechnet ihre Varianz nie - und die App hat die Einladung
+  mitgenommen: die Transferantwort des Labs `baseline-variance` nannte die Konstante b = p
+  „das Gruppenmittel" und ihr 64-Faches dessen Preis.
+- **Der Befund, exakt loesbar.** Bei binaerem Reward und G Antworten auf denselben Prompt schrumpft
+  jeder Schaetzer auf eine Zahl: RFT meldet K(1-p), Dr. GRPO meldet **K(G-K)/G** - die Zahl der
+  geordneten Paare aus Treffer und Fehlschlag, **ohne jedes p**. Erwartungswerte G·p(1-p) gegen
+  (G-1)·p(1-p), also v175s Faktor; vergleichbar ist deshalb die **relative Varianz** Var/E², die
+  zugleich unabhaengig von der Parametrisierung ist. Geschlossen:
+  Var/E²(RFT) = (1-p)/(G·p), monoton fallend; Var/E²(Dr. GRPO) = 1/(G·p(1-p)) - (4G-6)/(G(G-1)),
+  **symmetrisch in p und 1-p**, weil sie von p nur ueber v = p(1-p) abhaengt. Gleichsetzen gibt
+  (3G-5)u² - (4G-6)u + (G-1) = 0 in u = 1-p mit der einzigen Wurzel (G-1)/(3G-5), also
+  **p* = 2(G-2)/(3G-5)**: 0 bei G = 2, **12/19 = 0,631579** bei A5s group_size = 8, Grenzwert 2/3.
+  Teil (c)s 2/3 ist der Grenzwert fuer unendlich viele Antworten je Prompt, nicht die Antwort fuer
+  acht Rollouts.
+- **Und die Asymmetrie ist die Pointe.** Bei G = 8 ist der groesste Gewinn des Gruppenmittels
+  49/13 = 3,769231 (bei p = 6/13), der Verlust bei p = 0,9 schon 466/7 = 66,571429 und bei p -> 1
+  unbeschraenkt. Am schweren Rand verschwindet der Gewinn ebenfalls: das Verhaeltnis geht fuer
+  p -> 0 gegen (1-p)² -> 1. Der Mechanismus: bei p = 0,875 sind 34,36 % der Gruppen einstimmig,
+  dort ist jeder Advantage null und der Schaetzer meldet exakt nichts - das Signal kommt aus den
+  seltenen gemischten Gruppen, und seltene grosse Werte sind Varianz. Bei G = 2 streut das
+  Gruppenmittel an allen 99 Gitterpunkten mehr als RFT.
+- **Neuer Lab-Modus D in `baseline-variance`** („Das Gruppenmittel ist keine Konstante ·
+  think_about_rft"): Regler „Antworten je Prompt G" (2, 4, 8, 16, 64; Vorauswahl 8), die ganze
+  p-Leiter in drei Spalten (RFT, Dr. GRPO, Orakel b = p) mit Anteil stiller Gruppen, Urteil und
+  Faktor je Zeile, markierten Verlustzeilen und fuenf Kennzeilen (p*, Teil (c)s 2/3, Boden
+  2/(G(G-1)), groesster Gewinn, Zahl der Verlustzeilen) plus Gegenrechnung ueber K ~ Bin(G, p).
+  Der Regler n ist dort inert und wird ausgeblendet (neues `bvNField`). Fuenfte
+  Kurzcheck-Frage (`bvCheckGroup`).
+- **Zwei Prosastellen korrigiert, die die Verwechslung trugen:** die Transferantwort des Labs
+  (jetzt „Die Konstante b = p kostet dort das 64-Fache" plus das eigene 66,57-Fache des
+  Gruppenmittels) und die dritte Antwortoption der Kurzcheck-Frage 3; die Fehlannahme des Labs
+  nennt jetzt 2(G-2)/(3G-5).
+- **Neue Formelkarte `group-mean-variance`** (DE/EN, Antwortschluessel, Quellen A5 S. 9-10, 27 ·
+  L17 S. 7-8), kuratiert in der Lecture-17-Station (nach `group-mean-rescaling`), im Concept
+  `policy-gradient` (nach `baseline-two-states`) und im Schnellpfad-Schritt `a5-variants`.
+  122 -> **123 Formeln**. Akkordeon-Kommentar jetzt 123/380/116/141/384.
+- **Neuer Guard-Block `card group mean variance`** (24.038 Pruefungen): Referenz ueber **ganze
+  Rewardvektoren** bis G = 12 (mu aus dem Vektor, jede Antwort mit dem Score einer Bernoulli(p)
+  gewichtet) - ein anderer Rechenweg als die geschlossenen Formen des Labs. Gehalten werden: die
+  Identitaet K(G-K)/G vektorweise und p-frei, Mittelwert und relative Varianz gegen die Referenz
+  auf der Leiter und auf einem 199-Punkte-Gitter, die Invarianz unter Reparametrisierung (und dass
+  die rohe Varianz sich dabei bewegt), Symmetrie und ihr Fehlen in beide Richtungen, die Schwelle
+  per Bisektion fuer **jedes G von 2 bis 64** samt Monotonie und Grenzwert, die G-Freiheit von
+  Teil (c)s 2/3, der Boden 2/(G(G-1)), der groesste Gewinn 49/13 bei 6/13, die stillen Gruppen,
+  10 Renderzustaende zellweise in DE und EN samt Spaltenreihenfolge und markierten Zeilen, die
+  Prosazahlen beider Sprachen mit **gegenseitig gelesener Fundstellenzahl**, die Richtung jedes
+  Faktors, die beiden korrigierten Prosastellen, Frage 5 und fuenf Fixtures mit Kontrolle.
+- **Mutationstest: 53 gefangen, 0 entkommen, 0 inert, 3 gruene Kontrollen**, Kontrolle vor und
+  nach dem Lauf gruen (Schlankfassung ~0,25 s je Lauf). Der erste Lauf hatte **8 Entkommer**, und
+  jeder nannte eine eigene Blindstelle: (1) ein Score, der am falschen Ausgang gelesen wird, ist
+  ein **konstanter Faktor** und in der relativen Varianz unsichtbar - seitdem wird auch der
+  Mittelwert gehalten; (2) die Klammer `Math.max(0, ...)` wird erst bei G = 64 gebraucht, bei
+  G = 8 landet die Summe auf exakter Null; (3) die erwarteten **Spaltenbeschriftungen** standen im
+  Guard als Lesung aus derselben Liste, die der Mutant vertauscht - jetzt stehen sie als eigene
+  Konstante; (4) bis (8) waren alle dieselbe Luecke: **Anwesenheit einer Zahl genuegt nicht**, weil
+  dieselbe Zahl im Beispiel mehrfach steht. Geschlossen ohne getippte Zahlen: die Fundstellenzahl
+  jeder Figur wird in **der anderen Sprache** gelesen, also faengt sie eine Aenderung in einer
+  Sprache, und die Forderung, dass die Schreibweise der Referenz ueberhaupt vorkommt, faengt eine
+  in beiden.
+- Die Toleranz des Zellenvergleichs ist gemessen statt angenommen: 1/128 bei G = 64 und p = 2/3
+  liegt genau auf der Rundungsgrenze und verbraucht **99,8004 %** des halben Anzeigeschritts, den
+  der Vergleich zulaesst; alles andere liegt weit darunter.
+- Unterwegs fingen aeltere Bloecke vier Stellen: die Reihenfolge der `formulaRefs`-IDs beider
+  Sprachen, eine Quelle (`l16`), die keine Lecture kuratiert, eine Prosazahl mit zu wenigen
+  Stellen (0,6316 gegen die angezeigten 0,631579) und die Zaehlungen des Akkordeon-Kommentars.
+- Kein Browsertest (unbeaufsichtigt gesperrt). Ersatz headless: alle 5 G-Zustaende des neuen Modus
+  in DE und EN gerendert und zellweise gelesen, EN auf deutsche Woerter geprueft; die volle Suite
+  rendert den Modus zusaetzlich durch `labMarkup`/`initLab` der Seite selbst in beiden Sprachen.
+- Volle Suite gruen: **133 Bloecke, exit 0**, 386 s (Kettenkopf 132).
+- Cache-Bump auf **v153**; README 122 -> 123 Formeln.
+- Commits: `2525f82` (Inhalt), `ec90b5e` (Report).
+- **Naechster gemessener Kandidat:** L17 Zeile 555 (Std-Normalisierung als Laengenbias bezeichnet),
+  danach L14 Bloom (FP/(TP+FP) statt FPR). Push nach `origin/main` bleibt Entscheidung des Menschen.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v175 - 2026-11-16 - das Gruppenmittel zaehlt die eigene Antwort mit (A5 Gl. (24), endliches G)
 
