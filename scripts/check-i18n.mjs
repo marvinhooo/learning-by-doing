@@ -8794,11 +8794,19 @@ const renderLabs = [
       "BV_STATES", "BV_STATE_BASELINES", "bvStateScore", "bvStateSamples", "bvStateMean",
       "bvStateSecond", "bvStateVar", "bvStateMu", "bvStateMuBar", "bvStateWithin", "bvStateMiss",
       "bvStateBetween", "bvStateLectureStd", "bvStateBetter", "bvStateWrong", "bvStatesStage",
+      "BV_G_LADDER", "bvBinom", "bvGroupValue", "bvGroupStats", "bvRelClosed", "bvGroupThreshold",
+      "bvGroupSilent", "BV_GROUP_KINDS", "bvGroupStage",
       "bvStageMarkup"],
     options: {
-      bvMode: ["ledger", "crossover", "states"], bvN: "BV_N_LADDER", bvP: "BV_P_LADDER",
+      bvMode: ["ledger", "crossover", "states", "group"],
+      bvN: "BV_N_LADDER", bvP: "BV_P_LADDER",
       bvBaseline: "BV_BASELINES", bvCompare: ["mean", "optimal", "half", "max"],
-      bvStateBaseline: "BV_STATE_BASELINES"
+      bvStateBaseline: "BV_STATE_BASELINES",
+      // Mode D is the only mode that shows G, and it shows the whole p ladder at once. Letting
+      // G cross with every other control would multiply this lab's state count by five for
+      // nothing; pinned to A5's group_size outside mode D, it still has to leave every other
+      // mode's render untouched, which the independence check below reads off these same states.
+      bvG: state => (state.bvMode === "group" ? ["2", "4", "8", "16", "64"] : ["8"])
     },
     // Mode A works one (p, b) case in full; mode B sweeps every p and has no single case at
     // all. Nothing mode A selects may reach the sweep, or the crossover the reader reads off
@@ -8807,105 +8815,131 @@ const renderLabs = [
     // Mode C (v172) is lecture 17's own two-state example: it has its own baseline control and
     // shares only n with the other two.
     controls: { bvN: ["ledger", "crossover", "states"], bvP: ["ledger"], bvBaseline: ["ledger"], bvCompare: ["crossover"],
-      bvStateBaseline: ["states"] },
+      bvStateBaseline: ["states"], bvG: ["group"] },
     anchors: [
       // Part (a) on screen: with no baseline the variance is p(1-p)^3, and outcome A = 0
       // contributes literally nothing because its reward is zero.
-      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
+      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-var1="0.0008999999999999993">0.0009000000</strong>',
         "the reference variance of part (a) is what every later comparison is measured against"],
-      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
+      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-outcome0="0">0.000000</strong>',
         "the wrong answer reporting nothing at all is the reason the plain estimator spreads"],
       // Part (c), the finding: at p = 0.9 the population mean costs 64 times the variance of
       // no baseline, while the expectation beside it does not move by a digit.
-      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "mean", bvCompare: "mean", bvStateBaseline: "none" },
+      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "mean", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-var1="0.0576">0.0576000000</strong>',
         "the population-mean variance at p = 0.9 is the number the lab card quotes"],
-      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "mean", bvCompare: "mean", bvStateBaseline: "none" },
+      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "mean", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-ratio="64.00000000000004">64.000000×</strong>',
         "64 times is the claim in both language cards and has to be legible on screen, not only true"],
-      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "mean", bvCompare: "mean", bvStateBaseline: "none" },
+      [{ bvMode: "ledger", bvN: "1", bvP: "0.9", bvBaseline: "mean", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-mean="0.08999999999999998">0.0900000000</strong>',
         "unbiasedness is the other half of the lesson: the expectation has to stand still while the variance moves"],
       // The ratio is a property of p alone -- n divides both sides -- so it has to survive n.
-      [{ bvMode: "ledger", bvN: "16", bvP: "0.75", bvBaseline: "mean", bvCompare: "mean", bvStateBaseline: "none" },
+      [{ bvMode: "ledger", bvN: "16", bvP: "0.75", bvBaseline: "mean", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-ratio="4">4.000000×</strong>',
         "the ratio may not move with n, or the reader would read the sample count as part of the finding"],
-      [{ bvMode: "ledger", bvN: "16", bvP: "0.75", bvBaseline: "mean", bvCompare: "mean", bvStateBaseline: "none" },
+      [{ bvMode: "ledger", bvN: "16", bvP: "0.75", bvBaseline: "mean", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-varn="0.0029296875">0.0029296875</strong>',
         "while the variance beside it does divide by n -- one cell without the other teaches the wrong rule"],
       // The variance-optimal baseline: both outcomes collapse onto the same number, so the
       // estimator is deterministic. This is the answer to question 2 of the quick check.
-      [{ bvMode: "ledger", bvN: "1", bvP: "0.75", bvBaseline: "optimal", bvCompare: "mean", bvStateBaseline: "none" },
+      [{ bvMode: "ledger", bvN: "1", bvP: "0.75", bvBaseline: "optimal", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-outcome1="0.1875">0.187500</strong>',
         "at b = 1 - p the two outcomes have to print the same value, or the zero variance is unexplained"],
-      [{ bvMode: "ledger", bvN: "1", bvP: "0.75", bvBaseline: "optimal", bvCompare: "mean", bvStateBaseline: "none" },
+      [{ bvMode: "ledger", bvN: "1", bvP: "0.75", bvBaseline: "optimal", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-outcome0="0.1875">0.187500</strong>',
         "and the second of the two, since a single cell does not show the collapse"],
-      [{ bvMode: "ledger", bvN: "1", bvP: "0.75", bvBaseline: "optimal", bvCompare: "mean", bvStateBaseline: "none" },
+      [{ bvMode: "ledger", bvN: "1", bvP: "0.75", bvBaseline: "optimal", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-var1="0">0.0000000000</strong>',
         "the minimum of the variance over b is exactly zero, and that has to be on the screen"],
+      // Mode D: the group mean is not the constant it estimates. At A5's group_size the easy
+      // prompt is where the two estimators part company, and part (c)'s threshold is beside it.
+      [{ bvMode: "group", bvN: "4", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
+        '<strong data-bv-groupverdict="rft">RFT streut weniger \u00b7 66.57\u00d7</strong>',
+        "the direction at p = 0.9 is the whole finding: above the threshold the group mean spreads more, not less"],
+      [{ bvMode: "group", bvN: "4", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
+        '<strong data-bv-groupdr="0.9246031746031748">0.924603</strong>',
+        "the group mean's own relative variance at p = 0.9, the number the card and the answer key quote"],
+      [{ bvMode: "group", bvN: "4", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
+        '<strong data-bv-grouprft="0.013888888888888885">0.013889</strong>',
+        "and RFT's beside it, since a factor without both sides is a claim about nothing"],
+      [{ bvMode: "group", bvN: "4", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
+        '<strong data-bv-groupverdict="group">Dr. GRPO streut weniger \u00b7 3.50\u00d7</strong>',
+        "the other direction has to be on the same screen, or the reader reads a verdict instead of a threshold"],
+      [{ bvMode: "group", bvN: "4", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
+        '<strong data-bv-groupthreshold="0.631578947368421">0.631579</strong>',
+        "12/19 is what A5's group_size = 8 really has, and the card names it"],
+      [{ bvMode: "group", bvN: "4", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
+        '<strong data-bv-grouporaclethreshold="0.6666666666666666">0.666667</strong>',
+        "part (c)'s 2/3 has to stand next to it, because mistaking the one for the other is the gap this mode closes"],
+      [{ bvMode: "group", bvN: "4", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "2" },
+        '<strong data-bv-groupharmed="6">6 von 6</strong>',
+        "at G = 2 the group mean loses on the whole ladder -- the extreme case that shows the threshold moves with G"],
+      [{ bvMode: "group", bvN: "4", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "2" },
+        '<strong data-bv-groupbest="0">keiner</strong>',
+        "and it buys nothing anywhere there, which the summary has to say rather than leave blank"],
       // Mode B: four baselines, four different answers to "does a baseline reduce variance".
-      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
+      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-crossover="0.6666666666666666">0.666667</strong>',
         "p = 2/3 is the threshold the lab card names and the sweep has to print it"],
-      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
+      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-worse="2">2 von 6</strong>',
         "the count of harmful rows has to agree with the threshold beside it"],
-      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
+      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
         'gleich · Δ = 0.0000000000',
         "exactly at the threshold the baseline is a wash, and rounding that to \"better\" would be the wrong lesson"],
-      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "optimal", bvStateBaseline: "none" },
+      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "optimal", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-worse="0">0 von 6</strong>',
         "the variance-optimal baseline is the only one that is never worse, which is what makes the other three a warning"],
-      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "half", bvStateBaseline: "none" },
+      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "half", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-crossover="0.75">0.750000</strong>',
         "a fixed baseline has its own threshold -- three different numbers is the point of the mode"],
-      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "max", bvStateBaseline: "none" },
+      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "max", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-crossover="0.5">0.500000</strong>',
         "and the maximum-reward baseline a third one"],
       // Two columns of the same row, and the mutation that swapped one of them survived every
       // ledger anchor: the sweep recomputing its reference column from the selected baseline
       // prints Delta = 0 in every row, and the threshold beside it is a declared field, so it
       // does not move either. Both numbers of the row that decides are read back.
-      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
+      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
         "Var(b=0) = 0.0009000000 · Var(b) = 0.0576000000",
         "the row where the population mean costs the most has to print both of its numbers, not only their difference"],
-      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
+      [{ bvMode: "crossover", bvN: "1", bvP: "0.5", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-gain="-0.0567">schlechter · Δ = -0.0567000000</strong>',
         "and the signed gap beside them, or a sweep of zeroes would read as agreement"],
       // Mode C, lecture 17's two states (v172). The lecture's measure torch.std has to print the
       // same number with and without a constant baseline -- that blindness is the finding -- while
       // the variance of the estimator beside it moves from 51 to 20.75.
-      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-var1="51">51.0000</strong>',
         "the variance without a baseline is what every baseline of the mode is measured against"],
-      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none" },
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" },
         '<strong data-bv-lecture="5.32290647422377">5.3229</strong>',
         "lecture 17's own first figure has to be on the screen, or the comparison has nothing to compare"],
-      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "global" },
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "global", bvG: "8" },
         '<strong data-bv-lecture="5.32290647422377">5.3229</strong>',
         "with the global mean subtracted torch.std has to print the very same number -- it subtracts that mean itself"],
-      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "global" },
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "global", bvG: "8" },
         '<strong data-bv-var1="20.75">20.7500</strong>',
         "while the variance of the estimator drops, which is what torch.std cannot see"],
-      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "global" },
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "global", bvG: "8" },
         '<strong data-bv-offset="0">0.0000</strong>',
         "and the row that names what the global mean removed has to read zero"],
-      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "state" },
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "state", bvG: "8" },
         '<strong data-bv-lecture="1.1547005383792515">1.1547</strong>',
         "lecture 17's second figure belongs to the per-state baseline"],
-      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "state" },
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "state", bvG: "8" },
         '<strong data-bv-var1="0.5">0.5000</strong>',
         "and the variance it really reaches is 0.5, a factor of 102 below no baseline"],
-      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "state" },
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "state", bvG: "8" },
         '<strong data-bv-wrong="0">0 von 4</strong>',
         "with the state means every sample pushes toward the better action of its state -- the 9 > 2 of the lecture resolved"],
-      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "swapped" },
+      [{ bvMode: "states", bvN: "1", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "swapped", bvG: "8" },
         '<strong data-bv-var1="81.5">81.5000</strong>',
         "the swapped per-state baseline has to land above no baseline, or depending on the state would read as enough"],
-      [{ bvMode: "states", bvN: "4", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "global" },
+      [{ bvMode: "states", bvN: "4", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "global", bvG: "8" },
         '<strong data-bv-varn="5.1875">5.1875</strong>',
         "n divides the variance in this mode too, or the shared control would be dead here"]
     ]
@@ -32596,4 +32630,499 @@ ${sliceDeclaration(source, "expNum")}
   gmChecks++;
 
   console.log(`card group mean rescaling OK: ${gmChecks} checks -- A5's equation (24) per response: r_j - mu = ((G-1)/G)(r_j - mu_-j) on every binary group up to G = 10; enumerating whole groups and the group's own count agree on 160 weights, and give RFT 1, Dr. GRPO (G-1)/G (${gmRef(8, 0.5, "none")} at G = 8) and MaxRL the truncated series (1 - (1-eta)^(G-1))/eta (${gmHard.toFixed(4)} at eta = 0.125 against 8 in the limit), capped below G - 1 while GRPO stays below (G-1)/sqrt(G) = ${((G8 - 1) / Math.sqrt(G8)).toFixed(4)}; lecture 17's centered_rewards is Dr. GRPO, normalized_rewards GRPO, and max_rewards equals rewards = RFT on every binary group and not on [1, 2]; the lab's ${gm.ADV_SIZES.length * 20} weights match, ${gmRendered} rendered states read back cell by cell in both languages, the fourth short-check question is wired, five fixtures caught and the control green`);
+}
+
+// ---- card group mean variance: the baseline that comes out of the group itself (v176) -------------
+// think_about_rft (A5 section 5.2, p. 27, 2 points) asks three things of equations (35) and (36):
+// same expectation, lower variance, and when you would prefer which. v175 answered the first with
+// (G-1)/G. The second was answered in this app for a CONSTANT only: A5's problem (baseline_calcs)
+// (p. 9-10) compares b = 0 against b = p and b = 1-p and its part (c) finds the threshold p = 2/3.
+// The handout then introduces the group-mean baseline on the very next page (equation (20)) and
+// never computes its variance -- and the app carried the invitation over: the lab's own transfer
+// answer called the constant b = p "das Gruppenmittel" and quoted its factor of 64 as the price.
+//
+// The group mean is drawn from the same G responses, so it is random and correlated with every
+// reward in the group, and its threshold is 2(G-2)/(3G-5): 12/19 at A5's group_size = 8, zero at
+// G = 2, and 2/3 only in the limit -- part (c)'s number is the infinite-group answer.
+//
+// This block builds its reference by a different route than the lab. The lab prints closed forms in
+// p and G; the reference enumerates every binary reward vector up to G = 12, forms mu from the
+// vector, multiplies each response by the score of a Bernoulli(p) and sums -- so it never writes
+// K(G-K)/G, Var[K(G-K)] or the threshold formula. On that it holds the closed forms, the collapse
+// identity, the expectations, the symmetry and its absence, the threshold in both directions, the
+// floor, the oracle's G-free 2/3, the invariance under reparametrisation, the card's prose numbers
+// in both languages, every rendered cell in both languages, the fifth short-check question, the two
+// prose places the old conflation lived in, and five fixtures with a control.
+{
+  const gvFail = message => { throw new Error(`card group mean variance: ${message}`); };
+  let gvChecks = 0;
+  const gvCard = base.formulas.find(item => item.id === "group-mean-variance");
+  const gvEn = englishFormulas["group-mean-variance"];
+  if (!gvCard) gvFail("the card is not in FORMULAS");
+  if (!gvEn) gvFail("the card has no English twin");
+  if (!gvCard.answer || !gvEn.answer) gvFail("the card or its English twin has no answer key");
+  if (JSON.stringify(gvCard.sources) !== JSON.stringify(["a5", "l17"])) gvFail(`the card cites ${JSON.stringify(gvCard.sources)} instead of A5 and lecture 17`);
+  if (gvCard.cat !== "RL" || gvEn.cat !== "RL") gvFail("the card is filed outside RL in one of the two languages");
+  if (base.formulaRefs.group_mean_variance !== "A5 S. 9–10, 27 · L17 S. 7–8"
+    || !englishSource.includes(`"group_mean_variance": "A5 p. 9–10, 27 · L17 p. 7–8"`)) gvFail("the page references are missing in one language");
+  gvChecks += 6;
+  // It answers the second half of the question whose first half group-mean-rescaling answers, so
+  // every list that carries it has to carry that card too, and ahead of it.
+  for (const [label, list, after] of [
+    ["lecture 17's station", base.lectureGuides.l17.formulas, "group-mean-rescaling"],
+    ["the concept policy-gradient", base.concepts.find(concept => concept.id === "policy-gradient").formulas, "baseline-two-states"],
+    ["the quick-path step a5-variants", readConstant("QUICK_PATH").stations.find(step => step.id === "a5-variants").formulas, "group-mean-rescaling"]
+  ]) {
+    if (!list.includes("group-mean-variance")) gvFail(`${label} does not carry the card`);
+    if (!list.includes(after)) gvFail(`${label} no longer carries ${after}, the card this one continues`);
+    if (list.indexOf("group-mean-variance") < list.indexOf(after)) gvFail(`${label} lists the card before ${after}`);
+    gvChecks += 3;
+  }
+
+  // --- 1. the reference: whole reward vectors, mu formed from the vector, scores applied ------------
+  // Two parametrisations of the same policy. The sigmoid one is the lab's and A5's; the unit one
+  // parametrises by p itself. Both describe the same policy, so every relative variance has to
+  // agree and every absolute one must not.
+  const GV_SIGMOID = (p, r) => (r ? 1 - p : -p);
+  const GV_UNIT = (p, r) => (r ? 1 / p : -1 / (1 - p));
+  const GV_KINDS = ["rft", "group", "oracle"];
+  // the labels belong to the guard, not to the array under test: read back out of BV_GROUP_KINDS
+  // a swapped pair would compare the mutation against itself
+  const GV_LABELS = { rft: "RFT", group: "Dr. GRPO", oracle: "Orakel b = p" };
+  const gvValue = (G, p, kind, score, vector) => {
+    const hits = vector.reduce((sum, r) => sum + r, 0);
+    const baseline = kind === "rft" ? 0 : kind === "group" ? hits / G : p;
+    return vector.reduce((sum, r) => sum + score(p, r) * (r - baseline), 0);
+  };
+  // A variance is non-negative by definition. Where it vanishes exactly -- the constant b = p at
+  // p = 0.5, which is also the variance-optimal baseline there -- the summation can land an ulp
+  // below zero, and a cell printing "-0.000000" would be that artefact and not an answer. The
+  // clamp is held honest by the bound beside it: nothing may fall meaningfully below zero.
+  const gvMoments = (G, p, kind, mean, second) => {
+    const raw = second - mean * mean;
+    if (raw < -1e-9) gvFail(`G = ${G}, p = ${p}, ${kind}: the second moment falls ${raw} below the squared mean`);
+    const variance = Math.max(0, raw);
+    return { mean, variance, raw, relative: variance / (mean * mean) };
+  };
+  const gvVectors = G => {
+    const all = [[]];
+    for (let position = 0; position < G; position++)
+      for (let index = all.length - 1; index >= 0; index--) { const head = all.splice(index, 1)[0]; all.push([...head, 0], [...head, 1]); }
+    return all;
+  };
+  const gvStatsExhaustive = (G, p, kind, score) => {
+    let mean = 0, second = 0, mass = 0;
+    for (const vector of gvVectors(G)) {
+      const hits = vector.reduce((sum, r) => sum + r, 0);
+      const weight = p ** hits * (1 - p) ** (G - hits), value = gvValue(G, p, kind, score, vector);
+      mass += weight; mean += weight * value; second += weight * value * value;
+    }
+    if (Math.abs(mass - 1) > 1e-9) gvFail(`the enumeration of G = ${G} carries mass ${mass}`);
+    return gvMoments(G, p, kind, mean, second);
+  };
+  // the same sum grouped by the hit count, which is all the value depends on -- still not a closed form
+  const gvBinom = (G, k) => { let c = 1; for (let i = 0; i < k; i++) c = (c * (G - i)) / (i + 1); return c; };
+  const gvStatsCounted = (G, p, kind, score) => {
+    let mean = 0, second = 0;
+    for (let hits = 0; hits <= G; hits++) {
+      const weight = gvBinom(G, hits) * p ** hits * (1 - p) ** (G - hits);
+      const vector = Array.from({ length: G }, (_, index) => (index < hits ? 1 : 0));
+      const value = gvValue(G, p, kind, score, vector);
+      mean += weight * value; second += weight * value * value;
+    }
+    return gvMoments(G, p, kind, mean, second);
+  };
+  const gvClose = (a, b, tolerance = 1e-9) => Math.abs(a - b) <= tolerance * Math.max(1, Math.abs(a), Math.abs(b));
+  const GV_EXHAUSTIVE = [2, 3, 4, 8, 12];
+  const GV_LADDER = [0.1, 0.25, 0.5, 2 / 3, 0.75, 0.9];
+  for (const G of GV_EXHAUSTIVE) for (const p of GV_LADDER) for (const kind of GV_KINDS) for (const score of [GV_SIGMOID, GV_UNIT]) {
+    const full = gvStatsExhaustive(G, p, kind, score), counted = gvStatsCounted(G, p, kind, score);
+    if (!gvClose(full.mean, counted.mean) || !gvClose(full.variance, counted.variance))
+      gvFail(`G = ${G}, p = ${p}, ${kind}: enumerating ${2 ** G} vectors and grouping by hit count disagree`);
+    gvChecks++;
+  }
+
+  // --- 2. the lab's closed forms against the reference ---------------------------------------------
+  const gvNames = ["BV_P_LADDER", "BV_N_LADDER", "bvScore", "bvReward", "bvOutcomes", "bvMean", "bvVarSingle", "bvVar",
+    "bvClosedMean", "bvClosedVarPlain", "bvClosedVarBaseline", "bvClosedGainMean", "BV_G_LADDER", "bvBinom",
+    "bvGroupValue", "bvGroupStats", "bvRelClosed", "bvGroupThreshold", "bvGroupSilent", "BV_GROUP_KINDS",
+    "BV_BASELINES", "BV_MODES", "bvNumber", "bvFind", "bvPick", "bvLabel", "bvCell", "bvRead", "bvSelection",
+    "bvLedgerStage", "bvCrossoverStage", "bvGroupStage", "BV_STATES", "BV_STATE_BASELINES", "bvStateScore",
+    "bvStateSamples", "bvStateMean", "bvStateSecond", "bvStateVar", "bvStateMu", "bvStateMuBar", "bvStateWithin",
+    "bvStateMiss", "bvStateBetween", "bvStateLectureStd", "bvStateBetter", "bvStateWrong", "bvStatesStage", "bvStageMarkup"];
+  const gvOrdered = [...gvNames].sort((a, b) => declarationStart(a) - declarationStart(b));
+  const gvUi = JSON.stringify(pack.ui);
+  const gvPrelude = locale => `const localeCode = () => "${locale}";\n${sliceDeclaration(source, "fixedNum")}\n${sliceDeclaration(source, "expNum")}\n`
+    + `const esc = value => String(value ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));\n`
+    + `const gvPack = ${locale === "en-US" ? gvUi : "{}"};\nconst localizedUi = value => Object.prototype.hasOwnProperty.call(gvPack, value) ? gvPack[value] : value;\n`
+    + gvOrdered.map(name => sliceDeclaration(source, name)).join("\n") + "\n";
+  const gv = runInNewContext(`${gvPrelude("de-DE")}; ({BV_G_LADDER, BV_P_LADDER, BV_GROUP_KINDS, bvRelClosed, bvGroupThreshold, bvGroupSilent, bvGroupStats})`, { Math, Number });
+  const gvRender = (binding, locale) => runInNewContext(`${gvPrelude(locale)}; bvStageMarkup(${JSON.stringify(binding)})`, { Math, Number });
+  if (JSON.stringify([...gv.BV_G_LADDER]) !== JSON.stringify([2, 4, 8, 16, 64])) gvFail(`the G control offers ${JSON.stringify(gv.BV_G_LADDER)}`);
+  if (gv.BV_G_LADDER[2] !== 8) gvFail("index 2 of the G control is not A5's group_size = 8");
+  if (JSON.stringify([...gv.BV_P_LADDER]) !== JSON.stringify(GV_LADDER)) gvFail("the p ladder moved, and the card's numbers are read off it");
+  if (JSON.stringify(gv.BV_GROUP_KINDS.map(entry => entry.key)) !== JSON.stringify(GV_KINDS)) gvFail("the three columns are no longer RFT, the group mean and the oracle");
+  const gvPanel = source.slice(source.indexOf('if(id==="baseline-variance") return `'), source.indexOf('if(id==="reward-landscape") return'));
+  if (!gvPanel.includes('<select class="select" id="bvG">${BV_G_LADDER.map((value,index)=>`<option value="${value}" ${index===2?"selected":""}>'))
+    gvFail("the panel does not preselect G = 8");
+  if (!sliceDeclaration(source, "bvSelection").includes('groupSize:bvPick(BV_G_LADDER,read("bvG"),2)')) gvFail("bvSelection does not fall back to G = 8");
+  gvChecks += 6;
+  for (const G of GV_EXHAUSTIVE) for (const p of GV_LADDER) for (const kind of GV_KINDS) {
+    const reference = gvStatsExhaustive(G, p, kind, GV_SIGMOID);
+    if (!gvClose(gv.bvRelClosed(kind, G, p), reference.relative, 1e-9))
+      gvFail(`G = ${G}, p = ${p}, ${kind}: the lab's closed form gives ${gv.bvRelClosed(kind, G, p)}, the reference ${reference.relative}`);
+    if (!gvClose(gv.bvGroupStats(kind, G, p).relative, reference.relative, 1e-9))
+      gvFail(`G = ${G}, p = ${p}, ${kind}: the lab's own enumeration gives ${gv.bvGroupStats(kind, G, p).relative}, the reference ${reference.relative}`);
+    if (!gvClose(gv.bvGroupStats(kind, G, p).mean, reference.mean, 1e-9))
+      gvFail(`G = ${G}, p = ${p}, ${kind}: the lab's enumeration has the mean ${gv.bvGroupStats(kind, G, p).mean}, the reference ${reference.mean}`);
+    gvChecks += 3;
+  }
+  // a finer grid, where a wrong coefficient that happens to agree on the ladder cannot hide
+  for (let step = 1; step <= 199; step++) {
+    const p = step / 200;
+    for (const G of [2, 3, 4, 8, 12]) for (const kind of GV_KINDS) {
+      if (!gvClose(gv.bvRelClosed(kind, G, p), gvStatsCounted(G, p, kind, GV_SIGMOID).relative, 1e-8))
+        gvFail(`G = ${G}, p = ${p}, ${kind}: the closed form parts from the reference off the ladder`);
+      gvChecks++;
+    }
+  }
+  for (const p of GV_LADDER) for (const kind of GV_KINDS) {
+    if (!gvClose(gv.bvRelClosed(kind, 64, p), gvStatsCounted(64, p, kind, GV_SIGMOID).relative, 1e-8))
+      gvFail(`G = 64, p = ${p}, ${kind}: the closed form parts from the reference`);
+    gvChecks++;
+  }
+
+  for (const G of gv.BV_G_LADDER) for (const kind of GV_KINDS) for (const p of [0.5, 0.25, 0.9]) {
+    const moments = gv.bvGroupStats(kind, G, p);
+    if (!(moments.variance >= 0)) gvFail(`G = ${G}, p = ${p}, ${kind}: the lab's enumeration hands a negative variance to the screen`);
+    if (!gvClose(moments.relative, gvStatsCounted(G, p, kind, GV_SIGMOID).relative, 1e-8))
+      gvFail(`G = ${G}, p = ${p}, ${kind}: the lab's enumeration parts from the reference`);
+    gvChecks += 2;
+  }
+
+  // --- 3. the expectations: G and G-1, v175's factor, and no other ---------------------------------
+  for (const G of GV_EXHAUSTIVE) for (const p of GV_LADDER) {
+    const truth = p * (1 - p);
+    if (!gvClose(gvStatsExhaustive(G, p, "rft", GV_SIGMOID).mean, G * truth)) gvFail(`G = ${G}, p = ${p}: RFT's expectation is not G p(1-p)`);
+    if (!gvClose(gvStatsExhaustive(G, p, "group", GV_SIGMOID).mean, (G - 1) * truth)) gvFail(`G = ${G}, p = ${p}: the group mean's expectation is not (G-1) p(1-p)`);
+    if (!gvClose(gvStatsExhaustive(G, p, "oracle", GV_SIGMOID).mean, G * truth)) gvFail(`G = ${G}, p = ${p}: the constant baseline moved the expectation`);
+    gvChecks += 3;
+  }
+
+  // --- 4. the collapse the card teaches: the group-mean estimator is K(G-K)/G and carries no p -----
+  for (const G of GV_EXHAUSTIVE) for (const vector of gvVectors(G)) {
+    const hits = vector.reduce((sum, r) => sum + r, 0), pairs = (hits * (G - hits)) / G;
+    for (const p of [0.2, 0.5, 0.9]) {
+      if (!gvClose(gvValue(G, p, "group", GV_SIGMOID, vector), pairs, 1e-12))
+        gvFail(`G = ${G}, ${vector.join("")}: the group-mean estimator is not K(G-K)/G at p = ${p}`);
+      gvChecks++;
+    }
+    if (!gvClose(gvValue(G, 0.2, "rft", GV_SIGMOID, vector), hits * 0.8, 1e-12)) gvFail(`G = ${G}, ${vector.join("")}: RFT's estimator is not K(1-p)`);
+    gvChecks++;
+  }
+
+  // --- 5. the relative variance is what reparametrisation leaves alone ----------------------------
+  for (const G of GV_EXHAUSTIVE) for (const p of GV_LADDER) for (const kind of GV_KINDS) {
+    const sigmoid = gvStatsExhaustive(G, p, kind, GV_SIGMOID), unit = gvStatsExhaustive(G, p, kind, GV_UNIT);
+    if (!gvClose(sigmoid.relative, unit.relative, 1e-9))
+      gvFail(`G = ${G}, p = ${p}, ${kind}: the relative variance moves with the parametrisation (${sigmoid.relative} against ${unit.relative})`);
+    // a zero variance is zero under any scaling, which is the oracle at p = 0.5; everywhere else
+    // the raw variance has to move, or the quotient would not be the card's reason for anything
+    if (sigmoid.variance > 1e-12 && gvClose(sigmoid.variance, unit.variance, 1e-6))
+      gvFail(`G = ${G}, p = ${p}, ${kind}: the raw variance does not move with the parametrisation, so the card's reason for the quotient is empty`);
+    gvChecks += 2;
+  }
+
+  // --- 6. one line symmetric, the other not -- in both directions ---------------------------------
+  for (const G of [2, 4, 8, 16, 64]) for (let step = 1; step <= 99; step++) {
+    const p = step / 100, mirror = 1 - p;
+    if (!gvClose(gv.bvRelClosed("group", G, p), gv.bvRelClosed("group", G, mirror), 1e-9))
+      gvFail(`G = ${G}, p = ${p}: the group mean's relative variance is not symmetric in p and 1-p`);
+    const rft = gv.bvRelClosed("rft", G, p), rftMirror = gv.bvRelClosed("rft", G, mirror);
+    if (step !== 50 && gvClose(rft, rftMirror, 1e-6))
+      gvFail(`G = ${G}, p = ${p}: RFT's relative variance is symmetric too, and then the two lines could not cross`);
+    if (step === 50 && !gvClose(rft, rftMirror, 1e-12)) gvFail(`G = ${G}: p = 0.5 is its own mirror and has to read the same number`);
+    if (step > 1 && !(rft < gv.bvRelClosed("rft", G, (step - 1) / 100))) gvFail(`G = ${G}, p = ${p}: RFT's relative variance does not fall with p`);
+    gvChecks += 3;
+  }
+
+  // --- 7. the threshold, measured rather than taken from the formula ------------------------------
+  const gvGap = (G, p) => gv.bvRelClosed("group", G, p) - gv.bvRelClosed("rft", G, p);
+  const gvMeasured = G => {
+    let low = 1e-6, high = 1 - 1e-6;
+    if (gvGap(G, low) >= 0) return 0;
+    for (let round = 0; round < 200; round++) { const middle = (low + high) / 2; if (gvGap(G, middle) < 0) low = middle; else high = middle; }
+    return (low + high) / 2;
+  };
+  let gvThresholds = [];
+  for (let G = 2; G <= 64; G++) {
+    const stated = gv.bvGroupThreshold(G), measured = gvMeasured(G);
+    if (!gvClose(stated, measured, 1e-6)) gvFail(`G = ${G}: the lab states the threshold at ${stated}, the measured crossing is at ${measured}`);
+    if (stated > 0 && !gvClose(gv.bvRelClosed("group", G, stated), gv.bvRelClosed("rft", G, stated), 1e-9))
+      gvFail(`G = ${G}: the two relative variances are not equal at the stated threshold`);
+    if (stated > 0 && !(gvGap(G, stated * 0.9) < 0 && gvGap(G, stated + (1 - stated) * 0.1) > 0))
+      gvFail(`G = ${G}: the group mean does not change sides at the threshold`);
+    if (G > 2 && !(stated > gvThresholds[gvThresholds.length - 1])) gvFail(`G = ${G}: the threshold does not rise with G`);
+    if (!(stated < 2 / 3)) gvFail(`G = ${G}: the threshold reaches part (c)'s 2/3 at a finite G`);
+    gvThresholds.push(stated);
+    gvChecks += 5;
+  }
+  if (gv.bvGroupThreshold(2) !== 0) gvFail("at G = 2 the threshold is not zero");
+  if (Math.abs(gv.bvGroupThreshold(100000) - 2 / 3) > 1e-4) gvFail("the threshold does not approach 2/3 as G grows");
+  for (let step = 1; step <= 99; step++) if (!(gvGap(2, step / 100) > 0)) gvFail(`G = 2, p = ${step / 100}: the group mean is not worse than RFT`);
+  gvChecks += 101;
+  // part (c)'s threshold belongs to the constant, and it does not know G at all
+  for (const G of [1, 2, 4, 8, 16, 64]) {
+    const oracleGap = p => gv.bvRelClosed("oracle", G, p) - gv.bvRelClosed("rft", G, p);
+    let low = 1e-6, high = 1 - 1e-6;
+    for (let round = 0; round < 200; round++) { const middle = (low + high) / 2; if (oracleGap(middle) < 0) low = middle; else high = middle; }
+    if (!gvClose((low + high) / 2, 2 / 3, 1e-6)) gvFail(`G = ${G}: the constant b = p changes sides at ${(low + high) / 2}, not at 2/3`);
+    if (G > 2 && gvClose(gv.bvGroupThreshold(G), 2 / 3, 1e-6)) gvFail(`G = ${G}: the group mean's threshold is indistinguishable from the constant's, and then the card has no finding`);
+    gvChecks += 2;
+  }
+  const gvOracleCrossover = base.labs.find(lab => lab.id === "baseline-variance") && runInNewContext(`${gvPrelude("de-DE")}; bvFind(BV_BASELINES,"mean",1).crossover`, { Math, Number });
+  if (gvOracleCrossover !== 2 / 3) gvFail("the lab's own b = p entry no longer carries the crossover 2/3 the summary row reads");
+  gvChecks++;
+
+  // --- 8. the floor, the largest gain, and the vanishing gain at the hard end ---------------------
+  for (const G of [2, 4, 8, 16, 64]) {
+    let best = Infinity, at = 0;
+    for (let step = 1; step <= 9999; step++) { const p = step / 10000, value = gv.bvRelClosed("group", G, p); if (value < best) { best = value; at = p; } }
+    if (!gvClose(best, 2 / (G * (G - 1)), 1e-6)) gvFail(`G = ${G}: the smallest relative variance of the group mean is ${best}, not 2/(G(G-1)) = ${2 / (G * (G - 1))}`);
+    if (Math.abs(at - 0.5) > 1e-3) gvFail(`G = ${G}: the group mean's floor sits at p = ${at}, not at 0.5`);
+    gvChecks += 2;
+  }
+  const gvGain = (G, p) => gv.bvRelClosed("rft", G, p) / gv.bvRelClosed("group", G, p);
+  let gvBestGain = 0, gvBestAt = 0;
+  for (let step = 1; step <= 99999; step++) { const p = step / 100000, value = gvGain(8, p); if (value > gvBestGain) { gvBestGain = value; gvBestAt = p; } }
+  if (!gvClose(gvBestGain, 49 / 13, 1e-5)) gvFail(`G = 8: the largest gain is ${gvBestGain}, not 49/13`);
+  if (Math.abs(gvBestAt - 6 / 13) > 1e-4) gvFail(`G = 8: the largest gain sits at p = ${gvBestAt}, not at 6/13`);
+  if (!gvClose(gvGain(8, 1e-7), 1, 1e-5)) gvFail("the gain does not vanish as p approaches zero, and the card says it does");
+  if (!(1 / gvGain(8, 0.999) > 1e4)) gvFail("the loss does not grow without bound as p approaches one");
+  gvChecks += 4;
+
+  // --- 9. silent groups: the mechanism the card names ---------------------------------------------
+  for (const G of [2, 4, 8, 16, 64]) for (const p of [...GV_LADDER, 0.875]) {
+    let silent = 0;
+    for (const vector of G <= 12 ? gvVectors(G) : []) {
+      const hits = vector.reduce((sum, r) => sum + r, 0);
+      if (gvValue(G, p, "group", GV_SIGMOID, vector) === 0) silent += p ** hits * (1 - p) ** (G - hits);
+    }
+    if (G <= 12 && !gvClose(silent, p ** G + (1 - p) ** G, 1e-9))
+      gvFail(`G = ${G}, p = ${p}: the groups the estimator reports nothing for are not exactly the unanimous ones`);
+    if (!gvClose(gv.bvGroupSilent(G, p), p ** G + (1 - p) ** G, 1e-12)) gvFail(`G = ${G}, p = ${p}: the lab's silent share is wrong`);
+    gvChecks += 2;
+  }
+  const gvSilentEasy = gv.bvGroupSilent(8, 0.875);
+
+  // --- 10. the card's prose, number by number, in both languages ----------------------------------
+  const gvFigure = (locale, value, digits) => Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  // A cell is read back as the number it shows, not as the string the guard would format a second
+  // time: 1/128 at G = 64 and p = 2/3 sits exactly on the rounding boundary, and which way it
+  // falls depends on an ulp of the route that produced it. Half a display step is therefore the
+  // widest a correct cell can be from the reference. gvDrift measures how much of that allowance
+  // the cells really use, as a share of it, so the constant is justified rather than assumed.
+  let gvDrift = 0;
+  const gvCellClose = (locale, text, reference, digits) => {
+    const parsed = Number(String(text).replace(locale === "de-DE" ? /\./g : /,/g, "").replace(",", "."));
+    if (!Number.isFinite(parsed)) return false;
+    const allowance = 0.5 * 10 ** -digits + 1e-9 * Math.max(1, Math.abs(reference));
+    gvDrift = Math.max(gvDrift, Math.abs(parsed - reference) / allowance);
+    return Math.abs(parsed - reference) <= allowance;
+  };
+  const gvFacts = [
+    ["rel RFT at p = 0.5", gv.bvRelClosed("rft", 8, 0.5), 3],
+    ["rel group at p = 0.5", gv.bvRelClosed("group", 8, 0.5), 6],
+    ["rel RFT at p = 0.875", gv.bvRelClosed("rft", 8, 0.875), 6],
+    ["rel group at p = 0.875", gv.bvRelClosed("group", 8, 0.875), 6],
+    ["rel RFT at p = 0.125", gv.bvRelClosed("rft", 8, 0.125), 3],
+    ["the threshold at G = 8", gv.bvGroupThreshold(8), 6],
+    ["the gain at p = 0.125", gvGain(8, 0.125), 6],
+    ["the largest gain at G = 8", 49 / 13, 6],
+    ["the loss at p = 0.9", 1 / gvGain(8, 0.9), 6],
+    ["the silent share at p = 0.875", 100 * gvSilentEasy, 2]
+  ];
+  // Presence is not enough: a digit changed in one place leaves the figure standing in the other,
+  // and the mirror pair is only shown if the same number is printed at both ends. The two languages
+  // carry the same figures the same number of times, so each count is read off the other rather than
+  // typed -- which is what catches an edit made in one language alone, while the requirement that
+  // the reference's own spelling occur at all catches an edit made in both.
+  const gvSides = [
+    ["de-DE", `${gvCard.purpose} ${gvCard.intuition} ${gvCard.pitfall} ${gvCard.example} ${gvCard.answer}`],
+    ["en-US", `${gvEn.purpose} ${gvEn.intuition} ${gvEn.pitfall} ${gvEn.example} ${gvEn.answer}`]
+  ];
+  const gvCount = (text, needle) => text.split(needle).length - 1;
+  for (const [label, value, digits] of gvFacts) {
+    const counts = gvSides.map(([locale, text]) => gvCount(text, gvFigure(locale, value, digits)));
+    if (counts.some(count => count < 1)) gvFail(`${label} is missing from the ${counts[0] < 1 ? "German" : "English"} card as ${gvFigure(counts[0] < 1 ? "de-DE" : "en-US", value, digits)}`);
+    if (counts[0] !== counts[1]) gvFail(`${label} stands ${counts[0]} times in the German card and ${counts[1]} times in the English one`);
+    gvChecks += 2;
+  }
+  // the fractions the card names beside the decimals, each in the field that needs it
+  for (const [field, german, english] of [["purpose", gvCard.purpose, gvEn.purpose], ["pitfall", gvCard.pitfall, gvEn.pitfall]]) {
+    for (const fraction of ["12/19", "2/3"]) {
+      const counts = [gvCount(german, fraction), gvCount(english, fraction)];
+      if (counts.some(count => count < 1)) gvFail(`the card's ${field} does not name ${fraction} in one of the two languages`);
+      if (counts[0] !== counts[1]) gvFail(`the card's ${field} names ${fraction} ${counts[0]} times in German and ${counts[1]} times in English`);
+      gvChecks += 2;
+    }
+  }
+  // direction, not magnitude: every factor the prose prints has to say which way it points, and
+  // the example and the answer key have to agree about it
+  for (const [locale, example, answer, less, more, small] of [
+    ["de-DE", gvCard.example, gvCard.answer, "38-mal weniger", "38-mal mehr", "3,5-mal weniger"],
+    ["en-US", gvEn.example, gvEn.answer, "38 times less", "38 times more", "3.5 times less"]]) {
+    if (!example.includes(less)) gvFail(`${locale}: the example does not say that RFT spreads 38 times LESS at the easy prompt`);
+    if (!answer.includes(more)) gvFail(`${locale}: the answer key does not say the group mean spreads 38 times MORE there`);
+    if (!answer.includes(small)) gvFail(`${locale}: the answer key does not say it spreads 3.5 times LESS at p = 0.5`);
+    if (answer.indexOf(small) > answer.indexOf(more)) gvFail(`${locale}: the answer key gives the exception before the rule`);
+    gvChecks += 4;
+  }
+
+  // --- 11. the two prose places the old conflation lived in ---------------------------------------
+  const gvLab = base.labs.find(lab => lab.id === "baseline-variance");
+  const gvLabEn = pack.labs["baseline-variance"];
+  if (!gvLab || !gvLabEn) gvFail("the lab is gone in one of the two languages");
+  for (const [locale, answer, constant, group] of [
+    ["de-DE", labAnswers["baseline-variance"], "Die Konstante b = p kostet dort das 64-Fache", "66,57-Fache"],
+    ["en-US", gvLabEn.transferAnswer ?? "", "the constant b = p costs 64 times", "66.57 times"]]) {
+    if (!answer.includes(constant)) gvFail(`${locale}: the lab's transfer answer still hands the factor of 64 to something other than the constant b = p`);
+    if (!answer.includes(group)) gvFail(`${locale}: the lab's transfer answer never gives the group mean its own number`);
+    gvChecks += 2;
+  }
+  for (const [locale, text] of [["de-DE", gvLab.misconception], ["en-US", gvLabEn.misconception]]) {
+    if (!text.includes("2(G−2)/(3G−5)")) gvFail(`${locale}: the lab's misconception does not name the group mean's own threshold`);
+    gvChecks++;
+  }
+
+  // --- 12. every rendered state, cell by cell, in both languages ----------------------------------
+  const gvCells = (html, attr) => [...html.matchAll(new RegExp(`data-bv-${attr}="([^"]*)">([^<]*)<`, "g"))].map(hit => hit[2]);
+  const gvStrip = html => html.replace(/<[^>]+>/g, " ");
+  const gvUiOf = (text, locale) => (locale === "en-US" ? (pack.ui[text] ?? text) : text);
+  const gvEsc = value => String(value).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  let gvRendered = 0;
+  for (const G of gv.BV_G_LADDER) for (const locale of ["de-DE", "en-US"]) {
+    const html = gvRender({ bvMode: "group", bvN: "4", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: String(G) }, locale);
+    const where = `G = ${G}, ${locale}`;
+    const f = (value, digits) => gvFigure(locale, value, digits);
+    const columns = GV_KINDS.map(kind => gvCells(html, kind === "rft" ? "grouprft" : kind === "group" ? "groupdr" : "grouporacle"));
+    if (columns.some(column => column.length !== GV_LADDER.length)) gvFail(`${where}: the ladder shows ${columns.map(column => column.length)} cells instead of three columns of ${GV_LADDER.length}`);
+    // the cells are read by position, so the order of the columns needs its own anchor
+    const order = [...html.matchAll(/data-bv-(grouprft|groupdr|grouporacle)=/g)].map(hit => hit[1]).join();
+    if (order !== Array(GV_LADDER.length).fill("grouprft,groupdr,grouporacle").join()) gvFail(`${where}: the columns run in the order ${order}`);
+    // the labels have to run in the order of the cells they stand in front of: a swapped pair
+    // leaves every number right and every column named wrong, and nothing read by key would see it
+    const cellAttr = kind => (kind === "rft" ? "grouprft" : kind === "group" ? "groupdr" : "grouporacle");
+    const labels = GV_KINDS.map((kind, index) => {
+      const entry = gv.BV_GROUP_KINDS[index];
+      if (entry.key !== kind) gvFail(`${where}: column ${index} is ${entry.key}, not ${kind}`);
+      if (entry.cell !== cellAttr(kind)) gvFail(`${where}: the ${kind} column writes its cells as ${entry.cell}`);
+      if (entry.label !== GV_LABELS[kind]) gvFail(`${where}: the ${kind} column is labelled "${entry.label}" instead of "${GV_LABELS[kind]}"`);
+      return gvEsc(gvUiOf(GV_LABELS[kind], locale));
+    });
+    const ladderRows = [...html.matchAll(/<span class="small muted">([\s\S]*?)<\/span>/g)].map(hit => hit[1]);
+    if (ladderRows.length !== GV_LADDER.length) gvFail(`${where}: ${ladderRows.length} cell groups for ${GV_LADDER.length} rows`);
+    for (const row of ladderRows) {
+      let cursor = 0;
+      for (const [index, label] of labels.entries()) {
+        const at = row.indexOf(label, cursor);
+        if (at < 0) gvFail(`${where}: the column label ${label} is missing from a row or stands out of order`);
+        const next = row.indexOf("data-bv-group", at);
+        if (next < 0 || !row.startsWith(`data-bv-${cellAttr(GV_KINDS[index])}=`, next))
+          gvFail(`${where}: the label ${label} does not stand in front of the ${GV_KINDS[index]} cell`);
+        cursor = next;
+        gvChecks++;
+      }
+    }
+    const verdicts = [...html.matchAll(/data-bv-groupverdict="(\w+)">([^<]*)</g)];
+    if (verdicts.length !== GV_LADDER.length) gvFail(`${where}: ${verdicts.length} verdicts for ${GV_LADDER.length} rows`);
+    GV_LADDER.forEach((p, row) => {
+      GV_KINDS.forEach((kind, column) => {
+        const reference = gvStatsCounted(G, p, kind, GV_SIGMOID).relative;
+        if (!gvCellClose(locale, columns[column][row], reference, 6)) gvFail(`${where}: ${kind} at p = ${p} reads ${columns[column][row]}, the reference ${f(reference, 6)}`);
+        gvChecks++;
+      });
+      const rft = gvStatsCounted(G, p, "rft", GV_SIGMOID).relative, group = gvStatsCounted(G, p, "group", GV_SIGMOID).relative;
+      const wins = group > rft ? "rft" : "group";
+      const ratio = group > rft ? group / rft : rft / group;
+      if (verdicts[row][1] !== wins) gvFail(`${where}: row p = ${p} declares ${verdicts[row][1]} the narrower estimator, the reference says ${wins}`);
+      const words = gvUiOf(wins === "rft" ? "RFT streut weniger" : "Dr. GRPO streut weniger", locale);
+      if (!verdicts[row][2].includes(gvEsc(words))) gvFail(`${where}: row p = ${p} does not say in words which estimator spreads less`);
+      const factor = /·\s*([\d.,]+)×/.exec(verdicts[row][2]);
+      if (!factor || !gvCellClose(locale, factor[1], ratio, 2)) gvFail(`${where}: row p = ${p} prints the factor ${factor ? factor[1] : "nowhere"}, the reference ${f(ratio, 2)}`);
+      const marked = new RegExp(`calculation-row is-active"><span>p = ${String(gvUiOf("", locale)) || ""}`);
+      gvChecks += 3;
+    });
+    // the rows the group mean loses are the marked ones, and no others
+    const marks = [...html.matchAll(/<div class="calculation-row( is-active)?"><span>p = /g)].map(hit => Boolean(hit[1]));
+    const expected = GV_LADDER.map(p => gvStatsCounted(G, p, "group", GV_SIGMOID).relative > gvStatsCounted(G, p, "rft", GV_SIGMOID).relative);
+    if (JSON.stringify(marks) !== JSON.stringify(expected)) gvFail(`${where}: the marked rows are ${JSON.stringify(marks)}, the losing ones ${JSON.stringify(expected)}`);
+    gvChecks++;
+    const summary = {
+      threshold: gvCells(html, "groupthreshold")[0],
+      oracle: gvCells(html, "grouporaclethreshold")[0],
+      floor: gvCells(html, "groupfloor")[0],
+      best: gvCells(html, "groupbest")[0],
+      harmed: gvCells(html, "groupharmed")[0]
+    };
+    if (!gvCellClose(locale, summary.threshold, gvMeasured(G), 6)) gvFail(`${where}: the threshold row reads ${summary.threshold}, the measured crossing ${f(gvMeasured(G), 6)}`);
+    if (!gvCellClose(locale, summary.oracle, 2 / 3, 6)) gvFail(`${where}: part (c)'s threshold row reads ${summary.oracle}`);
+    if (!gvCellClose(locale, summary.floor, 2 / (G * (G - 1)), 6)) gvFail(`${where}: the floor row reads ${summary.floor}`);
+    if (summary.harmed !== `${expected.filter(Boolean).length} ${gvUiOf("von", locale)} ${GV_LADDER.length}`)
+      gvFail(`${where}: the count of losing rows reads ${summary.harmed}, the ladder has ${expected.filter(Boolean).length}`);
+    const gains = GV_LADDER.map(p => gvGain(G, p)).filter(value => value > 1);
+    if (gains.length) {
+      const printed = /^([\d.,]+)×/.exec(summary.best);
+      if (!printed || !gvCellClose(locale, printed[1], Math.max(...gains), 2)) gvFail(`${where}: the largest gain reads ${summary.best}, the ladder's best is ${f(Math.max(...gains), 2)}`);
+    } else if (summary.best !== gvUiOf("keiner", locale)) gvFail(`${where}: the group mean gains nowhere, and the row says ${summary.best}`);
+    const verdictBox = gvUiOf(G === 2
+      ? "Bei G = 2 ist die Schwelle null: Das Gruppenmittel streut bei jeder Trefferquote mehr als RFT. Mit zwei Antworten ist μ der Mittelpunkt beider, also meldet der Schätzer nur noch, ob genau eine von beiden getroffen hat – bei p = 0,5 doppelt so viel Streuung je Signal wie RFT, an beiden Rändern weit mehr."
+      : "Die Antwort auf think_about_rfts zweite Frage ist keine Seite, sondern eine Schwelle – und sie ist unsymmetrisch. Unterhalb von p* senkt das Gruppenmittel die relative Varianz, oberhalb hebt es sie, und der größte Gewinn auf dieser Leiter ist viel kleiner als der größte Verlust. Der Grund steht links: Bei einem leichten Prompt trifft fast die ganze Gruppe, μ ist dann gleich jedem Reward, jeder Advantage ist null – in diesen stillen Gruppen meldet der Schätzer exakt nichts, und das ganze Signal kommt aus den seltenen gemischten Gruppen, in denen K(G−K)/G groß ist. RFT hat dieses Loch nicht: Es meldet in jeder Gruppe die Trefferzahl. Am schweren Rand verschwindet der Vorteil des Gruppenmittels ebenfalls, weil dann beide Schätzer auf denselben seltenen Treffer warten.", locale);
+    if (!html.includes(gvEsc(verdictBox))) gvFail(`${where}: the closing box does not carry the sentence that belongs to this G`);
+    if (locale === "en-US" && GERMAN_WORDS.test(gvStrip(html))) gvFail(`${where}: German on the English stage: "${gvStrip(html).match(GERMAN_WORDS)[0]}"`);
+    gvChecks += 7; gvRendered++;
+  }
+  // the silent share is the mechanism, and it has to be on the screen beside the numbers
+  for (const locale of ["de-DE", "en-US"]) {
+    const html = gvRender({ bvMode: "group", bvN: "4", bvP: "0.1", bvBaseline: "none", bvCompare: "mean", bvStateBaseline: "none", bvG: "8" }, locale);
+    for (const p of GV_LADDER) {
+      const printed = gvFigure(locale, 100 * (p ** 8 + (1 - p) ** 8), 2);
+      if (!html.includes(`${printed} %`)) gvFail(`G = 8, ${locale}: the share of silent groups at p = ${p} (${printed} %) is not on the screen`);
+      gvChecks++;
+    }
+  }
+
+  // --- 13. the fifth short-check question ---------------------------------------------------------
+  const gvQ5 = /<select class="select" id="bvCheckGroup">([\s\S]*?)<\/select>/.exec(gvPanel);
+  if (!gvQ5) gvFail("the fifth question is not in the panel");
+  for (const value of ["limitNotFinite", "sameThreshold", "sampleCount"]) if (!gvQ5[1].includes(`<option value="${value}">`)) gvFail(`the option ${value} is gone from the fifth question`);
+  if ((gvQ5[1].match(/<option /g) || []).length !== 4) gvFail("the fifth question offers a different number of options than its empty one and three answers");
+  if (!sliceDeclaration(source, "checkBaselineVariance").includes('group==="limitNotFinite"')) gvFail("checkBaselineVariance does not require the fifth answer");
+  if (!sliceDeclaration(source, "restorePassedLab").includes('bvCheckGroup:"limitNotFinite"')) gvFail("restorePassedLab does not restore the fifth answer");
+  gvChecks += 6;
+
+  // --- 14. fixtures: the comparison has to see a broken lab, and leave the real one alone ---------
+  const gvProbe = (relClosed, threshold) => {
+    for (const G of [2, 4, 8]) for (const p of GV_LADDER) for (const kind of GV_KINDS)
+      if (!gvClose(relClosed(kind, G, p), gvStatsCounted(G, p, kind, GV_SIGMOID).relative, 1e-8)) throw new Error("closed form");
+    for (let G = 2; G <= 16; G++) if (!gvClose(threshold(G), gvMeasured(G), 1e-6)) throw new Error("threshold");
+    for (const G of [4, 8, 16]) if (gvClose(threshold(G), 2 / 3, 1e-6)) throw new Error("threshold is the limit");
+  };
+  const gvBust = (name, relClosed, threshold) => {
+    let caught = false;
+    try { gvProbe(relClosed, threshold); } catch { caught = true; }
+    if (!caught) gvFail(`the fixture "${name}" passes, so the reference comparison proves nothing`);
+    gvChecks++;
+  };
+  gvBust("part (c)'s 2/3 taken for the group mean's threshold", gv.bvRelClosed, () => 2 / 3);
+  gvBust("the threshold read off the constant's calculation", gv.bvRelClosed, G => (G === 2 ? 0 : 2 / 3));
+  gvBust("the group mean answered with the oracle's variance", (kind, G, p) => gv.bvRelClosed(kind === "group" ? "oracle" : kind, G, p), gv.bvGroupThreshold);
+  gvBust("the (4G-6) coefficient written as (4G-4)", (kind, G, p) => (kind === "group" ? 1 / (G * p * (1 - p)) - (4 * G - 4) / (G * (G - 1)) : gv.bvRelClosed(kind, G, p)), gv.bvGroupThreshold);
+  gvBust("RFT's relative variance made symmetric", (kind, G, p) => (kind === "rft" ? gv.bvRelClosed("rft", G, Math.min(p, 1 - p)) : gv.bvRelClosed(kind, G, p)), gv.bvGroupThreshold);
+  let gvControl = true;
+  try { gvProbe(gv.bvRelClosed, gv.bvGroupThreshold); } catch { gvControl = false; }
+  if (!gvControl) gvFail("the control fixture fired on the real lab");
+  gvChecks++;
+
+  console.log(`card group mean variance OK: ${gvChecks} checks -- think_about_rft's second question answered by enumeration rather than by its closed form: every binary reward vector up to G = 12, mu formed from the vector, each response weighted by a Bernoulli(p) score. The group-mean estimator collapses to K(G-K)/G on every one of them with no p in it, the expectations come out G p(1-p) against (G-1) p(1-p) -- v175's factor -- and the relative variance is what survives a reparametrisation while the raw variance does not. One line is symmetric in p and 1-p and the other is strictly falling, which is why they cross exactly once: at 2(G-2)/(3G-5), measured by bisection for every G from 2 to 64, rising from 0 at G = 2 (where the group mean loses at all 99 grid points) toward 2/3, which it never reaches -- while the constant b = p of part (c) changes sides at 2/3 for every G, so the handout's answer is the infinite-group limit. At A5's group_size = 8 the threshold is 12/19 = ${gv.bvGroupThreshold(8).toFixed(6)}, the floor 2/(G(G-1)) = ${(2 / 56).toFixed(6)} at p = 0.5, the largest gain 49/13 = ${(49 / 13).toFixed(6)} at p = 6/13 and the loss at p = 0.9 already ${(1 / gvGain(8, 0.9)).toFixed(6)}, with ${(100 * gvSilentEasy).toFixed(2)} % of the groups at p = 0.875 reporting exactly nothing; ${gvRendered} rendered states read back cell by cell in both languages with the column order and the marked rows held (the widest a printed cell runs from the reference is ${(100 * gvDrift).toFixed(4)} % of the half display step the comparison allows, and 1/128 at G = 64 and p = 2/3 is the tie that uses all of it), ${gvFacts.length} prose figures per language with the mirror pair counted and the direction of the factor checked, the lab's transfer answer and misconception held to the distinction they used to blur, the fifth short-check question wired, five fixtures caught and the control green`);
 }

@@ -1707,3 +1707,30 @@
   ohne Startposition liefert dann einen leeren Ausschnitt, und `replace("", x)` haette die Datei
   zerstoert - Ausschnitte immer ab der Startmarke suchen und auf plausible Laenge pruefen. Und:
   wer Zellen nach Schluessel liest, muss Reihenfolge und Kopfzeile separat pruefen.
+
+## Die Baseline, die aus der Gruppe selbst kommt (v176)
+
+- `think_about_rft` fragt drei Dinge; die Varianzfrage hat **keine Seite, sondern eine Schwelle**.
+  Bei binaerem Reward meldet RFT K(1-p) und Dr. GRPO **K(G-K)/G** - die geordneten Treffer/Fehlschlag-
+  Paare, **ohne jedes p**. Vergleichbar ist nur Var/E² (die Erwartungswerte sind G und G-1), und
+  diese Groesse ist zugleich **parametrisierungsinvariant**.
+- Var/E²(RFT) = (1-p)/(G·p) faellt monoton; Var/E²(Dr. GRPO) = 1/(G·p(1-p)) - (4G-6)/(G(G-1)) ist
+  **symmetrisch**, weil sie p nur ueber v = p(1-p) sieht. Deshalb kreuzen sie sich genau einmal:
+  **p\* = 2(G-2)/(3G-5)**, 0 bei G = 2, 12/19 bei G = 8, Grenzwert 2/3. Die Schwelle 2/3, die
+  A5s (baseline_calcs) fuer die **Konstante** b = p findet, ist der **G -> unendlich-Grenzwert** -
+  ein Handout kann eine Rechnung direkt vor die Baseline stellen, fuer die sie nicht gilt.
+- Die Asymmetrie ist die eigentliche Antwort: bei G = 8 hoechstens 49/13 = 3,769231 Gewinn,
+  aber 466/7 = 66,571429 Verlust bei p = 0,9 und unbeschraenkt bei p -> 1; am schweren Rand
+  verschwindet der Gewinn ebenfalls ((1-p)² -> 1). Der Mechanismus sind die **stillen Gruppen**:
+  bei p = 0,875 sind 34,36 % einstimmig und melden exakt null.
+- **Vier Guard-Lehren aus dem Mutationstest** (8 Entkommer im ersten Lauf): ein Score am falschen
+  Ausgang ist ein **konstanter Faktor** und in Var/E² unsichtbar - eine relative Groesse braucht
+  den Mittelwert daneben; eine Klammer wie `Math.max(0, ...)` ist nur dort gebraucht, wo die
+  Summation wirklich unter null laeuft (hier G = 64, nicht G = 8); erwartete **Beschriftungen**
+  gehoeren als eigene Konstante in den Guard, sonst vergleicht er den Mutanten mit sich selbst;
+  und gegen „Anwesenheit genuegt nicht" hilft, die **Fundstellenzahl in der anderen Sprache** zu
+  lesen statt sie zu tippen - das faengt eine Aenderung in einer Sprache, und die Forderung nach
+  der Schreibweise der Referenz faengt eine in beiden.
+- Siehe [[cs336-group-mean-own-reward]] (der Erwartungswert derselben Baseline),
+  [[cs336-symmetric-loss-asymmetric-gradient]], [[cs336-mutation-test-blind-spots]],
+  [[cs336-tolerance-is-resolution]].
