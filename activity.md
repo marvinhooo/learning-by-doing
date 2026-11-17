@@ -84,7 +84,7 @@ Iteration Counter: 55
   rendert den Modus zusaetzlich durch `labMarkup`/`initLab` der Seite selbst in beiden Sprachen.
 - Volle Suite gruen: **133 Bloecke, exit 0**, 386 s (Kettenkopf 132).
 - Cache-Bump auf **v153**; README 122 -> 123 Formeln.
-- Commits: `2525f82` (Inhalt), `ec90b5e` (Report).
+- Commits: `2525f82` (Inhalt), `c49784c` (Report), `HEAD` (dieser Nachtrag).
 - **Naechster gemessener Kandidat:** L17 Zeile 555 (Std-Normalisierung als Laengenbias bezeichnet),
   danach L14 Bloom (FP/(TP+FP) statt FPR). Push nach `origin/main` bleibt Entscheidung des Menschen.
 - Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
