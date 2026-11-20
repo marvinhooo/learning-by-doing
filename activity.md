@@ -1,6 +1,60 @@
 # Activity
 
-Iteration Counter: 56
+Iteration Counter: 57
+
+## v178 - 2026-11-20 - was Lecture 14 misst und was ihre eigene Tabelle vorhersagt (Bloom-„FPR")
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 56 -> 57. Zuerst **v177 geborgen**: der Lauf vom
+  2026-11-19 hatte alles gebaut und gruen getestet, aber nie committet (Branch
+  `claude/deep-review-v177` stand auf der v176-SHA `1cbf0d6`, die Arbeit lag uncommittet im
+  Scratchpad-Worktree `wt177`, mtimes seit 23 h ruhend). Volle Suite dort nachgefahren (134 Bloecke,
+  exit 0, 360 s) und als `b86bca1` (feat) + `34d4a30` (docs) committet; der zugewiesene Worktree
+  per `git merge --ff-only` darauf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes`:
+  keine Spitze ausserhalb. Keine laufende Codex-Session.
+- **v177s notierter Kandidat nachgemessen und gebaut.** Lecture 14 (Trace S. 10, Zeilen 452–476)
+  misst ihren Bloom Filter auf sieben Fragewoertern und teilt durch `len(items) + num_mistakes`.
+  Gegen den Kopf stand `num_mistakes` null Mal in beiden Dateien; die App hatte nur die generische
+  Nenner-Warnung im Concept `bloom-filters`, und das Lab `bloom-filter` las das DOM selbst, war also
+  fuer jeden Render-Guard unsichtbar.
+- **Nachgerechnet** (eigene MurmurHash3 gegen veroeffentlichte Vektoren; der Trace druckt die
+  `@inspect`-Werte nicht): k = 1 setzt die Bits 1, 2, 4, 7 (B = 4) und 4 der 7 Fragewoerter sind
+  falsch positiv; k = 2 setzt 1, 2, 4, 5, 6, 7 (B = 6) bei 3 Fehlalarmen. Gedruckt werden 4/9 und
+  3/8 = FP/(TP+FP), die FPR derselben Laeufe ist 4/7 und 3/7. **Die Tabelle mit zwei Hashes ist fuer
+  eine neue Anfrage schlechter** ((B/m)^k = 1/2 gegen 9/16), das Modell stimmt zu (f(1) = 0,4138 <
+  f(2) = 0,4308, k* = 1,3863), und „Reduced the false positive rate!" ist eine Anfrage von sieben,
+  also die Aufloesung; die k = 2-Tabelle liefert hoechstens drei Fehlalarme in 36,54 % der Faelle.
+  Allgemein: f(2) − f(1) = x(1 − x)(1 − x − x²) mit x = (1 − 1/m)^n, ein zweiter Hash hilft genau fuer
+  **x > (√5 − 1)/2 = 0,6180** — bei m = 8 nur fuer n ≤ 3, die Lecture hat n = 4.
+- **Formelkarte `bloom-measured-rate`** (DE/EN, Quelle L14 S. 10–11), kuratiert in Lecture 14 und
+  im Concept `bloom-filters` hinter `bloom-filter`. 124 -> **125 Formeln**; Akkordeon-Kommentar
+  125/387/119/143/391.
+- **Lab `bloom-filter`: Modus B** „Lecture 14s eigene Messung bei m = 8" mit k = 1/2/3 und der Zahl
+  positiver Anfragen im Nenner der Lecture (4/5/50; nur die gedruckte Spalte bewegt sich). Dafuer
+  `updateBloomFilter` in reine Funktionen zerlegt (`bloomModelStage`, `bloomLectureStage`,
+  `bloomStageMarkup`); Modus A ist in 64 Zustaenden byte-gleich zum alten DOM-Pfad. Die drei
+  `<output>` tragen `for=` statt `id=`. Das Lab ist dem **Render-Sweep beigetreten** (180 Zustaende,
+  5 Anker). 28 neue ui-Eintraege, `formulaRefs` in beiden Sprachen.
+- **Neuer Guard-Block `card bloom measured rate`** (1.098 Pruefungen, 134 -> **135 Bloecke**):
+  dritte MurmurHash3 in BigInt, Positionen als untere drei Bits (= Pythons `% 8`, weil 8 die 2³²
+  teilt; gehalten), Tabellen und Asserts nachgebaut, jede Rate exakt, die Identitaet an 40
+  rationalen Punkten bewiesen, die Goldener-Schnitt-Bedingung gegen das exakte Modell fuer n ≤ 40,
+  neun Lecture-Zustaende in DE und EN zurueckgelesen, Kartenzahlen abgeleitet und je Feld gezaehlt,
+  Ausschluss-Sweep, elf Fixtures und Kontrolle.
+- **Mutationstest: 58 Mutationen, 58 gefangen, 0 entkommen, 0 inert, 3 gruene Kontrollen**
+  (Kontrolle vor und nach dem Lauf gruen). Der erste Lauf zeigte eine Blindstelle: eine gekuerzte
+  englische Uebersetzung eines Lab-Satzes lief gruen, weil nur ihre Existenz geprueft war. Jetzt
+  tragen die englischen Lab-Saetze dieselben Zahlen in derselben Reihenfolge, und jede Richtung steht
+  in beiden Sprachen als gegen die Rechnung gepruefter Anker.
+- **Kein Browsertest** (unbeaufsichtigt gesperrt); Ersatz headless: Render-Sweep, Panel-i18n,
+  englischer Render und die Zellrueckleseprobe.
+- Cache-Bump auf **v155** (sw.js zweimal, index.html, README); README 124 -> 125 Formeln.
+- **Naechster gemessener Kandidat:** Lecture 14s „polynomially" (Zeile 466) gegen „exponentially
+  with more time/compute" (Zeile 450) und Dolmas Ziel 1e-15: mit optimalem k faellt die Rate
+  exponentiell in **Bits je Element** (nicht in Rechenzeit allein), 1e-15 kostet 71,8879 Bits je
+  Element und k* = 49,83, jede Dekade 4,7925 Bits und 3,3219 Hashes; k = 1 braeuchte rund 10¹⁵ Bits
+  je Element. Nichts davon steht in der App.
+- Push nach `origin/main` bleibt Entscheidung des Menschen.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v177 - 2026-11-19 - zwei Nenner, zwei Indizes (L17 Zeile 555, A5 Gl. (27))
 

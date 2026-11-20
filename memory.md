@@ -1785,3 +1785,27 @@
   Buecher), [[cs336-symmetric-loss-asymmetric-gradient]] (die Behauptung lebt im Gradienten, nicht
   im Produkt), [[cs336-optimizer-assumption]] (ein gleicher Faktor je Schritt kuerzt sich unter
   Adam), [[cs336-mutation-test-blind-spots]], [[cs336-inverted-question-gaps]].
+
+## Was Lecture 14 misst und was ihre eigene Tabelle vorhersagt (v178)
+
+- Lecture 14s `false_positive_rate = num_mistakes / (len(items) + num_mistakes)` ist **FP/(TP+FP)**,
+  die False Discovery Rate (1 − Precision), keine FPR. Sie haengt an der Abfragemischung (dieselben
+  Tabellen drucken mit 50 statt 5 positiven Anfragen 4/54 statt 4/9) und ist mit der Modellformel
+  der naechsten Trace-Funktion nicht vergleichbar; das ist allein FP/N₋.
+- Nachgerechnet (mmh3, Tabelle leer gestartet, `% 8` nach Python): k = 1 setzt die Bits 1, 2, 4, 7,
+  k = 2 die Bits 1, 2, 4, 5, 6, 7. Gedruckt 4/9 und 3/8, FPR 4/7 und 3/7, **Tabellenrate
+  (B/m)^k = 1/2 gegen 9/16**: die Tabelle mit zwei Hashes ist fuer eine neue Anfrage schlechter,
+  und das Modell stimmt zu (f(1) = 0,4138 < f(2) = 0,4308). „Reduced the false positive rate!" ist
+  eine Anfrage von sieben, also die Aufloesung 1/7; die k = 2-Tabelle liefert das in 36,54 % der
+  Faelle.
+- **Wann ein zweiter Hash hilft, ist geschlossen loesbar:** mit x = (1 − 1/m)^n gilt exakt
+  f(2) − f(1) = x(1 − x)(1 − x − x²), also hilft er genau fuer **x > (√5 − 1)/2 = 0,6180** (Kehrwert
+  des Goldenen Schnitts); bei m = 8 nur fuer n ≤ 3, fuer grosses m ab m/n > 1/ln φ = 2,0781 Bits je
+  Element. Die Lecture steht mit n = 4 verschiedenen Elementen („the" zweimal) knapp darunter.
+- Fuer m eine Zweierpotenz ist Pythons `h % m` auf dem vorzeichenbehafteten mmh3-Hash dasselbe wie
+  die unteren Bits des vorzeichenlosen (m teilt 2³²) — ein unabhaengiger Rechenweg fuer Guards.
+- **Guard-Lehre:** eine Uebersetzung, deren Existenz geprueft ist, ist nicht geprueft. Ein englischer
+  Lab-Satz braucht dieselben Zahlen in derselben Reihenfolge wie der deutsche und jede Richtung als
+  eigenen Anker — der Mutationstest fand sonst eine auf ein Fragment gekuerzte Uebersetzung gruen.
+- Siehe [[cs336-tolerance-is-resolution]] (dieselbe Lecture, dieselbe Aufloesungsfrage bei MinHash),
+  [[cs336-metric-is-a-suspicion]], [[cs336-mutation-test-blind-spots]].
