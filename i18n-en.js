@@ -5415,7 +5415,7 @@ window.CS336_EN = Object.freeze({
     "bloom-measured-rate": {
       "cat": "Data",
       "title": "Bloom: what lecture 14 measures and what its own table predicts",
-      "expr": "FPR = FP/(FP + TN) = FP/N₋   ·   lecture 14 prints FP/(|items| + FP) = FP/(TP + FP)   ·   fixed table: P(FP) = (B/m)^k   ·   a second hash helps ⇔ x = (1 − 1/m)^n > (√5 − 1)/2",
+      "expr": "FPR = FP/(FP + TN) = FP/N₋   ·   lecture 14 prints FP/(|items| + FP) = FP/(TP + FP)   ·   fixed table: P(FP) = (B/m)^k   ·   a second hash helps ⇔ x = (1 − 1/m)^n &gt; (√5 − 1)/2",
       "read": "Read the four parts as four questions about the same measurement. The FPR asks which fraction of the queries that are not in the set get a “yes”; its denominator holds only those queries. Lecture 14 divides by all “yes” answers and therefore measures something else. (B/m)^k asks what the table actually built leads one to expect for a fresh query, and the last condition when a second hash lowers the model rate at all.",
       "purpose": "Answers what the line false_positive_rate = num_mistakes / (len(items) + num_mistakes) in lecture 14 measures, and whether its “Reduced the false positive rate!” at m = 8 is a property of k = 2 or one of the seven queries. The trace does not print the @inspect values of this part; recomputed with mmh3.hash, B = 4 at k = 1 and B = 6 at k = 2.",
       "dims": "m = 8 bits, n = 4 distinct elements (five insertions, “the” twice), N₋ = 7 negative queries. FP, TN, TP and B are counts, all rates are fractions between 0 and 1. The table starts empty.",
