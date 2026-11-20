@@ -1,6 +1,126 @@
 # Activity
 
-Iteration Counter: 55
+Iteration Counter: 56
+
+## v177 - 2026-11-19 - zwei Nenner, zwei Indizes (L17 Zeile 555, A5 Gl. (27))
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 55 -> 56, gebaut auf dem Kettenkopf v176
+  (`1cbf0d6`) per `git worktree add -b` im Scratchpad; der zugewiesene Worktree stand auf v136 plus
+  Leseposition-Sync (`781cdad`), also 40 Commits hinter dem Kopf. Ahnenpruefung ueber alle
+  `refs/heads` und `refs/remotes`: keine Spitze ausserhalb des Kopfs. Keine laufende Codex-Session
+  (Haupt-Checkout seit dem 6. Oktober unberuehrt, seine uncommittete Arbeit unangetastet).
+- **v176s notierter Kandidat nachgemessen und gebaut.** Lecture 17 Zeile 555 (Trace S. 11) steht
+  unter dem Lauf mit `deltas_mode = "normalized_rewards"` und begruendet die Std-Normalisierung mit
+  dem Laengenbias: „variants like Dr. GRPO do not perform this normalization to avoid length bias
+  (not an issue here since all responses have the same length. [Liu+ 2025]".
+- **Der Befund, an den Indizes ablesbar.** A5s Gleichung (27) (§4.1.7, S. 12) druckt beide Faktoren
+  in einer Zeile: `std_i` traegt nur den Prompt-Index und ist fuer alle G Antworten einer Gruppe
+  dieselbe Zahl, `len(y^(i,j))` traegt zusaetzlich den Antwort-Index und ist innerhalb der Gruppe
+  verschieden. Zeile 555 begruendet also eine Aenderung am Faktor mit Index i mit dem Bias des
+  Faktors mit Index j. Benotet wird beides getrennt: `think_about_length_normalization` (1 P.,
+  S. 27) und `think_about_advantage_normalization` (2 P., S. 29), zusammen **3 Punkte reiner
+  Diskussionsabgabe**, beide mit der ausdruecklichen Frage nach „specific settings or examples".
+- **Was die App hatte.** Das Lab `advantage-normalizers` rechnete nur das **Gesamtgewicht**
+  (`advSeqWeights`) und druckte darunter das Versprechen „Das ist der ganze Inhalt von
+  think_about_length_normalization" - obwohl A5 §4.1.7 die andere Spalte selbst ausschreibt
+  („tokens in longer sequences are downweighted relative to tokens in shorter sequences"). Ein Scan
+  ueber alle Stringliterale von 40 bis 2600 Zeichen fand **18 Strings** mit einem
+  Normalisierungs- *und* einem Vorzeichenwort, aber **keinen**, der die Antwortlaenge mit dem
+  Vorzeichen des Advantage koppelt; die einzige Stelle, die die Laengengewichtung ueberhaupt nennt
+  (`grpo`s misconception), tut es ohne Vorzeichen und ohne Zahl. Die
+  MaxRL-Begriffserklaerung nannte „um Laengenverzerrungen zu minimieren" / „to prevent length skew"
+  als Zweck eines Normalisierers, der die Schwierigkeit gewichtet, und widersprach damit ihrem
+  eigenen Beispiel zwei Saetze spaeter. Null Treffer fuer `1,511858`, `4/√7`, `Schwierigkeitsbias`,
+  `question-level`.
+- **Die Rechnung, an A5s Defaults** (ein Prompt, G = 8, Dr. GRPO, L_max = 512, Z = 4096, Laengen
+  128 und 512 im Wechsel, zwei richtige Antworten, mu = 0,25): „sequence" macht das Gesamtgewicht
+  flach (3/32 = 0,09375 bzw. −1/32 = −0,03125 bei beiden Laengen) und laesst das Tokengewicht mit
+  1/L fallen (3/4096 = 0,000732421875 gegen 3/16384 = 0,00018310546875); „constant" macht das
+  Tokengewicht flach und laesst das Gesamtgewicht mit L steigen (3/128 = 0,0234375 gegen
+  3/32 = 0,09375). **Das Verhaeltnis ist jedes Mal 4 = 512/128, und keine der beiden ist
+  laengenfrei**, denn Gesamtgewicht ist Tokengewicht mal Laenge. Zwischen den beiden liegt in
+  beiden Spalten derselbe Faktor L_max/L_ij, also sind sie auf einer Antwort mit L_ij = L_max Zahl
+  fuer Zahl gleich - **„constant" ist „sequence", bei dem jede Antwort gezaehlt wird, als haette
+  sie L_max Token**.
+- **Pointe 1 - erst das Vorzeichen macht daraus einen Anreiz.** Eine falsche Antwort von 128 auf
+  512 Token zu verlaengern laesst bei „sequence" die Gesamtstrafe unveraendert und teilt die Strafe
+  je Token durch genau 4; bei „constant" bleibt die Strafe je Token dieselbe und die Gesamtstrafe
+  vervierfacht sich. Also: „sequence" bevorzugt kurz-und-richtig sowie lang-und-falsch, „constant"
+  lang-und-richtig sowie kurz-und-falsch. **Dr. GRPOs fester Nenner nimmt die Laengenpraeferenz
+  nicht weg, er dreht ihr Vorzeichen** in die gewollte Richtung; A5s Default ist „sequence".
+- **Pointe 2 - die Spannweiten stehen umgekehrt zur Begruendung.** Der Schwierigkeitsfaktor
+  1/std_i ist bei binaerem Reward 1/√(K(G−K)/(G(G−1))), symmetrisch in K und G−K (also Unsicherheit
+  statt Schwierigkeit) und bei G = 8 insgesamt nur **4/√7 = 1,511858** weit (1,870829 bei K = 4 bis
+  2,828427 bei K = 1 oder 7). Der Laengenfaktor ist nur durch `sampling_max_tokens` = 512 gedeckelt.
+  Die groessere Spanne gehoert dem Faktor, den Zeile 555 nennt, die kleinere dem, den sie aendert.
+- **Pointe 3 - Lecture 17s eigener Lauf kann keinen der beiden Bias zeigen.**
+  `prompt_length = response_length = 3` und `compute_loss(mode="naive")` teilt durch die Konstante
+  3·10·3 = 90, also L_max/L_ij = 1 in allen 100·10 = 1000 Schritten - den Teil sagt der
+  Klammerzusatz der Zeile selbst. Und `sort_inclusion_ordering_reward` liest den Prompt im
+  Ordnungsterm gar nicht und im Inklusionsterm nur, wie viele seiner Token vorkommen, weshalb die
+  drei Prompts [1; 0; 2]; [3; 2; 4] und [1; 2; 3] ueber ihre je 5³ = 125 Antworten **eine einzige
+  Rewardverteilung** teilen: mu = 333/125 = 2,664 und Populations-Std √(9986/15625) = 0,799440
+  (Gegenrichtung geprueft: ein Prompt mit zwei verschiedenen Token hat eine andere Verteilung).
+  Was `normalized_rewards` dort umgewichtet, ist das Rauschen von std_i ueber zehn Rollouts - und
+  ein je Schritt gleicher Faktor kuerzt sich unter Adam in m̂/√v̂ heraus.
+- **Neue Formelkarte `length-vs-difficulty-bias`** (DE/EN, Antwortschluessel, Quellen A5 S. 12, 27,
+  29 · L16 S. 35 · L17 S. 7, 9, 11), kuratiert in L16 (nach `group-mean-rescaling`), L17 (nach
+  `group-mean-variance`), im Concept `grpo-variants` (nach `pruning-denominator`) und im
+  Schnellpfad-Schritt `a5-variants`. 123 -> **124 Formeln**. Akkordeon-Kommentar jetzt
+  124/384/118/142/388.
+- **Lab `advantage-normalizers`: die zweite Spalte.** Neue Funktion `advTokenWeights`, eine
+  Tabellenzeile „Gewicht je Token kurz/lang" je Variante, im Laengenabschnitt zusaetzlich das
+  Verhaeltnis der Tokengewichte und der Faktor L_max/L beider Antworten; das Versprechen „der ganze
+  Inhalt von …" ist korrigiert und nennt jetzt beide Spalten, das Vorzeichen und die Umkehrung.
+- **Vier Prosastellen korrigiert** (je DE und EN): MaxRL-Begriff, `grpo-variants.pitfalls[0]` und
+  `grpo.details[1]`; die letzten zwei ordnen jetzt jeden Knopf seinem Index zu.
+- **Neuer Guard-Block `card length vs difficulty bias`** (415 Pruefungen, 133 -> **134 Bloecke**).
+  Referenzweg anders als Karte und Lab: A5s zwei Aggregationsregeln als Summen ueber Token gebaut,
+  das Gewicht eines einzelnen Tokens als **zentrale finite Differenz** der Summe in seiner
+  Logwahrscheinlichkeit gemessen - nichts darin schreibt 1/L, L/Z oder L_max/L hin. Gehalten:
+  welche Spalte jede Regel flach macht und dass die andere es nicht ist, der Faktor in beiden
+  Spalten, die Identitaet am Deckel und ihr Ausbleiben daneben, alle vier Vorzeichen-Praeferenzen
+  aus der Messung, die Std-Leiter durch `advSampleStd` des Labs, der Spannenvergleich der Pointe,
+  Lecture 17s Verteilung per Enumeration mit Gegenbeispiel, jede Beispielzahl in beiden Sprachen in
+  Reihenfolge mit in der anderen Sprache gelesener Fundstellenzahl, der Antwortschluessel separat,
+  die neun Rechenschritte samt gedruckten Nummern, die neue Lab-Spalte gerechnet und gerendert,
+  das alte Versprechen als abwesend, die Prosakorrekturen mit altem Wortlaut als abwesend, und
+  sechs Fixtures mit Kontrolle.
+- **Mutationstest: 50 Mutationen, 47 gefangen, 0 entkommen, 0 inert, 3 gruene Kontrollen**,
+  Kontrolle vor und nach dem Lauf gruen (Schlankfassung ~0,9 s je Lauf). Vier Blindstellen zeigte
+  erst der erste Lauf: gedruckte **Schrittnummern** standen nicht in der Reihenfolgepruefung;
+  Lecture 17s Zahlen waren gerechnet und **nie in der Prosa nachgeschlagen**; die vier
+  Vorzeichen-Paarungen wurden im **Feldverbund** gesucht, sodass eine im Beispiel verlorene noch im
+  Antwortschluessel stand; und die Spanne als **Quotienten** zu schreiben druckt beide Randsprossen
+  zweimal, also war eine einzelne Aenderung unsichtbar - derselbe Grund traf den
+  Antwortschluessel, der zunaechst gar nicht gelesen wurde. Eine Mutation war **inert und ihr Grund
+  ist gemessen**: `torch.std`s Nenner G−1 gegen G ist ein **gemeinsamer Faktor** und kuerzt sich in
+  Symmetrie, Monotonie *und* Spanne heraus; die Konvention ist nur an den **absoluten** Sprossen
+  pruefbar, und die externe Quelle dafuer ist die Karte selbst. Dass die `sources`-Pruefung dem
+  neuen Block gehoert, ist mit einer Umsortierung bewiesen, die der Prefix durchlaesst.
+- **Unterwegs fing ein aelterer Block eine echte Asymmetrie:** `worked steps` meldete 41 gerechnete
+  Schritte im deutschen Beispiel gegen 40 im englischen - „bei K = 4 ist std = 0,534522" gegen
+  „at K = 4 the std **is** 0.534522", also eine Gleichung, die nur der deutsche Leser sieht.
+  Englisch auf „the std = 0.534522" gezogen. Ausserdem meldete der Renderer-Sweep im ersten Lauf
+  sofort, dass `advTokenWeights` in den beiden Namenslisten der Render-Harness fehlte, und
+  `card kimi length` verlangte wie vorgesehen, die Karten hinter `kimi-length-reward` in
+  `grpo-variants` **namentlich** zu erweitern (ein Tripwire, kein gepinnter Index - sein eigener
+  Kommentar sagt das). `card pruning denominator` pinnte dieselbe Liste dagegen auf ihren
+  **letzten** Eintrag - genau der in der Audit-Notiz beschriebene Fall, in dem ein Index „es ist
+  die neueste Karte" meint. Er wurde **nicht weitergeschoben, sondern auf die Abhaengigkeit
+  umgeschrieben** (hinter dem Varianten-Tripel, nie Primer des Concepts).
+- **Kein Browsertest** (unbeaufsichtigt gesperrt). Ersatz headless durch die Renderer der Seite
+  selbst: die Karte in `formulaPrimerMarkup`, `formulaLearningSequence`, `formulaMarkup` und dem
+  Selbstcheck-Pfad des Akkordeons in beiden Sprachen (10.463 und 10.359 Zeichen Lernsequenz), alle
+  13 Prosazahlen im gerenderten Markup nachgewiesen, kein `undefined`, kein `NaN`, kein
+  uninterpoliertes Template, acht deutsche Sondenwoerter im englischen Render abwesend; dazu je
+  Sprache 20 Zustaende des Variantenmodus mit 148 Tokengewicht-Zellen, Zelle fuer Zelle aus dem
+  Markup gelesen. Der Scanner ist als sehend belegt (zwei injizierte Defekte einzeln gemeldet).
+- Volle Suite gruen: **134 Bloecke, exit 0**, 360 s (Kettenkopf 133, ebenfalls 360 s).
+- Cache-Bump auf **v154**; README 123 -> 124 Formeln.
+- **Naechster gemessener Kandidat:** L14 Bloom-Filter, `FP/(TP+FP)` statt FPR (seit v175 offen).
+  Push nach `origin/main` bleibt Entscheidung des Menschen.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v176 - 2026-11-17 - die Baseline, die aus der Gruppe selbst kommt (think_about_rfts zweite Frage)
 

@@ -1734,3 +1734,54 @@
 - Siehe [[cs336-group-mean-own-reward]] (der Erwartungswert derselben Baseline),
   [[cs336-symmetric-loss-asymmetric-gradient]], [[cs336-mutation-test-blind-spots]],
   [[cs336-tolerance-is-resolution]].
+
+## Zwei Nenner, zwei Indizes (v177)
+
+- A5s Gleichung (27) traegt die beiden Faktoren, um die `think_about_length_normalization` (1 P.)
+  und `think_about_advantage_normalization` (2 P.) fragen, und **ihre Indexmengen entscheiden**:
+  `std_i` haengt nur am Prompt und ist fuer alle G Antworten einer Gruppe dieselbe Zahl,
+  `len(y^(i,j))` haengt zusaetzlich an der Antwort und ist innerhalb der Gruppe verschieden. Eine
+  Aenderung am einen kann einen Effekt des anderen weder erzeugen noch beseitigen. Lecture 17
+  Zeile 555 tut genau das („Dr. GRPO … do not perform this normalization to avoid length bias")
+  und ist damit falsch.
+- **Keine der beiden Loss-Normalisierungen ist laengenfrei**, denn Gesamtgewicht = Tokengewicht mal
+  Laenge. „sequence" macht das Gesamtgewicht flach (A/(B·G)) und laesst das Tokengewicht mit
+  1/L_ij fallen; „constant" macht das Tokengewicht flach (A/Z) und laesst das Gesamtgewicht mit
+  L_ij steigen. Zwischen den beiden liegt in **beiden** Spalten derselbe Faktor L_max/L_ij, also
+  sind sie auf einer Antwort mit L_ij = L_max Zahl fuer Zahl gleich: **„constant" ist „sequence",
+  bei dem jede Antwort gezaehlt wird, als haette sie L_max Token.**
+- **Erst das Vorzeichen des Advantage macht aus der nicht flachen Spalte einen Anreiz** (eine
+  Antwort kann ihre Laenge waehlen, ihr Vorzeichen nicht): „sequence" bevorzugt kurz-und-richtig
+  sowie lang-und-falsch, „constant" lang-und-richtig sowie kurz-und-falsch. Dr. GRPOs fester
+  Nenner **nimmt die Laengenpraeferenz nicht weg, er dreht ihr Vorzeichen** in die gewollte
+  Richtung; der Preis sind dominierende lange Antworten und eine je Schritt wechselnde Zahl
+  beitragender Token. A5s Default ist „sequence".
+- Die Schwierigkeitsspalte 1/std_i ist bei binaerem Reward 1/√(K(G−K)/(G(G−1))), also **symmetrisch
+  in K und G−K** (Unsicherheit, nicht Schwierigkeit) und bei G = 8 insgesamt nur
+  **4/√7 = 1,511858** weit (1,870829 bei K = 4 bis 2,828427 bei K = 1 oder 7). Der Laengenfaktor
+  ist dagegen nur durch `sampling_max_tokens` = 512 gedeckelt: **die groessere Spanne gehoert dem
+  Faktor, den Zeile 555 nennt, die kleinere dem, den sie aendert.**
+- **Lecture 17s Lauf kann keinen der beiden Bias zeigen** - der Grund, warum „there is not much
+  difference here" nichts belegt. `prompt_length = response_length = 3` und
+  `compute_loss(mode="naive")` teilt durch die Konstante 3·10·3 = 90, also L_max/L_ij = 1 in allen
+  1000 Schritten. Und `sort_inclusion_ordering_reward` liest den Prompt im Ordnungsterm **gar
+  nicht** und im Inklusionsterm nur, wie viele seiner Token vorkommen, weshalb die drei Prompts
+  `[1; 0; 2]`, `[3; 2; 4]` und `[1; 2; 3]` ueber ihre je 125 Antworten **eine einzige
+  Rewardverteilung** teilen (mu = 333/125 = 2,664; Populations-Std 0,799440). Was dort umgewichtet
+  wird, ist das Rauschen von std_i ueber zehn Rollouts - und ein je Schritt gleicher Faktor kuerzt
+  sich unter Adam in m̂/√v̂ heraus.
+- **Guard-Lehren aus dem Mutationstest** (4 Entkommer plus 1 inerte Mutation im ersten Lauf):
+  gedruckte **Schrittnummern** gehoeren in die Reihenfolgepruefung, sonst ist eine Umnummerierung
+  unsichtbar; eine Zahl, die der Guard **rechnet und nie in der Prosa nachschlaegt**, ist
+  ungeprueft; ein **Feldverbund** (Beispiel + Intuition + Antwort zusammengefuegt) macht eine
+  Pruefung lax, weil ein verlorener Satz im Nachbarfeld noch steht - jedes Feld einzeln halten;
+  und die Regel „eine zweimal dastehende Konstante ist gegen Mutation blind" hat hier einen
+  schaerferen Grund: wer eine **Spanne als Quotienten** ihrer Randwerte schreibt, druckt beide
+  Randwerte zweimal. Die inerte Mutation: **ein gemeinsamer Faktor ist in jedem Verhaeltnis
+  unsichtbar** - `torch.std`s Nenner G−1 gegen G kuerzt sich in Symmetrie, Monotonie *und* Spanne
+  heraus und ist nur an den **absoluten** Sprossen pruefbar; die externe Quelle dafuer ist die
+  Karte, die vier von ihnen druckt.
+- Siehe [[cs336-fusion-two-ledgers]] und [[cs336-two-ledgers-same-term]] (derselbe Eingriff, zwei
+  Buecher), [[cs336-symmetric-loss-asymmetric-gradient]] (die Behauptung lebt im Gradienten, nicht
+  im Produkt), [[cs336-optimizer-assumption]] (ein gleicher Faktor je Schritt kuerzt sich unter
+  Adam), [[cs336-mutation-test-blind-spots]], [[cs336-inverted-question-gaps]].
