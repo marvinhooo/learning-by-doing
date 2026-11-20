@@ -48,6 +48,11 @@ Iteration Counter: 57
 - **Kein Browsertest** (unbeaufsichtigt gesperrt); Ersatz headless: Render-Sweep, Panel-i18n,
   englischer Render und die Zellrueckleseprobe.
 - Cache-Bump auf **v155** (sw.js zweimal, index.html, README); README 124 -> 125 Formeln.
+- **Volle Suite gruen: 135 Bloecke, exit 0, 368 s**; render coverage 117.927 Zustaende ueber 22 Labs.
+  Unterwegs fingen aeltere Bloecke drei eigene Fehler: der fehlende englische `formulaRefs`-Eintrag,
+  die letzte Akkordeon-Zahl (391, nicht 389: alle drei Summanden wachsen) und ein rohes `>` im `expr`
+  der Karte (`expr markup safety`, jetzt `&gt;`, Fix-Commit `7862150`).
+- Commits: `425e97f` (feat), `c2422cc` (docs), `7862150` (fix).
 - **Naechster gemessener Kandidat:** Lecture 14s „polynomially" (Zeile 466) gegen „exponentially
   with more time/compute" (Zeile 450) und Dolmas Ziel 1e-15: mit optimalem k faellt die Rate
   exponentiell in **Bits je Element** (nicht in Rechenzeit allein), 1e-15 kostet 71,8879 Bits je

@@ -130,7 +130,11 @@ ist die Aufloesung, kein Befund (vgl. v171, Lecture 14s MinHash-Toleranz).
   (180 Zustaende ohne DOM, jeder Regler bewegt seinen Modus und nur ihn, DOM- und Binding-Pfad
   identisch), Panel-i18n (1.150 Textknoten, alle uebersetzt), englischer Render (180 Zustaende,
   kein Deutsch, kein Platzhalter) und die Zellrueckleseprobe des neuen Blocks.
-- Volle Suite: siehe activity.md (Zahl und Laufzeit dort).
+- **Volle Suite gruen: 135 Bloecke, exit 0, 368 s** (render coverage 117.927 Zustaende ueber 22
+  Labs). Aeltere Bloecke fingen unterwegs drei eigene Fehler: den fehlenden englischen
+  `formulaRefs`-Eintrag, die letzte Akkordeon-Zahl (391 statt 389 — Tafelwerk, Lecture-Summe und
+  Concept-Maximum wachsen alle) und ein rohes `>` im `expr` (`expr markup safety`, jetzt `&gt;`).
+- Commits: `425e97f` (feat), `c2422cc` (docs), `7862150` (fix), dazu dieser Nachtrag.
 
 ## Offener Rest
 
