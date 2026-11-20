@@ -7882,6 +7882,39 @@ const renderLabs = [
     ]
   },
   {
+    // bloom-filter joined this sweep with mode B (v178). Until then updateBloomFilter read the DOM
+    // itself, so no guard in this file could render the lab that carries lecture 14's Bloom section.
+    // The model's three sliders are ranges: the sweep offers each one's two ends and the panel's own
+    // start, and outside its own mode every control offers two values -- enough to prove it inert.
+    id: "bloom-filter", entry: "bloomStageMarkup", mode: "bloomMode", update: "updateBloomFilter",
+    names: ["LSH_IMUL", "lshMurmur3", "bloomModelStage", "BLOOM_LECTURE_ITEMS", "BLOOM_LECTURE_NON_ITEMS",
+      "BLOOM_LECTURE_M", "BLOOM_LECTURE_KS", "BLOOM_POSITIVE_QUERIES", "bloomRead", "bloomProbes",
+      "bloomLectureRun", "bloomLectureStage", "bloomStageMarkup"],
+    options: {
+      bloomMode: ["model", "lecture"],
+      bloomM: state => (state.bloomMode === "model" ? ["50", "100", "500"] : ["100", "500"]),
+      bloomN: state => (state.bloomMode === "model" ? ["5", "10", "80"] : ["10", "80"]),
+      bloomK: state => (state.bloomMode === "model" ? ["1", "7", "72"] : ["7", "72"]),
+      bloomLectureK: (state, api) => (state.bloomMode === "lecture" ? api.BLOOM_LECTURE_KS.map(String) : ["1", "2"]),
+      bloomPositives: (state, api) => (state.bloomMode === "lecture" ? api.BLOOM_POSITIVE_QUERIES.map(entry => entry.key) : ["p5", "p50"])
+    },
+    controls: {
+      bloomM: ["model"], bloomN: ["model"], bloomK: ["model"], bloomLectureK: ["lecture"], bloomPositives: ["lecture"]
+    },
+    anchors: [
+      [{ bloomMode: "lecture", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "2", bloomPositives: "p5" },
+        'data-bloomprinted="2">3/8 = 0.3750', "lecture 14 divides by len(items) + num_mistakes, so its k = 2 run prints 3/8"],
+      [{ bloomMode: "lecture", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "2", bloomPositives: "p5" },
+        'data-bloomfpr="2">3/7 = 0.4286', "the false positive rate of the same run divides by the seven negatives alone"],
+      [{ bloomMode: "lecture", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "2", bloomPositives: "p5" },
+        'data-bloomcond="2">0.5625', "the k = 2 table lets a fresh negative through with 9/16, above the k = 1 table's 1/2"],
+      [{ bloomMode: "lecture", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "2", bloomPositives: "p5" },
+        'data-bloomatmost="1">P(X ≤ 3) = 36.54 %', "seven fresh negatives get at most three false alarms from the k = 2 table this often"],
+      [{ bloomMode: "model", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "1", bloomPositives: "p5" },
+        "k*=(100/10)ln2=6.93 → 7", "the model mode still prints the worked example of the bloom-filter card"]
+    ]
+  },
+  {
     // kernel-contracts joined this sweep with mode C (v169). Before that no guard in this file
     // could render it at all, although kcStageMarkup already took a binding -- so the lab that
     // answers a2:flash_backward and a2:flash_forward had only its arithmetic held, never its
@@ -33649,4 +33682,451 @@ ${sliceDeclaration(source, "expNum")}
   lbChecks++;
 
   console.log(`card length vs difficulty bias OK: ${lbChecks} checks -- A5's two graded discussion problems made computable, and lecture 17 line 555 refuted with its own code. Equation (27) carries std_i over the prompt index and len(y^(i,j)) over the response index, so a change to the first can neither create nor remove an effect that differs inside one group. The two columns are measured rather than asserted: A5's two aggregation rules are built as sums over tokens and the weight of a single token is read off as the central finite difference of that sum. "sequence" flattens the total weight (${lbSeqTot[0].toFixed(6)} for both lengths) and lets the token weight fall as 1/L (${lbSeqTok[0].toFixed(12)} against ${lbSeqTok[1].toFixed(12)}, ratio ${(lbSeqTok[0] / lbSeqTok[1]).toFixed(0)}); "constant" flattens the token weight (${lbConstTok[0].toFixed(12)} for both) and lets the total rise with L (${lbConstTot[0].toFixed(6)} against ${lbConstTot[1].toFixed(6)}) -- neither is length-free, because total is token times length, and the two differ by exactly L_max/L in BOTH columns, which is why they agree figure for figure at the cap and nowhere else, both directions held per response. With the sign added, all four preferences are read out of the measurement: "sequence" prefers short-and-correct and long-and-incorrect, "constant" the opposite pair, so the fixed denominator reverses the length preference instead of removing it. The other index is the lab's own advSampleStd: symmetric in K and G-K at every rung, rising towards the balanced group, and spanning 4/sqrt(7) = ${(4 / Math.sqrt(7)).toFixed(6)} in all -- smaller than the length factor of the card's own short response (${LB_LMAX / LB_LENGTHS[0]}), so the larger span belongs to the factor line 555 names and the smaller to the one it changes. Lecture 17's run can show neither: prompt_length = response_length fixes L_max/L at 1 for all 1000 steps, and all three of its prompts share one reward law over their 125 responses each (mean ${lbFirst.mean.toFixed(3)}, std ${Math.sqrt(lbFirst.variance).toFixed(6)}) because the ordering term never reads the prompt -- with a two-token prompt required to disagree so the claim is not vacuous. ${lbFigures.length} example figures held in both languages with every occurrence count read out of the other language, the deliberate double occurrence at the cap counted and explained, nine calculation steps in order, the four sign pairings and both index names in prose, the lab's new second column computed and rendered, its old promise required to be gone from both files, the three corrected prose places with their old wording gone, and six fixtures caught with the control green`);
+}
+
+// ---- card bloom measured rate: what lecture 14 measures and what its own table predicts (v178) ----
+// Lecture 14's bloom_filter (trace lines 452-476, PDF page 10) measures its own filter on seven
+// question words and divides by len(items) + num_mistakes. That is FP/(TP + FP), the share of false
+// alarms among all "yes" answers -- not the false positive rate its next function computes, whose
+// denominator holds only the negatives. The trace prints the code with @inspect and not the values.
+// Recomputed with mmh3, k = 1 sets 4 of 8 bits and k = 2 sets 6: the k = 2 table lets a fresh
+// negative through with 9/16 against 1/2, the model agrees (x = (7/8)^4 lies below (sqrt 5 - 1)/2),
+// and "Reduced the false positive rate!" rests on one query of seven. Against the chain head
+// num_mistakes stood zero times in either file, and the bloom-filter lab read the DOM itself, so no
+// guard could render it.
+//
+// This block hashes once more with its own MurmurHash3 -- BigInt arithmetic this time, against
+// published vectors -- and takes each position as the low three bits of the unsigned hash, which is
+// Python's % 8 on the signed one only because 8 divides 2^32 (held here, not assumed). It rebuilds the
+// tables, decides every rate as an exact fraction, proves the golden-ratio condition as a polynomial
+// identity and against the exact model, renders every lecture-mode state in both locales and reads the
+// cells back, and pins the card's figures, all of them derived rather than typed.
+{
+  const bmFail = message => { throw new Error(`card bloom measured rate: ${message}`); };
+  let bmChecks = 0;
+  const bmCard = base.formulas.find(item => item.id === "bloom-measured-rate");
+  const bmEn = englishFormulas["bloom-measured-rate"];
+  if (!bmCard) bmFail("the card is not in FORMULAS");
+  if (!bmEn) bmFail("the card has no English twin");
+  if (!bmCard.answer) bmFail("the card has no answer key");
+  if (!bmEn.answer) bmFail("the English twin has no answer key");
+  if (!bmCard.sources.includes("l14")) bmFail("the card does not cite lecture 14");
+  bmChecks += 5;
+  // Curated where its source computes it and on the concept page that owns Bloom filters -- in both
+  // after the model card it measures against, which is a dependency and not a position.
+  const bmLecture = base.lectureGuides.l14.formulas, bmConcept = base.concepts.find(item => item.id === "bloom-filters").formulas;
+  for (const [label, list] of [["lecture 14's guide", bmLecture], ["the bloom-filters concept", bmConcept]]) {
+    if (!list.includes("bloom-measured-rate")) bmFail(`${label} does not carry the card`);
+    if (list.indexOf("bloom-measured-rate") < list.indexOf("bloom-filter")) bmFail(`${label} lists the card before the model card it measures against`);
+    bmChecks += 2;
+  }
+
+  // --- the lab's own declarations, held against the trace ------------------------------------------
+  const bmNames = renderLabs.find(lab => lab.id === "bloom-filter").names;
+  const bmApi = renderApi(bmNames, {});
+  // Trace lines 452, 453 and 456, typed as they stand there: the one external source of this block.
+  const BM_ITEMS = ["the", "cat", "in", "the", "hat"];
+  const BM_NON = ["what", "who", "why", "when", "where", "which", "how"];
+  const BM_M = 8;
+  if (bmApi.BLOOM_LECTURE_ITEMS.join() !== BM_ITEMS.join()) bmFail("the lab's items are not trace line 452");
+  if (bmApi.BLOOM_LECTURE_NON_ITEMS.join() !== BM_NON.join()) bmFail("the lab's non_items are not trace line 453");
+  if (bmApi.BLOOM_LECTURE_M !== BM_M) bmFail("the lab's m is not trace line 456");
+  // the lecture runs k = 1 (build_table) and k = 2 (line 469); k = 3 is the lab's look past the optimum
+  if (bmApi.BLOOM_LECTURE_KS.join() !== "1,2,3") bmFail("the lab no longer offers k = 1, 2 and 3");
+  const bmDistinct = new Set(BM_ITEMS).size, bmNeg = BM_NON.length;
+  const bmCounts = bmApi.BLOOM_POSITIVE_QUERIES.map(entry => entry.count);
+  if (bmCounts.join() !== [bmDistinct, BM_ITEMS.length, 10 * BM_ITEMS.length].join())
+    bmFail("the positive-query options no longer mean the distinct items, len(items) and ten times len(items)");
+  if (bmApi.BLOOM_POSITIVE_QUERIES[1].key !== "p5") bmFail("len(items) is no longer the option p5 the panel opens on");
+  bmChecks += 6;
+
+  // --- MurmurHash3 x86_32 in BigInt, against its published vectors --------------------------------
+  const BM_MASK = 0xffffffffn;
+  const bmMul = (a, b) => (a * b) & BM_MASK;
+  const bmRotl = (x, r) => ((x << BigInt(r)) | (x >> BigInt(32 - r))) & BM_MASK;
+  const bmMix = k => bmMul(bmRotl(bmMul(k, 0xcc9e2d51n), 15), 0x1b873593n);
+  const bmMurmur = (text, seed) => {
+    const bytes = [...new TextEncoder().encode(text)].map(BigInt), blocks = Math.floor(bytes.length / 4);
+    let h = BigInt(seed >>> 0);
+    for (let i = 0; i < blocks; i++) {
+      const k = bytes[4 * i] | (bytes[4 * i + 1] << 8n) | (bytes[4 * i + 2] << 16n) | (bytes[4 * i + 3] << 24n);
+      h = (bmMul(bmRotl(h ^ bmMix(k), 13), 5n) + 0xe6546b64n) & BM_MASK;
+    }
+    const tail = bytes.slice(4 * blocks);
+    if (tail.length) h ^= bmMix(tail.reduce((acc, byte, index) => acc | (byte << BigInt(8 * index)), 0n));
+    h ^= BigInt(bytes.length);
+    h = bmMul(h ^ (h >> 16n), 0x85ebca6bn);
+    h = bmMul(h ^ (h >> 13n), 0xc2b2ae35n);
+    return h ^ (h >> 16n);   // unsigned
+  };
+  const BM_VECTORS = [
+    ["", 0, 0x00000000], ["", 1, 0x514e28b7], ["", 0xffffffff, 0x81f16f39],
+    ["\u0000\u0000\u0000\u0000", 0, 0x2362f9de], ["a", 0x9747b28c, 0x7fa09ea6], ["aa", 0x9747b28c, 0x5d211726],
+    ["aaa", 0x9747b28c, 0x283e0130], ["aaaa", 0x9747b28c, 0x5a97808a], ["abc", 0, 0xb3dd93fa],
+    ["Hello, world!", 0x9747b28c, 0x24884cba],
+    ["The quick brown fox jumps over the lazy dog", 0x9747b28c, 0x2fa826cd],
+    ["foo", 0, -156908512 >>> 0], ["foo", 42, -1322301282 >>> 0]
+  ];
+  for (const [text, seed, want] of BM_VECTORS) {
+    if (bmMurmur(text, seed) !== BigInt(want)) bmFail(`the guard's MurmurHash3 misses the vector ${JSON.stringify(text)}/${seed}`);
+    bmChecks++;
+  }
+  const bmWords = [...new Set([...BM_ITEMS, ...BM_NON])];
+  for (const word of bmWords) for (let seed = 0; seed < 3; seed++) {
+    if (BigInt(bmApi.lshMurmur3(word, seed) >>> 0) !== bmMurmur(word, seed)) bmFail(`the lab's MurmurHash3 disagrees on ${word}/${seed}`);
+    bmChecks++;
+  }
+  // Python's % takes the sign of the divisor. On the signed hash that is the unsigned hash mod 8,
+  // because 2^32 is a multiple of 8 -- so the low three bits are the position. And the convention is
+  // live here: some lecture hashes are negative, where JavaScript's % would answer negative.
+  const bmPos = (word, seed) => Number(bmMurmur(word, seed) & 7n);
+  let bmLive = 0;
+  for (const word of bmWords) for (let seed = 0; seed < 3; seed++) {
+    const unsigned = bmMurmur(word, seed), signed = unsigned >= 2n ** 31n ? unsigned - 2n ** 32n : unsigned;
+    const python = Number(((signed % 8n) + 8n) % 8n);
+    if (python !== bmPos(word, seed)) bmFail(`${word}/${seed}: Python's % 8 and the low three bits disagree`);
+    if (bmApi.bloomProbes(word, seed + 1, BM_M)[seed] !== python) bmFail(`${word}/${seed}: the lab's position is not Python's % 8`);
+    if (Number(signed % 8n) < 0) bmLive++;
+    bmChecks += 2;
+  }
+  if (!bmLive) bmFail("no lecture hash leaves a negative remainder, so the modulo convention is never exercised");
+
+  // --- the tables, rebuilt --------------------------------------------------------------------------
+  const bmProbes = (word, k) => Array.from({ length: k }, (unused, seed) => bmPos(word, seed));
+  const bmRuns = {};
+  for (const k of [1, 2, 3]) {
+    const table = Array(BM_M).fill(0);
+    for (const word of BM_ITEMS) for (const bit of bmProbes(word, k)) table[bit] = 1;
+    // the lecture's own asserts, lines 459 and 472: every item answers 1
+    for (const word of BM_ITEMS) if (!bmProbes(word, k).every(bit => table[bit])) bmFail(`k = ${k}: ${word} is missed, so the lecture's assert fails`);
+    const hits = BM_NON.map(word => bmProbes(word, k).every(bit => table[bit]));
+    const bits = table.filter(Boolean).length, fp = hits.filter(Boolean).length;
+    const lab = bmApi.bloomLectureRun(k);
+    if (lab.table.join() !== table.join()) bmFail(`k = ${k}: the lab's table is ${lab.table.join("")}, the guard's ${table.join("")}`);
+    if (lab.bits !== bits || lab.fp !== fp || lab.negatives !== bmNeg || lab.n !== bmDistinct) bmFail(`k = ${k}: the lab counts differ`);
+    lab.queries.forEach((query, index) => {
+      if (query.item !== BM_NON[index] || query.hit !== hits[index] || query.probes.join() !== bmProbes(BM_NON[index], k).join())
+        bmFail(`k = ${k}: the lab's query ${query.item} differs`);
+    });
+    bmRuns[k] = { k, table, bits, fp, hits, set: table.map((bit, index) => (bit ? index : -1)).filter(index => index >= 0) };
+    bmChecks += 5;
+  }
+
+  // --- every rate as an exact fraction --------------------------------------------------------------
+  const bmGcd = (a, b) => { while (b) [a, b] = [b, a % b]; return a < 0n ? -a : a; };
+  const bmFrac = (n, d) => { const g = bmGcd(n, d); return { n: n / g, d: d / g }; };
+  const bmFloat = f => Number(f.n * 10n ** 18n / f.d) / 1e18;
+  const bmLess = (a, b) => a.n * b.d < b.n * a.d;
+  const bmChoose = (n, x) => { let c = 1n; for (let i = 0; i < x; i++) c = c * BigInt(n - i) / BigInt(i + 1); return c; };
+  const M = BigInt(BM_M), N = BigInt(bmDistinct);
+  for (const run of Object.values(bmRuns)) {
+    const k = BigInt(run.k), B = BigInt(run.bits);
+    run.cond = bmFrac(B ** k, M ** k);
+    // the model of the next trace function with n = 4 distinct items: (1 - (1 - 1/m)^(kn))^k
+    run.model = bmFrac((M ** (k * N) - (M - 1n) ** (k * N)) ** k, M ** (k * N * k));
+    run.fpr = bmFrac(BigInt(run.fp), BigInt(bmNeg));
+    // P(at most fp of seven fresh negatives hit | this table)
+    let num = 0n;
+    for (let x = 0; x <= run.fp; x++) num += bmChoose(bmNeg, x) * run.cond.n ** BigInt(x) * (run.cond.d - run.cond.n) ** BigInt(bmNeg - x);
+    run.atMost = bmFrac(num, run.cond.d ** BigInt(bmNeg));
+    const lab = bmApi.bloomLectureRun(run.k);
+    for (const [label, value, exact] of [["(B/m)^k", lab.conditional, run.cond], ["f(k)", lab.model, run.model], ["FP/N", lab.fpr, run.fpr], ["P(X <= FP)", lab.atMost, run.atMost]])
+      if (Math.abs(value - bmFloat(exact)) > 1e-12) bmFail(`k = ${run.k}: ${label} is ${value} in the lab, exactly ${bmFloat(exact)}`);
+    if (Math.abs(lab.se - Math.sqrt(bmFloat(run.cond) * (1 - bmFloat(run.cond)) / bmNeg)) > 1e-12) bmFail(`k = ${run.k}: the standard error is not sqrt(p(1-p)/7)`);
+    if (Math.abs(lab.empty - (1 - 1 / BM_M) ** bmDistinct) > 1e-15) bmFail("x is not (1 - 1/m)^n");
+    bmChecks += 6;
+  }
+  const [bm1, bm2] = [bmRuns[1], bmRuns[2]];
+  // what the card and the verdict say happened, decided here
+  if (bm1.fp - bm2.fp !== 1) bmFail(`the false alarms go from ${bm1.fp} to ${bm2.fp}; the card says one query of seven`);
+  for (const count of bmCounts) {
+    const printed = run => bmFrac(BigInt(run.fp), BigInt(count + run.fp));
+    if (!bmLess(printed(bm2), printed(bm1))) bmFail(`with ${count} positive queries the printed column does not fall from k = 1 to k = 2`);
+  }
+  if (!bmLess(bm1.cond, bm2.cond)) bmFail("the k = 2 table is not worse than the k = 1 table for a fresh query");
+  if (!bmLess(bm1.model, bm2.model)) bmFail("the model no longer says f(2) > f(1) at m = 8, n = 4");
+  if (!bmLess(bmRuns[2].fpr, bmRuns[3].fpr)) bmFail("k = 3 should overshoot: its measured rate has to rise above k = 2's");
+  bmChecks += 4 + bmCounts.length;
+
+  // --- when a second hash helps: an identity and the exact model ----------------------------------
+  // With x = (1 - 1/m)^n, f(1) = 1 - x and f(2) = (1 - x^2)^2, so f(2) - f(1) = x(1 - x)(1 - x - x^2).
+  // A degree-4 polynomial identity that holds at more than four points holds everywhere: checked here
+  // exactly at 40 rational points, which proves it rather than samples it.
+  for (let i = 1; i <= 40; i++) {
+    const p = BigInt(i), q = 41n;   // x = p/q
+    const left = (q * q - p * p) ** 2n - (q - p) * q ** 3n;                // (f(2) - f(1))·q^4
+    const right = p * (q - p) * (q * q - p * q - p * p);                     // x(1-x)(1-x-x^2)·q^4
+    if (left !== right) bmFail(`f(2) - f(1) = x(1-x)(1-x-x^2) fails at x = ${i}/41`);
+    bmChecks++;
+  }
+  // so the second hash helps exactly when x^2 + x - 1 > 0, i.e. x > (sqrt 5 - 1)/2 -- at m = 8, held
+  // against the exact model for every n up to 40, decided in integers
+  const bmPhi = (Math.sqrt(5) - 1) / 2;
+  let bmLastHelp = 0;
+  for (let n = 1n; n <= 40n; n++) {
+    const f1 = bmFrac(M ** n - (M - 1n) ** n, M ** n), f2 = bmFrac((M ** (2n * n) - (M - 1n) ** (2n * n)) ** 2n, M ** (4n * n));
+    const helps = bmLess(f2, f1), above = (M - 1n) ** (2n * n) + (M - 1n) ** n * M ** n - M ** (2n * n) > 0n;
+    if (helps !== above) bmFail(`m = 8, n = ${n}: the exact model and the golden-ratio condition disagree`);
+    if (helps !== ((1 - 1 / BM_M) ** Number(n) > bmPhi)) bmFail(`m = 8, n = ${n}: the float comparison with (sqrt 5 - 1)/2 decides differently`);
+    if (helps) bmLastHelp = Number(n);
+    bmChecks += 2;
+  }
+  if (bmLastHelp !== 3) bmFail(`at m = 8 the second hash helps up to n = ${bmLastHelp}; the card says n ≤ 3`);
+  if (!(bmDistinct > bmLastHelp)) bmFail("the lecture's n = 4 is no longer on the side where the second hash hurts");
+  // for large m, x -> exp(-n/m), and the threshold is m/n = 1/ln(phi) with phi the golden ratio
+  const bmCrit = 1 / Math.log((1 + Math.sqrt(5)) / 2);
+  const bmHelpsAt = ratio => { const m = 1e6, x = (1 - 1 / m) ** Math.round(m / ratio); return (1 - x * x) ** 2 < 1 - x; };
+  if (bmHelpsAt(bmCrit - 0.01) || !bmHelpsAt(bmCrit + 0.01)) bmFail("at m = 10^6 the switch does not sit at m/n = 1/ln(phi)");
+  // k* = (m/n) ln 2 rounds to the integer the exact model prefers
+  const bmKStar = BM_M / bmDistinct * Math.log(2);
+  if (Math.round(bmKStar) !== 1) bmFail("k* = (m/n) ln 2 no longer rounds to 1, the integer the exact model prefers");
+  bmChecks += 3;
+
+  // --- every lecture-mode state, rendered in both locales, read back -------------------------------
+  const bmRender = (locale, translate) => {
+    const ordered = [...bmNames].sort((a, b) => declarationStart(a) - declarationStart(b));
+    const stubs = `
+      const esc = value => String(value ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+      const localeCode = () => "${locale}";
+${sliceDeclaration(source, "fixedNum")}
+${sliceDeclaration(source, "expNum")}
+`;
+    return runInNewContext(`${stubs}${ordered.map(name => sliceDeclaration(source, name)).join("\n")}; ({${ordered.join(",")}})`,
+      { localizedUi: translate });
+  };
+  const bmDe = bmRender("de-DE", value => String(value)), bmEnApi = bmRender("en-US", panelTranslator);
+  const bmNum = (value, digits, locale) => Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const bmCell = (html, attr) => {
+    const hit = html.match(new RegExp(`data-${attr}>([^<]*)<`));
+    if (!hit) bmFail(`the markup carries no ${attr} cell`);
+    return hit[1];
+  };
+  const BM_SENTENCES = {
+    head: "Der Trace druckt diesen Teil als Code mit @inspect, aber ohne die Werte. Hier stehen sie: m = 8 Bits, items = [the, cat, in, the, hat], sieben Fragewörter als non_items, jede Position aus mmh3.hash(x, seed) % 8 für seed = 0 … k − 1, die Tabelle leer gestartet.",
+    denominator: "Nur die gedruckte Spalte hängt davon ab, wie oft man nach Enthaltenem fragt: dieselben Tabellen, dieselben Fehlalarme, ein anderer Nenner. Mit der Modellformel der nächsten Trace-Funktion vergleichbar ist allein FP/N₋.",
+    second: "x liegt darunter: bei m = 8 und n = 4 hebt der zweite Hash die Modellrate von f(1) auf f(2). Bei m = 8 hilft er nur für n ≤ 3.",
+    verdict: "Die gedruckte Spalte und die FPR fallen von k = 1 auf k = 2 – um genau eine Anfrage von sieben, also um die Auflösung. Die Tabellen selbst sagen das Gegenteil: (B/8)^k steigt von k = 1 auf k = 2, und das Modell stimmt mit ihnen überein. Der Satz der Lecture beschreibt hier die sieben Fragewörter, nicht k = 2."
+  };
+  for (const [key, sentence] of Object.entries(BM_SENTENCES)) {
+    if (!source.includes(sentence)) bmFail(`the ${key} sentence is not in the markup as written`);
+    if (!pack.ui[sentence]) bmFail(`the ${key} sentence has no English entry`);
+    bmChecks += 2;
+  }
+  // the sentences are static, so the facts they state are decided above; their figures are held here
+  if ((1 - 1 / BM_M) ** bmDistinct >= bmPhi) bmFail("the second-hash sentence says x lies below (sqrt 5 - 1)/2");
+  if (!BM_SENTENCES.second.includes(`n ≤ ${bmLastHelp}`) || !BM_SENTENCES.second.includes(`n = ${bmDistinct}`) || !BM_SENTENCES.second.includes(`m = ${BM_M}`))
+    bmFail("the second-hash sentence no longer names the computed n and m");
+  if (bmNeg !== 7 || !BM_SENTENCES.verdict.includes("eine Anfrage von sieben")) bmFail("the verdict no longer counts the seven negatives");
+  bmChecks += 3;
+  // An English translation that merely exists proves nothing: it has to print the same figures in the
+  // same order, and every direction both sentences state has to be the computed one -- in both
+  // languages, because a direction written twice needs an anchor in each.
+  const bmSentenceFigures = text => (String(text).match(/\d+(?:[.,]\d+)*/g) || []).join("|");
+  for (const [key, sentence] of Object.entries(BM_SENTENCES))
+    if (bmSentenceFigures(sentence) !== bmSentenceFigures(pack.ui[sentence])) bmFail(`the English ${key} sentence prints different figures than the German one`);
+  const bmRises = bmLess(bm1.cond, bm2.cond), bmModelRises = bmLess(bm1.model, bm2.model), bmXBelow = (1 - 1 / BM_M) ** bmDistinct < bmPhi;
+  for (const [text, token, holds] of [
+    [BM_SENTENCES.second, "x liegt darunter", bmXBelow], [pack.ui[BM_SENTENCES.second], "x lies below it", bmXBelow],
+    [BM_SENTENCES.second, "hebt der zweite Hash die Modellrate von f(1) auf f(2)", bmModelRises],
+    [pack.ui[BM_SENTENCES.second], "the second hash raises the model rate from f(1) to f(2)", bmModelRises],
+    [BM_SENTENCES.second, `hilft er nur für n ≤ ${bmLastHelp}`, true], [pack.ui[BM_SENTENCES.second], `it helps only for n ≤ ${bmLastHelp}`, true],
+    [BM_SENTENCES.verdict, "(B/8)^k steigt von k = 1 auf k = 2", bmRises], [pack.ui[BM_SENTENCES.verdict], "(B/8)^k rises from k = 1 to k = 2", bmRises],
+    [BM_SENTENCES.verdict, "die FPR fallen von k = 1 auf k = 2", bm2.fp < bm1.fp], [pack.ui[BM_SENTENCES.verdict], "the FPR fall from k = 1 to k = 2", bm2.fp < bm1.fp],
+    [BM_SENTENCES.verdict, "das Modell stimmt mit ihnen überein", bmRises === bmModelRises],
+    [pack.ui[BM_SENTENCES.verdict], "the model agrees with them", bmRises === bmModelRises]
+  ]) {
+    if (!holds) bmFail(`"${token}" is no longer what the computation says`);
+    if (!String(text).includes(token)) bmFail(`a lab sentence lost "${token}"`);
+    bmChecks += 2;
+  }
+  let bmStates = 0;
+  for (const k of [1, 2, 3]) for (const entry of bmApi.BLOOM_POSITIVE_QUERIES) {
+    const state = { bloomMode: "lecture", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: String(k), bloomPositives: entry.key };
+    const html = bmDe.bloomStageMarkup(state), english = bmEnApi.bloomStageMarkup(state);
+    for (const [locale, page] of [["de-DE", html], ["en-US", english]]) {
+      const num = (value, digits) => bmNum(value, digits, locale);
+      for (const run of Object.values(bmRuns)) {
+        if (bmCell(page, `bloomb="${run.k}"`) !== String(run.bits)) bmFail(`${locale} k ${k}: row ${run.k} shows B = ${bmCell(page, `bloomb="${run.k}"`)}`);
+        if (bmCell(page, `bloomfp="${run.k}"`) !== String(run.fp)) bmFail(`${locale} k ${k}: row ${run.k} shows FP = ${bmCell(page, `bloomfp="${run.k}"`)}`);
+        if (bmCell(page, `bloomprinted="${run.k}"`) !== `${run.fp}/${entry.count + run.fp} = ${num(run.fp / (entry.count + run.fp), 4)}`)
+          bmFail(`${locale} k ${k}/${entry.key}: row ${run.k} prints ${bmCell(page, `bloomprinted="${run.k}"`)} as the lecture's rate`);
+        if (bmCell(page, `bloomfpr="${run.k}"`) !== `${run.fp}/${bmNeg} = ${num(bmFloat(run.fpr), 4)}`) bmFail(`${locale} k ${k}: row ${run.k}'s FPR cell`);
+        if (bmCell(page, `bloomcond="${run.k}"`) !== num(bmFloat(run.cond), 4)) bmFail(`${locale} k ${k}: row ${run.k}'s table-rate cell`);
+        if (bmCell(page, `bloommodel="${run.k}"`) !== num(bmFloat(run.model), 4)) bmFail(`${locale} k ${k}: row ${run.k}'s model cell`);
+      }
+      const run = bmRuns[k];
+      for (const word of [...new Set(BM_ITEMS)])
+        if (bmCell(page, `bloomitem="${word}"`) !== bmProbes(word, k).join(", ")) bmFail(`${locale} k ${k}: ${word}'s positions`);
+      BM_NON.forEach((word, index) => {
+        const verdict = locale === "de-DE" ? (run.hits[index] ? "ja · falsch positiv" : "nein") : (run.hits[index] ? "yes · false positive" : "no");
+        if (bmCell(page, `bloomquery="${word}"`) !== `${bmProbes(word, k).join(", ")} → ${verdict}`) bmFail(`${locale} k ${k}: the query ${word} reads ${bmCell(page, `bloomquery="${word}"`)}`);
+      });
+      if (bmCell(page, 'bloombits="1"') !== `${run.set.join(", ")} · B = ${run.bits}`) bmFail(`${locale} k ${k}: the set-bits row`);
+      if (bmCell(page, 'bloomres="1"') !== `1/${bmNeg} = ${num(1 / bmNeg, 4)}`) bmFail(`${locale} k ${k}: the resolution row`);
+      if (bmCell(page, 'bloomse="1"') !== num(Math.sqrt(bmFloat(run.cond) * (1 - bmFloat(run.cond)) / bmNeg), 4)) bmFail(`${locale} k ${k}: the standard-error row`);
+      if (bmCell(page, 'bloomatmost="1"') !== `P(X ≤ ${run.fp}) = ${num(100 * bmFloat(run.atMost), 2)} %`) bmFail(`${locale} k ${k}: the at-most row reads ${bmCell(page, 'bloomatmost="1"')}`);
+      if (bmCell(page, 'bloomx="1"') !== num((1 - 1 / BM_M) ** bmDistinct, 4)) bmFail(`${locale}: the x cell`);
+      if (bmCell(page, 'bloomphi="1"') !== num(bmPhi, 4)) bmFail(`${locale}: the golden-ratio cell`);
+      if (bmCell(page, 'bloomkstar="1"') !== num(bmKStar, 4)) bmFail(`${locale}: the k* cell`);
+      // the selected row is marked, exactly once, and the header names the selected denominator
+      const active = [...page.matchAll(/<tr class="is-active"><th scope="row">(\d+)<\/th>/g)].map(hit => hit[1]);
+      if (active.join() !== String(k)) bmFail(`${locale} k ${k}: the marked rows are ${active.join() || "none"}`);
+      if (!page.includes(`FP/(${entry.count} + FP)</th>`)) bmFail(`${locale} k ${k}/${entry.key}: the printed column's header does not name ${entry.count}`);
+      if (/undefined|NaN/.test(page)) bmFail(`${locale} k ${k}/${entry.key}: undefined or NaN on the screen`);
+      bmChecks += 30;
+    }
+    for (const [key, sentence] of Object.entries(BM_SENTENCES)) {
+      if (!html.includes(sentence)) bmFail(`k ${k}/${entry.key}: the ${key} sentence is missing from the German screen`);
+      if (!english.includes(pack.ui[sentence])) bmFail(`k ${k}/${entry.key}: the ${key} sentence is missing from the English screen`);
+      bmChecks += 2;
+    }
+    bmStates++;
+  }
+  if (bmStates !== 9) bmFail(`${bmStates} lecture-mode states rendered, the panel offers 9`);
+
+  // --- the panel: the model's sliders and the lecture's two selectors, each hidden outside its mode -
+  const bmUpdate = sliceDeclaration(source, "updateBloomFilter");
+  for (const [group, ids, mode] of [["bloomModelField", ["bloomM", "bloomN", "bloomK"], "model"],
+    ["bloomLectureKField", ["bloomLectureK"], "lecture"], ["bloomPositivesField", ["bloomPositives"], "lecture"]]) {
+    if (!bmUpdate.includes(`getElementById("${group}").hidden=mode!=="${mode}"`)) bmFail(`${group} is not hidden exactly outside the ${mode} mode`);
+    // the outputs carry for= instead of an id, so a hidden group holds nothing but its own controls
+    if (panelGroupControls(group).sort().join() !== [...ids].sort().join()) bmFail(`${group} holds ${panelGroupControls(group).join()}, expected ${ids.join()}`);
+    for (const id of ids) if (source.split(`id="${id}"`).length - 1 !== 1) bmFail(`${id} is not declared exactly once`);
+    bmChecks += 2 + ids.length;
+  }
+  for (const id of ["bloomM", "bloomN", "bloomK"]) if (!source.includes(`<output for="${id}">`)) bmFail(`the ${id} slider lost its output`);
+  if (!source.includes('<option value="lecture">Lecture 14s eigene Messung bei m = 8</option>')) bmFail("the mode selector offers no lecture mode");
+  if (!source.includes('<select class="select" id="bloomMode"><option value="model" selected>')) bmFail("the panel no longer opens on the model");
+  if (!/BLOOM_LECTURE_KS\.map\(k=>`<option value="\$\{k\}" \$\{k===2\?"selected":""\}/.test(source)) bmFail("the lecture mode does not open on the contested k = 2");
+  if (!/BLOOM_POSITIVE_QUERIES\.map\(entry=>`<option value="\$\{entry\.key\}" \$\{entry\.key==="p5"\?"selected":""\}/.test(source)) bmFail("the lecture mode does not open on the lecture's own denominator");
+  bmChecks += 7;
+
+  // --- the card's figures, derived above and pinned in both languages -------------------------------
+  const bmTexts = locale => {
+    const card = locale === "de" ? bmCard : bmEn;
+    return { read: card.read, purpose: card.purpose, dims: card.dims, vars: card.vars.map(pair => pair.join(" — ")).join(" | "),
+      intuition: card.intuition, pitfall: card.pitfall, example: card.example, check: card.check, answer: card.answer };
+  };
+  const bmCount = (haystack, needle) => String(haystack).split(needle).length - 1;
+  // a figure prints as many places as it needs up to four: 3/8 = 0,375, 1/2 = 0,5, 1/7 = 0,1429
+  const bmPlaces = value => { for (let d = 0; d < 4; d++) if (Math.abs(Number(value.toFixed(d)) - value) < 1e-15) return d; return 4; };
+  const bmFig = value => [bmNum(value, bmPlaces(value), "de-DE"), bmNum(value, bmPlaces(value), "en-US")];
+  const bmPair = (de, en, count = 1) => [de, en, count];
+  const bmEq = (left, value, count = 1) => { const [d, e] = bmFig(value); return bmPair(`${left} = ${d}`, `${left} = ${e}`, count); };
+  const bmList = (values, and) => `${values.slice(0, -1).join(", ")} ${and} ${values.at(-1)}`;
+  const SUP = ["⁰", "¹", "²", "³", "⁴", "⁵"];
+  const bmRed = f => `${f.n}/${f.d}`;
+  const bmX = (1 - 1 / BM_M) ** bmDistinct;
+  const bmPrinted = run => bmFrac(BigInt(run.fp), BigInt(BM_ITEMS.length + run.fp));
+  const bmWorse = [bmLess(bm1.cond, bm2.cond) ? "schlechter" : "besser", bmLess(bm1.cond, bm2.cond) ? "worse" : "better"];
+  const bmBelow = [bmX < bmPhi ? "liegt unter" : "liegt über", bmX < bmPhi ? "lies below" : "lies above"];
+  const bmOrder = bmLess(bm1.model, bm2.model) ? "f(2) > f(1)" : "f(2) < f(1)";
+  const bmSmaller = [bmX < bmPhi ? "kleiner als" : "größer als", bmX < bmPhi ? "is smaller than" : "is larger than"];
+  const BM_PINS = {
+    read: [bmPair("Lecture 14", "Lecture 14")],
+    purpose: [bmPair("num_mistakes / (len(items) + num_mistakes)", "num_mistakes / (len(items) + num_mistakes)"),
+      bmPair(`m = ${BM_M}`, `m = ${BM_M}`), bmPair(`B = ${bm1.bits} bei k = 1`, `B = ${bm1.bits} at k = 1`),
+      bmPair(`B = ${bm2.bits} bei k = 2`, `B = ${bm2.bits} at k = 2`)],
+    dims: [bmPair(`m = ${BM_M} Bits`, `m = ${BM_M} bits`), bmPair(`n = ${bmDistinct} verschiedene`, `n = ${bmDistinct} distinct`),
+      bmPair(`N₋ = ${bmNeg}`, `N₋ = ${bmNeg}`)],
+    vars: [bmPair(`len(items) = ${BM_ITEMS.length}`, `len(items) = ${BM_ITEMS.length}`), bmPair(`len(non_items) = ${bmNeg}`, `len(non_items) = ${bmNeg}`),
+      bmPair(`≈ ${bmNum(bmPhi, 4, "de-DE")}`, `≈ ${bmNum(bmPhi, 4, "en-US")}`)],
+    intuition: [bmPair("(1 − x²)² = (1 − x)²·(1 + x)²", "(1 − x²)² = (1 − x)²·(1 + x)²"), bmPair("(1 − x)·(1 + x)² < 1", "(1 − x)·(1 + x)² < 1"),
+      bmPair("x² + x − 1 > 0", "x² + x − 1 > 0"), bmPair("x > (√5 − 1)/2", "x > (√5 − 1)/2")],
+    pitfall: [bmEq(bmRed(bmPrinted(bm1)), bmFloat(bmPrinted(bm1))), bmEq(`${bm2.fp}/${BM_ITEMS.length + bm2.fp}`, bmFloat(bmPrinted(bm2))),
+      bmEq(`${bm1.fp}/${bmNeg}`, bmFloat(bm1.fpr)), bmEq(`${bm2.fp}/${bmNeg}`, bmFloat(bm2.fpr)),
+      bmPair(`TP = ${BM_ITEMS.length}`, `TP = ${BM_ITEMS.length}`), bmEq(`1/${bmNeg}`, 1 / bmNeg)],
+    example: [bmPair(`m = ${BM_M}`, `m = ${BM_M}`, 2), bmPair(`% ${BM_M}`, `% ${BM_M}`),
+      bmPair(`die Bits ${bmList(bm1.set, "und")}`, `bits ${bmList(bm1.set, "and")}`), bmPair(`die Bits ${bmList(bm2.set, "und")}`, `bits ${bmList(bm2.set, "and")}`),
+      bmEq(`B = ${bm1.bits} und (${bm1.bits}/${BM_M})${SUP[1]}`, bmFloat(bm1.cond)).map((t, i) => i === 1 ? t.replace(" und ", " and ") : t),
+      bmPair(`${bm1.fp} von ${bmNeg}`, `${bm1.fp} of ${bmNeg}`), bmPair(`${bm2.fp} von ${bmNeg}`, `${bm2.fp} of ${bmNeg}`),
+      bmEq(`B = ${bm2.bits} und (${bm2.bits}/${BM_M})${SUP[2]} = ${bmRed(bm2.cond)}`, bmFloat(bm2.cond)).map((t, i) => i === 1 ? t.replace(" und ", " and ") : t),
+      bmPair(bmWorse[0], bmWorse[1]), bmEq(`x = (${BM_M - 1}/${BM_M})${SUP[bmDistinct]}`, bmX),
+      bmPair(`${bmBelow[0]} ${bmNum(bmPhi, 4, "de-DE")}`, `${bmBelow[1]} ${bmNum(bmPhi, 4, "en-US")}`),
+      bmEq("f(1)", bmFloat(bm1.model)), bmEq("f(2)", bmFloat(bm2.model)), bmEq(`k* = ${BM_M / bmDistinct}·ln 2`, bmKStar),
+      bmPair(`${bmNum(100 * bmFloat(bm2.atMost), 2, "de-DE")} %`, `${bmNum(100 * bmFloat(bm2.atMost), 2, "en-US")} %`),
+      bmPair(`höchstens ${["null", "einen", "zwei", "drei", "vier", "fünf", "sechs", "sieben"][bm2.fp]} Fehlalarme`, `at most ${["zero", "one", "two", "three", "four", "five", "six", "seven"][bm2.fp]} false alarms`),
+      bmPair(`n ≤ ${bmLastHelp}`, `n ≤ ${bmLastHelp}`)],
+    check: [bmPair(`${bmRed(bmPrinted(bm1))} und ${bmRed(bmPrinted(bm2))}`, `${bmRed(bmPrinted(bm1))} and ${bmRed(bmPrinted(bm2))}`)],
+    answer: [bmEq(`${bm1.fp}/${bmNeg}`, bmFloat(bm1.fpr)), bmEq(`${bm2.fp}/${bmNeg}`, bmFloat(bm2.fpr)), bmEq(`1/${bmNeg}`, 1 / bmNeg),
+      bmEq(bmRed(bm1.cond), bmFloat(bm1.cond)), bmEq(bmRed(bm2.cond), bmFloat(bm2.cond)), bmPair(bmWorse[0], bmWorse[1]),
+      bmPair(`m = ${BM_M} und n = ${bmDistinct}`, `m = ${BM_M} and n = ${bmDistinct}`), bmEq(`x = (${BM_M - 1}/${BM_M})${SUP[bmDistinct]}`, bmX),
+      bmPair(`${bmSmaller[0]} (√5 − 1)/2 = ${bmNum(bmPhi, 4, "de-DE")}`, `${bmSmaller[1]} (√5 − 1)/2 = ${bmNum(bmPhi, 4, "en-US")}`),
+      bmPair(bmOrder, bmOrder), bmPair(`1/ln φ = ${bmNum(bmCrit, 4, "de-DE")}`, `1/ln φ = ${bmNum(bmCrit, 4, "en-US")}`),
+      bmPair(`m/n = ${BM_M / bmDistinct}`, `m/n = ${BM_M / bmDistinct}`)]
+  };
+  const bmVerify = (where, locale, texts) => {
+    const column = locale === "de" ? 0 : 1;
+    for (const [field, pins] of Object.entries(BM_PINS))
+      for (const pin of pins) {
+        const seen = bmCount(texts[field], pin[column]);
+        if (seen !== pin[2]) bmFail(`${where}/${locale}/${field}: "${pin[column]}" stands ${seen} times, expected ${pin[2]}`);
+      }
+    // the figures come in the same order in both languages, read out of the two texts themselves
+    const twin = bmTexts(locale === "de" ? "en" : "de");
+    const figures = (text, lang) => (String(text).match(/\d+(?:[.,]\d+)*/g) || [])
+      .map(token => lang === "de" ? token.replace(/\.(?=\d{3}\b)/g, "").replace(",", ".") : token.replace(/,(?=\d{3}\b)/g, ""));
+    for (const field of Object.keys(BM_PINS)) {
+      const mine = figures(texts[field], locale), theirs = figures(twin[field], locale === "de" ? "en" : "de");
+      if (mine.join("|") !== theirs.join("|")) bmFail(`${where}/${field}: the two languages print different figures or a different order`);
+    }
+  };
+  for (const locale of ["de", "en"]) bmVerify("card", locale, bmTexts(locale));
+  bmChecks += Object.values(BM_PINS).flat().length * 2 + 18;
+
+  // --- the figures the card was written for stand nowhere else ---------------------------------------
+  const bmCutDe = text => {
+    const start = text.indexOf('{id:"bloom-measured-rate"');
+    if (start < 0) bmFail("the German card cannot be located for the exclusion sweep");
+    const end = text.indexOf("\n", start), answer = text.indexOf('"bloom-measured-rate": "');
+    if (answer < 0) bmFail("the German answer key cannot be located for the exclusion sweep");
+    const answerEnd = text.indexOf("\n", answer);
+    const [first, second] = start < answer ? [[start, end], [answer, answerEnd]] : [[answer, answerEnd], [start, end]];
+    return text.slice(0, first[0]) + text.slice(first[1], second[0]) + text.slice(second[1]);
+  };
+  const bmCutEn = text => {
+    const start = text.indexOf('    "bloom-measured-rate": {');
+    if (start < 0) bmFail("the English card cannot be located for the exclusion sweep");
+    return text.slice(0, start) + text.slice(text.indexOf("\n    },\n", start) + "\n    },\n".length);
+  };
+  const bmOutside = bmCutDe(source) + bmCutEn(englishSource);
+  if (bmOutside.length >= source.length + englishSource.length) bmFail("the exclusion sweep cut nothing out");
+  const bmBare = token => (bmOutside.match(new RegExp(`(?<![\\d.,])${token.replace(/[.,]/g, "\\$&")}(?![\\d])`, "g")) || []).length;
+  for (const value of [bmX, bmFloat(bm1.model), bmFloat(bm2.model), bmKStar, bmCrit])
+    for (const locale of ["de-DE", "en-US"]) {
+      const token = bmNum(value, 4, locale), seen = bmBare(token);
+      if (seen) bmFail(`"${token}" stands ${seen} times outside this card, so the gap it was written for has moved`);
+      bmChecks++;
+    }
+  if (bmOutside.includes("num_mistakes")) bmFail("num_mistakes stands outside this card");
+  bmChecks++;
+
+  // --- fixtures: the block has to be able to see, and a control that must stay green ----------------
+  const bmBust = (locale, key, from, to) => {
+    const texts = bmTexts(locale);
+    if (!String(texts[key]).includes(from)) bmFail(`fixture: ${locale}/${key} does not contain "${from}"`);
+    try { bmVerify("fixture", locale, { ...texts, [key]: String(texts[key]).replace(from, to) }); } catch { return true; }
+    return false;
+  };
+  const bmCaught = [
+    bmBust("de", "pitfall", "4/9 = 0,4444", "4/9 = 0,4445"),      // the printed rate
+    bmBust("en", "pitfall", "3/7 = 0.4286", "3/7 = 0.4285"),      // the FPR of the k = 2 run
+    bmBust("de", "example", "1, 2, 4, 5, 6 und 7", "1, 2, 4, 5 und 7"), // the k = 2 table
+    bmBust("en", "example", "9/16 = 0.5625", "9/16 = 0.5626"),    // the table rate
+    bmBust("de", "example", "36,54 %", "36,55 %"),                // the probability the lecture's run had
+    bmBust("en", "example", "lies below", "lies above"),          // the direction of x against (sqrt 5 - 1)/2
+    bmBust("de", "answer", "f(2) > f(1)", "f(2) < f(1)"),          // the direction of the model
+    bmBust("en", "answer", "2.0781", "2.0782"),                   // the large-m threshold
+    bmBust("de", "example", "n ≤ 3", "n ≤ 4"),                    // where the second hash stops helping
+    bmBust("en", "intuition", "x² + x − 1 > 0", "x² − x − 1 > 0"),  // the golden-ratio condition
+    bmBust("de", "answer", "schlechter", "besser")                // which table is worse
+  ];
+  if (!bmCaught.every(Boolean))
+    bmFail(`fixture(s) ${bmCaught.map((caught, index) => caught ? "" : index + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let bmControl = true;
+  try { for (const locale of ["de", "en"]) bmVerify("control", locale, bmTexts(locale)); } catch { bmControl = false; }
+  if (!bmControl) bmFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  bmChecks += bmCaught.length + 1;
+
+  console.log(`card bloom measured rate OK: ${bmChecks} checks -- lecture 14 divides its own false alarms by len(items) + num_mistakes and prints ${bmRed(bmPrinted(bm1))} and ${bmRed(bmPrinted(bm2))}, which are FP/(TP+FP); the false positive rate of the same runs is ${bm1.fp}/${bmNeg} and ${bm2.fp}/${bmNeg}, one query apart. Rebuilt with a third MurmurHash3 (BigInt, ${BM_VECTORS.length} published vectors) and positions as the low three bits, which equal Python's % 8 because 8 divides 2^32: k = 1 sets ${bm1.bits} of ${BM_M} bits and k = 2 sets ${bm2.bits}, so a fresh negative passes the k = 2 table with ${bmRed(bm2.cond)} against ${bmRed(bm1.cond)} -- the model agrees (f(1) = ${bmFloat(bm1.model).toFixed(4)} < f(2) = ${bmFloat(bm2.model).toFixed(4)}), and the lecture's run had ${(100 * bmFloat(bm2.atMost)).toFixed(2)} %. f(2) - f(1) = x(1-x)(1-x-x^2) proved at 40 rational points, the golden-ratio condition held against the exact model for n up to 40 at m = 8 (helps up to n = ${bmLastHelp}), ${bmStates} lecture-mode states read back in German and English`);
 }
