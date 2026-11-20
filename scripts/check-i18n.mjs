@@ -2082,7 +2082,7 @@ console.log(`offpolicy-clip OK: ${offValues} values, every wrong version hidden 
 // section 5.4 are indistinguishable on exactly the groups you would test on,
 // and each normalizer is a reweighting over prompts rather than a rescaling.
 const advNames = ["ADV_EPS", "ADV_LENGTHS", "ADV_MAX_LEN", "ADV_Z", "ADV_GROUPS", "ADV_VARIANTS",
-  "ADV_LOSS_NORMS", "ADV_EPS_MODES", "advMean", "advSampleStd", "advAdvantages", "advSeqWeights",
+  "ADV_LOSS_NORMS", "ADV_EPS_MODES", "advMean", "advSampleStd", "advAdvantages", "advSeqWeights", "advTokenWeights",
   "advPrunedShare", "ADV_LADDER", "ADV_SIZES", "advGroupAdvantage", "advPromptWeight", "advEqualAdvantagePair"];
 const advApi = runInNewContext(`${numberPrelude}${advNames.map(name => sliceDeclaration(source, name)).join("\n")}; ({${advNames.join(",")}})`, {});
 const advShow = value => (Number.isNaN(value) ? "NaN" : value.toFixed(6));
@@ -8672,7 +8672,7 @@ const renderLabs = [
   {
     id: "advantage-normalizers", entry: "advStageMarkup", mode: "advMode", update: "updateAdvantageNormalizers",
     names: ["ADV_EPS", "ADV_LENGTHS", "ADV_MAX_LEN", "ADV_Z", "ADV_GROUPS", "ADV_VARIANTS", "ADV_LOSS_NORMS",
-      "ADV_EPS_MODES", "advMean", "advSampleStd", "advAdvantages", "advSeqWeights", "advPrunedShare",
+      "ADV_EPS_MODES", "advMean", "advSampleStd", "advAdvantages", "advSeqWeights", "advTokenWeights", "advPrunedShare",
       "ADV_LADDER", "ADV_SIZES", "advGroupAdvantage", "advPromptWeight", "advEqualAdvantagePair", "advNumber", "advFind",
       "advRead", "advSelection", "advVariantStage", "advWeightStage", "advStageMarkup"],
     options: {
@@ -21235,12 +21235,13 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   }
   klChecks += 2;
   const klConcept = base.concepts.find(c => c.id === "grpo-variants");
-  // v153 appended pruning-denominator behind it; successors are allowed, but by name, so a silent
-  // third card still shows up here.
+  // v153 appended pruning-denominator behind it and v177 length-vs-difficulty-bias; successors are
+  // allowed, but by name, so a silent further card still shows up here. This is a tripwire by
+  // design and not a pinned index: the card only has to stay behind the two it builds on.
   const klAt = klConcept ? klConcept.formulas.indexOf("kimi-length-reward") : -1;
   if (klAt < 1) klFail("the card is missing from grpo-variants' ordered formula list or sits first, where it would become the concept's primer");
-  if (JSON.stringify(klConcept.formulas.slice(klAt + 1)) !== JSON.stringify(["pruning-denominator"]))
-    klFail(`the cards behind it in grpo-variants are ${JSON.stringify(klConcept.formulas.slice(klAt + 1))}, and this check is written against ["pruning-denominator"]`);
+  if (JSON.stringify(klConcept.formulas.slice(klAt + 1)) !== JSON.stringify(["pruning-denominator", "length-vs-difficulty-bias"]))
+    klFail(`the cards behind it in grpo-variants are ${JSON.stringify(klConcept.formulas.slice(klAt + 1))}, and this check is written against ["pruning-denominator", "length-vs-difficulty-bias"]`);
   if (klConcept.formulas[0] !== "grpo-variants") klFail("grpo-variants' first formula moved, so lectures that curate none of its cards print a different one");
   klChecks += 4;
 
@@ -24901,7 +24902,16 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   if (JSON.stringify(pdCard.sources) !== JSON.stringify(["a5", "l16", "a1"])) pdFail(`the card cites ${JSON.stringify(pdCard.sources)} instead of A5, lecture 16 and A1`);
   if (pdCard.cat !== "RL" || pdEnglish.cat !== "RL") pdFail("the card is filed outside the RL category in one of the two languages");
   const pdConcept = base.concepts.find(c => c.id === "grpo-variants");
-  if (!pdConcept || pdConcept.formulas[pdConcept.formulas.length - 1] !== "pruning-denominator") pdFail("the card must sit last in grpo-variants' ordered formula list");
+  // v153 pinned this as the LAST entry of the list. That index meant "it is the newest card", and
+  // it broke at the next one (v177 appended length-vs-difficulty-bias). What the card actually
+  // needs is the order it depends on, so that is what is checked now: it is read after the variant
+  // triple whose denominator choice it prices, and it is never the concept's primer.
+  if (!pdConcept) pdFail("the concept grpo-variants is gone");
+  const pdAt = pdConcept.formulas.indexOf("pruning-denominator");
+  const pdTripleAt = pdConcept.formulas.indexOf("grpo-variants");
+  if (pdAt < 1) pdFail("the card is missing from grpo-variants' ordered formula list or sits first, where it would become the concept's primer");
+  if (pdTripleAt < 0) pdFail("grpo-variants no longer carries its own card, which this one prices the denominator of");
+  if (!(pdTripleAt < pdAt)) pdFail("grpo-variants' own card stands behind this one, although this one prices its denominator choice");
   const pdL16 = base.lectureGuides.l16.formulas || [];
   if (pdL16.indexOf("pruning-denominator") !== pdL16.indexOf("grpo-variants") + 1 || pdL16.indexOf("grpo-variants") < 0)
     pdFail("lecture 16 must print the card right after grpo-variants, whose denominator choice it carries into the code");
@@ -24914,7 +24924,7 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   if (base.formulaRefs.pruning_denominator !== "A5 S. 21, 24, 27, 30–31 · L16 S. 35–36 · A1 S. 32"
     || !englishSource.includes(`"pruning_denominator": "A5 p. 21, 24, 27, 30–31 · L16 p. 35–36 · A1 p. 32"`))
     pdFail("the page references are missing in one language");
-  pdChecks += 6;
+  pdChecks += 8;
   // the concept's new check and answer
   const pdEnConcept = pack.conceptDetails ? pack.conceptDetails["grpo-variants"] : (pack.concepts || {})["grpo-variants"];
   for (const [l, checks, answers] of [["de", pdConcept.checks, pdConcept.answers], ["en", (pdEnConcept || {}).checks, (pdEnConcept || {}).answers]]) {
@@ -33125,4 +33135,518 @@ ${sliceDeclaration(source, "expNum")}
   gvChecks++;
 
   console.log(`card group mean variance OK: ${gvChecks} checks -- think_about_rft's second question answered by enumeration rather than by its closed form: every binary reward vector up to G = 12, mu formed from the vector, each response weighted by a Bernoulli(p) score. The group-mean estimator collapses to K(G-K)/G on every one of them with no p in it, the expectations come out G p(1-p) against (G-1) p(1-p) -- v175's factor -- and the relative variance is what survives a reparametrisation while the raw variance does not. One line is symmetric in p and 1-p and the other is strictly falling, which is why they cross exactly once: at 2(G-2)/(3G-5), measured by bisection for every G from 2 to 64, rising from 0 at G = 2 (where the group mean loses at all 99 grid points) toward 2/3, which it never reaches -- while the constant b = p of part (c) changes sides at 2/3 for every G, so the handout's answer is the infinite-group limit. At A5's group_size = 8 the threshold is 12/19 = ${gv.bvGroupThreshold(8).toFixed(6)}, the floor 2/(G(G-1)) = ${(2 / 56).toFixed(6)} at p = 0.5, the largest gain 49/13 = ${(49 / 13).toFixed(6)} at p = 6/13 and the loss at p = 0.9 already ${(1 / gvGain(8, 0.9)).toFixed(6)}, with ${(100 * gvSilentEasy).toFixed(2)} % of the groups at p = 0.875 reporting exactly nothing; ${gvRendered} rendered states read back cell by cell in both languages with the column order and the marked rows held (the widest a printed cell runs from the reference is ${(100 * gvDrift).toFixed(4)} % of the half display step the comparison allows, and 1/128 at G = 64 and p = 2/3 is the tie that uses all of it), ${gvFacts.length} prose figures per language with the mirror pair counted and the direction of the factor checked, the lab's transfer answer and misconception held to the distinction they used to blur, the fifth short-check question wired, five fixtures caught and the control green`);
+}
+
+// ---- card length vs difficulty bias: two denominators, two indices (v177) -------------------------
+// A5 asks the same question twice and grades both answers: think_about_length_normalization
+// (section 4.1.7, p. 12 and 27, 1 point) wants the pros and cons of dividing each sequence by its
+// own length against dividing every sequence by one constant, and
+// think_about_advantage_normalization (p. 29, 2 points) wants them for the group std against the
+// group mean against nothing. Lecture 17 answers the first with the second: line 555, printed under
+// the run with deltas_mode = "normalized_rewards", says "variants like Dr. GRPO do not perform this
+// normalization to avoid length bias (not an issue here since all responses have the same length".
+// That is a change to the factor carrying index i justified by the bias of the factor carrying
+// index j -- A5's own equation (27) prints both and their index sets decide the matter: std_i is one
+// number for the whole group, len(y^(i,j)) differs inside it.
+//
+// What the app had: the MaxRL term named "preventing length skew" as the purpose of a normalizer
+// that weights difficulty -- contradicting its own example two sentences later; the lab
+// advantage-normalizers computed the TOTAL weight only and printed the promise "das ist der ganze
+// Inhalt von think_about_length_normalization", although A5 section 4.1.7 writes out the other
+// column itself ("tokens in longer sequences are downweighted relative to tokens in shorter
+// sequences"); and no string in either language brought the length together with the SIGN of the
+// advantage, without which neither normalisation is an incentive at all.
+//
+// This block takes a different route to the two columns than the card and the lab do. Both of them
+// evaluate closed forms; the reference here builds A5's two aggregation rules as sums over tokens
+// and then MEASURES the coefficient in front of each single token's log-probability as the central
+// finite difference of that sum -- which is what the coefficient is. On that it holds: which column
+// each rule flattens and that the other one is not flat, in both directions; the factor L_max/L_ij
+// between the two rules in both columns; the identity at the cap and its failure away from it; the
+// four sign-by-length preferences read back out of the measurement rather than out of the prose;
+// the std ladder through the lab's own advSampleStd with its symmetry and its span 4/sqrt(7); the
+// two lecture-17 facts by enumerating its reward function over all 125 responses of each of its
+// three prompts, with a fourth prompt required to disagree so that "identical" is not vacuous;
+// every figure of the example in both languages in order with the occurrence count read out of the
+// OTHER language; the lab's new column and its corrected sentence; the three corrected prose
+// places with their old wording required to be gone; and six fixtures with a control.
+{
+  const lbFail = message => { throw new Error(`card length vs difficulty bias: ${message}`); };
+  let lbChecks = 0;
+  const LB_ID = "length-vs-difficulty-bias";
+  const lbCard = base.formulas.find(item => item.id === LB_ID);
+  const lbEn = englishFormulas[LB_ID];
+  if (!lbCard) lbFail("the card is not in FORMULAS");
+  if (!lbEn) lbFail("the card has no English twin");
+  if (!lbCard.answer || !lbEn.answer) lbFail("the card or its English twin has no answer key");
+  if (JSON.stringify(lbCard.sources) !== JSON.stringify(["a5", "l16", "l17"])) lbFail(`the card cites ${JSON.stringify(lbCard.sources)} instead of A5, lecture 16 and lecture 17`);
+  if (lbCard.cat !== "RL" || lbEn.cat !== "RL") lbFail("the card is filed outside RL in one of the two languages");
+  if (base.formulaRefs.length_vs_difficulty_bias !== "A5 S. 12, 27, 29 · L16 S. 35 · L17 S. 7, 9, 11"
+    || !englishSource.includes(`"length_vs_difficulty_bias": "A5 p. 12, 27, 29 · L16 p. 35 · L17 p. 7, 9, 11"`)) lbFail("the page references are missing in one language");
+  lbChecks += 6;
+
+  // --- 0. curation, and the trap v123 found: a concept page renders only what its HOME lecture curates
+  for (const [label, list, after] of [
+    ["lecture 16's station", base.lectureGuides.l16.formulas, "group-mean-rescaling"],
+    ["lecture 17's station", base.lectureGuides.l17.formulas, "group-mean-variance"],
+    ["the concept grpo-variants", base.concepts.find(concept => concept.id === "grpo-variants").formulas, "pruning-denominator"],
+    ["the quick-path step a5-variants", readConstant("QUICK_PATH").stations.find(step => step.id === "a5-variants").formulas, "group-mean-variance"]
+  ]) {
+    if (!list.includes(LB_ID)) lbFail(`${label} does not carry the card`);
+    if (!list.includes(after)) lbFail(`${label} no longer carries ${after}`);
+    if (list.indexOf(LB_ID) < list.indexOf(after)) lbFail(`${label} lists the card before ${after}, so the reader meets the two ledgers before the variant table`);
+    lbChecks += 3;
+  }
+  // The concept page's own accordion list is the intersection with its home lecture. Six of the
+  // seven formulas of grpo-variants are curated in l16; a seventh that is not would be the only
+  // invisible one, which is the silent half of the v123 failure.
+  {
+    const lbGuides = base.lectureGuides, lbIds = Object.keys(lbGuides);
+    const concept = base.concepts.find(entry => entry.id === "grpo-variants");
+    const home = lbIds.find(id => (lbGuides[id].concepts || []).includes("grpo-variants"))
+      || (concept.sources || []).find(id => lbGuides[id]) || "";
+    if (!home) lbFail("the concept grpo-variants has no home lecture, so its page renders every formula and this check is vacuous");
+    const rendered = (concept.formulas || []).filter(id => (lbGuides[home].formulas || []).includes(id));
+    if (!rendered.includes(LB_ID)) lbFail(`the concept page grpo-variants arrives from ${home}, which does not curate the card, so the card never renders there`);
+    if (rendered.length !== (concept.formulas || []).length) lbFail(`${(concept.formulas || []).length - rendered.length} formula(s) of grpo-variants still fall off its own page from ${home}`);
+    lbChecks += 3;
+  }
+
+  // --- 1. the reference: A5's two aggregation rules as sums, their coefficients MEASURED -----------
+  // One prompt, G responses, binary reward, Dr. GRPO (no std division) so that the length column
+  // stands alone. The loss is built token by token out of log-probabilities; the weight of a single
+  // token is then the central finite difference of that loss in that token's log-probability, and
+  // the total weight of a response is the sum over its own tokens. Nothing here writes 1/L, L/Z or
+  // L_max/L: the rules are summations and the weights are derivatives of them.
+  const LB_G = 8, LB_LMAX = 512, LB_B = 1, LB_Z = LB_B * LB_G * LB_LMAX;
+  const LB_REWARDS = [1, 1, 0, 0, 0, 0, 0, 0];
+  const LB_LENGTHS = [128, 512, 128, 512, 128, 512, 128, 512];
+  const lbMu = LB_REWARDS.reduce((sum, r) => sum + r, 0) / LB_G;
+  const lbAdv = LB_REWARDS.map(r => r - lbMu);
+  // A5 (27): with loss_normalization = "sequence" every response contributes the mean of its own
+  // token terms and the batch takes the mean over responses; with "constant" every token term is
+  // divided by the one constant Z and summed.
+  const lbLoss = (logp, rule) => {
+    let total = 0;
+    for (let j = 0; j < LB_G; j++) {
+      let inner = 0;
+      for (let t = 0; t < LB_LENGTHS[j]; t++) inner += lbAdv[j] * logp[j][t];
+      total += rule === "sequence" ? inner / LB_LENGTHS[j] / LB_G : inner / LB_Z;
+    }
+    return total;
+  };
+  const lbZeros = () => LB_LENGTHS.map(length => new Array(length).fill(0));
+  const lbTokenWeight = (rule, j, t) => {
+    const step = 1 / 1024;
+    const up = lbZeros(); up[j][t] = step;
+    const down = lbZeros(); down[j][t] = -step;
+    return (lbLoss(up, rule) - lbLoss(down, rule)) / (2 * step);
+  };
+  const lbTotalWeight = (rule, j) => {
+    let sum = 0;
+    for (let t = 0; t < LB_LENGTHS[j]; t++) sum += lbTokenWeight(rule, j, t);
+    return sum;
+  };
+  const lbClose = (a, b, tol = 1e-12) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(a), Math.abs(b));
+  // Every token of one response has to carry the same weight, or "the weight per token" is not a
+  // number at all and every statement below would be about an average.
+  for (const rule of ["sequence", "constant"]) for (const j of [0, 1, 2, 3]) {
+    const first = lbTokenWeight(rule, j, 0);
+    for (const t of [1, 7, LB_LENGTHS[j] - 1]) if (!lbClose(lbTokenWeight(rule, j, t), first)) lbFail(`${rule}: the tokens of response ${j + 1} do not all carry the same weight`);
+    lbChecks += 3;
+  }
+  const lbTok = rule => LB_LENGTHS.map((_, j) => lbTokenWeight(rule, j, 0));
+  const lbTot = rule => LB_LENGTHS.map((_, j) => lbTotalWeight(rule, j));
+  const lbSeqTok = lbTok("sequence"), lbSeqTot = lbTot("sequence");
+  const lbConstTok = lbTok("constant"), lbConstTot = lbTot("constant");
+  // 1a. which column each rule flattens -- and, in the other direction, that the other one is NOT
+  // flat. A rule that flattened both would make the whole card wrong, and only the second half
+  // of each pair can see that.
+  const lbPairs = [[0, 1], [2, 3]];   // same advantage, lengths 128 and 512
+  for (const [shortIndex, longIndex] of lbPairs) {
+    if (lbAdv[shortIndex] !== lbAdv[longIndex]) lbFail("the compared pair no longer shares an advantage, so any difference could be the advantage");
+    if (LB_LENGTHS[shortIndex] >= LB_LENGTHS[longIndex]) lbFail("the compared pair no longer differs in length");
+    if (!lbClose(lbSeqTot[shortIndex], lbSeqTot[longIndex])) lbFail("sequence: the total weights of two equal advantages differ, so the length does not cancel there");
+    if (lbClose(lbSeqTok[shortIndex], lbSeqTok[longIndex])) lbFail("sequence: the token weights of two equal advantages agree, so there is no length effect left to explain");
+    if (!lbClose(lbConstTok[shortIndex], lbConstTok[longIndex])) lbFail("constant: the token weights of two equal advantages differ, so the fixed denominator is not flat per token");
+    if (lbClose(lbConstTot[shortIndex], lbConstTot[longIndex])) lbFail("constant: the total weights of two equal advantages agree, so the fixed denominator carries no length at all");
+    // the ratio in the non-flat column is the length ratio, in both rules
+    const lengthRatio = LB_LENGTHS[longIndex] / LB_LENGTHS[shortIndex];
+    if (!lbClose(lbSeqTok[shortIndex] / lbSeqTok[longIndex], lengthRatio)) lbFail("sequence: the token-weight ratio is not the length ratio");
+    if (!lbClose(lbConstTot[longIndex] / lbConstTot[shortIndex], lengthRatio)) lbFail("constant: the total-weight ratio is not the length ratio");
+    lbChecks += 8;
+  }
+  // 1b. the factor between the two rules is L_max/L_ij, in both columns -- and it is exactly one
+  // where the response fills the cap, which is the identity the example writes out. The second
+  // clause is the other direction: away from the cap the two rules must NOT agree.
+  for (let j = 0; j < LB_G; j++) {
+    const factor = LB_LMAX / LB_LENGTHS[j];
+    if (!lbClose(lbSeqTok[j] / lbConstTok[j], factor)) lbFail(`response ${j + 1}: the two rules do not differ by L_max/L in the token column`);
+    if (!lbClose(lbSeqTot[j] / lbConstTot[j], factor)) lbFail(`response ${j + 1}: the two rules do not differ by L_max/L in the total column`);
+    const atCap = LB_LENGTHS[j] === LB_LMAX;
+    const agree = lbClose(lbSeqTok[j], lbConstTok[j]) && lbClose(lbSeqTot[j], lbConstTot[j]);
+    if (atCap !== agree) lbFail(`response ${j + 1}: the two rules ${agree ? "agree" : "disagree"} although its length ${atCap ? "is" : "is not"} L_max`);
+    lbChecks += 3;
+  }
+  // 1c. no rule can flatten both columns, because total = per token times length. Measured, not
+  // asserted: the identity is read off the finite differences themselves.
+  for (const rule of ["sequence", "constant"]) for (let j = 0; j < LB_G; j++) {
+    if (!lbClose(lbTok(rule)[j] * LB_LENGTHS[j], lbTot(rule)[j])) lbFail(`${rule}: total weight is not token weight times length for response ${j + 1}`);
+    lbChecks++;
+  }
+
+  // --- 2. the four sign-by-length preferences, read out of the measurement -------------------------
+  // The card claims: "sequence" prefers short-and-correct and long-and-incorrect, "constant"
+  // long-and-correct and short-and-incorrect. Each half is a comparison of two measured numbers.
+  const lbCorrect = [0, 1], lbWrong = [2, 3];    // [short, long] in each
+  if (!(lbAdv[lbCorrect[0]] > 0 && lbAdv[lbWrong[0]] < 0)) lbFail("the example no longer holds both signs, so no preference statement is testable on it");
+  const lbPreferences = [
+    ["sequence · short-and-correct", lbSeqTok[lbCorrect[0]] > lbSeqTok[lbCorrect[1]]],
+    ["sequence · long-and-incorrect", Math.abs(lbSeqTok[lbWrong[1]]) < Math.abs(lbSeqTok[lbWrong[0]])],
+    ["constant · long-and-correct", lbConstTot[lbCorrect[1]] > lbConstTot[lbCorrect[0]]],
+    ["constant · short-and-incorrect", Math.abs(lbConstTot[lbWrong[1]]) > Math.abs(lbConstTot[lbWrong[0]])]
+  ];
+  for (const [label, holds] of lbPreferences) { if (!holds) lbFail(`the measurement does not support the preference the card states: ${label}`); lbChecks++; }
+  // And the mirror: under "sequence" the total penalty of a wrong answer does not move with its
+  // length at all, which is why lengthening it is free there. Under "constant" it does move.
+  if (!lbClose(lbSeqTot[lbWrong[0]], lbSeqTot[lbWrong[1]])) lbFail("sequence: lengthening a wrong answer changes its total penalty, so it is not free");
+  if (lbClose(lbConstTot[lbWrong[0]], lbConstTot[lbWrong[1]])) lbFail("constant: lengthening a wrong answer leaves its total penalty alone, so nothing is reversed");
+  lbChecks += 2;
+
+  // --- 3. the other index: the std ladder through the lab's own advSampleStd -----------------------
+  // torch.std divides by G-1, which is what the lab implements; the ladder, its symmetry and its
+  // span are read out of that function, not typed.
+  const lbLadder = [];
+  for (let K = 0; K <= LB_G; K++) {
+    const vector = Array.from({ length: LB_G }, (_, index) => (index < K ? 1 : 0));
+    lbLadder.push(advApi.advSampleStd(vector));
+  }
+  if (lbLadder[0] !== 0 || lbLadder[LB_G] !== 0) lbFail("a unanimous group no longer has std zero, so it is not silent and the ladder has more rungs than the card names");
+  for (let K = 1; K < LB_G; K++) {
+    if (!lbClose(lbLadder[K], lbLadder[LB_G - K], 1e-12)) lbFail(`the std ladder is not symmetric at K = ${K}, so it weights uncertainty and not difficulty`);
+    // the ladder has to rise towards the balanced group, or "span" would not be between its ends
+    if (K < LB_G / 2 && !(lbLadder[K] < lbLadder[K + 1])) lbFail(`the std ladder does not rise from K = ${K} to K = ${K + 1}`);
+    lbChecks += 2;
+  }
+  const lbSpan = (1 / lbLadder[1]) / (1 / lbLadder[LB_G / 2]);
+  if (!lbClose(lbSpan, 4 / Math.sqrt(7), 1e-9)) lbFail(`the whole span of the difficulty factors is ${lbSpan}, not 4/sqrt(7)`);
+  // The pitfall's comparison: the span of the factor line 555 CHANGES is smaller than the span the
+  // factor it NAMES can reach. Both sides measured, and the direction is the claim.
+  const lbLengthCap = LB_LMAX / 1;
+  if (!(lbSpan < lbLengthCap)) lbFail("the difficulty span is not the smaller of the two, so the pitfall's comparison is backwards");
+  if (!(lbSpan < LB_LMAX / LB_LENGTHS[0])) lbFail("the difficulty span is not even below the length factor of the card's own short response");
+  lbChecks += 3;
+
+  // --- 4. lecture 17's two facts, by enumerating its own reward function ---------------------------
+  // sort_inclusion_ordering_reward: one point per prompt token occurring in the response, one per
+  // adjacent non-decreasing pair of the response. prompt_length = response_length = 3 and
+  // vocab_size = max(prompts)+1 = 5, so each prompt has exactly 5^3 = 125 responses.
+  const LB_V = 5, LB_LEN = 3;
+  const lbReward = (prompt, response) => {
+    let score = 0;
+    for (const token of prompt) if (response.includes(token)) score++;
+    for (let t = 0; t + 1 < response.length; t++) if (response[t] <= response[t + 1]) score++;
+    return score;
+  };
+  const lbResponses = [];
+  for (let a = 0; a < LB_V; a++) for (let b = 0; b < LB_V; b++) for (let c = 0; c < LB_V; c++) lbResponses.push([a, b, c]);
+  if (lbResponses.length !== LB_V ** LB_LEN) lbFail("the enumeration of lecture 17's responses is incomplete");
+  const lbLaw = prompt => {
+    const scores = lbResponses.map(response => lbReward(prompt, response));
+    const mean = scores.reduce((sum, value) => sum + value, 0) / scores.length;
+    const variance = scores.reduce((sum, value) => sum + (value - mean) ** 2, 0) / scores.length;
+    return { mean, variance, sorted: scores.slice().sort((x, y) => x - y).join(",") };
+  };
+  const LB_PROMPTS = [[1, 0, 2], [3, 2, 4], [1, 2, 3]];
+  const lbFirst = lbLaw(LB_PROMPTS[0]);
+  for (const prompt of LB_PROMPTS) {
+    const law = lbLaw(prompt);
+    if (law.sorted !== lbFirst.sorted) lbFail(`lecture 17's prompt [${prompt}] does not share the reward law of [${LB_PROMPTS[0]}]`);
+    lbChecks++;
+  }
+  // The other direction: "identical" has to be a property of these prompts and not of the reward
+  // function being constant. A prompt with a repeated token must disagree.
+  if (lbLaw([1, 1, 2]).sorted === lbFirst.sorted) lbFail("a prompt with only two distinct tokens shares the law too, so the claim says nothing about the three prompts");
+  if (!lbClose(lbFirst.mean, 333 / 125, 1e-12)) lbFail(`lecture 17's reward mean is ${lbFirst.mean}, not 333/125`);
+  if (!lbClose(lbFirst.variance, 9986 / 15625, 1e-12)) lbFail(`lecture 17's reward variance is ${lbFirst.variance}, not 9986/15625`);
+  if (!lbClose(Math.sqrt(lbFirst.variance), 0.799440, 1e-6)) lbFail("lecture 17's reward std is not the 0.799440 the card prints");
+  lbChecks += 4;
+  // And the length ledger is idle there because the trace fixes the two lengths to one number.
+  if (3 * 10 * 3 !== 90 || 100 * 10 !== 1000) lbFail("the two constants the card quotes for lecture 17's run no longer multiply out");
+  lbChecks++;
+  // --- 5. every figure of the example, in both languages, in order ---------------------------------
+  // The occurrence count of each figure is read out of the OTHER language, so a change in one
+  // language is caught by the count and a change in both by the demand that the reference spelling
+  // occurs at all.
+  const lbFigure = (locale, value, digits) => {
+    const text = value.toLocaleString(locale === "de" ? "de-DE" : "en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false });
+    return text;
+  };
+  const lbExact = (locale, value) => {
+    // the example prints these as exact decimals, so strip the trailing zeros of a fixed rendering.
+    // Both languages set a negative sign as U+2212, the typographic minus the card body uses.
+    let text = value.toFixed(14).replace(/0+$/u, "").replace(/\.$/u, "");
+    if (locale === "de") text = text.replace(".", ",");
+    return text.replace("-", "\u2212");
+  };
+  const LB_CELLS = [
+    ["constTok", lbConstTok], ["constTot", lbConstTot], ["seqTok", lbSeqTok], ["seqTot", lbSeqTot]
+  ];
+  const lbTexts = { de: lbCard.example, en: lbEn.example };
+  const lbCount = (text, needle) => text.split(needle).length - 1;
+  const lbFigures = [];
+  for (const [name, column] of LB_CELLS) for (const j of [0, 1, 2, 3]) {
+    const spelled = { de: lbExact("de", column[j]), en: lbExact("en", column[j]) };
+    lbFigures.push({ label: `${name}[${j + 1}]`, spelled });
+  }
+  for (const locale of ["de", "en"]) {
+    const other = locale === "de" ? "en" : "de";
+    for (const figure of lbFigures) {
+      const here = lbCount(lbTexts[locale], figure.spelled[locale]);
+      const there = lbCount(lbTexts[other], figure.spelled[other]);
+      if (!here) lbFail(`${locale}: the figure ${figure.label} (${figure.spelled[locale]}) is not in the example`);
+      if (here !== there) lbFail(`${figure.label} occurs ${here} times in ${locale} and ${there} times in ${other}`);
+      lbChecks += 2;
+    }
+  }
+  // The answer key reprints the cells of the two incorrect responses, and the first run of this
+  // block read only the example -- so a figure changed in the answer alone escaped. Every figure's
+  // count there is mirrored across the languages, and the four spellings the answer argues from are
+  // required outright, so a change in both languages is caught too.
+  const lbAnswers = { de: lbCard.answer, en: lbEn.answer };
+  for (const locale of ["de", "en"]) {
+    const other = locale === "de" ? "en" : "de";
+    for (const figure of lbFigures) {
+      const here = lbCount(lbAnswers[locale], figure.spelled[locale]);
+      const there = lbCount(lbAnswers[other], figure.spelled[other]);
+      if (here !== there) lbFail(`${figure.label} occurs ${here} times in the ${locale} answer key and ${there} times in the ${other} one`);
+      lbChecks++;
+    }
+    const argued = new Set([lbConstTot[2], lbConstTot[3], lbSeqTok[2], lbSeqTok[3]].map(value => lbExact(locale, value)));
+    if (argued.size !== 4) lbFail("the four cells the answer key argues from no longer have four distinct spellings");
+    for (const spelled of argued) {
+      if (!lbCount(lbAnswers[locale], spelled)) lbFail(`${locale}.answer: the cell ${spelled} it argues from is missing`);
+      lbChecks++;
+    }
+  }
+
+  // The identity at the cap makes one spelling appear twice on purpose. A guard that only asked for
+  // presence would be blind to losing one of the two, and the example has to say why there are two.
+  for (const locale of ["de", "en"]) {
+    const shared = lbExact(locale, lbConstTok[0]);
+    if (!lbClose(lbConstTok[0], lbSeqTok[1])) lbFail("the coincidence the example writes out is no longer one");
+    if (lbCount(lbTexts[locale], shared) !== 2) lbFail(`${locale}: the shared token weight ${shared} occurs ${lbCount(lbTexts[locale], shared)} times instead of twice`);
+    const explains = locale === "de"
+      ? ["keine Koinzidenz", "als hätte sie L_max Token"]
+      : ["no coincidence", "as if it had L_max tokens"];
+    for (const phrase of explains) if (!lbTexts[locale].includes(phrase)) lbFail(`${locale}: the example prints the shared figure twice without saying why (${phrase})`);
+    lbChecks += 4;
+  }
+  // The order the calculation produces them in: advantages, then the sequence column, then the
+  // constant column, then the ratio, then the identity, then the sign, then the verdict.
+  for (const [locale, steps] of [
+    ["de", ["(1) Die Advantages.", "(2) Die vier Zellen bei „sequence“", "(3) Die vier Zellen bei „constant“", "(4) Das Verhältnis ist jedes Mal 4 = 512/128", "(5) Die Identität am Deckel", "(6) Jetzt das Vorzeichen", "(7) Das Urteil, das A5 verlangt", "(8) Die andere Spalte, zum Vergleich", "(9) Lecture 17 Zeile 555, nachgerechnet"]],
+    ["en", ["(1) The advantages.", "(2) The four cells under “sequence”", "(3) The four cells under “constant”", "(4) The ratio is 4 = 512/128", "(5) The identity at the cap", "(6) Now the sign", "(7) The verdict A5 asks for", "(8) The other column, for comparison", "(9) Lecture 17 line 555, recomputed"]]
+  ]) {
+    let cursor = 0;
+    for (const step of steps) {
+      const at = lbTexts[locale].indexOf(step, cursor);
+      if (at < 0) lbFail(`${locale}: the example step "${step}" is missing or out of order`);
+      cursor = at + step.length;
+      lbChecks++;
+    }
+  }
+  // The std ladder's four printed rungs and the span, in both languages. Presence is not enough
+  // here either, and for a sharper reason than the example's: the example writes the span as the
+  // quotient 2.828427/1.870829, so the two end rungs each stand TWICE and changing one of them
+  // left the other behind -- both of these escaped the first run of this block. The counts are
+  // read out of the other language, and the quotient is required as a whole.
+  for (const locale of ["de", "en"]) {
+    const other = locale === "de" ? "en" : "de";
+    for (const K of [1, 2, 3, 4]) {
+      const printed = lbFigure(locale, 1 / lbLadder[K], 6), twin = lbFigure(other, 1 / lbLadder[K], 6);
+      const here = lbCount(lbTexts[locale], printed), there = lbCount(lbTexts[other], twin);
+      if (!here) lbFail(`${locale}: the difficulty factor at K = ${K} (${printed}) is not in the example`);
+      if (here !== there) lbFail(`the difficulty factor at K = ${K} occurs ${here} times in ${locale} and ${there} times in ${other}`);
+      lbChecks += 2;
+    }
+    const quotient = `${lbFigure(locale, 1 / lbLadder[1], 6)}/${lbFigure(locale, 1 / lbLadder[LB_G / 2], 6)}`;
+    if (!lbTexts[locale].includes(quotient)) lbFail(`${locale}: the example does not write the span as the quotient ${quotient} of its own two end rungs`);
+    lbChecks++;
+    const spanText = lbFigure(locale, 4 / Math.sqrt(7), 6);
+    for (const field of ["example", "pitfall"]) {
+      const text = locale === "de" ? lbCard[field] : lbEn[field];
+      if (!text.includes(spanText)) lbFail(`${locale}.${field}: the span ${spanText} is not stated`);
+      lbChecks++;
+    }
+  }
+
+  // The first run of this block computed lecture 17's law and never read it back out of the prose,
+  // so changing 0.799440 in one language escaped. These figures are now held like the example's:
+  // the occurrence count of each comes out of the other language.
+  const lbL17Figures = [
+    "333/125", "9986/15625", "5³ = 125", "3·10·3 = 90", "100·10 = 1000"
+  ];
+  for (const locale of ["de", "en"]) {
+    const other = locale === "de" ? "en" : "de";
+    const own = [...lbL17Figures, lbExact(locale, lbFirst.mean), lbFigure(locale, Math.sqrt(lbFirst.variance), 6)];
+    const twin = [...lbL17Figures, lbExact(other, lbFirst.mean), lbFigure(other, Math.sqrt(lbFirst.variance), 6)];
+    for (let index = 0; index < own.length; index++) {
+      const here = lbCount(lbTexts[locale], own[index]), there = lbCount(lbTexts[other], twin[index]);
+      if (!here) lbFail(`${locale}: lecture 17's figure ${own[index]} is not in the example`);
+      if (here !== there) lbFail(`lecture 17's figure ${own[index]} occurs ${here} times in ${locale} and ${there} times in ${other}`);
+      lbChecks += 2;
+    }
+    // the answer key settles the question with the same two numbers and can lose them separately
+    const answer = locale === "de" ? lbCard.answer : lbEn.answer;
+    for (const needle of [lbExact(locale, lbFirst.mean), lbFigure(locale, Math.sqrt(lbFirst.variance), 6)])
+      { if (!answer.includes(needle)) lbFail(`${locale}.answer: lecture 17's figure ${needle} is missing from the answer key`); lbChecks++; }
+  }
+
+  // --- 6. the sign has to be in the prose of both languages, in all four pairings -----------------
+  for (const [locale, phrases] of [
+    ["de", ["kurz-und-richtig", "lang-und-falsch", "lang-und-richtig", "kurz-und-falsch", "dreht ihr Vorzeichen"]],
+    ["en", ["short-and-correct", "long-and-incorrect", "long-and-correct", "short-and-incorrect", "turns its sign"]]
+  // Joining the fields made this lenient: the first run lost a pairing out of the example while the
+  // answer key still carried it. Each field is held on its own.
+  ]) for (const phrase of phrases) for (const field of ["example", "answer"]) {
+    const text = locale === "de" ? lbCard[field] : lbEn[field];
+    if (!text.includes(phrase)) lbFail(`${locale}.${field} never says "${phrase}", so the sign is missing from the half that makes it a bias`);
+    lbChecks++;
+  }
+  // Index i and index j have to be named as such, or "two indices" is a title without content.
+  for (const [text, label, needles] of [
+    [lbCard.read, "de.read", ["Prompt i", "Antwort j"]],
+    [lbEn.read, "en.read", ["prompt i", "response j"]]
+  ]) for (const needle of needles) { if (!text.includes(needle)) lbFail(`${label}: the two index sets are not named (${needle})`); lbChecks++; }
+
+  // --- 7. the lab: the second column exists, is right, and reaches the screen ----------------------
+  const lbLabTokens = advApi.advTokenWeights;
+  if (typeof lbLabTokens !== "function") lbFail("the lab has no advTokenWeights, so its length section still shows one column");
+  for (const lossNorm of advApi.ADV_LOSS_NORMS) {
+    const run = advApi.advAdvantages(advApi.ADV_GROUPS.find(entry => entry.key === "mixed").rewards, "drgrpo", advApi.ADV_EPS);
+    const total = advApi.advSeqWeights(run.adv, lossNorm.key), perToken = lbLabTokens(run.adv, lossNorm.key);
+    for (let index = 0; index < run.adv.length; index++) {
+      if (!lbClose(perToken[index] * advApi.ADV_LENGTHS[index], total[index])) lbFail(`the lab's ${lossNorm.key}: per-token times length is not the total weight at response ${index + 1}`);
+      const factor = advApi.ADV_MAX_LEN / advApi.ADV_LENGTHS[index];
+      const otherKey = lossNorm.key === "constant" ? "sequence" : "constant";
+      const otherToken = lbLabTokens(run.adv, otherKey)[index];
+      if (run.adv[index] !== 0 && !lbClose(lossNorm.key === "sequence" ? perToken[index] / otherToken : otherToken / perToken[index], factor))
+        lbFail(`the lab's two rules do not differ by L_max/L per token at response ${index + 1}`);
+      lbChecks += 2;
+    }
+  }
+  {
+    const renderer = sliceDeclaration(source, "advVariantStage");
+    for (const required of ["advTokenWeights(run.adv,lossNorm.key)", "advNumber(report.tokenWeights[0],10)", "advNumber(report.tokenWeights[1],10)",
+      "advNumber(lengthRatio.tokenWeights[lengthPair.short]/lengthRatio.tokenWeights[lengthPair.long],4)",
+      "advNumber(ADV_MAX_LEN/ADV_LENGTHS[lengthPair.short],4)"])
+      if (!renderer.includes(required)) lbFail(`the lab computes the second column but never shows ${required}`);
+    lbChecks += 5;
+  }
+  // The promise the lab used to print has to be gone, not merely outvoted, and its replacement
+  // has to be translated.
+  for (const [label, text] of [["index.html", source], ["i18n-en.js", englishSource]])
+    for (const gone of ["Das ist der ganze Inhalt von think_about_length_normalization",
+      "That is the entire content of think_about_length_normalization"]) {
+      if (text.includes(gone)) lbFail(`${label} still prints the old promise "${gone}"`);
+      lbChecks++;
+    }
+  for (const key of ["Verhältnis der Tokengewichte kurz zu lang", "Gewicht je Token kurz/lang",
+    "Faktor L_max/L zwischen den beiden Normalisierungen, kurz und lang"]) {
+    const translation = pack.ui?.[key];
+    if (typeof translation !== "string" || !translation.trim() || translation === key) lbFail(`ui.${key}: the new length column has no English translation`);
+    lbChecks++;
+  }
+  {
+    const key = Object.keys(pack.ui).find(entry => entry.startsWith("Beide Normalisierungen sind längenabhängig"));
+    if (!key) lbFail("the lab's corrected length sentence is not in the ui pack");
+    if (!source.includes(key)) lbFail("the ui pack carries a length sentence the lab does not render");
+    for (const [label, text, phrases] of [
+      ["de", key, ["kurz-und-richtig", "kurz-und-falsch", "dreht ihr Vorzeichen", "length-vs-difficulty-bias"]],
+      ["en", pack.ui[key], ["short-and-correct", "short-and-incorrect", "reverses its sign", "length-vs-difficulty-bias"]]
+    ]) for (const phrase of phrases) { if (!text.includes(phrase)) lbFail(`the lab's corrected sentence (${label}) is missing "${phrase}"`); lbChecks++; }
+  }
+
+  // --- 8. the three corrected prose places, with their old wording required to be gone ------------
+  const lbVariants = base.concepts.find(entry => entry.id === "grpo-variants");
+  const lbGrpo = base.concepts.find(entry => entry.id === "grpo");
+  const lbEnVariants = englishConcepts["grpo-variants"], lbEnGrpo = englishConcepts.grpo;
+  const lbMaxRl = { de: (lbVariants.terms.find(entry => entry[0] === "MaxRL") || [])[1], en: (lbEnVariants.terms.find(entry => entry[0] === "MaxRL") || [])[1] };
+  if (!lbMaxRl.de || !lbMaxRl.en) lbFail("the MaxRL term is gone from one language");
+  for (const [locale, gone, needed] of [
+    ["de", "Längenverzerrungen zu minimieren", "gewichtet deshalb die Schwierigkeit"],
+    ["en", "to prevent length skew", "therefore weights difficulty"]
+  ]) {
+    if (lbMaxRl[locale].includes(gone)) lbFail(`${locale}: the MaxRL term still names the length as the purpose of the mean normalizer`);
+    if (!lbMaxRl[locale].includes(needed)) lbFail(`${locale}: the MaxRL term does not say which axis the mean normalizer weights`);
+    lbChecks += 2;
+  }
+  // The term used to contradict its own example; the example is what decides, so it has to stay.
+  for (const [locale, needed] of [["de", "schwierige Aufgaben stärker"], ["en", "challenging prompts with rare successes higher"]])
+    { if (!lbMaxRl[locale].includes(needed)) lbFail(`${locale}: the MaxRL example that settles the question is gone`); lbChecks++; }
+  for (const [label, text, gone, needed] of [
+    ["de.grpo-variants.pitfalls", lbVariants.pitfalls.join(" · "), "die Gewichtung von Schwierigkeit und Antwortlänge", "an verschiedenen Indizes"],
+    ["en.grpo-variants.pitfalls", lbEnVariants.pitfalls.join(" · "), "the weighting of difficulty and response length", "at different indices"],
+    ["de.grpo.details", lbGrpo.details.join(" · "), "können Prompt- und Längenbias verändern", "sie wirken an verschiedenen Indizes"],
+    ["en.grpo.details", lbEnGrpo.details.join(" · "), "they can change Prompt and Length Bias", "they act at different indices"]
+  ]) {
+    if (text.includes(gone)) lbFail(`${label} still lumps the two biases ("${gone}")`);
+    if (!text.includes(needed)) lbFail(`${label} does not separate them by index ("${needed}")`);
+    lbChecks += 2;
+  }
+  for (const [label, text] of [["de.grpo.details", lbGrpo.details.join(" ")], ["en.grpo.details", lbEnGrpo.details.join(" ")]]) {
+    if (!text.includes("1/L_ij")) lbFail(`${label} does not name the factor that carries the response index`);
+    lbChecks++;
+  }
+
+  // --- 9. fixtures: the reference has to see a broken ledger, and leave the real one alone ---------
+  const lbProbe = (loss, ladder) => {
+    const tok = rule => LB_LENGTHS.map((_, j) => {
+      const step = 1 / 1024, up = lbZeros(), down = lbZeros();
+      up[j][0] = step; down[j][0] = -step;
+      return (loss(up, rule) - loss(down, rule)) / (2 * step);
+    });
+    const seq = tok("sequence"), con = tok("constant");
+    for (const [shortIndex, longIndex] of lbPairs) {
+      if (!lbClose(seq[shortIndex] * LB_LENGTHS[shortIndex], seq[longIndex] * LB_LENGTHS[longIndex])) throw new Error("sequence total");
+      if (lbClose(seq[shortIndex], seq[longIndex])) throw new Error("sequence token flat");
+      if (!lbClose(con[shortIndex], con[longIndex])) throw new Error("constant token");
+      if (!lbClose(seq[shortIndex] / seq[longIndex], LB_LENGTHS[longIndex] / LB_LENGTHS[shortIndex])) throw new Error("ratio");
+    }
+    for (let j = 0; j < LB_G; j++) if (!lbClose(seq[j] / con[j], LB_LMAX / LB_LENGTHS[j])) throw new Error("factor");
+    const span = ladder(1) === 0 ? Infinity : (1 / ladder(1)) / (1 / ladder(LB_G / 2));
+    if (!lbClose(span, 4 / Math.sqrt(7), 1e-9)) throw new Error("span");
+    for (let K = 1; K < LB_G; K++) if (!lbClose(ladder(K), ladder(LB_G - K), 1e-12)) throw new Error("symmetry");
+    // The span cannot see which denominator torch.std uses: sqrt(G/(G-1)) is a common factor and
+    // cancels in every ratio, so the first run of this block let a population-std ladder through
+    // all of symmetry, monotonicity and the span. The convention is only visible in the ABSOLUTE
+    // rungs, and the external source for those is the card itself, which prints four of them.
+    for (const K of [1, 2, 3, 4]) {
+      const printed = (1 / ladder(K)).toLocaleString("en-US", { minimumFractionDigits: 6, maximumFractionDigits: 6, useGrouping: false });
+      if (!lbEn.example.includes(printed)) throw new Error(`rung ${K}`);
+    }
+  };
+  const lbRealLadder = K => lbLadder[K];
+  const lbBust = (name, loss, ladder) => {
+    let caught = false;
+    try { lbProbe(loss, ladder); } catch { caught = true; }
+    if (!caught) lbFail(`the fixture "${name}" passes, so the reference proves nothing`);
+    lbChecks++;
+  };
+  lbBust("the sequence rule divides by L_max instead of its own length",
+    (logp, rule) => { let total = 0; for (let j = 0; j < LB_G; j++) { let inner = 0; for (let t = 0; t < LB_LENGTHS[j]; t++) inner += lbAdv[j] * logp[j][t]; total += rule === "sequence" ? inner / LB_LMAX / LB_G : inner / LB_Z; } return total; }, lbRealLadder);
+  lbBust("the sequence rule forgets to divide by the length at all",
+    (logp, rule) => { let total = 0; for (let j = 0; j < LB_G; j++) { let inner = 0; for (let t = 0; t < LB_LENGTHS[j]; t++) inner += lbAdv[j] * logp[j][t]; total += rule === "sequence" ? inner / LB_G : inner / LB_Z; } return total; }, lbRealLadder);
+  lbBust("the constant rule divides by the response length too",
+    (logp, rule) => { let total = 0; for (let j = 0; j < LB_G; j++) { let inner = 0; for (let t = 0; t < LB_LENGTHS[j]; t++) inner += lbAdv[j] * logp[j][t]; total += rule === "sequence" ? inner / LB_LENGTHS[j] / LB_G : inner / LB_LENGTHS[j] / LB_G; } return total; }, lbRealLadder);
+  lbBust("the two rules swapped", (logp, rule) => lbLoss(logp, rule === "sequence" ? "constant" : "sequence"), lbRealLadder);
+  lbBust("the std ladder read with the population denominator -- invisible in the span, caught at the absolute rungs", lbLoss, K => Math.sqrt(K * (LB_G - K)) / LB_G);
+  lbBust("the std ladder made monotone in K", lbLoss, K => K / LB_G);
+  let lbControl = true;
+  try { lbProbe(lbLoss, lbRealLadder); } catch { lbControl = false; }
+  if (!lbControl) lbFail("the control fixture fired on the real ledgers");
+  lbChecks++;
+
+  console.log(`card length vs difficulty bias OK: ${lbChecks} checks -- A5's two graded discussion problems made computable, and lecture 17 line 555 refuted with its own code. Equation (27) carries std_i over the prompt index and len(y^(i,j)) over the response index, so a change to the first can neither create nor remove an effect that differs inside one group. The two columns are measured rather than asserted: A5's two aggregation rules are built as sums over tokens and the weight of a single token is read off as the central finite difference of that sum. "sequence" flattens the total weight (${lbSeqTot[0].toFixed(6)} for both lengths) and lets the token weight fall as 1/L (${lbSeqTok[0].toFixed(12)} against ${lbSeqTok[1].toFixed(12)}, ratio ${(lbSeqTok[0] / lbSeqTok[1]).toFixed(0)}); "constant" flattens the token weight (${lbConstTok[0].toFixed(12)} for both) and lets the total rise with L (${lbConstTot[0].toFixed(6)} against ${lbConstTot[1].toFixed(6)}) -- neither is length-free, because total is token times length, and the two differ by exactly L_max/L in BOTH columns, which is why they agree figure for figure at the cap and nowhere else, both directions held per response. With the sign added, all four preferences are read out of the measurement: "sequence" prefers short-and-correct and long-and-incorrect, "constant" the opposite pair, so the fixed denominator reverses the length preference instead of removing it. The other index is the lab's own advSampleStd: symmetric in K and G-K at every rung, rising towards the balanced group, and spanning 4/sqrt(7) = ${(4 / Math.sqrt(7)).toFixed(6)} in all -- smaller than the length factor of the card's own short response (${LB_LMAX / LB_LENGTHS[0]}), so the larger span belongs to the factor line 555 names and the smaller to the one it changes. Lecture 17's run can show neither: prompt_length = response_length fixes L_max/L at 1 for all 1000 steps, and all three of its prompts share one reward law over their 125 responses each (mean ${lbFirst.mean.toFixed(3)}, std ${Math.sqrt(lbFirst.variance).toFixed(6)}) because the ordering term never reads the prompt -- with a two-token prompt required to disagree so the claim is not vacuous. ${lbFigures.length} example figures held in both languages with every occurrence count read out of the other language, the deliberate double occurrence at the cap counted and explained, nine calculation steps in order, the four sign pairings and both index names in prose, the lab's new second column computed and rendered, its old promise required to be gone from both files, the three corrected prose places with their old wording gone, and six fixtures caught with the control green`);
 }
