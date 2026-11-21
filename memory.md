@@ -1809,3 +1809,22 @@
   eigenen Anker — der Mutationstest fand sonst eine auf ein Fragment gekuerzte Uebersetzung gruen.
 - Siehe [[cs336-tolerance-is-resolution]] (dieselbe Lecture, dieselbe Aufloesungsfrage bei MinHash),
   [[cs336-metric-is-a-suspicion]], [[cs336-mutation-test-blind-spots]].
+
+## Was Dolmas 1e-15 kostet: exponentiell in Bits je Element (v179)
+
+- Beim optimalen k ist die Haelfte der Bits gesetzt, also **f* = 2^(−k*) = e^(−(ln 2)²·m/n)**: ln f*
+  ist linear in den Bits je Element. Jede Dekade kostet **ln 10/(ln 2)² = 4,7925 Bits je Element** und
+  **log₂ 10 = 3,3219 Hashes je Anfrage**, beide additiv. Lecture 14s Dolma-Ziel 1e-15 (Trace Z. 510)
+  sind **71,8879 Bits (knapp 9 Bytes) je Absatz bei k = 50** (k* = 49,83; Rate bei k = 50
+  1,0001e-15).
+- Die zwei Lecture-Saetze halten verschiedene Partner fest: Zeile 466 („polynomially with memory")
+  ist **festes k = 1** (f ≈ n/m; bei festem k allgemein f ≈ (kn/m)^k, m/n = −k/ln(1 − f^(1/k))), Zeile
+  450 („exponentially with more time/compute") gilt nur, wenn **der Speicher mitwaechst**. Rechenzeit
+  allein hat bei festem m/n die Untergrenze f*; in Lecture 14s eigener Analyse (m = 1000, n = 100) ist
+  k = 7 exakt optimal (0,0082), ihr k = 10 gibt 0,0102, k = 20 0,0547. Mit festem k braucht 1e-15:
+  k = 1 10¹⁵ Bits (125 TB) je Absatz, k = 2 6,32e7, k = 8 595,91, k = 32 77,06.
+- e^(−(ln 2)²) = 0,6185 liegt neben (√5 − 1)/2 = 0,6180 aus v178 — zwei verschiedene Groessen, keine
+  Identitaet.
+- Das 1-%-Beispiel des Concepts ist d = 2 derselben Formel: 9,5851 Bits je Element; vorher stand dort
+  9,58 Mio. Bits und „1,14 MB" (das ist MiB; richtig 1,20 MB).
+- Siehe [[cs336-bloom-measured-rate]], [[cs336-inverted-question-gaps]].

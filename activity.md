@@ -1,6 +1,66 @@
 # Activity
 
-Iteration Counter: 57
+Iteration Counter: 58
+
+## v179 - 2026-11-21 - was Dolmas 1e-15 kostet: exponentiell in Bits je Element, nicht in Rechenzeit allein
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 57 -> 58. Gebaut auf dem Kettenkopf v178
+  (`79edea9`, Branch `claude/amazing-swirles-a036c3`), der zugewiesene Worktree per
+  `git merge --ff-only` darauf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes`: keine
+  Spitze ausserhalb; die juengsten Worktrees sauber, keine uncommittete Arbeit, keine laufende
+  Codex-Session.
+- **v178s notierter Kandidat nachgemessen und gebaut.** Lecture 14 (Trace S. 10–11) sagt in Zeile
+  450, die Rate lasse sich „exponentially with more time/compute“ senken, in Zeile 466, mit mehr Bins
+  falle sie nur „polynomially with memory“, und in Zeile 510 setzt sie fuer Dolma 1e-15 auf Absaetzen,
+  ohne etwas daraus zu rechnen. Gegen den Kopf standen weder 71,8879 noch 4,7925 noch die Rueckrichtung
+  in der App; die Bloom-Karte rechnet nur vorwaerts (m, n -> k*, f).
+- **Nachgerechnet:** beim optimalen k ist die Haelfte der Bits gesetzt, also f* = 2^(−k*) =
+  e^(−(ln 2)²·m/n). Jede Dekade kostet ln 10/(ln 2)² = **4,7925 Bits je Element** und log₂ 10 =
+  **3,3219 Hashes je Anfrage**, beide additiv; Dolmas 1e-15 sind **71,8879 Bits (knapp 9 Bytes) je
+  Absatz mit k = 50** (k* = 49,83, Rate bei k = 50: 1,0001e-15). Mit festem k ist der Speicher eine
+  Potenz von 1/f: k = 1 braucht 10¹⁵ Bits je Absatz (125 TB), k = 2 6,32e7, k = 8 595,91, k = 32 77,06.
+  Und Rechenzeit allein hat eine Untergrenze: in Lecture 14s eigener Analyse (m = 1000, n = 100,
+  m/n = 10) ist k = 7 exakt optimal (0,0082), ihr k = 10 gibt 0,0102 und k = 20 0,0547; kein k
+  unterschreitet e^(−(ln 2)²·10) = 0,0082. Die beiden Saetze halten also verschiedene Partner fest:
+  466 haelt k = 1 fest, 450 laesst den Speicher stillschweigend mitwachsen.
+- **Formelkarte `bloom-bits-per-element`** (DE/EN, Quelle L14 S. 10–11), kuratiert in Lecture 14 und
+  im Concept `bloom-filters` hinter `bloom-measured-rate`. 125 -> **126 Formeln**; Akkordeon-Kommentar
+  126/390/120/144/394.
+- **Lab `bloom-filter`: Modus C** „Dolmas Ziel 1e-15: was eine Rate kostet“ mit einem Regler fuer die
+  Zielrate 10^−d (d = 1 … 18, Start 15): Optimum (k*, Bits, Bytes, Rate bei ganzem k), Tabelle „dieselbe
+  Rate mit festem k“ (k = 1, 2, 4, 8, 16, 32, k, 2k, je mit dem Faktor fuer eine Dekade mehr),
+  Lecture 14s eigene Analyse bei m/n = 10 samt Untergrenze, ob m/n = 10 die Zielrate erreicht (nur
+  d ≤ 2), und das Urteil zu den Zeilen 450/466. Reine Funktionen `bloomDolmaRun`/`bloomDolmaStage`,
+  Render-Sweep um Modus C erweitert (alle alten Anker tragen `bloomTarget: "15"`, drei neue Anker).
+- **Nebenbefund korrigiert:** das 1-%-Beispiel im Concept `bloom-filters` schrieb „9,58 Millionen Bits
+  (ca. 1,14 MB)“; richtig sind 9.585.058 Bits = 9,59 Millionen und 1,198 MB = 1,20 MB (1,14 ist MiB).
+  Es ist genau d = 2 der neuen Karte: 2 · 4,7925 = 9,5851 Bits je Element.
+- **Neuer Guard-Block `card bloom bits per element`** (135 -> **136 Bloecke**): das Modell auf einem
+  zweiten Weg (Bisektion auf der Naeherung mit `expm1` statt der geschlossenen Form mit `log1p`,
+  Goldener-Schnitt-Suche ueber reelles k statt k* = r·ln 2), alle 18 Zielraten in DE und EN gerendert
+  und Zelle fuer Zelle zurueckgelesen, die Erreichbarkeits-Verzweigung gegen das exakte Modell, das
+  Panel, die Traegheit der alten Modi gegen den neuen Regler, das Concept-Beispiel, jede Kartenzahl
+  abgeleitet und je Feld gezaehlt, gleiche Zahlenfolge in beiden Sprachen, Ausschluss-Sweep, acht
+  Fixtures und Kontrolle; 1.761 Pruefungen, Schlankfassung 0,6 s.
+- **Mutationstest: 58 Mutationen, 55 vom neuen Block gefangen, 0 anderswo, 0 entkommen, 0 inert,
+  3 gruene Kontrollen** (Kontrolle vor und nach gruen; 48 am Inhalt, 7 am Modell des Guards). Vorab
+  zwei Blindstellen geschlossen: die Beschriftungen der Analysezeilen und die Ja/Nein-Richtung der
+  englischen Saetze waren nur auf Existenz geprueft. Der erste Durchgang zeigte, dass ein kaputtes
+  Routing als nackter `ReferenceError` aus dem Modell-Modus kam (er greift ohne Bindung nach dem DOM);
+  jetzt faengt der Block den Renderfehler und benennt ihn selbst.
+- Cache-Bump auf **v156** (sw.js zweimal, index.html, README); README 125 -> 126 Formeln.
+- **Kein Browsertest** (unbeaufsichtigt gesperrt); Ersatz headless: Render-Sweep, englischer Render,
+  Zellrueckleseprobe und der Deutsch-Scan des englischen Bildschirms; Modus C bei d = 15 und d = 2
+  zusaetzlich als Text in beiden Sprachen gelesen.
+- **Volle Suite gruen: 136 Bloecke, exit 0** (368 s mit der Vorfassung des Blocks, 371 s mit der
+  endgueltigen); render coverage 118.267 Zustaende ueber 22 Labs.
+- Commits: `d6d5ae7` (feat), danach der docs-Commit mit activity, memory und Report
+  (`tmp/deep-review-2026-11-21-claude.md`).
+- **Naechster Kandidat (ungeprueft):** Lecture 11, MiniCPM-Folie, „the gap between the largest model
+  here and the actual model they train is ~5x" — 0 Treffer in der App. Vor dem Bauen nachmessen, ob
+  die Modellgroessen in der PDF stehen; Werkzeug ist der Hebelarm der Extrapolation.
+- Push nach `origin/main` bleibt Entscheidung des Menschen.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v178 - 2026-11-20 - was Lecture 14 misst und was ihre eigene Tabelle vorhersagt (Bloom-„FPR")
 
