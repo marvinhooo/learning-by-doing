@@ -7889,29 +7889,38 @@ const renderLabs = [
     id: "bloom-filter", entry: "bloomStageMarkup", mode: "bloomMode", update: "updateBloomFilter",
     names: ["LSH_IMUL", "lshMurmur3", "bloomModelStage", "BLOOM_LECTURE_ITEMS", "BLOOM_LECTURE_NON_ITEMS",
       "BLOOM_LECTURE_M", "BLOOM_LECTURE_KS", "BLOOM_POSITIVE_QUERIES", "bloomRead", "bloomProbes",
-      "bloomLectureRun", "bloomLectureStage", "bloomStageMarkup"],
+      "bloomLectureRun", "bloomLectureStage", "BLOOM_FIXED_KS", "BLOOM_ANALYSIS", "bloomBitsForRate",
+      "bloomDolmaRun", "bloomDolmaStage", "bloomStageMarkup"],
     options: {
-      bloomMode: ["model", "lecture"],
+      bloomMode: ["model", "lecture", "dolma"],
       bloomM: state => (state.bloomMode === "model" ? ["50", "100", "500"] : ["100", "500"]),
       bloomN: state => (state.bloomMode === "model" ? ["5", "10", "80"] : ["10", "80"]),
       bloomK: state => (state.bloomMode === "model" ? ["1", "7", "72"] : ["7", "72"]),
       bloomLectureK: (state, api) => (state.bloomMode === "lecture" ? api.BLOOM_LECTURE_KS.map(String) : ["1", "2"]),
-      bloomPositives: (state, api) => (state.bloomMode === "lecture" ? api.BLOOM_POSITIVE_QUERIES.map(entry => entry.key) : ["p5", "p50"])
+      bloomPositives: (state, api) => (state.bloomMode === "lecture" ? api.BLOOM_POSITIVE_QUERIES.map(entry => entry.key) : ["p5", "p50"]),
+      // mode C (v179): both ends, both sides of the m/n = 10 floor (d = 2 reachable, 3 not) and Dolma's 15
+      bloomTarget: state => (state.bloomMode === "dolma" ? ["1", "2", "3", "15", "18"] : ["15", "3"])
     },
     controls: {
-      bloomM: ["model"], bloomN: ["model"], bloomK: ["model"], bloomLectureK: ["lecture"], bloomPositives: ["lecture"]
+      bloomM: ["model"], bloomN: ["model"], bloomK: ["model"], bloomLectureK: ["lecture"], bloomPositives: ["lecture"], bloomTarget: ["dolma"]
     },
     anchors: [
-      [{ bloomMode: "lecture", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "2", bloomPositives: "p5" },
+      [{ bloomMode: "lecture", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "2", bloomPositives: "p5", bloomTarget: "15" },
         'data-bloomprinted="2">3/8 = 0.3750', "lecture 14 divides by len(items) + num_mistakes, so its k = 2 run prints 3/8"],
-      [{ bloomMode: "lecture", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "2", bloomPositives: "p5" },
+      [{ bloomMode: "lecture", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "2", bloomPositives: "p5", bloomTarget: "15" },
         'data-bloomfpr="2">3/7 = 0.4286', "the false positive rate of the same run divides by the seven negatives alone"],
-      [{ bloomMode: "lecture", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "2", bloomPositives: "p5" },
+      [{ bloomMode: "lecture", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "2", bloomPositives: "p5", bloomTarget: "15" },
         'data-bloomcond="2">0.5625', "the k = 2 table lets a fresh negative through with 9/16, above the k = 1 table's 1/2"],
-      [{ bloomMode: "lecture", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "2", bloomPositives: "p5" },
+      [{ bloomMode: "lecture", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "2", bloomPositives: "p5", bloomTarget: "15" },
         'data-bloomatmost="1">P(X ≤ 3) = 36.54 %', "seven fresh negatives get at most three false alarms from the k = 2 table this often"],
-      [{ bloomMode: "model", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "1", bloomPositives: "p5" },
-        "k*=(100/10)ln2=6.93 → 7", "the model mode still prints the worked example of the bloom-filter card"]
+      [{ bloomMode: "model", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "1", bloomPositives: "p5", bloomTarget: "15" },
+        "k*=(100/10)ln2=6.93 → 7", "the model mode still prints the worked example of the bloom-filter card"],
+      [{ bloomMode: "dolma", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "2", bloomPositives: "p5", bloomTarget: "15" },
+        'data-dolmabits="1">15 · 4.7925 = 71.8879', "Dolma's 1e-15 costs 71.8879 bits per paragraph at the optimal k"],
+      [{ bloomMode: "dolma", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "2", bloomPositives: "p5", bloomTarget: "15" },
+        'data-dolmafixed="1">1.0000e+15', "with one hash the same rate needs about 10^15 bits per paragraph"],
+      [{ bloomMode: "dolma", bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "2", bloomPositives: "p5", bloomTarget: "15" },
+        'data-dolmalecture="10">0.0102', "lecture 14's own k = 10 at m/n = 10 lies past the optimum"]
     ]
   },
   {
@@ -34129,4 +34138,355 @@ ${sliceDeclaration(source, "expNum")}
   bmChecks += bmCaught.length + 1;
 
   console.log(`card bloom measured rate OK: ${bmChecks} checks -- lecture 14 divides its own false alarms by len(items) + num_mistakes and prints ${bmRed(bmPrinted(bm1))} and ${bmRed(bmPrinted(bm2))}, which are FP/(TP+FP); the false positive rate of the same runs is ${bm1.fp}/${bmNeg} and ${bm2.fp}/${bmNeg}, one query apart. Rebuilt with a third MurmurHash3 (BigInt, ${BM_VECTORS.length} published vectors) and positions as the low three bits, which equal Python's % 8 because 8 divides 2^32: k = 1 sets ${bm1.bits} of ${BM_M} bits and k = 2 sets ${bm2.bits}, so a fresh negative passes the k = 2 table with ${bmRed(bm2.cond)} against ${bmRed(bm1.cond)} -- the model agrees (f(1) = ${bmFloat(bm1.model).toFixed(4)} < f(2) = ${bmFloat(bm2.model).toFixed(4)}), and the lecture's run had ${(100 * bmFloat(bm2.atMost)).toFixed(2)} %. f(2) - f(1) = x(1-x)(1-x-x^2) proved at 40 rational points, the golden-ratio condition held against the exact model for n up to 40 at m = 8 (helps up to n = ${bmLastHelp}), ${bmStates} lecture-mode states read back in German and English`);
+}
+
+// ---- card bloom bits per element: what lecture 14's 1e-15 costs, read backwards (v179) -----------
+// Lecture 14 (trace lines 507-511, PDF page 11) sets Dolma's Bloom filter to a false positive rate of
+// 1e-15 on paragraphs and computes nothing from it. Two lines earlier in the same section it says the
+// rate can be driven down "exponentially with more time/compute" (line 450) and, with more bins,
+// "decreases polynomially with memory" (line 466). Read together they invite "memory is the weak lever,
+// compute the strong one". The model of false_positive_rate_analysis says otherwise: at k* = (m/n) ln 2
+// half of the bits are set, so f* = 2^-k* = e^-((ln 2)^2 m/n) -- the rate falls exponentially in BITS
+// PER ELEMENT, provided k grows with them; at fixed m/n every k meets the floor f*, and at fixed k the
+// memory is a power of 1/f. Against the chain head neither 71.8879 nor 4.7925 nor the 1e-15 inverse
+// stood anywhere in the app.
+//
+// This block recomputes the model on a second route -- bisection on the approximate rate with expm1
+// instead of the lab's closed form with log1p, a numerical minimum over real k instead of k* = r ln 2 --
+// renders every target the slider offers in both locales and reads the cells back, holds the panel,
+// pins every figure of the card as derived, and proves it can see with fixtures and a green control.
+{
+  const bpFail = message => { throw new Error(`card bloom bits per element: ${message}`); };
+  let bpChecks = 0;
+  const bpCard = base.formulas.find(item => item.id === "bloom-bits-per-element");
+  const bpEn = englishFormulas["bloom-bits-per-element"];
+  if (!bpCard) bpFail("the card is not in FORMULAS");
+  if (!bpEn) bpFail("the card has no English twin");
+  if (!bpCard.answer) bpFail("the card has no answer key");
+  if (!bpEn.answer) bpFail("the English twin has no answer key");
+  if (!bpCard.sources.includes("l14")) bpFail("the card does not cite lecture 14");
+  bpChecks += 5;
+  // curated where the source states it and on the concept page that owns Bloom filters, in both after
+  // the model card it inverts -- a dependency, not a position
+  const bpLecture = base.lectureGuides.l14.formulas, bpConcept = base.concepts.find(item => item.id === "bloom-filters").formulas;
+  for (const [label, list] of [["lecture 14's guide", bpLecture], ["the bloom-filters concept", bpConcept]]) {
+    if (!list.includes("bloom-bits-per-element")) bpFail(`${label} does not carry the card`);
+    if (list.indexOf("bloom-bits-per-element") < list.indexOf("bloom-filter")) bpFail(`${label} lists the card before the model card it inverts`);
+    bpChecks += 2;
+  }
+
+  // --- the external figures: typed as the trace prints them, the one source of this block --------
+  const BP_DOLMA = 15;                       // line 510: "Set false positive rate to 1e-15"
+  const BP_ANALYSIS = { m: 1000, n: 100, k: 10 }; // lines 483-485 of false_positive_rate_analysis
+  const bpNames = renderLabs.find(lab => lab.id === "bloom-filter").names;
+  const bpApi = renderApi(bpNames, {});
+  if (JSON.stringify(bpApi.BLOOM_ANALYSIS) !== JSON.stringify(BP_ANALYSIS)) bpFail("the lab's analysis is not trace lines 483-485");
+  if (bpApi.BLOOM_FIXED_KS.join() !== "1,2,4,8,16,32") bpFail("the fixed-k table no longer doubles from one hash to 32");
+  bpChecks += 2;
+
+  // --- the model on a second route ----------------------------------------------------------------
+  const L2 = Math.log(2), BP_PER_BITS = Math.log(10) / (L2 * L2), BP_PER_HASH = Math.log(10) / L2;
+  const bpRate = (k, r) => (-Math.expm1(-k / r)) ** k;       // (1 - e^(-k/r))^k without cancellation
+  // bits per element a fixed k needs for f: the rate falls in r, so bisect in log space
+  const bpBitsFixed = (f, k) => {
+    let lo = Math.log(1e-6), hi = Math.log(1e30);
+    for (let i = 0; i < 400; i++) { const mid = (lo + hi) / 2; if (bpRate(k, Math.exp(mid)) > f) lo = mid; else hi = mid; }
+    return Math.exp((lo + hi) / 2);
+  };
+  // the best real k at a given r, by golden-section search on ln f -- not by k* = r ln 2
+  const bpBestK = r => {
+    let a = 1e-3, b = 10 * r + 10;
+    const g = (Math.sqrt(5) - 1) / 2, h = k => Math.log(bpRate(k, r));
+    for (let i = 0; i < 300; i++) { const c = b - g * (b - a), d = a + g * (b - a); if (h(c) < h(d)) b = d; else a = c; }
+    return (a + b) / 2;
+  };
+  const bpRun = d => {
+    const f = 10 ** -d, kReal = d * BP_PER_HASH, bits = kReal / L2, k = Math.max(1, Math.round(kReal));
+    // the closed form, proved on the second route: at r = bits the best real k is kReal and its rate f
+    const best = bpBestK(bits);
+    if (Math.abs(best - kReal) > 1e-5 * kReal) bpFail(`d = ${d}: the numerical optimum ${best} is not k* = ${kReal}`);
+    if (Math.abs(Math.log(bpRate(best, bits)) - Math.log(f)) > 1e-9 * Math.abs(Math.log(f))) bpFail(`d = ${d}: the best rate at ${bits} bits is not 10^-${d}`);
+    if (Math.abs(bpBitsFixed(f, kReal) - bits) > 1e-9 * bits) bpFail(`d = ${d}: bisection at k* does not return the closed-form bits`);
+    const ks = [...new Set([1, 2, 4, 8, 16, 32, k, 2 * k])].sort((x, y) => x - y);
+    const rows = ks.map(entry => ({ k: entry, bits: bpBitsFixed(f, entry), factor: bpBitsFixed(f / 10, entry) / bpBitsFixed(f, entry) }));
+    // the optimum is the cheapest row, and every fixed k pays more
+    for (const row of rows) if (row.bits < bits * (1 - 1e-12)) bpFail(`d = ${d}: k = ${row.k} needs fewer bits than the optimum`);
+    return { d, f, kReal, bits, k, fAtK: bpRate(k, bits), rows };
+  };
+  bpChecks += 18 * 3;
+  // lecture 14's own analysis, exact as its code computes, by exp(kn log1p(-1/m)) instead of a power
+  const bpExact = k => (-Math.expm1(k * BP_ANALYSIS.n * Math.log1p(-1 / BP_ANALYSIS.m))) ** k;
+  const bpRatio = BP_ANALYSIS.m / BP_ANALYSIS.n, bpFloor = Math.exp(-L2 * L2 * bpRatio);
+  let bpArgmin = 1;
+  for (let k = 1; k <= 200; k++) {
+    if (bpExact(k) < bpExact(bpArgmin)) bpArgmin = k;
+    if (bpExact(k) < bpFloor) bpFail(`k = ${k} at m/n = 10 beats the floor e^-((ln 2)^2 10)`);
+  }
+  if (bpArgmin !== Math.round(bpRatio * L2)) bpFail(`the exact best k at m = 1000, n = 100 is ${bpArgmin}, not the nearest integer to k*`);
+  const bpLectureKs = [1, bpArgmin, BP_ANALYSIS.k, 2 * BP_ANALYSIS.k];
+  if (!(bpExact(BP_ANALYSIS.k) > bpExact(bpArgmin) && bpExact(2 * BP_ANALYSIS.k) > bpExact(BP_ANALYSIS.k)))
+    bpFail("more hashes at fixed memory no longer make lecture 14's own analysis worse");
+  // which targets m/n = 10 can reach with its best integer k
+  const bpReach = d => bpExact(bpArgmin) <= 10 ** -d;
+  if (![1, 2].every(bpReach) || bpReach(3)) bpFail("m/n = 10 no longer reaches exactly the targets 1e-1 and 1e-2");
+  bpChecks += 200 + 4;
+
+  // --- every target the slider offers, rendered in both locales and read back ---------------------
+  const bpRender = (locale, translate) => {
+    const ordered = [...bpNames].sort((a, b) => declarationStart(a) - declarationStart(b));
+    const stubs = `
+      const esc = value => String(value ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+      const localeCode = () => "${locale}";
+${sliceDeclaration(source, "fixedNum")}
+${sliceDeclaration(source, "expNum")}
+`;
+    return runInNewContext(`${stubs}${ordered.map(name => sliceDeclaration(source, name)).join("\n")}; ({${ordered.join(",")}})`,
+      { localizedUi: translate });
+  };
+  const bpDe = bpRender("de-DE", value => String(value)), bpEnApi = bpRender("en-US", panelTranslator);
+  const bpNum = (value, digits, locale) => Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const bpExp = (value, locale) => { const text = Number(value).toExponential(4); return locale === "de-DE" ? text.replace(".", ",") : text; };
+  const bpBig = (value, locale) => (value >= 1e5 ? bpExp(value, locale) : bpNum(value, 2, locale));
+  const bpCell = (html, attr) => {
+    const hit = html.match(new RegExp(`data-${attr}>([^<]*)<`));
+    if (!hit) bpFail(`the markup carries no ${attr} cell`);
+    return hit[1];
+  };
+  const BP_SENTENCES = {
+    head: "Lecture 14 setzt für Dolma die Rate 1e-15 auf Absätzen und rechnet nichts daraus (Trace-Zeilen 509–511). Das Modell der Funktion davor, rückwärts gelesen: beim optimalen k ist die Hälfte der Bits gesetzt, jede Probe einer fremden Anfrage trifft mit 1/2, also f* = 2^(−k*) und k* = (m/n)·ln 2.",
+    analysis: "false_positive_rate_analysis rechnet mit m = 1000, n = 100 und k = 10, also m/n = 10 Bits je Element.",
+    yes: "Ja: die Untergrenze bei m/n = 10 liegt unter der Zielrate, das nächste ganze k* reicht.",
+    no: "Nein: keine Hashzahl erreicht sie bei m/n = 10. Erst mehr Bits je Element senken die Untergrenze.",
+    verdict: "Zeile 466 hält k = 1 fest: dann ist f ≈ n/m, und jede Dekade kostet das Zehnfache an Speicher – polynomiell. Zeile 450 lässt den Speicher stillschweigend mitwachsen: bei festem m/n hat jede Hashzahl die Untergrenze e^(−(ln 2)²·m/n), und jenseits von k* steigt die Rate wieder. Exponentiell fällt die Rate in den Bits je Element, wenn k mit ihnen wächst: jede Dekade kostet 4,7925 Bits je Element und 3,3219 Hashes je Anfrage, beide additiv."
+  };
+  const bpSentenceFigures = text => (String(text).match(/\d+(?:[.,]\d+)*/g) || []).map(token => token.replace(",", ".")).join("|");
+  for (const [key, sentence] of Object.entries(BP_SENTENCES)) {
+    if (!source.includes(sentence)) bpFail(`the ${key} sentence is not in the markup as written`);
+    if (!pack.ui[sentence]) bpFail(`the ${key} sentence has no English entry`);
+    if (bpSentenceFigures(sentence) !== bpSentenceFigures(pack.ui[sentence])) bpFail(`the English ${key} sentence prints different figures than the German one`);
+    bpChecks += 3;
+  }
+  // the static sentences state facts; they are decided above, their figures are held here
+  if (!BP_SENTENCES.verdict.includes(bpNum(BP_PER_BITS, 4, "de-DE")) || !pack.ui[BP_SENTENCES.verdict].includes(bpNum(BP_PER_BITS, 4, "en-US")))
+    bpFail("the verdict no longer prints the computed bits per decade");
+  if (!BP_SENTENCES.verdict.includes(bpNum(BP_PER_HASH, 4, "de-DE")) || !pack.ui[BP_SENTENCES.verdict].includes(bpNum(BP_PER_HASH, 4, "en-US")))
+    bpFail("the verdict no longer prints the computed hashes per decade");
+  const bpNearDe = `k* = ${bpNum(bpRatio * L2, 2, "de-DE")}`, bpNearEn = `k* = ${bpNum(bpRatio * L2, 2, "en-US")}`;
+  if (!source.includes(`tr("nächstes ganzes k zu ${bpNearDe}")`) || pack.ui[`nächstes ganzes k zu ${bpNearDe}`] !== `nearest integer k to ${bpNearEn}`)
+    bpFail("the label of the nearest-integer row no longer names k* at m/n = 10");
+  // a translation that merely exists is unchecked: the reachability answer and the verdict's two
+  // readings carry their direction in both languages
+  for (const [text, token] of [[BP_SENTENCES.yes, "Ja:"], [pack.ui[BP_SENTENCES.yes], "Yes:"], [BP_SENTENCES.no, "Nein:"], [pack.ui[BP_SENTENCES.no], "No:"],
+    [BP_SENTENCES.verdict, "Zeile 466 hält k = 1 fest"], [pack.ui[BP_SENTENCES.verdict], "Line 466 holds k = 1 fixed"],
+    [BP_SENTENCES.verdict, "jenseits von k* steigt die Rate wieder"], [pack.ui[BP_SENTENCES.verdict], "past k* the rate rises again"]])
+    if (!String(text).startsWith(token) && !(token.length > 6 && String(text).includes(token))) bpFail(`"${token}" is not where the sentence states its direction`);
+  // each row of the analysis says which k it is: one hash, the nearest integer to k*, the lecture's, twice the lecture's
+  const BP_ROW_LABELS = { "de-DE": ["ein Hash", `nächstes ganzes k zu ${bpNearDe}`, "die Wahl der Lecture", "doppelte Rechenzeit"],
+    "en-US": ["one hash", `nearest integer k to ${bpNearEn}`, "the lecture's choice", "twice the compute"] };
+  for (const labels of Object.values(BP_ROW_LABELS)) if (new Set(labels).size !== 4) bpFail("two analysis rows share a label");
+  bpChecks += 3 + 8 + 2;
+
+  // the binding carries only the mode and the slider: a stage that reads anything else reaches for the
+  // DOM, which this sandbox does not have -- that is a failure of this block, named as one
+  const bpStage = (api, d) => {
+    try { return api.bloomStageMarkup({ bloomMode: "dolma", bloomTarget: String(d) }); }
+    catch (error) { return bpFail(`d ${d}: the dolma state does not render from its own binding (${error.message})`); }
+  };
+  const bpStageDe = d => bpStage(bpDe, d), bpStageEn = d => bpStage(bpEnApi, d);
+  let bpStates = 0;
+  for (let d = 1; d <= 18; d++) {
+    const run = bpRun(d), de = bpStageDe(d), en = bpStageEn(d);
+    for (const [locale, page] of [["de-DE", de], ["en-US", en]]) {
+      const num = (value, digits) => bpNum(value, digits, locale);
+      const where = `${locale} d ${d}`;
+      if (bpCell(page, 'dolmaf="1"') !== `10^−${d}`) bpFail(`${where}: the target cell`);
+      if (bpCell(page, 'dolmakstar="1"') !== `${d} · ${num(BP_PER_HASH, 4)} = ${num(run.kReal, 2)} → k = ${run.k}`) bpFail(`${where}: the k* cell reads ${bpCell(page, 'dolmakstar="1"')}`);
+      if (bpCell(page, 'dolmabits="1"') !== `${d} · ${num(BP_PER_BITS, 4)} = ${num(run.bits, 4)}`) bpFail(`${where}: the bits cell reads ${bpCell(page, 'dolmabits="1"')}`);
+      if (bpCell(page, 'dolmabytes="1"') !== num(run.bits / 8, 2)) bpFail(`${where}: the bytes cell`);
+      if (bpCell(page, 'dolmafint="1"') !== `(1 − e^(−${run.k}/${num(run.bits, 4)}))^${run.k} = ${bpExp(run.fAtK, locale)}`) bpFail(`${where}: the integer-k rate reads ${bpCell(page, 'dolmafint="1"')}`);
+      const shown = [...page.matchAll(/data-dolmafixed="(\d+)"/g)].map(hit => Number(hit[1]));
+      if (shown.join() !== run.rows.map(row => row.k).join()) bpFail(`${where}: the fixed-k table shows k = ${shown.join()}`);
+      for (const row of run.rows) {
+        if (bpCell(page, `dolmafixed="${row.k}"`) !== bpBig(row.bits, locale)) bpFail(`${where}: k = ${row.k} needs ${bpBig(row.bits, locale)}, the cell reads ${bpCell(page, `dolmafixed="${row.k}"`)}`);
+        if (bpCell(page, `dolmafactor="${row.k}"`) !== `×${num(row.factor, 4)}`) bpFail(`${where}: k = ${row.k}'s decade factor reads ${bpCell(page, `dolmafactor="${row.k}"`)}`);
+      }
+      const active = [...page.matchAll(/<tr class="is-active"><th scope="row">(\d+)<\/th>/g)].map(hit => Number(hit[1]));
+      if (active.join() !== String(run.k)) bpFail(`${where}: the marked rows are ${active.join() || "none"}, the optimum is k = ${run.k}`);
+      const lecture = [...page.matchAll(/data-dolmalecture="(\d+)"/g)].map(hit => Number(hit[1]));
+      if (lecture.join() !== bpLectureKs.join()) bpFail(`${where}: the analysis rows are k = ${lecture.join()}`);
+      for (const k of bpLectureKs) if (bpCell(page, `dolmalecture="${k}"`) !== num(bpExact(k), 4)) bpFail(`${where}: the analysis at k = ${k} reads ${bpCell(page, `dolmalecture="${k}"`)}`);
+      const labelled = [...page.matchAll(/<span>k = (\d+) · ([^<]*)<\/span><strong data-dolmalecture="(\d+)">/g)];
+      if (labelled.map(hit => `${hit[1]}=${hit[3]}:${hit[2]}`).join("|") !== bpLectureKs.map((k, index) => `${k}=${k}:${BP_ROW_LABELS[locale][index]}`).join("|"))
+        bpFail(`${where}: the analysis rows are labelled ${labelled.map(hit => `${hit[1]}: ${hit[2]}`).join(", ")}`);
+      if (bpCell(page, 'dolmafloor="1"') !== `e^(−(ln 2)²·10) = ${num(bpFloor, 4)} ≈ 10^−${num(-Math.log10(bpFloor), 2)}`) bpFail(`${where}: the floor cell reads ${bpCell(page, 'dolmafloor="1"')}`);
+      if (bpCell(page, 'dolmamemory="1"') !== `×${num(run.bits / bpRatio, 4)}`) bpFail(`${where}: the memory-factor cell`);
+      if (/undefined|NaN|Infinity/.test(page)) bpFail(`${where}: undefined, NaN or Infinity on the screen`);
+      bpChecks += 11 + 2 * run.rows.length + bpLectureKs.length;
+    }
+    // the branch of the reachability sentence is the computed one, in both languages
+    const [said, unsaid] = bpReach(d) ? ["yes", "no"] : ["no", "yes"];
+    if (!de.includes(BP_SENTENCES[said]) || de.includes(BP_SENTENCES[unsaid])) bpFail(`d ${d}: the German screen says the wrong reachability`);
+    if (!en.includes(pack.ui[BP_SENTENCES[said]]) || en.includes(pack.ui[BP_SENTENCES[unsaid]])) bpFail(`d ${d}: the English screen says the wrong reachability`);
+    for (const key of ["head", "analysis", "verdict"]) {
+      if (!de.includes(BP_SENTENCES[key])) bpFail(`d ${d}: the ${key} sentence is missing from the German screen`);
+      if (!en.includes(pack.ui[BP_SENTENCES[key]])) bpFail(`d ${d}: the ${key} sentence is missing from the English screen`);
+    }
+    // the English screen carries no German prose, the tags removed
+    const enText = en.replace(/<[^>]+>/g, " ");
+    if (GERMAN_WORDS.test(enText)) bpFail(`d ${d}: German prose on the English screen: ${enText.match(GERMAN_WORDS)[0]}`);
+    bpChecks += 4 + 6 + 1;
+    bpStates++;
+  }
+  if (bpStates !== 18) bpFail(`${bpStates} target states rendered, the slider offers 18`);
+
+  // --- the panel: one slider, hidden outside its own mode, and the other modes untouched ----------
+  const bpUpdate = sliceDeclaration(source, "updateBloomFilter");
+  if (!bpUpdate.includes('getElementById("bloomTargetField").hidden=mode!=="dolma"')) bpFail("bloomTargetField is not hidden exactly outside the dolma mode");
+  if (panelGroupControls("bloomTargetField").join() !== "bloomTarget") bpFail(`bloomTargetField holds ${panelGroupControls("bloomTargetField").join()}`);
+  if (source.split('id="bloomTarget"').length - 1 !== 1) bpFail("bloomTarget is not declared exactly once");
+  if (!source.includes('<input id="bloomTarget" type="range" min="1" max="18" step="1" value="15"><output for="bloomTarget">15</output>'))
+    bpFail("the slider no longer runs from 1 to 18 decades and opens on Dolma's 15");
+  if (!source.includes('<option value="dolma">Dolmas Ziel 1e-15: was eine Rate kostet</option>')) bpFail("the mode selector offers no dolma mode");
+  if (!/\["bloomMode","bloomM","bloomN","bloomK","bloomLectureK","bloomPositives","bloomTarget"\]\.forEach\(x=>document\.getElementById\(x\)\.oninput=updateBloomFilter\)/.test(source))
+    bpFail("the binder does not listen to the target slider");
+  if (!bpUpdate.includes('for(const id of ["bloomM","bloomN","bloomK","bloomTarget"])')) bpFail("the target slider's output is not kept in step");
+  if (!/mode==="lecture"\?bloomLectureStage\(binding\):mode==="dolma"\?bloomDolmaStage\(binding\):bloomModelStage\(binding\)/.test(sliceDeclaration(source, "bloomStageMarkup")))
+    bpFail("bloomStageMarkup no longer routes the three modes");
+  // the two older modes do not read the new slider: the same state with two targets renders the same
+  for (const mode of ["model", "lecture"]) {
+    const state = target => ({ bloomMode: mode, bloomM: "100", bloomN: "10", bloomK: "7", bloomLectureK: "2", bloomPositives: "p5", bloomTarget: target });
+    if (bpDe.bloomStageMarkup(state("3")) !== bpDe.bloomStageMarkup(state("15"))) bpFail(`the ${mode} mode reads the target slider`);
+  }
+  bpChecks += 10;
+
+  // --- the concept's 1 % example is d = 2 of the same model ---------------------------------------
+  const bpMillion = 1e6 * 2 * BP_PER_BITS;
+  const bpConceptDe = `m ≈ ${bpNum(bpMillion / 1e6, 2, "de-DE")} Millionen Bits (ca. ${bpNum(bpMillion / 8 / 1e6, 2, "de-DE")} MB)`;
+  const bpConceptEn = `m ≈ ${bpNum(bpMillion / 1e6, 2, "en-US")} million bits (~${bpNum(bpMillion / 8 / 1e6, 2, "en-US")} MB)`;
+  if (source.split(bpConceptDe).length - 1 !== 1) bpFail(`the concept's German 1 % example is not "${bpConceptDe}"`);
+  if (englishSource.split(bpConceptEn).length - 1 !== 1) bpFail(`the concept's English 1 % example is not "${bpConceptEn}"`);
+  if (/9,58 Millionen Bits|9\.58 million bits|1,14 MB|1\.14 MB/.test(source + englishSource)) bpFail("the truncated 9.58 million bits or the 1.14 MB are back");
+  bpChecks += 3;
+
+  // --- the card's figures, derived above and pinned in both languages -----------------------------
+  const bpTexts = locale => {
+    const card = locale === "de" ? bpCard : bpEn;
+    return { read: card.read, purpose: card.purpose, dims: card.dims, vars: card.vars.map(pair => pair.join(" — ")).join(" | "),
+      intuition: card.intuition, pitfall: card.pitfall, example: card.example, check: card.check, answer: card.answer };
+  };
+  const bpCount = (haystack, needle) => String(haystack).split(needle).length - 1;
+  const bpPair = (de, en, count = 1) => [de, en, count];
+  const bpFig = (value, digits, count = 1) => bpPair(bpNum(value, digits, "de-DE"), bpNum(value, digits, "en-US"), count);
+  const SUP = { "-": "⁻", 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" };
+  const bpPow = exponent => `10${String(exponent).split("").map(ch => SUP[ch]).join("")}`;
+  const bpSci = (value, digits, locale) => { const e = Math.floor(Math.log10(value)); return `${bpNum(value / 10 ** e, digits, locale)} · ${bpPow(e)}`; };
+  const bpDolma = bpRun(BP_DOLMA), bpRow = k => bpDolma.rows.find(row => row.k === k) || { bits: bpBitsFixed(10 ** -BP_DOLMA, k) };
+  const bpOne = bpRow(1).bits;
+  if (Math.abs(Math.log10(bpOne) - BP_DOLMA) > 1e-9) bpFail("one hash no longer needs 10^15 bits per element for 1e-15");
+  if (!(bpDolma.bits / 8 < 9 && Math.ceil(bpDolma.bits / 8) === 9)) bpFail("Dolma's bytes per paragraph are no longer just under 9");
+  bpChecks += 2;
+  const BP_PINS = {
+    read: [bpPair("k* = log₂(1/f)", "k* = log₂(1/f)"), bpPair("k* = (m/n)·ln 2", "k* = (m/n)·ln 2"), bpPair("1/2", "1/2")],
+    purpose: [bpPair("1e-15", "1e-15"), bpPair("(Zeile 450)", "(line 450)"), bpPair("(Zeile 466)", "(line 466)")],
+    dims: [bpPair("(m/n)/8", "(m/n)/8"), bpPair("Faktor 10", "factor of 10")],
+    vars: [bpFig(L2 * L2, 4), bpFig(Math.exp(-L2 * L2), 4), bpFig(BP_PER_BITS, 4), bpFig(BP_PER_HASH, 4)],
+    intuition: [bpPair(`1/ln 2 = ${bpNum(1 / L2, 4, "de-DE")}`, `1/ln 2 = ${bpNum(1 / L2, 4, "en-US")}`), bpPair("f ≈ (k·n/m)^k", "f ≈ (k·n/m)^k"),
+      bpPair("10^(1/k)", "10^(1/k)"), bpPair("k = 1", "k = 1")],
+    pitfall: [bpPair(`m = ${BP_ANALYSIS.m} und n = ${BP_ANALYSIS.n}`, `m = ${BP_ANALYSIS.m} and n = ${BP_ANALYSIS.n}`), bpPair(`m/n = ${bpRatio}`, `m/n = ${bpRatio}`),
+      bpPair(`k = ${BP_ANALYSIS.k} die Rate ${bpNum(bpExact(BP_ANALYSIS.k), 4, "de-DE")}`, `k = ${BP_ANALYSIS.k} gives the rate ${bpNum(bpExact(BP_ANALYSIS.k), 4, "en-US")}`),
+      bpPair(`k = ${bpArgmin} die Rate ${bpNum(bpExact(bpArgmin), 4, "de-DE")}`, `k = ${bpArgmin} the rate ${bpNum(bpExact(bpArgmin), 4, "en-US")}`),
+      bpPair("Zeile 466 hält k = 1 fest", "Line 466 holds k = 1 fixed")],
+    example: [bpPair(`f = ${bpPow(-BP_DOLMA)}`, `f = ${bpPow(-BP_DOLMA)}`), bpPair(`log₂(${bpPow(BP_DOLMA)})`, `log₂(${bpPow(BP_DOLMA)})`),
+      bpPair(`${BP_DOLMA} · ${bpNum(BP_PER_HASH, 4, "de-DE")} = ${bpNum(bpDolma.kReal, 2, "de-DE")}`, `${BP_DOLMA} · ${bpNum(BP_PER_HASH, 4, "en-US")} = ${bpNum(bpDolma.kReal, 2, "en-US")}`),
+      bpFig(bpDolma.kReal, 2, 3), bpPair(`k = ${bpDolma.k} Hashes`, `k = ${bpDolma.k} hashes`),
+      bpPair(`${BP_DOLMA} · ${bpNum(BP_PER_BITS, 4, "de-DE")} = ${bpNum(bpDolma.bits, 4, "de-DE")} Bits`, `${BP_DOLMA} · ${bpNum(BP_PER_BITS, 4, "en-US")} = ${bpNum(bpDolma.bits, 4, "en-US")} bits`),
+      bpPair(`knapp ${Math.ceil(bpDolma.bits / 8)} Bytes`, `just under ${Math.ceil(bpDolma.bits / 8)} bytes`),
+      bpPair(`${bpNum(bpDolma.bits / 8, 2, "de-DE")} GB je Milliarde`, `${bpNum(bpDolma.bits / 8, 2, "en-US")} GB per billion`),
+      bpPair(`${bpSci(bpDolma.fAtK, 4, "de-DE")}`, `${bpSci(bpDolma.fAtK, 4, "en-US")}`),
+      bpPair(`k = 1 braucht etwa ${bpPow(BP_DOLMA)} Bits`, `k = 1 needs about ${bpPow(BP_DOLMA)} bits`),
+      bpPair(`rund ${Math.round(bpOne / 8 / 1e12)} TB`, `some ${Math.round(bpOne / 8 / 1e12)} TB`),
+      bpPair(`k = 2 schon ${bpSci(bpRow(2).bits, 2, "de-DE")}`, `k = 2 already ${bpSci(bpRow(2).bits, 2, "en-US")}`),
+      bpPair(`k = 8 noch ${bpNum(bpRow(8).bits, 2, "de-DE")}`, `k = 8 still ${bpNum(bpRow(8).bits, 2, "en-US")}`),
+      bpPair(`k = 32 noch ${bpNum(bpRow(32).bits, 2, "de-DE")}`, `k = 32 still ${bpNum(bpRow(32).bits, 2, "en-US")}`),
+      bpPair(bpPow(-(BP_DOLMA + 1)), bpPow(-(BP_DOLMA + 1))), bpFig(BP_PER_BITS, 4, 3), bpFig(BP_PER_HASH, 4, 2),
+      bpPair(`2 · ${bpNum(BP_PER_BITS, 4, "de-DE")} = ${bpNum(2 * BP_PER_BITS, 4, "de-DE")}`, `2 · ${bpNum(BP_PER_BITS, 4, "en-US")} = ${bpNum(2 * BP_PER_BITS, 4, "en-US")}`)],
+    check: [bpPair(`m/n = ${bpRatio}`, `m/n = ${bpRatio}`)],
+    answer: [bpPair(`ln 10/(ln 2)² = ${bpNum(BP_PER_BITS, 4, "de-DE")}`, `ln 10/(ln 2)² = ${bpNum(BP_PER_BITS, 4, "en-US")}`),
+      bpPair(`log₂ 10 = ${bpNum(BP_PER_HASH, 4, "de-DE")}`, `log₂ 10 = ${bpNum(BP_PER_HASH, 4, "en-US")}`),
+      bpPair(`e^(−(ln 2)²·${bpRatio}) = ${bpNum(bpFloor, 4, "de-DE")}`, `e^(−(ln 2)²·${bpRatio}) = ${bpNum(bpFloor, 4, "en-US")}`),
+      bpPair(`k = ${BP_ANALYSIS.k} die Rate ${bpNum(bpExact(BP_ANALYSIS.k), 4, "de-DE")}`, `k = ${BP_ANALYSIS.k} gives the rate ${bpNum(bpExact(BP_ANALYSIS.k), 4, "en-US")}`),
+      bpPair(`k = ${bpArgmin} mit ${bpNum(bpExact(bpArgmin), 4, "de-DE")}`, `k = ${bpArgmin} with ${bpNum(bpExact(bpArgmin), 4, "en-US")}`),
+      bpPair(`k = ${2 * BP_ANALYSIS.k} schon ${bpNum(bpExact(2 * BP_ANALYSIS.k), 4, "de-DE")}`, `k = ${2 * BP_ANALYSIS.k} already ${bpNum(bpExact(2 * BP_ANALYSIS.k), 4, "en-US")}`),
+      bpPair("schlechter als", "worse than"), bpPair("festes k = 1", "fixed k = 1"),
+      bpPair(`${bpNum(bpDolma.bits, 4, "de-DE")} Bits je Absatz mit k = ${bpDolma.k}`, `${bpNum(bpDolma.bits, 4, "en-US")} bits per paragraph with k = ${bpDolma.k}`)]
+  };
+  // the directions the card states, decided by the model
+  if (!(bpExact(BP_ANALYSIS.k) > bpExact(bpArgmin))) bpFail("the card says k = 10 is worse than k = 7");
+  if (Number(bpNum(bpFloor, 4, "en-US")) !== Number(bpNum(bpExact(bpArgmin), 4, "en-US"))) bpFail("the floor and the best exact rate no longer print alike, the answer says 0.0082 twice");
+  bpChecks += 2;
+  const bpVerify = (where, locale, texts) => {
+    const column = locale === "de" ? 0 : 1;
+    for (const [field, pins] of Object.entries(BP_PINS))
+      for (const pin of pins) {
+        const seen = bpCount(texts[field], pin[column]);
+        if (seen !== pin[2]) bpFail(`${where}/${locale}/${field}: "${pin[column]}" stands ${seen} times, expected ${pin[2]}`);
+      }
+    const twin = bpTexts(locale === "de" ? "en" : "de");
+    const figures = (text, lang) => (String(text).match(/\d+(?:[.,]\d+)*/g) || [])
+      .map(token => lang === "de" ? token.replace(/\.(?=\d{3}\b)/g, "").replace(",", ".") : token.replace(/,(?=\d{3}\b)/g, ""));
+    for (const field of Object.keys(BP_PINS)) {
+      const mine = figures(texts[field], locale), theirs = figures(twin[field], locale === "de" ? "en" : "de");
+      if (mine.join("|") !== theirs.join("|")) bpFail(`${where}/${field}: the two languages print different figures or a different order`);
+    }
+  };
+  for (const locale of ["de", "en"]) bpVerify("card", locale, bpTexts(locale));
+  bpChecks += Object.values(BP_PINS).flat().length * 2 + 18;
+
+  // --- the figures the card was written for stood nowhere else ------------------------------------
+  const bpCutDe = text => {
+    const start = text.indexOf('{id:"bloom-bits-per-element"'), answer = text.indexOf('"bloom-bits-per-element": "');
+    if (start < 0 || answer < 0) bpFail("the German card or its answer cannot be located for the exclusion sweep");
+    const spans = [[start, text.indexOf("\n", start)], [answer, text.indexOf("\n", answer)]].sort((a, b) => a[0] - b[0]);
+    return text.slice(0, spans[0][0]) + text.slice(spans[0][1], spans[1][0]) + text.slice(spans[1][1]);
+  };
+  const bpCutEn = text => {
+    const start = text.indexOf('    "bloom-bits-per-element": {');
+    if (start < 0) bpFail("the English card cannot be located for the exclusion sweep");
+    return text.slice(0, start) + text.slice(text.indexOf("\n    },\n", start) + "\n    },\n".length);
+  };
+  const bpOutside = bpCutDe(source) + bpCutEn(englishSource);
+  if (bpOutside.length >= source.length + englishSource.length) bpFail("the exclusion sweep cut nothing out");
+  const bpBare = token => (bpOutside.match(new RegExp(`(?<![\\d.,])${token.replace(/[.,]/g, "\\$&")}(?![\\d])`, "g")) || []).length;
+  for (const [value, digits] of [[bpDolma.bits, 4], [bpDolma.kReal, 2], [2 * BP_PER_BITS, 4], [Math.exp(-L2 * L2), 4]])
+    for (const locale of ["de-DE", "en-US"]) {
+      const token = bpNum(value, digits, locale), seen = bpBare(token);
+      if (seen) bpFail(`"${token}" stands ${seen} times outside this card, so the gap it was written for has moved`);
+      bpChecks++;
+    }
+
+  // --- fixtures: the block has to be able to see, and a control that must stay green --------------
+  const bpBust = (locale, key, from, to) => {
+    const texts = bpTexts(locale);
+    if (!String(texts[key]).includes(from)) bpFail(`fixture: ${locale}/${key} does not contain "${from}"`);
+    try { bpVerify("fixture", locale, { ...texts, [key]: String(texts[key]).replace(from, to) }); } catch { return true; }
+    return false;
+  };
+  const bpCaught = [
+    bpBust("de", "example", "71,8879", "71,8897"),          // Dolma's bits per paragraph
+    bpBust("en", "example", "49.83", "49.38"),              // k* for 1e-15
+    bpBust("de", "answer", "0,0102", "0,0082"),             // the lecture's k = 10
+    bpBust("en", "vars", "4.7925", "4.7952"),               // the price of a decade
+    bpBust("de", "example", "595,91", "595,19"),            // k = 8 at fixed k
+    bpBust("en", "intuition", "1.4427", "1.4472"),          // 1/ln 2
+    bpBust("de", "pitfall", "m = 1000 und n = 100", "m = 100 und n = 1000"), // the analysis' m and n
+    bpBust("en", "answer", "worse than", "better than")     // the direction past k*
+  ];
+  if (!bpCaught.every(Boolean))
+    bpFail(`fixture(s) ${bpCaught.map((caught, index) => caught ? "" : index + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let bpControl = true;
+  try { for (const locale of ["de", "en"]) bpVerify("control", locale, bpTexts(locale)); } catch { bpControl = false; }
+  if (!bpControl) bpFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  bpChecks += bpCaught.length + 1;
+
+  console.log(`card bloom bits per element OK: ${bpChecks} checks -- lecture 14's 1e-15 for Dolma, read backwards: k* = ${bpDolma.kReal.toFixed(2)} -> ${bpDolma.k} hashes per query and ${bpDolma.bits.toFixed(4)} bits per paragraph (${(bpDolma.bits / 8).toFixed(2)} bytes); every decade costs ${BP_PER_BITS.toFixed(4)} bits and ${BP_PER_HASH.toFixed(4)} hashes at the optimum, proved on a second route (bisection with expm1, golden-section over real k) for all 18 targets, while one fixed hash needs ${bpOne.toExponential(4)} bits. Lecture 14's own analysis at m/n = ${bpRatio}: the exact best k is ${bpArgmin} (${bpExact(bpArgmin).toFixed(4)}), its k = ${BP_ANALYSIS.k} gives ${bpExact(BP_ANALYSIS.k).toFixed(4)}, no k up to 200 beats the floor ${bpFloor.toFixed(4)}; ${bpStates} targets rendered and read back in German and English`);
 }
