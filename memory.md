@@ -1828,3 +1828,23 @@
 - Das 1-%-Beispiel des Concepts ist d = 2 derselben Formel: 9,5851 Bits je Element; vorher stand dort
   9,58 Mio. Bits und „1,14 MB" (das ist MiB; richtig 1,20 MB).
 - Siehe [[cs336-bloom-measured-rate]], [[cs336-inverted-question-gaps]].
+
+## MiniCPMs Formtabelle und wie weit „~5x“ reicht (v180)
+
+- Lecture 11 S. 13 druckt MiniCPMs sieben Suchmodelle **als Bild** (pdftotext liest die Tabelle
+  nicht; erst die gerenderte Seite). **N = L·(4d² + 3·d·d_ff) = 11,5·L·d²** (d_ff = 2,5·d) trifft
+  jede gedruckte Zeile auf drei Stellen; **A3s 12·L·d² (+4,35 %) und ein FFN mit zwei Matrizen
+  (9·L·d², −21,74 %) treffen keine** — die Tabelle beweist selbst, dass das FFN gated ist. Fest sind
+  d_h = 64 und d_ff/d = 2,5; das Seitenverhaeltnis d/L wandert von 40 auf 56 (+40 %), „fix the aspect
+  ratio“ heisst „in einem schmalen Band“.
+- „~5x“ = 2,5/0,499 = **5,01** (0,6998 Dekaden), gezaehlt in N und vom groessten Suchmodell aus. Eine
+  Gerade ueber die sieben Groessen dreht sich um den Log-Schwerpunkt **N̄ = 0,0896 Mrd.**; von dort
+  **27,89× = 1,4454 Dekaden**, 2,0653-mal so viele — das ist der Hebelarm fuer einen Steigungsfehler.
+  In Compute bei festem D/N 25,10×. Fuer A3 (Suche = 25 % der Ziel-FLOPs, S. 1): bei a = 1/2 ist das
+  ein groesster Suchlauf mit 15,94 % des Suchbudgets; die 1-Mrd.-Luecke (2,00×) braucht 99,60 %.
+- Gebaut als Karte `minicpm-shape-gap` und Modus D des Labs `target-config`; Lecture 11 erreicht das
+  Lab jetzt. Render-Sweep-Kniff: ein neuer Modus mit eigenen Reglern in einem Lab mit grossem
+  Zustandsprodukt bekommt Funktions-Optionen (`tcOld`/`tcNew`), damit nur +12 Zustaende entstehen;
+  die gekreuzten Zustaende (alte Modi mit bewegten neuen Reglern, Modus D mit jedem alten Regler
+  umgelegt) rendert der eigene Block.
+- Siehe [[cs336-extrapolation-lever-arm]].

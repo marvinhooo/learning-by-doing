@@ -4,10 +4,65 @@ Iteration Counter: 59
 
 ## v180 - 2026-11-22 - MiniCPMs Formtabelle: was fest ist, was waechst und wie weit „~5x“ reicht
 
-- Status: in Arbeit, geplanter Lauf, Zaehler 58 -> 59. Gebaut auf dem Kettenkopf v179 (`8e7968f`,
-  Branch `claude/ecstatic-murdock-307ba7`), der zugewiesene Worktree per `git merge --ff-only` darauf
-  gezogen.
+- Status: abgeschlossen, geplanter Lauf, Zaehler 58 -> 59. Gebaut auf dem Kettenkopf v179 (`8e7968f`,
+  Branch `claude/ecstatic-murdock-307ba7`), der zugewiesene Worktree `laughing-hertz-a06c05` per
+  `git merge --ff-only` darauf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes`: keine
+  Spitze ausserhalb; die juengsten Worktrees sauber, keine uncommittete Arbeit, keine laufende
+  Codex-Session.
+- **v179s notierter Kandidat nachgemessen und gebaut.** Lecture 11 S. 13 schreibt „fix the aspect
+  ratio“ und „the gap between the largest model here and the actual model they train is ~5x“; die
+  Modellgroessen stehen in der PDF, aber **als Bild** — pdftotext liefert nur die Saetze, die Tabelle
+  (N (B), d_m, d_ff, d_h, n_h, L fuer 9M … 0.5B) erst die gerenderte Seite. S. 11 nennt die
+  Ziellaeufe „1-2.5 B“. Gegen den Kopf stand nichts davon in der App.
+- **Nachgerechnet:** N = L·(4d² + 3·d·d_ff) = **11,5·L·d²** (d_ff = 2,5·d) trifft alle sieben gedruckten
+  Zeilen auf drei Stellen; **A3s 12·L·d² (+4,35 %) und ein FFN mit zwei Matrizen (9·L·d², −21,74 %)
+  treffen keine**, die Norm-Gains aendern keine Stelle. Fest sind d_h = 64 und d_ff/d = 2,5; d/L
+  wandert von 40 auf 56 (+40 %). „~5x“ = 2,5/0,499 = **5,01** (0,6998 Dekaden) vom groessten Modell;
+  vom Log-Schwerpunkt **N̄ = 0,0896 Mrd.** sind es **27,89× = 1,4454 Dekaden (2,0653-mal)**, in Compute
+  bei festem D/N 25,10×; in A3 (Suche = 25 % der Ziel-FLOPs) ein groesster Suchlauf mit **15,94 %**
+  des Suchbudgets, die 1-Mrd.-Luecke (2,00×) einer mit 99,60 %.
+- **Formelkarte `minicpm-shape-gap`** (DE/EN, Quellen L11 S. 11, 13–14 · A3 S. 1, 8), kuratiert in
+  Lecture 11 direkt nach `depth-residual-scaling` und im Concept `scaling-optima` nach `mup-transfer`.
+  126 -> **127 Formeln**; Akkordeon-Kommentar 127/393/121/145/397. Lecture 11 erreicht jetzt auch das
+  Lab `target-config`.
+- **Lab `target-config`: Modus D** „Lecture 11s MiniCPM-Tabelle und ihre ~5x“ mit zwei Auswahlfeldern
+  (Suchgitter bis 7 … 2 Zeilen, Ziellauf 2,5 oder 1 Mrd.): ganze Tabelle nachgezaehlt (gedruckt,
+  eigene Zaehlung, A3s Zaehlung, d/L, im Gitter), die groesste Zeile Matrix fuer Matrix, Luecke vom Rand
+  gegen Hebelarm vom Schwerpunkt, Compute-Luecke, Anteil am A3-Suchbudget, drei Urteile. Reine
+  Funktionen `tcMiniRun`/`renderTargetMiniCpm`.
+- **Render-Sweep erweitert, ohne das Produkt zu vervielfachen:** `target-config` ist ein volles
+  Optionsprodukt; zwei neue Regler haetten die Zustaende verzwoelffacht. Stattdessen Funktions-Optionen
+  `tcOld`/`tcNew` (in Modus D stehen die alten Regler auf ihren Startwerten, ausserhalb die neuen),
+  alle 20 alten Anker tragen `tcMiniTop: "m500", tcMiniTarget: "t25"`, vier neue Anker; render coverage
+  118.267 -> **118.279 Zustaende** (genau +12). Die gekreuzten Zustaende rendert der neue Block.
+- **Neuer Guard-Block `card minicpm shape gap`** (136 -> **137 Bloecke**, 1.865 Pruefungen): Folie 13 als
+  externe Konstante; die Tabelle prueft sich selbst (nur 11,5·L·d² rundet auf jede Zeile); Schwerpunkt
+  auf zweitem Weg (k-te Wurzel des Produkts) gegen das Lab in allen 12 Zustaenden; alle 12 Zustaende in
+  DE und EN gerendert und Zelle fuer Zelle zurueckgelesen; Options-Beschriftungen mit Zahl, Zeilenzahl
+  und Richtung in beiden Sprachen; Panel; Traegheit in beide Richtungen; jede Karten- und Satzzahl
+  abgeleitet und gezaehlt; Ausschluss-Sweep; acht Fixtures und Kontrolle.
+- **Mutationstest: 66 Mutationen, 63 vom neuen Block gefangen, 0 anderswo, 0 entkommen, 0 inert,
+  3 gruene Kontrollen** (Kontrolle vor und nach gruen; 6 davon am Modell des Guards). Zwei
+  Werkzeug-Befunde: (1) eine „inerte“ Mutation war ein mehrdeutiger Anker (derselbe Satzteil steht im
+  Urteil und im Fallstrick der Karte), keine Prueflücke; (2) die Fang-Erkennung muss auf
+  `^Error: card minicpm shape gap:` pruefen, nicht auf den Blocknamen — Node druckt bei jedem Wurf die
+  werfende Quellzeile, und die enthaelt den Namen immer, auch bei einem `ReferenceError`. Vorab eine
+  Blindstelle geschlossen: die Options-Beschriftungen waren nur auf Existenz ihrer Uebersetzung geprueft.
+- Erster Volllauf rot an `card numerals`: die deutschen `aliases` trugen „2.5“ und „11.5“; entfernt.
 - Cache-Bump auf **v157** (sw.js zweimal, index.html, README); README 126 -> 127 Formeln.
+- **Kein Browsertest** (unbeaufsichtigt gesperrt); Ersatz headless: alle 12 Zustaende in beiden
+  Sprachen zurueckgelesen, Deutsch-Scan des englischen Bildschirms, m500/t25 (DE) und m30/t10 (EN)
+  zusaetzlich als Text gelesen.
+- **Volle Suite gruen: 137 Bloecke, exit 0** (394 s unter Parallellast).
+- Commits: `22fcbc3` (feat), danach der docs-Commit mit activity, memory und Report
+  (`tmp/deep-review-2026-11-22-claude.md`).
+- **Naechste Kandidaten (ungeprueft, je 0 Treffer):** Lecture 11s Token-je-Parameter-Verhaeltnisse —
+  MiniCPM 192 (S. 24), LLaMA 3 „39-1“ (S. 33), Hunyuan „96-1“ je aktivem Parameter (S. 34) gegen
+  Chinchillas 20 — und was jedes fuer A3s 48-Stunden-Lauf bedeutet (N = √(C/6r)); vorher pruefen, ob
+  das mehr ist als eine Referenztabelle (v168 hat Lecture 3s Vokabulargroessen genau daran verworfen).
+  Daneben DeepSeeks „near optimal (within 0.25% of min)“ (S. 29) als Toleranzfrage.
+- Push nach `origin/main` bleibt Entscheidung des Menschen.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v179 - 2026-11-21 - was Dolmas 1e-15 kostet: exponentiell in Bits je Element, nicht in Rechenzeit allein
 
