@@ -1,6 +1,13 @@
 # Activity
 
-Iteration Counter: 58
+Iteration Counter: 59
+
+## v180 - 2026-11-22 - MiniCPMs Formtabelle: was fest ist, was waechst und wie weit „~5x“ reicht
+
+- Status: in Arbeit, geplanter Lauf, Zaehler 58 -> 59. Gebaut auf dem Kettenkopf v179 (`8e7968f`,
+  Branch `claude/ecstatic-murdock-307ba7`), der zugewiesene Worktree per `git merge --ff-only` darauf
+  gezogen.
+- Cache-Bump auf **v157** (sw.js zweimal, index.html, README); README 126 -> 127 Formeln.
 
 ## v179 - 2026-11-21 - was Dolmas 1e-15 kostet: exponentiell in Bits je Element, nicht in Rechenzeit allein
 

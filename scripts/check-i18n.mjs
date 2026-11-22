@@ -7841,6 +7841,12 @@ function panelGroupControls(group) {
   return [...source.slice(start, end).matchAll(/id="(\w+)"/g)].map(hit => hit[1]).filter(id => id !== group);
 }
 
+// target-config's mode D (v180) reads only its own two selects. Enumerated as a full product it would
+// multiply the lab's states by twelve, so inside mode D every older control holds its default and
+// outside it the two new selects hold theirs. The crossed states -- an older mode with the new selects
+// moved, mode D with every older control flipped -- are rendered in the block `card minicpm shape gap`.
+const tcOld = (list, keep) => (state, api) => (state.tcMode === "minicpm" ? [keep] : api[list].map(entry => entry.key));
+const tcNew = (list, keep) => (state, api) => (state.tcMode === "minicpm" ? api[list].map(entry => entry.key) : [keep]);
 const renderLabs = [
   {
     // lsh-bands joined this sweep with mode C (v171). Until then its stage functions read the DOM
@@ -8551,43 +8557,47 @@ const renderLabs = [
       "TC_BASE_LAYERS", "TC_BASE_LR", "TC_VOCAB",
       "TC_OPTIMIZERS", "TC_FFN_RULES", "TC_TIES", "TC_ROLES", "tcOptimizer", "tcFfnRule",
       "tcTie", "TC_BASE_SHAPE", "tcTargetShape", "tcLrFactor", "tcLrPlan",
-      "renderTargetShape", "renderTargetBudget", "renderTargetLr", "tcStageMarkup"],
+      "renderTargetShape", "renderTargetBudget", "renderTargetLr", "TC_MINI_ROWS", "TC_MINI_TOPS",
+      "TC_MINI_TARGETS", "TC_MINI_SEARCH_SHARE", "tcMiniTop", "tcMiniTarget", "tcMiniBlock", "tcMiniRun",
+      "renderTargetMiniCpm", "tcStageMarkup"],
     options: {
-      tcMode: ["shape", "budget", "lr"], tcTarget: "TC_TARGETS", tcRho: "TC_RHOS",
-      tcHeadDim: "TC_HEAD_DIMS", tcPick: "TC_PICKS", tcRule: "TC_RULES",
-      tcThroughput: "TC_THROUGHPUTS", tcLrPick: "TC_PICKS", tcOpt: "TC_OPTIMIZERS",
-      tcFfn: "TC_FFN_RULES", tcTie: "TC_TIES"
+      tcMode: ["shape", "budget", "lr", "minicpm"], tcTarget: tcOld("TC_TARGETS", "n850"), tcRho: tcOld("TC_RHOS", "r128"),
+      tcHeadDim: tcOld("TC_HEAD_DIMS", "h64"), tcPick: tcOld("TC_PICKS", "near"), tcRule: tcOld("TC_RULES", "keep"),
+      tcThroughput: tcOld("TC_THROUGHPUTS", "t5"), tcLrPick: tcOld("TC_PICKS", "near"), tcOpt: tcOld("TC_OPTIMIZERS", "adamw"),
+      tcFfn: tcOld("TC_FFN_RULES", "prop"), tcTie: tcOld("TC_TIES", "untied"),
+      tcMiniTop: tcNew("TC_MINI_TOPS", "m500"), tcMiniTarget: tcNew("TC_MINI_TARGETS", "t25")
     },
     // mode A turns N into a shape, mode B turns the shape back into a token count; the
     // fit's prediction and the measured throughput never belong to the same question
     controls: {
       tcTarget: ["shape"], tcRho: ["shape"], tcHeadDim: ["shape"],
       tcPick: ["budget"], tcRule: ["budget"], tcThroughput: ["budget"],
-      tcLrPick: ["lr"], tcOpt: ["lr"], tcFfn: ["lr"], tcTie: ["lr"]
+      tcLrPick: ["lr"], tcOpt: ["lr"], tcFfn: ["lr"], tcTie: ["lr"],
+      tcMiniTop: ["minicpm"], tcMiniTarget: ["minicpm"]
     },
     anchors: [
-      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         '<strong data-tccont="1">d_model = (128 · 850,000,000 / 12)^(1/3) = 2,085.207 · n_layer = 2,085.207 / 128 = 16.291</strong>',
         "the continuous solution is the whole subject of mode A and has to be on the screen, not just used"],
-      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         '<td data-tcparams="2048-17">855,638,016</td>',
         "the nearest reachable N is the number the reader carries into mode B"],
-      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         '<strong data-tcdivisors="1">1 · 2 · 4 · 8 · 16 · 32</strong>',
         "the legal num_key_value_heads follow from a head count the reader never chose"],
       // A prime head count is the case the grouped-query row exists for. It has to reach
       // the screen as a verdict, not only as a divisor list of length two.
-      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r64", tcHeadDim: "h128", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r64", tcHeadDim: "h128", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         '<strong data-tcdivisors="1">1 · 13</strong>',
         "a prime head count leaves exactly two divisors"],
-      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r64", tcHeadDim: "h128", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "shape", tcTarget: "n850", tcRho: "r64", tcHeadDim: "h128", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         "die Kopfzahl ist prim",
         "and the row has to say what that means, or the divisor list is a number without a consequence"],
       // head_dim does not appear in 12 L d^2; the render still has to follow it.
-      [{ tcMode: "shape", tcTarget: "n1400", tcRho: "r256", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "shape", tcTarget: "n1400", tcRho: "r256", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         '<td data-tcparams="3136-12">1,416,167,424</td>',
         "at head_dim 64 the width axis steps in 64s and 3,136 is reachable"],
-      [{ tcMode: "shape", tcTarget: "n1400", tcRho: "r256", tcHeadDim: "h128", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "shape", tcTarget: "n1400", tcRho: "r256", tcHeadDim: "h128", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         '<td data-tcparams="3072-12">1,358,954,496</td>',
         "at head_dim 128 it is not, and a different corner becomes the nearest one"],
       // Mode B: the two rules have to print different token counts and different verdicts.
@@ -8595,50 +8605,63 @@ const renderLabs = [
       // moves the render -- the deviation next to it keeps changing -- so only reading the
       // number itself back catches a row that quietly reports the prediction instead of the
       // configuration being submitted.
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         '<strong data-tcnfinal="1">909,950,976 · 1.070531 × N_pred · +7.0531 %</strong>',
         "the submitted N and its deviation have to be the same configuration's numbers"],
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "low", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "low", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         '<strong data-tcnfinal="1">805,306,368 · 0.947419 × N_pred · −5.2581 %</strong>',
         "and they have to follow the pick, not stay on the prediction"],
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         '<strong data-tctokens="1">total_train_tokens = 16,941,121,536 = 258,501 · 65,536</strong>',
         "a left-over D is the token count computed for N_pred, not for the model being submitted"],
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         "51.3853",
         "and it turns the 7.05 % parameter overshoot into 3.39 hours past a budget that truncates"],
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         "Dieser Lauf passt nicht in das Budget.",
         "the verdict has to follow the number, not the chosen pick"],
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "rederive", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "rederive", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         '<strong data-tctokens="1">total_train_tokens = 15,824,977,920 = 241,470 · 65,536</strong>',
         "recomputing D from the submitted N is the one keystroke that fixes it"],
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "rederive", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "high", tcRule: "rederive", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         "Dieser Lauf passt in das Budget.",
         "and the verdict has to flip with it"],
       // The throughput table is the lab's own evidence that a better measurement does not
       // repair a left-over D: its last column stands still while the others move.
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "rederive", tcThroughput: "t3", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "rederive", tcThroughput: "t3", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         '<td data-tcdriftperparam="t3">11.8014</td>',
         "tokens per parameter at the lowest throughput"],
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "rederive", tcThroughput: "t3", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "rederive", tcThroughput: "t3", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         '<td data-tcdriftperparam="t8">31.4704</td>',
         "and at the highest, in the same render -- the sweep is on the screen at every throughput"],
-      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "rederive", tcThroughput: "t3", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "budget", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "rederive", tcThroughput: "t3", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         '<td data-tcdriftkeep="t3">48.3184 h</td>',
         "while the left-over-D column barely moves across the same three throughputs"],
       // Mode C: the API carries one peak_value and no initialization field, so the spread
       // across the roles is the part of the muP table the submission cannot express -- and
       // that spread is a property of the optimizer, not of the architecture.
-      [{ tcMode: "lr", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "lr", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         '<strong data-tclrspread="1">4.571429 \u00d7',
         "under AdamW only the fan-in counts, so the spread is r"],
-      [{ tcMode: "lr", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "sgd", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "lr", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "sgd", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         '<strong data-tclrspread="1">20.897959 \u00d7',
         "under SGD the embedding rises while the readout falls, so the same collapse costs r squared"],
-      [{ tcMode: "lr", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "sgd", tcFfn: "prop", tcTie: "untied" },
+      [{ tcMode: "lr", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "sgd", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
         'data-tclrrate="readout">6.562500e-5',
-        "the readout is the one role both rules agree on, so it has to read the same rate under either optimizer"]
+        "the readout is the one role both rules agree on, so it has to read the same rate under either optimizer"],
+      // mode D (v180): lecture 11's MiniCPM table and its "~5x"
+      [{ tcMode: "minicpm", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
+        'data-tcmgap="1">2.5 / 0.499 = 5.01 \u00d7 \u00b7 0.6998<',
+        "lecture 11's ~5x is the 2.5 B run over the largest printed search model, 0.499 B"],
+      [{ tcMode: "minicpm", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
+        'data-tcmarm="1">log\u2081\u2080(2.5 / 0.0896) = log\u2081\u2080 27.89 = 1.4454<',
+        "a line across all seven sizes pivots at their log centroid, 1.4454 decades from the 2.5 B run"],
+      [{ tcMode: "minicpm", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t25" },
+        'data-tcmparams="1">24 \u00b7 20,772,864 = 498,548,736 \u2248 0.499<',
+        "the largest row recounted as L(4d^2 + 3 d d_ff) lands on the printed 0.499"],
+      [{ tcMode: "minicpm", tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied", tcMiniTop: "m500", tcMiniTarget: "t10" },
+        'data-tcmsearch="1">24.90 % / 25 % = 99.60 %<',
+        "the gap to the 1 B run is a single search run with practically A3's whole search budget"]
     ]
   },
   {
@@ -34489,4 +34512,399 @@ ${sliceDeclaration(source, "expNum")}
   bpChecks += bpCaught.length + 1;
 
   console.log(`card bloom bits per element OK: ${bpChecks} checks -- lecture 14's 1e-15 for Dolma, read backwards: k* = ${bpDolma.kReal.toFixed(2)} -> ${bpDolma.k} hashes per query and ${bpDolma.bits.toFixed(4)} bits per paragraph (${(bpDolma.bits / 8).toFixed(2)} bytes); every decade costs ${BP_PER_BITS.toFixed(4)} bits and ${BP_PER_HASH.toFixed(4)} hashes at the optimum, proved on a second route (bisection with expm1, golden-section over real k) for all 18 targets, while one fixed hash needs ${bpOne.toExponential(4)} bits. Lecture 14's own analysis at m/n = ${bpRatio}: the exact best k is ${bpArgmin} (${bpExact(bpArgmin).toFixed(4)}), its k = ${BP_ANALYSIS.k} gives ${bpExact(BP_ANALYSIS.k).toFixed(4)}, no k up to 200 beats the floor ${bpFloor.toFixed(4)}; ${bpStates} targets rendered and read back in German and English`);
+}
+
+// ---- card minicpm shape gap: lecture 11's MiniCPM table and its "~5x" (v180) --------------------
+// Lecture 11 prints MiniCPM's seven search models on PDF page 13 -- as an image, so pdftotext reads
+// none of it -- with N (B), d_m, d_ff, d_h, n_h and L, and two sentences: "fix the aspect ratio" and
+// "the gap between the largest model here and the actual model they train is ~5x"; page 11 names the
+// target runs, "1-2.5 B parameter models". The lecture computes none of it, and against the chain head
+// neither the table nor a figure derived from it stood anywhere in the app. The table checks itself:
+// L(4d^2 + 3 d d_ff) rounds to every printed N, A3's 12 L d^2 and a two-matrix FFN to none, so the typed
+// widths and the typed N column vouch for each other. "~5x" is 2.5/0.499 counted from the largest
+// model; a line in log N pivots at the log centroid, 27.89x and 1.4454 decades from the 2.5 B run.
+//
+// This block types the slide as an external constant, recomputes the centroid on a second route (the
+// k-th root of the product instead of the mean of the logs), renders all twelve states of mode D in both
+// locales and reads every cell back, holds the panel and the inertness in both directions (the render
+// sweep keeps the older controls at their defaults inside mode D and the new ones at theirs outside, so
+// the crossed states are rendered here), pins every figure of the card and of the static sentences as
+// derived, and proves it can see with fixtures and a green control.
+{
+  const mcFail = message => { throw new Error(`card minicpm shape gap: ${message}`); };
+  let mcChecks = 0;
+  const mcCard = base.formulas.find(item => item.id === "minicpm-shape-gap");
+  const mcEn = englishFormulas["minicpm-shape-gap"];
+  if (!mcCard) mcFail("the card is not in FORMULAS");
+  if (!mcEn) mcFail("the card has no English twin");
+  if (!mcCard.answer) mcFail("the card has no answer key");
+  if (!mcEn.answer) mcFail("the English twin has no answer key");
+  if (JSON.stringify(mcCard.sources) !== JSON.stringify(["l11", "a3"])) mcFail(`the card cites ${JSON.stringify(mcCard.sources)} instead of lecture 11 and A3`);
+  mcChecks += 5;
+  // curated where the slide stands, right after the other MiniCPM slide, and on the concept page of
+  // the transfer it relies on -- a dependency, not a position; and lecture 11 reaches the lab
+  const mcL11 = base.lectureGuides.l11.formulas, mcConcept = base.concepts.find(item => item.id === "scaling-optima").formulas;
+  if (mcL11.indexOf("depth-residual-scaling") < 0 || mcL11.indexOf("minicpm-shape-gap") !== mcL11.indexOf("depth-residual-scaling") + 1)
+    mcFail("lecture 11 must print the card right after depth-residual-scaling, the other MiniCPM slide");
+  if (!mcConcept.includes("minicpm-shape-gap") || mcConcept.indexOf("minicpm-shape-gap") < mcConcept.indexOf("mup-transfer"))
+    mcFail("scaling-optima must carry the card after mup-transfer, the transfer that makes a search grid worth having");
+  if (!base.lectureGuides.l11.labs.includes("target-config")) mcFail("lecture 11 does not reach the lab that computes its table");
+  if (base.formulaRefs.minicpm_shape_gap !== "L11 S. 11, 13–14 · A3 S. 1, 8" || !englishSource.includes(`"minicpm_shape_gap": "L11 p. 11, 13–14 · A3 p. 1, 8"`))
+    mcFail("the page references are missing in one language");
+  mcChecks += 4;
+
+  // --- the external figures: slide 13 as printed, slide 11's two ends, A3 page 1 --------------------
+  const MC_SLIDE = [ // [printed N in B, d_m, d_ff, d_h, n_h, L], top to bottom
+    [0.009, 320, 800, 64, 5, 8], [0.036, 512, 1280, 64, 8, 12], [0.066, 640, 1600, 64, 10, 14],
+    [0.109, 768, 1920, 64, 12, 16], [0.166, 896, 2240, 64, 14, 18], [0.241, 1024, 2560, 64, 16, 20],
+    [0.499, 1344, 3360, 64, 21, 24]];
+  const MC_TARGETS = [2.5, 1];     // slide 11: "High performance 1-2.5 B parameter models", upper end first
+  const MC_SEARCH_SHARE = 0.25;    // A3 page 1: "(25% of our big run FLOPs budget)"
+  const mcNames = renderLabs.find(lab => lab.id === "target-config").names;
+  const mcApi = renderApi(mcNames, {});
+  if (JSON.stringify(mcApi.TC_MINI_ROWS.map(row => [row.printed, row.width, row.ffn, row.headDim, row.heads, row.layers])) !== JSON.stringify(MC_SLIDE))
+    mcFail("the lab's rows are not slide 13");
+  if (JSON.stringify(mcApi.TC_MINI_TARGETS.map(entry => entry.n)) !== JSON.stringify(MC_TARGETS)) mcFail("the lab's target runs are not the two ends of slide 11");
+  if (mcApi.TC_MINI_SEARCH_SHARE !== MC_SEARCH_SHARE) mcFail("A3's search budget is not 25 % of the target run's FLOPs in the lab");
+  const mcRowKeys = mcApi.TC_MINI_ROWS.map(row => row.key);
+  if (mcApi.TC_MINI_TOPS.map(entry => mcRowKeys.indexOf(entry.key)).join() !== "6,5,4,3,2,1")
+    mcFail("the grid selector does not run from all seven rows down to the smallest two");
+  mcChecks += 5;
+
+  // --- the table checks itself: only L(4d^2 + 3 d d_ff) rounds to every printed N ------------------
+  const mcRound3 = value => Math.round(value / 1e6) / 1000; // parameters to billions, three places
+  const mcCount = ([, d, ff, , , L]) => L * (4 * d * d + 3 * d * ff);
+  for (const row of MC_SLIDE) {
+    const [printed, d, ff, dh, heads, L] = row;
+    if (mcRound3(mcCount(row)) !== printed) mcFail(`L(4d^2 + 3 d d_ff) does not round to the printed ${printed}`);
+    if (mcRound3(12 * L * d * d) === printed) mcFail(`A3's 12 L d^2 hits the printed ${printed}, so the table no longer tells the counts apart`);
+    if (mcRound3(9 * L * d * d) === printed) mcFail(`a two-matrix FFN hits the printed ${printed}`);
+    if (mcRound3(mcCount(row) + 2 * d * L + d) !== printed) mcFail(`the norm gains move the printed ${printed}, the card says they change no digit`);
+    if (2 * ff !== 5 * d) mcFail(`d_ff = ${ff} is not 2.5 d at d = ${d}`);
+    if (dh !== 64 || heads * dh !== d) mcFail(`n_h d_h is not d at d = ${d}`);
+    if (2 * mcCount(row) !== 23 * L * d * d) mcFail(`the count is not 11.5 L d^2 at d = ${d}`);
+    mcChecks += 7;
+  }
+  const mcAspects = MC_SLIDE.map(([, d, , , , L]) => d / L);
+  if (mcAspects[0] !== 40 || mcAspects[6] !== 56) mcFail("d/L no longer runs from 40 to 56");
+  if (!mcAspects.every((value, index) => index === 0 || value > mcAspects[index - 1])) mcFail("d/L does not rise from row to row, so it does not 'move'");
+  const mcDrift = mcAspects[6] / mcAspects[0] - 1;
+  mcChecks += 2;
+
+  // --- the gap on a second route: the k-th root of the product, not the mean of the logs ------------
+  const mcRun = (count, target) => {
+    const grid = MC_SLIDE.slice(0, count), largest = grid[count - 1][0];
+    const centre = grid.reduce((product, row) => product * row[0], 1) ** (1 / count);
+    const gap = target / largest, armTop = Math.log(gap) / Math.LN10, armCentre = Math.log(target / centre) / Math.LN10;
+    return { count, target, largest, centre, gap, armTop, armCentre, ratio: armCentre / armTop, computeGap: gap * gap,
+      computeDecades: 2 * armTop, targetShare: 1 / (gap * gap), searchShare: 1 / (gap * gap) / MC_SEARCH_SHARE };
+  };
+  const mcTopCount = key => mcRowKeys.indexOf(key) + 1;
+  for (const top of mcApi.TC_MINI_TOPS) for (const target of mcApi.TC_MINI_TARGETS) {
+    const mine = mcRun(mcTopCount(top.key), target.n), lab = mcApi.tcMiniRun(top.key, target.key);
+    for (const field of ["centre", "gap", "armTop", "armCentre", "ratio", "computeGap", "computeDecades", "targetShare", "searchShare"])
+      if (Math.abs(mine[field] - lab[field]) > 1e-12 * Math.max(1, Math.abs(mine[field]))) mcFail(`${top.key}/${target.key}: the lab's ${field} ${lab[field]} is not ${mine[field]}`);
+    if (lab.grid.length !== mine.count) mcFail(`${top.key}: the grid holds ${lab.grid.length} rows`);
+    // the directions the sentences state: the centroid lies further out than the largest model, and A3 reaches every gap
+    if (!(mine.armCentre > mine.armTop)) mcFail(`${top.key}/${target.key}: the centroid's arm is not longer than the largest model's`);
+    if (!(mine.searchShare < 1)) mcFail(`${top.key}/${target.key}: the gap would need more than A3's whole search budget in one run`);
+    mcChecks += 12;
+  }
+  const mcSlide = mcRun(7, 2.5), mcLow = mcRun(7, 1);
+  if (Math.round(mcSlide.gap) !== 5) mcFail("2.5 / 0.499 is no longer ~5");
+  if (!(mcSlide.ratio > 2)) mcFail("the intuition says the way from the centroid is more than twice as long, measured " + mcSlide.ratio);
+  if (!(mcLow.searchShare > 0.99)) mcFail("the 1 B gap no longer takes practically the whole search budget");
+  mcChecks += 3;
+
+  // --- every state of mode D, rendered in both locales and read back -----------------------------
+  const mcRender = (locale, translate) => {
+    const ordered = [...mcNames].sort((a, b) => declarationStart(a) - declarationStart(b));
+    const stubs = `
+      const esc = value => String(value ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+      const localeCode = () => "${locale}";
+${sliceDeclaration(source, "fixedNum")}
+${sliceDeclaration(source, "expNum")}
+`;
+    return runInNewContext(`${stubs}${ordered.map(name => sliceDeclaration(source, name)).join("\n")}; ({${ordered.join(",")}})`,
+      { localizedUi: translate });
+  };
+  const mcDe = mcRender("de-DE", value => String(value)), mcEnApi = mcRender("en-US", panelTranslator);
+  const mcNum = (value, digits, locale) => Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const mcInt = (value, locale) => Number(value).toLocaleString(locale);
+  const mcSigned = (value, locale) => `${value >= 0 ? "+" : "−"}${mcNum(Math.abs(value) * 100, 4, locale)} %`;
+  const mcCell = (html, attr) => {
+    const hit = html.match(new RegExp(`data-${attr}>([^<]*)<`));
+    if (!hit) mcFail(`the markup carries no ${attr} cell`);
+    return hit[1];
+  };
+  // the option labels name what they select -- a grid label its largest row's printed N and its row
+  // count, a target label its N -- and the English label the same; a translation that merely exists
+  // is unchecked
+  const MC_COUNT_WORDS = { de: ["", "", "zwei", "drei", "vier", "fünf", "sechs", "sieben"], en: ["", "", "two", "three", "four", "five", "six", "seven"] };
+  for (const top of mcApi.TC_MINI_TOPS) {
+    const count = mcTopCount(top.key), printed = MC_SLIDE[count - 1][0], en = pack.ui[top.label];
+    if (!en) mcFail(`the grid label of ${top.key} has no English entry`);
+    if (!top.label.startsWith(`bis N = ${mcNum(printed, 3, "de-DE")} Mrd. · `) || !top.label.includes(`${MC_COUNT_WORDS.de[count]} Zeilen`))
+      mcFail(`the grid label of ${top.key} does not name ${printed} and ${count} rows`);
+    if (!en.startsWith(`up to N = ${mcNum(printed, 3, "en-US")} B · `) || !en.includes(`${MC_COUNT_WORDS.en[count]} rows`))
+      mcFail(`the English grid label of ${top.key} does not name ${printed} and ${count} rows`);
+    mcChecks += 3;
+  }
+  for (const target of mcApi.TC_MINI_TARGETS) {
+    const en = pack.ui[target.label];
+    if (!target.label.startsWith(`N = ${mcNum(target.n, 1, "de-DE")} Mrd. · `) || !en || !en.startsWith(`N = ${mcNum(target.n, 1, "en-US")} B · `))
+      mcFail(`the target label of ${target.key} does not name ${target.n} in both languages`);
+    if (target.label.includes("obere") !== (target.n === Math.max(...MC_TARGETS)))
+      mcFail(`the target label of ${target.key} names the wrong end of slide 11`);
+    if (en.includes("upper") !== (target.n === Math.max(...MC_TARGETS))) mcFail(`the English target label of ${target.key} names the wrong end of slide 11`);
+    mcChecks += 3;
+  }
+  const MC_SENTENCES = {
+    head: "Lecture 11 druckt auf S. 13 MiniCPMs sieben Suchmodelle und rechnet keines davon nach. Die Spalte N ist eine Zählung: vier d×d-Matrizen der Attention und drei d×d_ff-Matrizen eines gated FFN je Block, mal L. Wähle, bis zu welcher Zeile das Suchgitter reicht und welchen Ziellauf aus S. 11 es vorhersagen soll.",
+    a3: "A3 setzt das Suchbudget auf 25 % der FLOPs des Ziellaufs (S. 1). Bei a = 1/2, also gleichem D/N in Such- und Ziellauf, ist der Compute-Abstand das Quadrat des N-Abstands. Daraus folgt, welchen Anteil der größte Suchlauf hätte, wenn er so weit vom Ziel läge wie hier.",
+    fixed: "„fix the aspect ratio“ hält die Tabelle nicht wörtlich: d/L wandert von 40 auf 56, um 40 %. Fest sind zwei andere Verhältnisse, d_h = 64 und d_ff = 2,5 · d. Deshalb ist jeder Block exakt 11,5 · d² Parameter, und nur diese Zählung trifft jede gedruckte Zeile: A3s 12 · n_layer · d_model² zählt hier 4,35 % zu viel, ein FFN mit zwei Matrizen 21,74 % zu wenig, und beide treffen keine einzige Zeile.",
+    gap: "„~5x“ ist richtig gerechnet: 2,5 / 0,499 = 5,01. Aber die Zahl zählt in N und vom größten Suchmodell aus. Eine Gerade über die sieben Größen dreht sich um ihren Log-Schwerpunkt N̄ = 0,0896 Mrd.; von dort sind es 27,89× oder 1,4454 Dekaden, 2,0653-mal die 0,6998 Dekaden, die „~5x“ nahelegt – und mit genau diesen Dekaden wird ein Steigungsfehler multipliziert. In Compute ist dieselbe Lücke bei festem D/N 25,10×.",
+    honest: "Nicht, dass MiniCPM eine Gerade über genau diese sieben Größen gelegt hätte. Die Lecture zeigt die Batch-Analyse an drei Größen (9m, 30m, 170m) und nennt für den Rest nur die Methode. Der Schwerpunkt ist eine Eigenschaft des Versuchsplans, nicht eines bestimmten Fits; ein gewichteter Fit dreht sich anderswo. Und g² setzt gleiches D/N in Such- und Ziellauf voraus – die Tokenzahlen der Suchläufe stehen nicht in der Lecture."
+  };
+  const mcSentenceFigures = text => (String(text).match(/\d+(?:[.,]\d+)*/g) || []).map(token => token.replace(",", ".")).join("|");
+  for (const [key, sentence] of Object.entries(MC_SENTENCES)) {
+    if (!source.includes(sentence)) mcFail(`the ${key} sentence is not in the markup as written`);
+    if (!pack.ui[sentence]) mcFail(`the ${key} sentence has no English entry`);
+    if (mcSentenceFigures(sentence) !== mcSentenceFigures(pack.ui[sentence])) mcFail(`the English ${key} sentence prints different figures than the German one`);
+    mcChecks += 3;
+  }
+  // the static sentences state facts; their figures are the computed ones, in both languages
+  const mcOver = (12 / 11.5 - 1) * 100, mcUnder = (1 - 9 / 11.5) * 100;
+  const MC_SENTENCE_PINS = [
+    ["fixed", l => `von ${mcAspects[0]} auf ${mcAspects[6]}, um ${mcNum(mcDrift * 100, 0, l)} %`, l => `from ${mcAspects[0]} to ${mcAspects[6]}, by ${mcNum(mcDrift * 100, 0, l)} %`],
+    ["fixed", l => `${mcNum(mcOver, 2, l)} % zu viel`, l => `${mcNum(mcOver, 2, l)} % too many`],
+    ["fixed", l => `${mcNum(mcUnder, 2, l)} % zu wenig`, l => `${mcNum(mcUnder, 2, l)} % too few`],
+    ["fixed", l => `d_ff = ${mcNum(2.5, 1, l)} · d`, l => `d_ff = ${mcNum(2.5, 1, l)} · d`],
+    ["fixed", l => `${mcNum(11.5, 1, l)} · d² Parameter`, l => `${mcNum(11.5, 1, l)} · d² parameters`],
+    ["gap", l => `${mcNum(2.5, 1, l)} / ${mcNum(MC_SLIDE[6][0], 3, l)} = ${mcNum(mcSlide.gap, 2, l)}`, l => `${mcNum(2.5, 1, l)} / ${mcNum(MC_SLIDE[6][0], 3, l)} = ${mcNum(mcSlide.gap, 2, l)}`],
+    ["gap", l => `N̄ = ${mcNum(mcSlide.centre, 4, l)} Mrd.`, l => `N̄ = ${mcNum(mcSlide.centre, 4, l)} B`],
+    ["gap", l => `${mcNum(mcSlide.target / mcSlide.centre, 2, l)}× oder ${mcNum(mcSlide.armCentre, 4, l)} Dekaden, ${mcNum(mcSlide.ratio, 4, l)}-mal die ${mcNum(mcSlide.armTop, 4, l)} Dekaden`,
+      l => `${mcNum(mcSlide.target / mcSlide.centre, 2, l)}× or ${mcNum(mcSlide.armCentre, 4, l)} decades, ${mcNum(mcSlide.ratio, 4, l)} times the ${mcNum(mcSlide.armTop, 4, l)} decades`],
+    ["gap", l => `bei festem D/N ${mcNum(mcSlide.computeGap, 2, l)}×`, l => `${mcNum(mcSlide.computeGap, 2, l)}× at fixed D/N`],
+    ["a3", l => `${mcNum(MC_SEARCH_SHARE * 100, 0, l)} % der FLOPs`, l => `${mcNum(MC_SEARCH_SHARE * 100, 0, l)} % of the target run's FLOPs`]
+  ];
+  for (const [key, de, en] of MC_SENTENCE_PINS) {
+    if (!MC_SENTENCES[key].includes(de("de-DE"))) mcFail(`the German ${key} sentence no longer says "${de("de-DE")}"`);
+    if (!pack.ui[MC_SENTENCES[key]].includes(en("en-US"))) mcFail(`the English ${key} sentence no longer says "${en("en-US")}"`);
+    mcChecks += 2;
+  }
+
+  // the binding carries the mode and the two selects: a stage that reads anything else reaches for the
+  // DOM, which this sandbox does not have -- that is a failure of this block, named as one
+  const mcStage = (api, top, target) => {
+    try { return api.tcStageMarkup({ tcMode: "minicpm", tcMiniTop: top, tcMiniTarget: target }); }
+    catch (error) { return mcFail(`${top}/${target}: mode D does not render from its own binding (${error.message})`); }
+  };
+  const MC_YES = { "de-DE": "ja", "en-US": "yes" }, MC_NO = { "de-DE": "nein", "en-US": "no" };
+  let mcStates = 0;
+  for (const top of mcApi.TC_MINI_TOPS) for (const target of mcApi.TC_MINI_TARGETS) {
+    const run = mcRun(mcTopCount(top.key), target.n), largest = MC_SLIDE[run.count - 1];
+    const de = mcStage(mcDe, top.key, target.key), en = mcStage(mcEnApi, top.key, target.key);
+    for (const [locale, page] of [["de-DE", de], ["en-US", en]]) {
+      const num = (value, digits) => mcNum(value, digits, locale), int = value => mcInt(value, locale), where = `${locale} ${top.key}/${target.key}`;
+      MC_SLIDE.forEach((row, index) => {
+        const key = mcRowKeys[index], [printed, d, , , , L] = row;
+        if (mcCell(page, `tcmprinted="${key}"`) !== num(printed, 3)) mcFail(`${where}: the printed cell of ${key}`);
+        if (mcCell(page, `tcmcount="${key}"`) !== num(mcCount(row) / 1e9, 4)) mcFail(`${where}: the count of ${key} reads ${mcCell(page, `tcmcount="${key}"`)}`);
+        if (mcCell(page, `tcmhandout="${key}"`) !== num(12 * L * d * d / 1e9, 4)) mcFail(`${where}: A3's count of ${key} reads ${mcCell(page, `tcmhandout="${key}"`)}`);
+        if (mcCell(page, `tcmaspect="${key}"`) !== num(d / L, 2)) mcFail(`${where}: d/L of ${key}`);
+        if (mcCell(page, `tcmgrid="${key}"`) !== (index < run.count ? MC_YES : MC_NO)[locale]) mcFail(`${where}: ${key} is marked ${mcCell(page, `tcmgrid="${key}"`)} in the grid column`);
+      });
+      const active = [...page.matchAll(/<tr class="is-active"><th scope="row" data-tcmprinted="(\w+)">/g)].map(hit => hit[1]);
+      if (active.join() !== top.key) mcFail(`${where}: the marked rows are ${active.join() || "none"}, the largest in the grid is ${top.key}`);
+      const [printed, d, ff, dh, heads, L] = largest, block = 4 * d * d + 3 * d * ff;
+      if (mcCell(page, 'tcmshape="1"') !== `d = ${int(d)} · d_ff = ${int(ff)} · d_h = ${dh} · n_h = ${heads} · L = ${L}`) mcFail(`${where}: the shape cell`);
+      if (mcCell(page, 'tcmattn="1"') !== `4 · ${int(d)}² = ${int(4 * d * d)}`) mcFail(`${where}: the attention cell`);
+      if (mcCell(page, 'tcmffn="1"') !== `3 · ${int(d)} · ${int(ff)} = ${int(3 * d * ff)}`) mcFail(`${where}: the FFN cell`);
+      if (mcCell(page, 'tcmparams="1"') !== `${L} · ${int(block)} = ${int(L * block)} ≈ ${num(printed, 3)}`) mcFail(`${where}: the count cell reads ${mcCell(page, 'tcmparams="1"')}`);
+      if (mcCell(page, 'tcmslide="1"') !== num(printed, 3)) mcFail(`${where}: the slide cell`);
+      if (mcCell(page, 'tcmeleven="1"') !== `${num(11.5, 1)} · ${L} · ${int(d)}² = ${int(L * block)}`) mcFail(`${where}: the 11.5 cell reads ${mcCell(page, 'tcmeleven="1"')}`);
+      if (mcCell(page, 'tcma3="1"') !== `${int(12 * L * d * d)} · ${mcSigned(12 * L * d * d / (L * block) - 1, locale)}`) mcFail(`${where}: A3's cell reads ${mcCell(page, 'tcma3="1"')}`);
+      if (mcCell(page, 'tcmtwo="1"') !== `${int(9 * L * d * d)} · ${mcSigned(9 * L * d * d / (L * block) - 1, locale)}`) mcFail(`${where}: the two-matrix cell reads ${mcCell(page, 'tcmtwo="1"')}`);
+      if (mcCell(page, 'tcmgap="1"') !== `${num(run.target, 1)} / ${num(run.largest, 3)} = ${num(run.gap, 2)} × · ${num(run.armTop, 4)}`) mcFail(`${where}: the gap cell reads ${mcCell(page, 'tcmgap="1"')}`);
+      if (mcCell(page, 'tcmrows="1"') !== String(run.count)) mcFail(`${where}: the row count`);
+      if (mcCell(page, 'tcmcentre="1"') !== num(run.centre, 4)) mcFail(`${where}: the centroid reads ${mcCell(page, 'tcmcentre="1"')}`);
+      if (mcCell(page, 'tcmarm="1"') !== `log₁₀(${num(run.target, 1)} / ${num(run.centre, 4)}) = log₁₀ ${num(run.target / run.centre, 2)} = ${num(run.armCentre, 4)}`) mcFail(`${where}: the arm cell reads ${mcCell(page, 'tcmarm="1"')}`);
+      if (mcCell(page, 'tcmratio="1"') !== `${num(run.armCentre, 4)} / ${num(run.armTop, 4)} = ${num(run.ratio, 4)} ×`) mcFail(`${where}: the ratio cell reads ${mcCell(page, 'tcmratio="1"')}`);
+      if (mcCell(page, 'tcmcompute="1"') !== `${num(run.computeGap, 2)} × · ${num(run.computeDecades, 4)}`) mcFail(`${where}: the compute cell reads ${mcCell(page, 'tcmcompute="1"')}`);
+      if (mcCell(page, 'tcmtarget="1"') !== `1 / ${num(run.computeGap, 2)} = ${num(run.targetShare * 100, 2)} %`) mcFail(`${where}: the target-share cell reads ${mcCell(page, 'tcmtarget="1"')}`);
+      if (mcCell(page, 'tcmsearch="1"') !== `${num(run.targetShare * 100, 2)} % / ${num(MC_SEARCH_SHARE * 100, 0)} % = ${num(run.searchShare * 100, 2)} %`) mcFail(`${where}: the search-share cell reads ${mcCell(page, 'tcmsearch="1"')}`);
+      if (/undefined|NaN|Infinity/.test(page)) mcFail(`${where}: undefined, NaN or Infinity on the screen`);
+      mcChecks += 5 * MC_SLIDE.length + 19;
+    }
+    for (const [key, sentence] of Object.entries(MC_SENTENCES)) {
+      if (!de.includes(sentence)) mcFail(`${top.key}/${target.key}: the ${key} sentence is missing from the German screen`);
+      if (!en.includes(pack.ui[sentence])) mcFail(`${top.key}/${target.key}: the ${key} sentence is missing from the English screen`);
+    }
+    const enText = en.replace(/<[^>]+>/g, " ");
+    if (GERMAN_WORDS.test(enText)) mcFail(`${top.key}/${target.key}: German prose on the English screen: ${enText.match(GERMAN_WORDS)[0]}`);
+    mcChecks += 2 * Object.keys(MC_SENTENCES).length + 1;
+    mcStates++;
+  }
+  if (mcStates !== 12) mcFail(`${mcStates} states rendered, the two selects offer 6 x 2`);
+
+  // --- the panel: two selects, hidden outside mode D, and inert in both directions -----------------
+  const mcUpdate = sliceDeclaration(source, "updateTargetConfig");
+  if (!mcUpdate.includes('getElementById("tcMiniFields").hidden=mode!=="minicpm"')) mcFail("tcMiniFields is not hidden exactly outside mode D");
+  if (panelGroupControls("tcMiniFields").join() !== "tcMiniTop,tcMiniTarget") mcFail(`tcMiniFields holds ${panelGroupControls("tcMiniFields").join()}`);
+  for (const id of ["tcMiniTop", "tcMiniTarget"]) if (source.split(`id="${id}"`).length - 1 !== 1) mcFail(`${id} is not declared exactly once`);
+  if (!source.includes('<option value="minicpm">Modus D: Lecture 11s MiniCPM-Tabelle und ihre „~5x“</option></select>')) mcFail("the mode selector offers no mode D as its last option");
+  if (!/"tcTie","tcMiniTop","tcMiniTarget"\]\.forEach\(x=>document\.getElementById\(x\)\.oninput=updateTargetConfig\)/.test(source)) mcFail("the binder does not listen to the two new selects");
+  if (!sliceDeclaration(source, "tcStageMarkup").includes('if(mode==="minicpm")return renderTargetMiniCpm(values);')) mcFail("tcStageMarkup no longer routes mode D");
+  for (const list of ["TC_MINI_TOPS", "TC_MINI_TARGETS"])
+    if (!source.includes(`${list}.map((entry,index)=>\`<option value="\${entry.key}" \${index===0?"selected":""}>\${esc(localizedUi(entry.label))}</option>\`)`))
+      mcFail(`${list} does not open on its first entry, the slide's own case`);
+  // the older modes do not read the new selects, and mode D reads none of the older controls
+  const mcDefaults = { tcTarget: "n850", tcRho: "r128", tcHeadDim: "h64", tcPick: "near", tcRule: "keep", tcThroughput: "t5", tcLrPick: "near", tcOpt: "adamw", tcFfn: "prop", tcTie: "untied" };
+  const mcOthers = { tcTarget: "TC_TARGETS", tcRho: "TC_RHOS", tcHeadDim: "TC_HEAD_DIMS", tcPick: "TC_PICKS", tcRule: "TC_RULES", tcThroughput: "TC_THROUGHPUTS", tcLrPick: "TC_PICKS", tcOpt: "TC_OPTIMIZERS", tcFfn: "TC_FFN_RULES", tcTie: "TC_TIES" };
+  const mcFlipped = Object.fromEntries(Object.entries(mcOthers).map(([id, list]) => [id, mcApi[list].map(entry => entry.key).find(key => key !== mcDefaults[id])]));
+  if (Object.values(mcFlipped).some(value => !value)) mcFail("an older control has no second value to flip to");
+  for (const mode of ["shape", "budget", "lr"]) {
+    const state = (top, target) => ({ tcMode: mode, ...mcDefaults, tcMiniTop: top, tcMiniTarget: target });
+    if (mcDe.tcStageMarkup(state("m500", "t25")) !== mcDe.tcStageMarkup(state("m30", "t10"))) mcFail(`mode ${mode} reads a select of mode D`);
+  }
+  for (const [id, value] of Object.entries(mcFlipped)) {
+    const state = over => ({ tcMode: "minicpm", ...mcDefaults, ...over, tcMiniTop: "m500", tcMiniTarget: "t25" });
+    if (mcDe.tcStageMarkup(state({})) !== mcDe.tcStageMarkup(state({ [id]: value }))) mcFail(`mode D reads ${id}`);
+  }
+  mcChecks += 10 + 3 + Object.keys(mcFlipped).length;
+
+  // --- the card's figures, derived above and pinned in both languages ----------------------------
+  const mcTexts = locale => {
+    const card = locale === "de" ? mcCard : mcEn;
+    return { read: card.read, purpose: card.purpose, dims: card.dims, vars: card.vars.map(pair => pair.join(" — ")).join(" | "),
+      intuition: card.intuition, pitfall: card.pitfall, example: card.example, check: card.check, answer: card.answer };
+  };
+  const mcHits = (haystack, needle) => String(haystack).split(needle).length - 1;
+  const mcPair = (de, en, count = 1) => [de, en, count];
+  const mcBoth = (make, count = 1) => mcPair(make("de-DE"), make("en-US"), count);
+  const [mcTopRow, mcSmallRow] = [MC_SLIDE[6], MC_SLIDE[0]];
+  const mcBig = locale => {
+    const [printed, d, ff, , , L] = mcTopRow, int = value => mcInt(value, locale);
+    return { d: int(d), ff: int(ff), attn: int(4 * d * d), ffn: int(3 * d * ff), block: int(4 * d * d + 3 * d * ff), count: int(mcCount(mcTopRow)), L, printed: mcNum(printed, 3, locale) };
+  };
+  const mcSmall = locale => ({ block: mcInt(4 * mcSmallRow[1] ** 2 + 3 * mcSmallRow[1] * mcSmallRow[2], locale), count: mcInt(mcCount(mcSmallRow), locale), L: mcSmallRow[5], printed: mcNum(mcSmallRow[0], 3, locale),
+    two: mcNum(9 * mcSmallRow[5] * mcSmallRow[1] ** 2 / 1e9, 3, locale) });
+  const N = (value, digits) => locale => mcNum(value, digits, locale);
+  const MC_PINS = {
+    read: [mcPair("vier d×d-Matrizen der Attention und drei d×d_ff-Matrizen", "four d×d matrices of attention and three d×d_ff matrices"), mcPair("geometrische Mittel N̄", "geometric mean N̄")],
+    purpose: [mcPair("auf S. 13", "on p. 13"), mcPair("S. 11 nennt die Zielläufe", "p. 11 names the target runs"), mcBoth(l => (l === "de-DE" ? `1 bis ${N(2.5, 1)(l)} Mrd.` : `1 to ${N(2.5, 1)(l)} B`)),
+      mcPair("„fix the aspect ratio“", "“fix the aspect ratio”"), mcPair("is ~5x“", "is ~5x”")],
+    dims: [mcPair("(2d je Block)", "(2d per block)"), mcPair("an keiner gedruckten Zeile eine Stelle", "no digit of any printed row")],
+    vars: [mcBoth(l => `d_ff = ${N(2.5, 1)(l)}·d`), mcPair("d_h = 64", "d_h = 64"), mcBoth(l => `3·${N(2.5, 1)(l)} = ${N(7.5, 1)(l)}`), mcPair("d_ff = 8/3·d", "d_ff = 8/3·d"), mcPair("10^(Δa·Λ)", "10^(Δa·Λ)")],
+    intuition: [mcPair("d_h = 64", "d_h = 64"), mcBoth(l => `d_ff/d = ${N(2.5, 1)(l)}`), mcBoth(l => `${N(11.5, 1)(l)}·d²`),
+      mcBoth(l => (l === "de-DE" ? `von ${mcAspects[0]} auf ${mcAspects[6]}, um ${N(mcDrift * 100, 0)(l)} %` : `from ${mcAspects[0]} to ${mcAspects[6]}, by ${N(mcDrift * 100, 0)(l)} %`)),
+      mcPair("mehr als doppelt so lang", "more than twice as long")],
+    pitfall: [
+      mcBoth(l => (l === "de-DE" ? `${N(2.5, 1)(l)}/${N(MC_SLIDE[6][0], 3)(l)} = ${N(mcSlide.gap, 2)(l)}, also ${N(mcSlide.armTop, 4)(l)} Dekaden` : `${N(2.5, 1)(l)}/${N(MC_SLIDE[6][0], 3)(l)} = ${N(mcSlide.gap, 2)(l)}, so ${N(mcSlide.armTop, 4)(l)} decades`)),
+      mcBoth(l => `N̄ = ${N(mcSlide.centre, 4)(l)} ${l === "de-DE" ? "Mrd." : "B"}`),
+      mcBoth(l => (l === "de-DE" ? `${N(mcSlide.target / mcSlide.centre, 2)(l)}× oder ${N(mcSlide.armCentre, 4)(l)} Dekaden, ${N(mcSlide.ratio, 4)(l)}-mal so viele` : `${N(mcSlide.target / mcSlide.centre, 2)(l)}× or ${N(mcSlide.armCentre, 4)(l)} decades, ${N(mcSlide.ratio, 4)(l)} times as many`)),
+      mcBoth(l => (l === "de-DE" ? `${N(mcSlide.gap, 2)(l)}× in N ${N(mcSlide.computeGap, 2)(l)}× in C oder ${N(mcSlide.computeDecades, 4)(l)} Dekaden` : `${N(mcSlide.gap, 2)(l)}× in N is ${N(mcSlide.computeGap, 2)(l)}× in C or ${N(mcSlide.computeDecades, 4)(l)} decades`)),
+      mcBoth(l => (l === "de-DE" ? `${N(mcOver, 2)(l)} % zu viel` : `${N(mcOver, 2)(l)} % too many`)),
+      mcBoth(l => (l === "de-DE" ? `${mcSmall(l).two} statt ${mcSmall(l).printed}` : `${mcSmall(l).two} instead of ${mcSmall(l).printed}`))],
+    example: [
+      mcBoth(l => `d = ${mcBig(l).d}, d_ff = ${mcBig(l).ff}, L = ${mcBig(l).L}`),
+      mcBoth(l => `4·${mcBig(l).d}² = ${mcBig(l).attn}`), mcBoth(l => `3·${mcBig(l).d}·${mcBig(l).ff} = ${mcBig(l).ffn}`),
+      mcBoth(l => `${l === "de-DE" ? "zusammen" : "together"} ${mcBig(l).block}`),
+      mcBoth(l => `${mcBig(l).count} ≈ ${mcBig(l).printed} ${l === "de-DE" ? "Mrd." : "B"}`),
+      mcBoth(l => `${N(11.5, 1)(l)}·${mcBig(l).L}·${mcBig(l).d}²`),
+      mcBoth(l => `${mcSmall(l).L}·${mcSmall(l).block} = ${mcSmall(l).count} ≈ ${mcSmall(l).printed} ${l === "de-DE" ? "Mrd." : "B"}`),
+      mcBoth(l => `${mcInt(MC_SLIDE[0][1], l)}/${MC_SLIDE[0][5]} = ${mcAspects[0]} ${l === "de-DE" ? "bis" : "to"} ${mcBig(l).d}/${mcBig(l).L} = ${mcAspects[6]}`),
+      mcBoth(l => `${N(2.5, 1)(l)}/${N(MC_SLIDE[6][0], 3)(l)} = ${N(mcSlide.gap, 2)(l)}`),
+      mcBoth(l => `1/${N(MC_SLIDE[6][0], 3)(l)} = ${N(mcLow.gap, 2)(l)}`),
+      mcBoth(l => `N̄ = ${N(mcSlide.centre, 4)(l)} ${l === "de-DE" ? "Mrd." : "B"}`),
+      mcBoth(l => `log₁₀ ${N(mcSlide.target / mcSlide.centre, 2)(l)} = ${N(mcSlide.armCentre, 4)(l)} ${l === "de-DE" ? "Dekaden" : "decades"}`),
+      mcBoth(l => `${l === "de-DE" ? "zum Lauf mit 1 Mrd." : "to the run with 1 B"} ${N(mcLow.armCentre, 4)(l)}`),
+      mcBoth(l => `${N(mcSlide.gap, 2)(l)}² = ${N(mcSlide.computeGap, 2)(l)}`),
+      mcBoth(l => (l === "de-DE" ? `${N(MC_SEARCH_SHARE * 100, 0)(l)} % der FLOPs` : `${N(MC_SEARCH_SHARE * 100, 0)(l)} % of the target run's FLOPs`)),
+      mcBoth(l => `1/${N(mcSlide.computeGap, 2)(l)} = ${N(mcSlide.targetShare * 100, 2)(l)} %`),
+      mcBoth(l => (l === "de-DE" ? `${N(mcSlide.searchShare * 100, 2)(l)} % des Suchbudgets` : `${N(mcSlide.searchShare * 100, 2)(l)} % of the search budget`)),
+      mcBoth(l => (l === "de-DE" ? `${N(mcLow.searchShare * 100, 2)(l)} % des Suchbudgets` : `${N(mcLow.searchShare * 100, 2)(l)} % of the search budget`))],
+    check: [mcBoth(l => (l === "de-DE" ? `bis ${N(2.5, 1)(l)} Mrd.` : `to ${N(2.5, 1)(l)} B`))],
+    answer: [mcBoth(l => `${N(11.5, 1)(l)}·L·d²`), mcBoth(l => (l === "de-DE" ? "A3s 12·L·d²" : "A3's 12·L·d²")), mcBoth(l => (l === "de-DE" ? "9·L·d², treffen keine" : "9·L·d², hit none")),
+      mcBoth(l => (l === "de-DE" ? `d_h = 64 und d_ff/d = ${N(2.5, 1)(l)}` : `d_h = 64 and d_ff/d = ${N(2.5, 1)(l)}`)),
+      mcBoth(l => (l === "de-DE" ? `von ${mcAspects[0]} auf ${mcAspects[6]}, um ${N(mcDrift * 100, 0)(l)} %` : `from ${mcAspects[0]} to ${mcAspects[6]}, by ${N(mcDrift * 100, 0)(l)} %`)),
+      mcBoth(l => (l === "de-DE" ? `Nicht die ${N(mcSlide.armTop, 4)(l)} Dekaden` : `Not the ${N(mcSlide.armTop, 4)(l)} decades`)),
+      mcBoth(l => (l === "de-DE" ? `sondern ${N(mcSlide.armCentre, 4)(l)}` : `but ${N(mcSlide.armCentre, 4)(l)}`)),
+      mcBoth(l => `N̄ = ${N(mcSlide.centre, 4)(l)} ${l === "de-DE" ? "Mrd." : "B"}`),
+      mcBoth(l => (l === "de-DE" ? `${N(mcSlide.target / mcSlide.centre, 2)(l)}×, ${N(mcSlide.ratio, 4)(l)}-mal` : `${N(mcSlide.target / mcSlide.centre, 2)(l)}×, ${N(mcSlide.ratio, 4)(l)} times`)),
+      mcBoth(l => `${N(mcSlide.computeGap, 2)(l)}×`)]
+  };
+  const mcVerify = (where, locale, texts) => {
+    const column = locale === "de" ? 0 : 1;
+    for (const [field, pins] of Object.entries(MC_PINS))
+      for (const pin of pins) {
+        const seen = mcHits(texts[field], pin[column]);
+        if (seen !== pin[2]) mcFail(`${where}/${locale}/${field}: "${pin[column]}" stands ${seen} times, expected ${pin[2]}`);
+      }
+    const twin = mcTexts(locale === "de" ? "en" : "de");
+    const figures = (text, lang) => (String(text).match(/\d+(?:[.,]\d+)*/g) || [])
+      .map(token => (lang === "de" ? token.replace(/\.(?=\d{3}\b)/g, "").replace(",", ".") : token.replace(/,(?=\d{3}\b)/g, "")));
+    for (const field of Object.keys(MC_PINS)) {
+      const mine = figures(texts[field], locale), theirs = figures(twin[field], locale === "de" ? "en" : "de");
+      if (mine.join("|") !== theirs.join("|")) mcFail(`${where}/${field}: the two languages print different figures or a different order`);
+    }
+  };
+  for (const locale of ["de", "en"]) mcVerify("card", locale, mcTexts(locale));
+  mcChecks += Object.values(MC_PINS).flat().length * 2 + 18;
+
+  // --- the figures the card was written for stood nowhere else -------------------------------------
+  const mcCutDe = text => {
+    const pieces = [text.slice(text.indexOf('{id:"minicpm-shape-gap"'), text.indexOf("\n", text.indexOf('{id:"minicpm-shape-gap"'))),
+      text.slice(text.indexOf('"minicpm-shape-gap": "'), text.indexOf("\n", text.indexOf('"minicpm-shape-gap": "'))),
+      sliceDeclaration(text, "renderTargetMiniCpm")];
+    if (pieces.some(piece => piece.length < 100)) mcFail("the German card, its answer or the stage cannot be located for the exclusion sweep");
+    return pieces.reduce((rest, piece) => rest.split(piece).join(""), text);
+  };
+  const mcCutEn = text => {
+    const start = text.indexOf('    "minicpm-shape-gap": {');
+    if (start < 0) mcFail("the English card cannot be located for the exclusion sweep");
+    const rest = text.slice(0, start) + text.slice(text.indexOf("\n    },\n", start) + "\n    },\n".length);
+    // the static sentences of the stage: key and value, the German key carries the same figures
+    return Object.values(MC_SENTENCES).reduce((acc, sentence) => {
+      const line = `${JSON.stringify(sentence)}: ${JSON.stringify(pack.ui[sentence])}`;
+      if (!acc.includes(line)) mcFail("a stage sentence's English entry cannot be located for the exclusion sweep");
+      return acc.split(line).join("");
+    }, rest);
+  };
+  const mcOutside = mcCutDe(source) + mcCutEn(englishSource);
+  if (mcOutside.length >= source.length + englishSource.length) mcFail("the exclusion sweep cut nothing out");
+  const mcBare = token => (mcOutside.match(new RegExp(`(?<![\\d.,])${token.replace(/[.,]/g, "\\$&")}(?![\\d])`, "g")) || []).length;
+  for (const [value, digits] of [[mcSlide.armCentre, 4], [mcSlide.ratio, 4], [mcSlide.centre, 4], [mcSlide.armTop, 4]])
+    for (const locale of ["de-DE", "en-US"]) {
+      const token = mcNum(value, digits, locale), seen = mcBare(token);
+      if (seen) mcFail(`"${token}" stands ${seen} times outside this card and its stage, so the gap it was written for has moved`);
+      mcChecks++;
+    }
+
+  // --- fixtures: the block has to be able to see, and a control that must stay green ---------------
+  const mcBust = (locale, key, from, to) => {
+    const texts = mcTexts(locale);
+    if (!String(texts[key]).includes(from)) mcFail(`fixture: ${locale}/${key} does not contain "${from}"`);
+    try { mcVerify("fixture", locale, { ...texts, [key]: String(texts[key]).replace(from, to) }); } catch { return true; }
+    return false;
+  };
+  const mcCaught = [
+    mcBust("de", "example", "498.548.736", "498.584.736"),     // the count of the largest row
+    mcBust("en", "pitfall", "1.4454", "1.4544"),               // the arm from the centroid
+    mcBust("de", "answer", "0,0896", "0,0869"),                // the centroid
+    mcBust("en", "example", "15.94", "15.49"),                 // the share of A3's search budget
+    mcBust("de", "intuition", "von 40 auf 56", "von 40 auf 65"), // the aspect drift
+    mcBust("en", "pitfall", "too many", "too few"),            // the direction of A3's overcount
+    mcBust("de", "vars", "3·2,5 = 7,5", "3·2,5 = 7,0"),        // the FFN coefficient
+    mcBust("en", "answer", "25.10×", "5.01×")                  // compute against N
+  ];
+  if (!mcCaught.every(Boolean))
+    mcFail(`fixture(s) ${mcCaught.map((caught, index) => (caught ? "" : index + 1)).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let mcControl = true;
+  try { for (const locale of ["de", "en"]) mcVerify("control", locale, mcTexts(locale)); } catch { mcControl = false; }
+  if (!mcControl) mcFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  mcChecks += mcCaught.length + 1;
+
+  console.log(`card minicpm shape gap OK: ${mcChecks} checks -- lecture 11's MiniCPM table recounted: L(4d^2 + 3 d d_ff) = 11.5 L d^2 rounds to all seven printed N, A3's 12 L d^2 and a two-matrix FFN to none, d/L moves from ${mcAspects[0]} to ${mcAspects[6]}; "~5x" is 2.5/0.499 = ${mcSlide.gap.toFixed(2)} (${mcSlide.armTop.toFixed(4)} decades) from the largest model, but ${mcSlide.armCentre.toFixed(4)} decades from the log centroid ${mcSlide.centre.toFixed(4)} B (${mcSlide.ratio.toFixed(4)}x), ${mcSlide.computeGap.toFixed(2)}x in compute at fixed D/N, ${(mcSlide.searchShare * 100).toFixed(2)} % of A3's search budget; centroid proved on a second route, ${mcStates} states rendered and read back in German and English, inert in both directions`);
 }
