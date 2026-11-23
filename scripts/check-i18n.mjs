@@ -7847,6 +7847,10 @@ function panelGroupControls(group) {
 // moved, mode D with every older control flipped -- are rendered in the block `card minicpm shape gap`.
 const tcOld = (list, keep) => (state, api) => (state.tcMode === "minicpm" ? [keep] : api[list].map(entry => entry.key));
 const tcNew = (list, keep) => (state, api) => (state.tcMode === "minicpm" ? api[list].map(entry => entry.key) : [keep]);
+// run-plan's mode C (v181) reads only its own two selects -- the same split, the crossed states are
+// rendered in the block `card chinchilla three methods`.
+const rpOld = (list, keep) => (state, api) => (state.rpMode === "methods" ? [keep] : api[list].map(entry => entry.key));
+const rpNew = (list, keep) => (state, api) => (state.rpMode === "methods" ? api[list].map(entry => entry.key) : [keep]);
 const renderLabs = [
   {
     // lsh-bands joined this sweep with mode C (v171). Until then its stage functions read the DOM
@@ -8318,89 +8322,106 @@ const renderLabs = [
       "rpSpan", "rpTiersOf", "rpPerTier", "rpStep", "rpLadder", "rpFit", "rpWasteFactor",
       "rpPlan", "RP_FACTORS", "rpFactor", "RP_WASTE_LEVELS", "rpBandEdge", "rpInt", "rpSci",
       "rpPct", "rpSigned", "rpRead", "renderRunPlanLadder", "renderRunPlanTolerance",
-      "rpStageMarkup"],
+      "RP_GOPHER_FLOPS", "RP_METHODS", "RP_BUDGETS", "RP_MINICPM_A", "RP_MINICPM_B", "RP_MINICPM_EXPONENT",
+      "RP_MINICPM_PRINTED", "RP_AMP_BASE", "RP_AMP_POWER", "RP_AMP_DRIFT", "rpMethod", "rpBudget", "rpMethodN",
+      "rpMethodRow", "rpMiniCpmRatio", "renderRunPlanMethods", "rpStageMarkup"],
     options: {
-      rpMode: ["ladder", "tolerance"], rpSpan: "RP_SPANS", rpTiers: "RP_TIERS",
-      rpPer: "RP_PER_TIER", rpStep: "RP_STEPS", rpFactor: "RP_FACTORS"
+      rpMode: ["ladder", "tolerance", "methods"], rpSpan: rpOld("RP_SPANS", "s64"), rpTiers: rpOld("RP_TIERS", "t4"),
+      rpPer: rpOld("RP_PER_TIER", "p5"), rpStep: rpOld("RP_STEPS", "g110"), rpFactor: rpOld("RP_FACTORS", "f200"),
+      rpMethBudget: rpNew("RP_BUDGETS", "gopher"), rpMethPick: rpNew("RP_METHODS", "m1")
     },
     // Mode A buys a plan and reads what it was worth; mode B prices a deviation without
     // any plan at all. Nothing the plan sets may reach the tolerance table, or the claim
     // that the price is scale-free would quietly depend on the ladder.
     controls: {
       rpSpan: ["ladder"], rpTiers: ["ladder"], rpPer: ["ladder"], rpStep: ["ladder"],
-      rpFactor: ["tolerance"]
+      rpFactor: ["tolerance"], rpMethBudget: ["methods"], rpMethPick: ["methods"]
     },
     anchors: [
       // The whole lab rests on every plan costing the same. Two plans as different as the
       // grid allows have to print the identical second count, and it has to be on screen.
-      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200" },
+      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         '<strong data-rpcost="1">4 × 5 Runs = 43,200.0000 s</strong>',
         "the budget line is what makes the comparison fair and has to be read, not assumed"],
-      [{ rpMode: "ladder", rpSpan: "s4", rpTiers: "t6", rpPer: "p7", rpStep: "g125", rpFactor: "f200" },
+      [{ rpMode: "ladder", rpSpan: "s4", rpTiers: "t6", rpPer: "p7", rpStep: "g125", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         '<strong data-rpcost="1">6 × 7 Runs = 43,200.0000 s</strong>',
         "and the worst plan in the lab has to print the same cost as the best one"],
       // Mode A's fitted exponent, at the setting the lab's own observe text names.
-      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200" },
+      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         '<strong data-rpslope="1">a = 0.451874</strong>',
         "a grid fine enough to change its mind recovers the truth, and the number has to reach the screen"],
-      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200" },
+      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         '<td data-rppick="1">1</td>',
         "and it recovers it because the chosen index travels across the tiers"],
       // Mutation testing found this one: the measured column could print the truth instead,
       // and every other anchor still held -- while the grid error beside it kept reporting a
       // deviation the table no longer showed. The measurement and its error are read back
       // together, in a state where the two numbers are far apart.
-      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200" },
+      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         '<td data-rpmeasured="2">9.6212e+7</td>',
         "the measured column has to hold the grid point the tier actually picked"],
-      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200" },
+      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         '<td data-rprowdev="2">−4.15 %</td>',
         "and its error column has to be that same point measured against the truth beside it"],
-      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g160", rpFactor: "f200" },
+      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g160", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         '<td data-rpmeasured="3">2.3283e+8</td>',
         "a locked grid measures the prior itself, and the number on screen has to show that"],
-      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g160", rpFactor: "f200" },
+      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g160", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         '<td data-rprowdev="3">+24.03 %</td>',
         "24 % off in the top tier, which is what a fit of exactly 0.5 is built out of"],
       // The same plan with a coarser grid: the index locks and the fit becomes the prior.
       // Both halves are anchored, because the exponent alone could move for other reasons.
-      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g160", rpFactor: "f200" },
+      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g160", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         '<strong data-rpslope="1">a = 0.500000</strong>',
         "one step coarser and the same ladder returns the prior's exponent"],
-      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g160", rpFactor: "f200" },
+      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g160", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         '<td data-rppick="3">2</td>',
         "because every tier now picks the same grid index"],
-      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g160", rpFactor: "f200" },
+      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g160", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         "Dieser Plan hat deinen Prior zurückgegeben, nicht die Daten.",
         "and the verdict has to say so, or the reader sees a clean fit and no warning"],
-      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200" },
+      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         "Dieses Raster hat sich unterwegs umentschieden",
         "the verdict has to follow the grid, not the mode"],
       // An edge minimum is what scaling-fit warns about; here it has to be visible in the
       // row it happened in, not only in the explaining paragraph.
-      [{ rpMode: "ladder", rpSpan: "s4", rpTiers: "t6", rpPer: "p3", rpStep: "g125", rpFactor: "f200" },
+      [{ rpMode: "ladder", rpSpan: "s4", rpTiers: "t6", rpPer: "p3", rpStep: "g125", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         '<td data-rppick="5">0 ⚠</td>',
         "a minimum on the boundary of the grid has to be marked in its own row"],
       // What the plan was worth, in both currencies, at the two ends of the range.
-      [{ rpMode: "ladder", rpSpan: "s4", rpTiers: "t6", rpPer: "p7", rpStep: "g125", rpFactor: "f200" },
+      [{ rpMode: "ladder", rpSpan: "s4", rpTiers: "t6", rpPer: "p7", rpStep: "g125", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         '<strong data-rpwaste="1">15.6024 %</strong>',
         "the worst plan's price is the number the lever paragraph names"],
-      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t3", rpPer: "p7", rpStep: "g125", rpFactor: "f200" },
+      [{ rpMode: "ladder", rpSpan: "s64", rpTiers: "t3", rpPer: "p7", rpStep: "g125", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         '<strong data-rpdev="1">1.0022 × · +0.22 %</strong>',
         "and the best plan's deviation is the other end of that same range"],
       // Mode B: the price table and the band, both scale-free numbers.
-      [{ rpMode: "tolerance", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200" },
+      [{ rpMode: "tolerance", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         '<td data-rptolshare="f200">13.5679 %</td>',
         "twice the optimal size costs 13.5679 % of the run"],
-      [{ rpMode: "tolerance", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200" },
+      [{ rpMode: "tolerance", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         '<td data-rptolshare="f050">13.9178 %</td>',
         "and half of it costs 13.9178 %, which is the whole asymmetry paragraph on one line"],
-      [{ rpMode: "tolerance", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200" },
+      [{ rpMode: "tolerance", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
         '<td data-rpband="0.01">0.8355 × bis 1.1977 ×</td>',
         "the one-percent band is the accuracy the assignment actually demands"],
-      [{ rpMode: "tolerance", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f050" },
+      [{ rpMode: "tolerance", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f050", rpMethBudget: "gopher", rpMethPick: "m1" },
         '<strong data-rptolwaste="1">13.9178 %</strong>',
-        "and the chosen row has to reach the ledger above the table"]
+        "and the chosen row has to reach the ledger above the table"],
+      // Mode C: lecture 9's three methods. The printed parameters' D/N at Gopher's budget is the figure
+      // the card was written for, the slide's own method-3 projection the one it is checked against.
+      [{ rpMode: "methods", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
+        '<td data-rpmr="m3r">92.65</td>',
+        "the printed parameters put 92.65 tokens per parameter at Gopher's budget, 4.6 times the rule of thumb"],
+      [{ rpMode: "methods", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m1" },
+        '<td data-rpmr="m3">60.00</td>',
+        "and the slide's own method-3 projection, 40 B, already reads 60.00"],
+      [{ rpMode: "methods", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200", rpMethBudget: "a3", rpMethPick: "r20" },
+        '<td data-rpmf="r20">1.4536 ×</td>',
+        "mode A's prior sits a factor 1.4536 off this lab's own truth at its own target"],
+      [{ rpMode: "methods", rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200", rpMethBudget: "gopher", rpMethPick: "m3" },
+        '<strong data-rpmspread="1">2.1523 × · 4.6324 × = (2.1523)²</strong>',
+        "the spread in D/N is the square of the spread in N, on the screen"]
     ]
   },
   {
@@ -34907,4 +34928,423 @@ ${sliceDeclaration(source, "expNum")}
   mcChecks += mcCaught.length + 1;
 
   console.log(`card minicpm shape gap OK: ${mcChecks} checks -- lecture 11's MiniCPM table recounted: L(4d^2 + 3 d d_ff) = 11.5 L d^2 rounds to all seven printed N, A3's 12 L d^2 and a two-matrix FFN to none, d/L moves from ${mcAspects[0]} to ${mcAspects[6]}; "~5x" is 2.5/0.499 = ${mcSlide.gap.toFixed(2)} (${mcSlide.armTop.toFixed(4)} decades) from the largest model, but ${mcSlide.armCentre.toFixed(4)} decades from the log centroid ${mcSlide.centre.toFixed(4)} B (${mcSlide.ratio.toFixed(4)}x), ${mcSlide.computeGap.toFixed(2)}x in compute at fixed D/N, ${(mcSlide.searchShare * 100).toFixed(2)} % of A3's search budget; centroid proved on a second route, ${mcStates} states rendered and read back in German and English, inert in both directions`);
+}
+
+// ---- card chinchilla three methods: lecture 9's three ways to one optimum, and their D/N (v181) ------
+// Lecture 9 sets the Chinchilla authors' three methods side by side on PDF page 45 -- as an image: the
+// exponents a = 0.50 / 0.49 / 0.46 (Kaplan 0.73) -- projects each for Gopher's 5.76e23 FLOPs on pages
+// 46-48 (67, 63 and 40 B parameters) and calls method 3 "likely flawed" on page 49. Lecture 11 shows
+// MiniCPM's joint fit on page 23 (7.54e-2/N^0.30 + 2.92e-1/D^0.30 + 0.25, D/N = 95.60 at 1e21). Against
+// the chain head the app taught method 2 only, never named the three, and the truth of run-plan --
+// Hoffmann's printed parametric fit -- is method 3: at Gopher's budget its D/N is 92.65, at the lab's
+// own target 42.26, while the app's target-config told the reader that "their fit" lands near 20 and
+// that a ratio above 30 means one of the two inputs is wrong.
+//
+// This block types the slides as external constants, recomputes the printed fit's optimum on a second
+// route (a bisection on the sign of the IsoFLOP slope instead of the closed form) and its waste on a
+// second route (a bisection for the compute that reaches the same loss instead of the frontier ratio),
+// renders all fifteen states of mode C in both locales and reads every cell back, holds the panel and
+// the inertness in both directions, pins every figure of the card and of the static sentences as
+// derived, holds the corrected sentences, and proves it can see with fixtures and a green control.
+{
+  const ctFail = message => { throw new Error(`card chinchilla three methods: ${message}`); };
+  let ctChecks = 0;
+  const ctCard = base.formulas.find(item => item.id === "chinchilla-three-methods");
+  const ctEn = englishFormulas["chinchilla-three-methods"];
+  if (!ctCard) ctFail("the card is not in FORMULAS");
+  if (!ctEn) ctFail("the card has no English twin");
+  if (!ctCard.answer) ctFail("the card has no answer key");
+  if (!ctEn.answer) ctFail("the English twin has no answer key");
+  if (JSON.stringify(ctCard.sources) !== JSON.stringify(["l09", "l11", "a3"])) ctFail(`the card cites ${JSON.stringify(ctCard.sources)} instead of lectures 9 and 11 and A3`);
+  ctChecks += 5;
+  // curated where the slides stand, by dependency rather than position
+  const ctL09 = base.lectureGuides.l09.formulas, ctL11 = base.lectureGuides.l11.formulas;
+  const ctConcept = base.concepts.find(item => item.id === "isoflops").formulas;
+  if (!(ctL09.indexOf("chinchilla-three-methods") > ctL09.indexOf("isoflops-extrapolation") && ctL09.indexOf("isoflops-extrapolation") > ctL09.indexOf("scaling-optimal-fit") && ctL09.indexOf("scaling-optimal-fit") >= 0))
+    ctFail("lecture 9 must print the card after the method-2 fit and its lever arm, which the card compares against");
+  if (!base.lectureGuides.l09.labs.includes("run-plan")) ctFail("lecture 9 does not reach the lab whose mode C computes its slides");
+  if (ctL11.indexOf("minicpm-shape-gap") < 0 || ctL11.indexOf("chinchilla-three-methods") !== ctL11.indexOf("minicpm-shape-gap") + 1)
+    ctFail("lecture 11 must print the card right after minicpm-shape-gap -- slide 13 before slides 23-24");
+  if (!(ctConcept.indexOf("chinchilla-three-methods") > ctConcept.indexOf("scaling-optimal-fit") && ctConcept.indexOf("scaling-optimal-fit") >= 0))
+    ctFail("the isoflops concept must carry the card after scaling-optimal-fit, the method-2 fit it compares against");
+  if (ctConcept[ctConcept.length - 1] !== "wallclock-bridge") ctFail("the card displaced wallclock-bridge from the end of the isoflops concept");
+  const ctFind = (node, id) => { if (!node || typeof node !== "object") return null; if (node.id === id) return node; for (const v of Object.values(node)) { const hit = ctFind(v, id); if (hit) return hit; } return null; };
+  const ctStep = ctFind(readConstant("QUICK_PATH"), "a3-scaling");
+  if (!ctStep || !(ctStep.formulas || []).includes("chinchilla-three-methods") || !ctStep.core.includes("scaling_laws"))
+    ctFail("the quick-path step that carries scaling_laws does not carry the card, although A3 asks for the method or methods");
+  if (base.formulaRefs.chinchilla_three_methods !== "L9 S. 45–50 · L11 S. 23–24, 33 · A3 S. 2–3, 8" || !englishSource.includes(`"chinchilla_three_methods": "L9 p. 45–50 · L11 p. 23–24, 33 · A3 p. 2–3, 8"`))
+    ctFail("the page references are missing in one language");
+  ctChecks += 7;
+
+  // --- the external figures: slides 45-48 of lecture 9, slide 23 of lecture 11, Hoffmann's printed fit --
+  const CT_GOPHER = 5.76e23;                                     // L9 pp. 46-48: "the compute budget of Gopher"
+  const CT_SLIDE = [["m1", 0.50, 67e9], ["m2", 0.49, 63e9], ["m3", 0.46, 40e9]]; // p. 45 exponents, pp. 46-48 projections
+  const CT_KAPLAN = 0.73;                                        // p. 45, last row
+  const CT_METHOD1_TOKENS = 1.5e12;                              // p. 46, right panel: 1.5T
+  const CT_FIT = { E: 1.69, A: 406.4, B: 410.7, alpha: 0.34, beta: 0.28 };  // Hoffmann et al.'s printed fit
+  const CT_MINICPM = { A: 0.0754, B: 0.292, exponent: 0.30, printed: 95.60 }; // L11 p. 23
+  const ctNames = renderLabs.find(lab => lab.id === "run-plan").names;
+  const ctApi = renderApi(ctNames, {});
+  if (ctApi.RP_GOPHER_FLOPS !== CT_GOPHER) ctFail("the lab's Gopher budget is not 5.76e23");
+  const ctAnchored = ctApi.RP_METHODS.filter(method => method.anchor !== null).map(method => [method.key, method.exponent, method.anchor]);
+  if (JSON.stringify(ctAnchored) !== JSON.stringify(CT_SLIDE)) ctFail("the lab's three anchored lines are not slides 45-48");
+  if (JSON.stringify(ctApi.RP_METHODS.map(method => method.key)) !== JSON.stringify(["m1", "m2", "m3", "m3r", "r20"])) ctFail("the five lines are not methods 1-3, the printed parameters and the rule of thumb, in that order");
+  if (ctApi.RP_METHODS.find(method => method.key === "m3r").exponent !== ctApi.RP_N_EXPONENT) ctFail("the printed parameters' line does not carry the lab's own compute-optimal exponent");
+  if (ctApi.RP_METHODS.find(method => method.key === "r20").exponent !== 0.5) ctFail("the rule of thumb is not a line with exponent 1/2");
+  if ([ctApi.RP_LOSS_E, ctApi.RP_LOSS_A, ctApi.RP_LOSS_B, ctApi.RP_ALPHA, ctApi.RP_BETA].join() !== [CT_FIT.E, CT_FIT.A, CT_FIT.B, CT_FIT.alpha, CT_FIT.beta].join())
+    ctFail("the lab's truth is no longer Hoffmann's printed fit");
+  if ([ctApi.RP_MINICPM_A, ctApi.RP_MINICPM_B, ctApi.RP_MINICPM_EXPONENT, ctApi.RP_MINICPM_PRINTED].join() !== [CT_MINICPM.A, CT_MINICPM.B, CT_MINICPM.exponent, CT_MINICPM.printed].join())
+    ctFail("the lab's MiniCPM constants are not slide 23");
+  const CT_BUDGETS = [["gopher", CT_GOPHER], ["c21", 1e21], ["a3", ctApi.RP_TARGET_FLOPS]];
+  if (JSON.stringify(ctApi.RP_BUDGETS.map(entry => [entry.key, entry.compute])) !== JSON.stringify(CT_BUDGETS)) ctFail("the three budgets are not Gopher's, MiniCPM's 1e21 and the lab's own target");
+  if (ctApi.RP_TARGET_FLOPS !== 1e15 * 48 * 3600) ctFail("the lab's target moved, so the budget label lies");
+  ctChecks += 10;
+
+  // --- second routes: the optimum by search, the waste by bisection -------------------------------
+  const ctLoss = (n, d) => CT_FIT.E + CT_FIT.A / n ** CT_FIT.alpha + CT_FIT.B / d ** CT_FIT.beta;
+  // the root of dL/d(ln N) on the IsoFLOP slice, by bisection on its sign: -alpha A N^-alpha + beta B D^-beta
+  // with D = C/(6N). A search on the loss values themselves stalls near 1e-7 because the valley is flat;
+  // the sign of the slope resolves to the last bit, so the tolerances below can be the arithmetic's own.
+  const ctArgmin = compute => {
+    let low = Math.log(1e3), high = Math.log(1e15);
+    const slope = x => -CT_FIT.alpha * CT_FIT.A * Math.exp(-CT_FIT.alpha * x) + CT_FIT.beta * CT_FIT.B * (compute / (6 * Math.exp(x))) ** -CT_FIT.beta;
+    for (let step = 0; step < 200; step++) { const mid = (low + high) / 2; if (slope(mid) < 0) low = mid; else high = mid; }
+    return Math.exp((low + high) / 2);
+  };
+  const ctFrontier = compute => { const n = ctArgmin(compute); return ctLoss(n, compute / (6 * n)); };
+  // the compute an optimally sized model needs to reach the loss of a model f times the optimum
+  const ctWaste = (factor, compute) => {
+    const n = factor * ctArgmin(compute), target = ctLoss(n, compute / (6 * n));
+    let low = Math.log(compute) - 20, high = Math.log(compute);
+    for (let step = 0; step < 200; step++) { const mid = (low + high) / 2; if (ctFrontier(Math.exp(mid)) > target) low = mid; else high = mid; }
+    return 1 - Math.exp((low + high) / 2) / compute;
+  };
+  const ctA = CT_FIT.beta / (CT_FIT.alpha + CT_FIT.beta);
+  const ctLine = (key, compute) => {
+    if (key === "m3r") return ctArgmin(compute);
+    if (key === "r20") return Math.sqrt(compute / 120);
+    const [, a, anchor] = CT_SLIDE.find(row => row[0] === key);
+    return anchor * (compute / CT_GOPHER) ** a;
+  };
+  const ctExponent = key => (key === "m3r" ? ctA : key === "r20" ? 0.5 : CT_SLIDE.find(row => row[0] === key)[1]);
+  const CT_KEYS = ["m1", "m2", "m3", "m3r", "r20"];
+  const ctRows = compute => Object.fromEntries(CT_KEYS.map(key => {
+    const n = ctLine(key, compute), truth = ctArgmin(compute), factor = n / truth;
+    return [key, { n, ratio: compute / (6 * n * n), drift: 10 ** (1 - 2 * ctExponent(key)), factor, waste: Math.abs(factor - 1) < 1e-12 ? 0 : ctWaste(factor, compute) }];
+  }));
+  const ctClose = (a, b, tol) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+  const ctTable = {};
+  for (const [budgetKey, compute] of CT_BUDGETS) {
+    ctTable[budgetKey] = ctRows(compute);
+    for (const key of CT_KEYS) {
+      const mine = ctTable[budgetKey][key], lab = ctApi.rpMethodRow(ctApi.rpMethod(key), compute);
+      if (!ctClose(lab.params, mine.n, 1e-10)) ctFail(`${budgetKey}/${key}: the lab's N ${lab.params} is not ${mine.n}`);
+      if (!ctClose(lab.ratio, mine.ratio, 1e-10)) ctFail(`${budgetKey}/${key}: the lab's D/N ${lab.ratio} is not ${mine.ratio}`);
+      if (!ctClose(lab.drift, mine.drift, 1e-12)) ctFail(`${budgetKey}/${key}: the lab's drift ${lab.drift} is not ${mine.drift}`);
+      if (!ctClose(lab.factor, mine.factor, 1e-10)) ctFail(`${budgetKey}/${key}: the lab's factor ${lab.factor} is not ${mine.factor}`);
+      if (Math.abs(lab.waste - mine.waste) > 1e-10) ctFail(`${budgetKey}/${key}: the lab's waste ${lab.waste} is not ${mine.waste} found by bisection`);
+      ctChecks += 5;
+    }
+    // the card's closed form for D*/N*: the prefactor ratio to the power 2/(alpha+beta), times the drift in C
+    const closed = ((CT_FIT.beta * CT_FIT.B) / (CT_FIT.alpha * CT_FIT.A)) ** (2 / (CT_FIT.alpha + CT_FIT.beta)) * (compute / 6) ** ((CT_FIT.alpha - CT_FIT.beta) / (CT_FIT.alpha + CT_FIT.beta));
+    if (!ctClose(closed, ctTable[budgetKey].m3r.ratio, 1e-10)) ctFail(`${budgetKey}: (beta B/(alpha A))^(2/(alpha+beta)) (C/6)^((alpha-beta)/(alpha+beta)) = ${closed} is not the searched D/N ${ctTable[budgetKey].m3r.ratio}`);
+    // the two spreads are one square apart, at every budget
+    const ns = CT_KEYS.map(key => ctTable[budgetKey][key].n), rs = CT_KEYS.map(key => ctTable[budgetKey][key].ratio);
+    if (!ctClose((Math.max(...ns) / Math.min(...ns)) ** 2, Math.max(...rs) / Math.min(...rs), 1e-9)) ctFail(`${budgetKey}: the spread in D/N is not the square of the spread in N`);
+    ctChecks += 2;
+  }
+  const ctG = ctTable.gopher, ctT = ctTable.a3;
+  const ctMini = exponent => (CT_MINICPM.B / CT_MINICPM.A) ** (1 / exponent);
+  const ctPower = 2 / (CT_FIT.alpha + CT_FIT.beta), ctBase = (CT_FIT.beta * CT_FIT.B) / (CT_FIT.alpha * CT_FIT.A);
+  const ctDriftExp = (CT_FIT.alpha - CT_FIT.beta) / (CT_FIT.alpha + CT_FIT.beta);
+  const ctSpreadN = Math.max(...CT_KEYS.map(key => ctG[key].n)) / Math.min(...CT_KEYS.map(key => ctG[key].n));
+  const ctSpreadR = Math.max(...CT_KEYS.map(key => ctG[key].ratio)) / Math.min(...CT_KEYS.map(key => ctG[key].ratio));
+  const ctIsoRange = CT_BUDGETS.flatMap(([key]) => ["m1", "m2"].map(method => ctTable[key][method].ratio));
+  // the directions the sentences state
+  if (!(ctT.m3.ratio > Math.max(ctT.m1.ratio, ctT.m2.ratio) && ctT.m3r.ratio > ctT.m3.ratio)) ctFail("method 3 is not already higher at the lab's target");
+  if (!(ctG.m3r.n < ctG.m3.n && ctG.m3.n < ctG.m2.n)) ctFail("the printed parameters no longer miss their own slide's 40 B downward");
+  if (!(ctMini(0.295) > CT_MINICPM.printed && CT_MINICPM.printed > ctMini(0.305))) ctFail("the printed 95.60 no longer lies inside the rounding interval of the common exponent");
+  if (Math.abs(CT_METHOD1_TOKENS / 67e9 - ctG.m1.ratio) < 0.5) ctFail("the slide's 1.5T/67B and the convention's C/(6N^2) no longer differ, so the dims limit is empty");
+  if (ctApi.RP_METHODS.length !== 5 || ctApi.RP_BUDGETS.length !== 3) ctFail("the sentences speak of five lines and three budgets");
+  ctChecks += 5;
+
+  // --- every state of mode C, rendered in both locales and read back ------------------------------
+  const ctRender = (locale, translate) => {
+    const ordered = [...ctNames].sort((a, b) => declarationStart(a) - declarationStart(b));
+    const stubs = `
+      const esc = value => String(value ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+      const localeCode = () => "${locale}";
+${sliceDeclaration(source, "fixedNum")}
+${sliceDeclaration(source, "expNum")}
+`;
+    return runInNewContext(`${stubs}${ordered.map(name => sliceDeclaration(source, name)).join("\n")}; ({${ordered.join(",")}})`,
+      { localizedUi: translate });
+  };
+  const ctDe = ctRender("de-DE", value => String(value)), ctEnApi = ctRender("en-US", panelTranslator);
+  const ctNum = (value, digits, locale) => Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const ctSci = (value, locale) => { const text = Number(value).toExponential(4); return locale === "de-DE" ? text.replace(".", ",") : text; };
+  const ctCell = (html, attr) => {
+    const hit = html.match(new RegExp(`data-${attr}>([^<]*)<`));
+    if (!hit) ctFail(`the markup carries no ${attr} cell`);
+    return hit[1];
+  };
+  // option labels name what they select, in both languages
+  for (const method of ctApi.RP_METHODS) {
+    const en = pack.ui[method.label], name = pack.ui[method.name];
+    if (!en || !name) ctFail(`the line ${method.key} has no English label or name`);
+    if (method.anchor !== null) {
+      const de = `a = ${ctNum(method.exponent, 2, "de-DE")} · ${ctNum(method.anchor / 1e9, 0, "de-DE")} Mrd.)`, enWant = `a = ${ctNum(method.exponent, 2, "en-US")} · ${ctNum(method.anchor / 1e9, 0, "en-US")} B)`;
+      if (!method.label.endsWith(de) || !en.endsWith(enWant)) ctFail(`the label of ${method.key} does not name its slide's exponent and projection`);
+      if (!method.label.startsWith(`Methode ${method.key[1]} · `) || !en.startsWith(`Method ${method.key[1]} · `)) ctFail(`the label of ${method.key} does not name its method`);
+    }
+    ctChecks += 3;
+  }
+  const CT_BUDGET_LABELS = { gopher: ["C = 5,76·10²³ · ", "C = 5.76·10²³ · "], c21: ["C = 10²¹ · ", "C = 10²¹ · "], a3: ["C = 1,728·10²⁰ · ", "C = 1.728·10²⁰ · "] };
+  for (const entry of ctApi.RP_BUDGETS) {
+    const en = pack.ui[entry.label], [de, enWant] = CT_BUDGET_LABELS[entry.key];
+    if (!entry.label.startsWith(de) || !en || !en.startsWith(enWant)) ctFail(`the budget label of ${entry.key} does not name its C in both languages`);
+    ctChecks++;
+  }
+  if (ctNum(ctApi.RP_TARGET_FLOPS / 1e20, 3, "de-DE") !== "1,728") ctFail("the a3 budget label no longer names the lab's target");
+
+  const CT_SENTENCES = {
+    head: "Lecture 9 stellt auf S. 45 drei Methoden nebeneinander, mit denen die Chinchilla-Autoren aus denselben Läufen N_opt ∝ C^a schätzen, und projiziert jede auf S. 46–48 für Gophers Budget. Die Wahrheit dieses Labs ist Methode 3 mit Hoffmanns gedruckten Parametern – genau die Methode, die Lecture 9 auf S. 49 „likely flawed“ nennt. Wähle ein Budget und die Gerade, die du ausrechnen willst; die Tabelle zeigt alle fünf nebeneinander.",
+    spread: "Methoden 1 und 2 landen bei allen drei Budgets zwischen 20,57 und 24,19 Tokens je Parameter und bleiben dort, weil ihr Exponent bei 1/2 liegt: D/N wandert mit 10^(1 − 2a) je Dekade, also mit 1,0000 und 1,0471. Methode 3 liegt schon beim A3-Ziel dieses Labs höher und steigt mit 1,2023 je Dekade weiter, mit den gedruckten Parametern mit 1,2496 – das ist die grüne Linie auf S. 49, und die Nachrechnung mit den Rohdaten bleibt dort flach. Bei Gophers Budget streuen die fünf Geraden in N um 2,1523×, in D/N um 4,6324×: das Quadrat, weil D/N = C/(6N²).",
+    a3: "A3 empfiehlt auf S. 3, je Budget den Lauf mit dem niedrigsten Loss als Minimum zu nehmen – Methode 2. Wenn du für den vorhergesagten Loss zusätzlich eine Fläche L(N, D) fittest, frag sie nicht blind nach ihrem Minimum: rechne an jedem deiner Tiers ihr D/N am Minimum, C/(6N²), gegen das D/N deines gemessenen Minimums. Ein Faktor q dort ist √q in N, und jeder Unterschied im Exponenten wird bis zum Ziel mit den Dekaden multipliziert. Die Zeile „D/N-Probe gegen Methode 2“ rechnet genau das für die gewählte Gerade.",
+    honest: "Nicht, dass eine der Geraden für A3s API gilt – sie sind Chinchillas Läufe, übertragbar ist nur die Rechnung. Die Verschwendung ist auf der Fläche von Hoffmanns gedruckten Parametern gerechnet, also in der Welt der Methode, die Lecture 9 für fehlerhaft hält; sie misst, was der Streit der Methoden dort wert wäre, nicht, was er wirklich kostet. Und D/N = C/(6N²) ist A3s Konvention C = 6ND: die Folie liest für Methode 1 1,5 Bio. / 67 Mrd. = 22,39, weil Hoffmann et al. FLOPs genauer zählen."
+  };
+  const ctFigures = text => (String(text).match(/\d+(?:[.,]\d+)*/g) || []).map(token => token.replace(",", ".")).join("|");
+  for (const [key, sentence] of Object.entries(CT_SENTENCES)) {
+    if (!source.includes(sentence)) ctFail(`the ${key} sentence is not in the markup as written`);
+    if (!pack.ui[sentence]) ctFail(`the ${key} sentence has no English entry`);
+    if (ctFigures(sentence) !== ctFigures(pack.ui[sentence])) ctFail(`the English ${key} sentence prints different figures than the German one`);
+    ctChecks += 3;
+  }
+  const CT_SENTENCE_PINS = [
+    ["spread", l => `zwischen ${ctNum(Math.min(...ctIsoRange), 2, l)} und ${ctNum(Math.max(...ctIsoRange), 2, l)}`, l => `between ${ctNum(Math.min(...ctIsoRange), 2, l)} and ${ctNum(Math.max(...ctIsoRange), 2, l)}`],
+    ["spread", l => `mit ${ctNum(ctG.m1.drift, 4, l)} und ${ctNum(ctG.m2.drift, 4, l)}`, l => `by ${ctNum(ctG.m1.drift, 4, l)} and ${ctNum(ctG.m2.drift, 4, l)}`],
+    ["spread", l => `mit ${ctNum(ctG.m3.drift, 4, l)} je Dekade`, l => `by ${ctNum(ctG.m3.drift, 4, l)} per decade`],
+    ["spread", l => `Parametern mit ${ctNum(ctG.m3r.drift, 4, l)}`, l => `parameters by ${ctNum(ctG.m3r.drift, 4, l)}`],
+    ["spread", l => `in N um ${ctNum(ctSpreadN, 4, l)}×, in D/N um ${ctNum(ctSpreadR, 4, l)}×`, l => `by ${ctNum(ctSpreadN, 4, l)}× in N and by ${ctNum(ctSpreadR, 4, l)}× in D/N`],
+    ["honest", l => `1,5 Bio. / 67 Mrd. = ${ctNum(CT_METHOD1_TOKENS / 67e9, 2, l)}`, l => `1.5 T / 67 B = ${ctNum(CT_METHOD1_TOKENS / 67e9, 2, l)}`],
+    ["head", () => "S. 45", () => "p. 45"], ["head", () => "S. 46–48", () => "pp. 46–48"], ["head", () => "S. 49", () => "p. 49"],
+    ["a3", () => "Ein Faktor q dort ist √q in N", () => "A factor q there is √q in N"], ["a3", () => "Methode 2", () => "method 2"]
+  ];
+  for (const [key, de, en] of CT_SENTENCE_PINS) {
+    if (!CT_SENTENCES[key].includes(de("de-DE"))) ctFail(`the German ${key} sentence no longer says "${de("de-DE")}"`);
+    if (!pack.ui[CT_SENTENCES[key]].includes(en("en-US"))) ctFail(`the English ${key} sentence no longer says "${en("en-US")}"`);
+    ctChecks += 2;
+  }
+
+  const ctStage = (api, budget, pick) => {
+    try { return api.rpStageMarkup({ rpMode: "methods", rpMethBudget: budget, rpMethPick: pick }); }
+    catch (error) { return ctFail(`${budget}/${pick}: mode C does not render from its own binding (${error.message})`); }
+  };
+  let ctStates = 0;
+  for (const [budgetKey, compute] of CT_BUDGETS) for (const pick of CT_KEYS) {
+    const rows = Object.fromEntries(CT_KEYS.map(key => { const row = ctApi.rpMethodRow(ctApi.rpMethod(key), compute); return [key, { n: row.params, ratio: row.ratio, drift: row.drift, factor: row.factor, waste: row.waste }]; }));
+    const chosen = rows[pick], method = ctApi.rpMethod(pick);
+    const de = ctStage(ctDe, budgetKey, pick), en = ctStage(ctEnApi, budgetKey, pick);
+    for (const [locale, page] of [["de-DE", de], ["en-US", en]]) {
+      const num = (value, digits) => ctNum(value, digits, locale), sci = value => ctSci(value, locale), where = `${locale} ${budgetKey}/${pick}`;
+      for (const key of CT_KEYS) {
+        const row = rows[key];
+        if (ctCell(page, `rpma="${key}"`) !== num(ctExponent(key), key === "m3r" ? 6 : 2)) ctFail(`${where}: the exponent of ${key}`);
+        if (ctCell(page, `rpmn="${key}"`) !== sci(row.n)) ctFail(`${where}: N of ${key} reads ${ctCell(page, `rpmn="${key}"`)}`);
+        if (ctCell(page, `rpmr="${key}"`) !== num(row.ratio, 2)) ctFail(`${where}: D/N of ${key} reads ${ctCell(page, `rpmr="${key}"`)}`);
+        if (ctCell(page, `rpmd="${key}"`) !== `${num(row.drift, 4)} ×`) ctFail(`${where}: the drift of ${key}`);
+        if (ctCell(page, `rpmf="${key}"`) !== `${num(row.factor, 4)} ×`) ctFail(`${where}: the factor of ${key}`);
+        if (ctCell(page, `rpmw="${key}"`) !== `${num(row.waste * 100, 4)} %`) ctFail(`${where}: the waste of ${key} reads ${ctCell(page, `rpmw="${key}"`)}`);
+      }
+      const active = [...page.matchAll(/<tr class="is-active"><th scope="row" data-rpmname="(\w+)">/g)].map(hit => hit[1]);
+      if (active.join() !== pick) ctFail(`${where}: the marked rows are ${active.join() || "none"}, the chosen line is ${pick}`);
+      const line = pick === "m3r" ? `${num(ctApi.RP_N_COEFF, 6)} · (${sci(compute)})^${num(ctA, 6)} = ${sci(chosen.n)}`
+        : pick === "r20" ? `√(${sci(compute)} / 120) = ${sci(chosen.n)}`
+        : `${sci(method.anchor)} · (${sci(compute)} / ${sci(CT_GOPHER)})^${num(method.exponent, 2)} = ${sci(chosen.n)}`;
+      if (ctCell(page, 'rpmline="1"') !== line) ctFail(`${where}: the line cell reads ${ctCell(page, 'rpmline="1"')}`);
+      if (ctCell(page, 'rpmratio="1"') !== `${sci(compute)} / (6 · (${sci(chosen.n)})²) = ${num(chosen.ratio, 2)}`) ctFail(`${where}: the ratio cell reads ${ctCell(page, 'rpmratio="1"')}`);
+      if (ctCell(page, 'rpmdrift="1"') !== `10^${num(1 - 2 * ctExponent(pick), 4)} = ${num(chosen.drift, 4)} ×`) ctFail(`${where}: the drift cell reads ${ctCell(page, 'rpmdrift="1"')}`);
+      const q = chosen.ratio / rows.m2.ratio;
+      if (ctCell(page, 'rpmprobe="1"') !== `q = ${num(chosen.ratio, 2)} / ${num(rows.m2.ratio, 2)} = ${num(q, 4)} · √q = ${num(Math.sqrt(q), 4)}`) ctFail(`${where}: the probe cell reads ${ctCell(page, 'rpmprobe="1"')}`);
+      if (ctCell(page, 'rpmwaste="1"') !== `f = ${num(chosen.factor, 4)} × · ${num(chosen.waste * 100, 4)} %`) ctFail(`${where}: the waste cell reads ${ctCell(page, 'rpmwaste="1"')}`);
+      const ns = CT_KEYS.map(key => rows[key].n), rs = CT_KEYS.map(key => rows[key].ratio), sn = Math.max(...ns) / Math.min(...ns), sr = Math.max(...rs) / Math.min(...rs);
+      if (ctCell(page, 'rpmspread="1"') !== `${num(sn, 4)} × · ${num(sr, 4)} × = (${num(sn, 4)})²`) ctFail(`${where}: the spread cell reads ${ctCell(page, 'rpmspread="1"')}`);
+      if (ctCell(page, 'rpmbase="1"') !== `${num(CT_FIT.beta, 2)} · ${num(CT_FIT.B, 1)} / (${num(CT_FIT.alpha, 2)} · ${num(CT_FIT.A, 1)}) = ${num(CT_FIT.beta * CT_FIT.B, 3)} / ${num(CT_FIT.alpha * CT_FIT.A, 3)} = ${num(ctBase, 4)}`) ctFail(`${where}: the base cell`);
+      if (ctCell(page, 'rpmpower="1"') !== `${num(ctBase, 4)}^${num(ctPower, 4)} = ${num(ctBase ** ctPower, 4)}`) ctFail(`${where}: the power cell`);
+      if (ctCell(page, 'rpmcdrift="1"') !== `(${sci(compute / 6)})^${num(ctDriftExp, 6)} = ${num((compute / 6) ** ctDriftExp, 2)}`) ctFail(`${where}: the budget-part cell reads ${ctCell(page, 'rpmcdrift="1"')}`);
+      if (ctCell(page, 'rpmprod="1"') !== `${num(ctBase ** ctPower, 4)} · ${num((compute / 6) ** ctDriftExp, 2)} = ${num(rows.m3r.ratio, 2)}`) ctFail(`${where}: the product cell reads ${ctCell(page, 'rpmprod="1"')}`);
+      if (ctCell(page, 'rpmmini="1"') !== `(${num(CT_MINICPM.B, 3)} / ${num(CT_MINICPM.A, 4)})^(1/${num(CT_MINICPM.exponent, 2)}) = ${num(ctMini(CT_MINICPM.exponent), 2)} · ${locale === "de-DE" ? "gedruckt" : "printed"} ${num(CT_MINICPM.printed, 2)}`) ctFail(`${where}: the MiniCPM cell reads ${ctCell(page, 'rpmmini="1"')}`);
+      if (ctCell(page, 'rpmminirange="1"') !== `${num(ctMini(0.295), 2)} ${locale === "de-DE" ? "bis" : "to"} ${num(ctMini(0.305), 2)}`) ctFail(`${where}: the MiniCPM range cell`);
+      if (/undefined|NaN|Infinity/.test(page)) ctFail(`${where}: undefined, NaN or Infinity on the screen`);
+      ctChecks += 6 * CT_KEYS.length + 14;
+    }
+    for (const [key, sentence] of Object.entries(CT_SENTENCES)) {
+      if (!de.includes(sentence)) ctFail(`${budgetKey}/${pick}: the ${key} sentence is missing from the German screen`);
+      if (!en.includes(pack.ui[sentence])) ctFail(`${budgetKey}/${pick}: the ${key} sentence is missing from the English screen`);
+    }
+    const enText = en.replace(/<[^>]+>/g, " ");
+    if (GERMAN_WORDS.test(enText)) ctFail(`${budgetKey}/${pick}: German prose on the English screen: ${enText.match(GERMAN_WORDS)[0]}`);
+    ctChecks += 2 * Object.keys(CT_SENTENCES).length + 1;
+    ctStates++;
+  }
+  if (ctStates !== 15) ctFail(`${ctStates} states rendered, the two selects offer 3 x 5`);
+
+  // --- the panel: two selects, hidden outside mode C, and inert in both directions ----------------
+  const ctUpdate = sliceDeclaration(source, "updateRunPlan");
+  if (!ctUpdate.includes('getElementById("rpMethodsFields").hidden=mode!=="methods"')) ctFail("rpMethodsFields is not hidden exactly outside mode C");
+  if (panelGroupControls("rpMethodsFields").join() !== "rpMethBudget,rpMethPick") ctFail(`rpMethodsFields holds ${panelGroupControls("rpMethodsFields").join()}`);
+  for (const id of ["rpMethBudget", "rpMethPick"]) if (source.split(`id="${id}"`).length - 1 !== 1) ctFail(`${id} is not declared exactly once`);
+  if (!source.includes('<option value="methods">Modus C: Lecture 9s drei Methoden und ihr D/N</option></select>')) ctFail("the mode selector offers no mode C as its last option");
+  if (!/"rpFactor","rpMethBudget","rpMethPick"\]\.forEach\(x=>document\.getElementById\(x\)\.oninput=updateRunPlan\)/.test(source)) ctFail("the binder does not listen to the two new selects");
+  if (!sliceDeclaration(source, "rpStageMarkup").includes('if(mode==="methods")return renderRunPlanMethods(values);')) ctFail("rpStageMarkup no longer routes mode C");
+  for (const list of ["RP_BUDGETS", "RP_METHODS"])
+    if (!source.includes(`${list}.map((entry,index)=>\`<option value="\${entry.key}" \${index===0?"selected":""}>\${esc(localizedUi(entry.label))}</option>\`)`))
+      ctFail(`${list} does not open on its first entry`);
+  const ctDefaults = { rpSpan: "s64", rpTiers: "t4", rpPer: "p5", rpStep: "g110", rpFactor: "f200" };
+  const ctOthers = { rpSpan: "RP_SPANS", rpTiers: "RP_TIERS", rpPer: "RP_PER_TIER", rpStep: "RP_STEPS", rpFactor: "RP_FACTORS" };
+  const ctFlipped = Object.fromEntries(Object.entries(ctOthers).map(([id, list]) => [id, ctApi[list].map(entry => entry.key).find(key => key !== ctDefaults[id])]));
+  if (Object.values(ctFlipped).some(value => !value)) ctFail("an older control has no second value to flip to");
+  for (const mode of ["ladder", "tolerance"]) {
+    const state = (budget, pick) => ({ rpMode: mode, ...ctDefaults, rpMethBudget: budget, rpMethPick: pick });
+    if (ctDe.rpStageMarkup(state("gopher", "m1")) !== ctDe.rpStageMarkup(state("a3", "r20"))) ctFail(`mode ${mode} reads a select of mode C`);
+  }
+  for (const [id, value] of Object.entries(ctFlipped)) {
+    const state = over => ({ rpMode: "methods", ...ctDefaults, ...over, rpMethBudget: "gopher", rpMethPick: "m1" });
+    if (ctDe.rpStageMarkup(state({})) !== ctDe.rpStageMarkup(state({ [id]: value }))) ctFail(`mode C reads ${id}`);
+  }
+  ctChecks += 9 + 2 + Object.keys(ctFlipped).length;
+
+  // --- the corrected sentences: "their fit lands near 20" was methods 1 and 2 -----------------------
+  for (const stale of ["landen mit ihrem Fit nahe 20", "ein Verhältnis von über 30 ergibt", "land near 20 with their fit", "a ratio above 30"])
+    if ((source + englishSource).includes(stale)) ctFail(`"${stale}" is back: the parametric fit does not land near 20 and LLaMA 3's IsoFLOP minimum is 39`);
+  const CT_HONEST_A_DE = `ihr D/N liegt am Ziel bei ${ctNum(ctT.m3r.ratio, 2, "de-DE")} statt bei den ${ctApi.RP_PRIOR_RATIO} des Priors`;
+  const CT_HONEST_A_EN = `its D/N at the target is ${ctNum(ctT.m3r.ratio, 2, "en-US")} instead of the prior's ${ctApi.RP_PRIOR_RATIO}`;
+  if (!source.includes(CT_HONEST_A_DE) || !englishSource.includes(CT_HONEST_A_EN)) ctFail("mode A's honesty note no longer names the truth's D/N at the target in both languages");
+  if (!sliceDeclaration(source, "renderRunPlanLadder").includes("Lecture 9s Methode 3 mit den gedruckten, gerundeten Parametern")) ctFail("mode A's honesty note no longer says which method its truth is");
+  for (const [de, en] of [["mit ihren Methoden 1 und 2 nahe 20, mit ihrem parametrischen Fit nicht", "near 20 with their methods 1 and 2, not with their parametric fit"],
+    ["LLaMA 3 landet mit derselben IsoFLOP-Methode bei 39 (Lecture 11 S. 33)", "LLaMA 3 lands at 39 with the same IsoFLOP method (Lecture 11 p. 33)"]])
+    if (!source.includes(de) || !englishSource.includes(en)) ctFail(`the target-config correction "${de}" is missing in one language`);
+  ctChecks += 4 + 3;
+
+  // --- the card's figures, derived above and pinned in both languages ------------------------------
+  const ctTexts = locale => {
+    const card = locale === "de" ? ctCard : ctEn;
+    return { read: card.read, purpose: card.purpose, dims: card.dims, vars: card.vars.map(pair => pair.join(" — ")).join(" | "),
+      intuition: card.intuition, pitfall: card.pitfall, example: card.example, check: card.check, answer: card.answer };
+  };
+  const ctHits = (haystack, needle) => String(haystack).split(needle).length - 1;
+  const ctPair = (de, en, count = 1) => [de, en, count];
+  const ctBoth = (make, count = 1) => ctPair(make("de-DE"), make("en-US"), count);
+  const N = (value, digits) => locale => ctNum(value, digits, locale);
+  const ctDrifts = l => `${N(ctG.m1.drift, 4)(l)} (${l === "de-DE" ? "Methode" : "method"} 1), ${N(ctG.m2.drift, 4)(l)} (${l === "de-DE" ? "Methode" : "method"} 2), ${N(ctG.m3.drift, 4)(l)} (${l === "de-DE" ? "Methode" : "method"} 3), ${N(ctG.m3r.drift, 4)(l)}`;
+  const CT_PINS = {
+    read: [ctPair("2/(α+β)", "2/(α+β)"), ctPair("10^(1−2a) je Dekade", "10^(1−2a) per decade")],
+    purpose: [ctBoth(l => `a = ${CT_SLIDE.map(row => N(row[1], 2)(l)).join(" · ")}`), ctPair("67, 63 und 40 Mrd.", "67, 63 and 40 B"),
+      ctPair("„likely flawed“", "“likely flawed”"), ctPair("192 Tokens je Parameter", "192 tokens per parameter"), ctPair("LLaMA 3 mit 39", "LLaMA 3 with 39"), ctPair("§3.3", "§3.3")],
+    dims: [ctBoth(l => `${N(1.5, 1)(l)} ${l === "de-DE" ? "Bio." : "T"} / 67 ${l === "de-DE" ? "Mrd." : "B"} = ${N(CT_METHOD1_TOKENS / 67e9, 2)(l)}`),
+      ctBoth(l => `${l === "de-DE" ? "wo die Konvention" : "where the convention gives"} ${N(ctG.m1.ratio, 2)(l)}`)],
+    vars: [ctBoth(l => `${N(0.73, 2)(l)} (Kaplan et al.)`), ctBoth(l => [CT_FIT.E, CT_FIT.A, CT_FIT.B, CT_FIT.alpha, CT_FIT.beta].map((v, i) => N(v, [2, 1, 1, 2, 2][i])(l)).join(" · ")),
+      ctBoth(l => [0.25, CT_MINICPM.A, CT_MINICPM.B, CT_MINICPM.exponent, CT_MINICPM.exponent].map((v, i) => N(v, [2, 4, 3, 2, 2][i])(l)).join(" · ")),
+      ctBoth(l => `${N(ctPower, 4)(l)} ${l === "de-DE" ? "bei Hoffmann" : "for Hoffmann"}, ${N(2 / (2 * CT_MINICPM.exponent), 4)(l)} ${l === "de-DE" ? "bei" : "for"} MiniCPM`),
+      ctBoth(l => `${l === "de-DE" ? "Gophers Budget" : "Gopher's budget"} ${N(5.76, 2)(l)}·10²³`), ctPair("= 67 · 63 · 40 Mrd.", "= 67 · 63 · 40 B")],
+    intuition: [ctBoth(l => `≈ ${N(ctPower, 1)(l)}`), ctBoth(l => `10 % in B/A ${l === "de-DE" ? "sind" : "is"} ${N((1.1 ** ctPower - 1) * 100, 0)(l)} % in D/N`),
+      ctBoth(l => (l === "de-DE" ? `um ${N(ctSpreadN, 4)(l)}×, die Verhältnisse um ${N(ctSpreadR, 4)(l)}×` : `by ${N(ctSpreadN, 4)(l)}× and the ratios by ${N(ctSpreadR, 4)(l)}×`))],
+    pitfall: [ctBoth(l => `√${N(9.6, 1)(l)} = ${N(Math.sqrt(192 / 20), 4)(l)}`), ctBoth(l => `${N(Math.sqrt(39 / 20), 4)(l)} in N`),
+      ctBoth(l => `√(215/39) = ${N(Math.sqrt(215 / 39), 4)(l)} in N`), ctBoth(l => `${N(63 / 40, 3)(l)}${l === "de-DE" ? "-mal" : " times"}`),
+      ctPair("S. 50 Llama 3 70B mit 215", "p. 50 Llama 3 70B with 215"), ctPair("L11 S. 33 bei 39", "L11 p. 33 at 39")],
+    example: [
+      ctBoth(l => `C_G = ${N(5.76, 2)(l)}·10²³`),
+      ctBoth(l => `D/N = C/(6N²) = ${N(5.76, 2)(l)}·10²³/(6·(67·10⁹)²) = ${N(ctG.m1.ratio, 2)(l)}`),
+      ctBoth(l => `63 ${l === "de-DE" ? "Mrd." : "B"}: ${N(ctG.m2.ratio, 2)(l)}`), ctBoth(l => `40 ${l === "de-DE" ? "Mrd." : "B"}: ${N(ctG.m3.ratio, 2)(l)}`),
+      ctBoth(l => `N* = ${N(ctApi.RP_N_COEFF, 6)(l)}·C^${N(ctA, 6)(l)} = ${N(ctG.m3r.n / 1e9, 2)(l)} ${l === "de-DE" ? "Mrd., also" : "B, so"} ${N(ctG.m3r.ratio, 2)(l)}`),
+      ctBoth(l => `√(C/120) = ${N(ctG.r20.n / 1e9, 2)(l)}`),
+      ctBoth(l => `63/40 = ${N(63 / 40, 3)(l)}`), ctBoth(l => `${N(63 / 40, 3)(l)}² = ${N((63 / 40) ** 2, 4)(l)}`),
+      ctBoth(l => `${N(ctG.r20.n / 1e9, 2)(l)}/${N(ctG.m3r.n / 1e9, 2)(l)} = ${N(ctSpreadN, 4)(l)}`), ctBoth(l => `${N(ctG.m3r.ratio, 2)(l)}/20 = ${N(ctSpreadR, 4)(l)}`),
+      ctBoth(l => `${ctDrifts(l)} (${l === "de-DE" ? "gedruckte Parameter" : "printed parameters"}), ${N(10 ** (1 - 2 * CT_KAPLAN), 4)(l)} (Kaplan)`),
+      ctBoth(l => `βB/(αA) = ${N(CT_FIT.beta * CT_FIT.B, 3)(l)}/${N(CT_FIT.alpha * CT_FIT.A, 3)(l)} = ${N(ctBase, 4)(l)}`),
+      ctBoth(l => `${N(ctPower, 4)(l)} ${l === "de-DE" ? "sind" : "that is"} ${N(ctBase ** ctPower, 4)(l)}`),
+      ctBoth(l => `(C_G/6)^${N(ctDriftExp, 6)(l)} = ${N((CT_GOPHER / 6) ** ctDriftExp, 2)(l)} ${l === "de-DE" ? "ergibt" : "gives"} ${N(ctG.m3r.ratio, 2)(l)}`),
+      ctBoth(l => `(${N(CT_MINICPM.B, 3)(l)}/${N(CT_MINICPM.A, 4)(l)})^(1/${N(CT_MINICPM.exponent, 2)(l)}) = ${N(ctMini(CT_MINICPM.exponent), 2)(l)}`),
+      ctBoth(l => `${N(CT_MINICPM.printed, 2)(l)}`),
+      ctBoth(l => `${N(ctMini(0.295), 2)(l)} ${l === "de-DE" ? "bis" : "to"} ${N(ctMini(0.305), 2)(l)}`),
+      ctBoth(l => `f = ${N(ctG.r20.factor, 4)(l)} in N ${l === "de-DE" ? "und" : "and"} ${N(ctG.r20.waste * 100, 2)(l)} %`),
+      ctBoth(l => `(${N(1.728, 3)(l)}·10²⁰) f = ${N(ctT.r20.factor, 4)(l)} ${l === "de-DE" ? "und" : "and"} ${N(ctT.r20.waste * 100, 2)(l)} %`)],
+    check: [ctBoth(l => `${N(5.76, 2)(l)}·10²³ FLOPs`), ctPair("C = 6ND", "C = 6ND")],
+    answer: [
+      ctBoth(l => `(a) ${N(ctG.m1.ratio, 2)(l)} · ${N(ctG.m2.ratio, 2)(l)} · ${N(ctG.m3.ratio, 2)(l)}`),
+      ctBoth(l => `${N(ctG.m3r.n / 1e9, 2)(l)} ${l === "de-DE" ? "Mrd. und" : "B and"} ${N(ctG.m3r.ratio, 2)(l)}`),
+      ctBoth(l => `${N(63 / 40, 3)(l)} in N ${l === "de-DE" ? "sind" : "is"} ${N((63 / 40) ** 2, 4)(l)} in D/N`),
+      ctBoth(l => ctDrifts(l)), ctPair("C_i/(6N*(C_i)²)", "C_i/(6N*(C_i)²)"), ctPair("S. 3", "p. 3")]
+  };
+  const ctVerify = (where, locale, texts) => {
+    const column = locale === "de" ? 0 : 1;
+    for (const [field, pins] of Object.entries(CT_PINS))
+      for (const pin of pins) {
+        const seen = ctHits(texts[field], pin[column]);
+        if (seen !== pin[2]) ctFail(`${where}/${locale}/${field}: "${pin[column]}" stands ${seen} times, expected ${pin[2]}`);
+      }
+    const twin = ctTexts(locale === "de" ? "en" : "de");
+    const figures = (text, lang) => (String(text).match(/\d+(?:[.,]\d+)*/g) || [])
+      .map(token => (lang === "de" ? token.replace(/\.(?=\d{3}\b)/g, "").replace(",", ".") : token.replace(/,(?=\d{3}\b)/g, "")));
+    for (const field of Object.keys(CT_PINS)) {
+      const mine = figures(texts[field], locale), theirs = figures(twin[field], locale === "de" ? "en" : "de");
+      if (mine.join("|") !== theirs.join("|")) ctFail(`${where}/${field}: the two languages print different figures or a different order`);
+    }
+  };
+  for (const locale of ["de", "en"]) ctVerify("card", locale, ctTexts(locale));
+  ctChecks += Object.values(CT_PINS).flat().length * 2 + 18;
+
+  // --- the figures the card was written for stood nowhere else -------------------------------------
+  const ctCutDe = text => {
+    const pieces = [text.slice(text.indexOf('{id:"chinchilla-three-methods"'), text.indexOf("\n", text.indexOf('{id:"chinchilla-three-methods"'))),
+      text.slice(text.indexOf('"chinchilla-three-methods": "'), text.indexOf("\n", text.indexOf('"chinchilla-three-methods": "'))),
+      sliceDeclaration(text, "renderRunPlanMethods")];
+    if (pieces.some(piece => piece.length < 100)) ctFail("the German card, its answer or the stage cannot be located for the exclusion sweep");
+    return pieces.reduce((rest, piece) => rest.split(piece).join(""), text);
+  };
+  const ctCutEn = text => {
+    const start = text.indexOf('    "chinchilla-three-methods": {');
+    if (start < 0) ctFail("the English card cannot be located for the exclusion sweep");
+    const rest = text.slice(0, start) + text.slice(text.indexOf("\n    },\n", start) + "\n    },\n".length);
+    return Object.values(CT_SENTENCES).reduce((acc, sentence) => {
+      const line = `${JSON.stringify(sentence)}: ${JSON.stringify(pack.ui[sentence])}`;
+      if (!acc.includes(line)) ctFail("a stage sentence's English entry cannot be located for the exclusion sweep");
+      return acc.split(line).join("");
+    }, rest);
+  };
+  const ctOutside = ctCutDe(source) + ctCutEn(englishSource);
+  if (ctOutside.length >= source.length + englishSource.length) ctFail("the exclusion sweep cut nothing out");
+  const ctBare = token => (ctOutside.match(new RegExp(`(?<![\\d.,])${token.replace(/[.,]/g, "\\$&")}(?![\\d])`, "g")) || []).length;
+  for (const [value, digits] of [[ctG.m3r.ratio, 2], [ctSpreadR, 4], [ctG.m3r.drift, 4], [ctBase ** ctPower, 4]])
+    for (const locale of ["de-DE", "en-US"]) {
+      const token = ctNum(value, digits, locale), seen = ctBare(token);
+      if (seen) ctFail(`"${token}" stands ${seen} times outside this card and its stage, so the gap it was written for has moved`);
+      ctChecks++;
+    }
+
+  // --- fixtures: the block has to be able to see, and a control that must stay green ---------------
+  const ctBust = (locale, key, from, to) => {
+    const texts = ctTexts(locale);
+    if (!String(texts[key]).includes(from)) ctFail(`fixture: ${locale}/${key} does not contain "${from}"`);
+    try { ctVerify("fixture", locale, { ...texts, [key]: String(texts[key]).replace(from, to) }); } catch { return true; }
+    return false;
+  };
+  const ctCaught = [
+    ctBust("de", "example", "32,19 Mrd., also 92,65", "32,19 Mrd., also 92,56"), // the printed parameters' D/N
+    ctBust("en", "answer", "24.19", "22.22"),                                     // method 2 under the convention vs the slide
+    ctBust("de", "pitfall", "2,3479", "2,3497"),                                  // the overtraining gap in N
+    ctBust("en", "example", "1.2496 (printed", "1.2023 (printed"),                // the printed drift against the slide's
+    ctBust("de", "intuition", "36 % in D/N", "16 % in D/N"),                      // the amplifier on a 10 % error
+    ctBust("en", "example", "98.46 to 84.70", "84.70 to 98.46"),                  // the direction of the rounding interval
+    ctBust("de", "vars", "3,2258 bei Hoffmann", "3,3333 bei Hoffmann"),           // Hoffmann's power against MiniCPM's
+    ctBust("en", "dims", "= 22.39", "= 21.39")                                    // the slide's D/N against the convention's
+  ];
+  if (!ctCaught.every(Boolean))
+    ctFail(`fixture(s) ${ctCaught.map((caught, index) => (caught ? "" : index + 1)).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let ctControl = true;
+  try { for (const locale of ["de", "en"]) ctVerify("control", locale, ctTexts(locale)); } catch { ctControl = false; }
+  if (!ctControl) ctFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  ctChecks += ctCaught.length + 1;
+
+  console.log(`card chinchilla three methods OK: ${ctChecks} checks -- lecture 9's three methods at Gopher's 5.76e23: method 1 ${ctG.m1.ratio.toFixed(2)}, method 2 ${ctG.m2.ratio.toFixed(2)}, method 3 per its slide ${ctG.m3.ratio.toFixed(2)} and with Hoffmann's printed parameters ${ctG.m3r.ratio.toFixed(2)} tokens per parameter (${(ctG.m3r.n / 1e9).toFixed(2)} B instead of the slide's 40), spread ${ctSpreadN.toFixed(4)}x in N and ${ctSpreadR.toFixed(4)}x in D/N, the square; drift per decade 10^(1-2a) = ${ctG.m2.drift.toFixed(4)} / ${ctG.m3.drift.toFixed(4)} / ${ctG.m3r.drift.toFixed(4)}; D*/N* = (beta B/(alpha A))^(2/(alpha+beta)) (C/6)^((alpha-beta)/(alpha+beta)) held against the bisected root of the IsoFLOP slope at three budgets and the waste against a bisection; MiniCPM ${ctMini(CT_MINICPM.exponent).toFixed(2)} against the printed 95.60; run-plan's truth at its own target ${ctT.m3r.ratio.toFixed(2)}, the prior ${ctT.r20.factor.toFixed(4)}x off; ${ctStates} states rendered and read back in German and English, inert in both directions, target-config's "their fit lands near 20" and "above 30" retired`);
 }
