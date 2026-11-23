@@ -1848,3 +1848,22 @@
   die gekreuzten Zustaende (alte Modi mit bewegten neuen Reglern, Modus D mit jedem alten Regler
   umgelegt) rendert der eigene Block.
 - Siehe [[cs336-extrapolation-lever-arm]].
+
+## Chinchillas drei Methoden und ihr D/N (v181)
+
+- Lecture 9 S. 45 druckt die drei Methoden **als Bild**: a = 0,50 (Minimum ueber Trainingskurven),
+  0,49 (IsoFLOP-Profile), 0,46 (parametrischer Fit), Kaplan 0,73; S. 46–48 projizieren fuer Gophers
+  5,76·10²³ auf 67 / 63 / 40 Mrd.; S. 49 nennt Methode 3 „likely flawed“. Unter C = 6ND: D/N **21,39 /
+  24,19 / 60,00**; Hoffmanns gedruckte Parameter geben **32,19 Mrd. und 92,65** (sie treffen ihre eigene
+  40-Mrd.-Projektion nicht).
+- **D/N = C/(6N²)**: ein Groessenfaktor f ist f² im Verhaeltnis (192 gegen 20 sind in N nur 3,0984×);
+  Drift **10^(1−2a) je Dekade**, konstant nur bei a = 1/2; im Joint Fit **D*/N* =
+  (βB/(αA))^(2/(α+β))·(C/6)^((α−β)/(α+β))** — 10 % in B/A sind 36 % in D/N. MiniCPM (L11 S. 23) hat
+  α = β, also keine Drift: 91,21 gegen gedruckt 95,60.
+- Produktentscheidung: die Wahrheit von `run-plan` ist Methode 3 (D/N 42,26 am eigenen Ziel) und sagt
+  das jetzt; `target-config`s Probe „ueber 30 heisst falsch“ war ein Lernfehler (LLaMA 3 IsoFLOP = 39)
+  und ist durch die D/N-Probe gegen die eigenen gemessenen Minima ersetzt.
+- Werkzeug: eine Suche auf Loss-*Werten* loest ein flaches Tal nur auf ~1e-7 auf, eine Bisektion auf
+  dem *Vorzeichen der Steigung* auf Maschinenpraezision (gemessen 3,6·10⁻¹⁵). Eine Toleranz, die an
+  der Suche haengt, liess im Mutationstest eine Verschiebung um 1e-7 durch.
+- Siehe [[cs336-extrapolation-lever-arm]], [[cs336-tolerance-is-resolution]].

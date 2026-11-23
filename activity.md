@@ -1,6 +1,70 @@
 # Activity
 
-Iteration Counter: 59
+Iteration Counter: 60
+
+## v181 - 2026-11-23 - Chinchillas drei Methoden: dieselben Laeufe, verschiedene Tokens je Parameter
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 59 -> 60. Gebaut auf dem Kettenkopf v180 (`f09bb77`,
+  Branch `claude/laughing-hertz-a06c05`), der zugewiesene Worktree `optimistic-kalam-2e2159` per
+  `git merge --ff-only` darauf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes`: keine
+  Spitze ausserhalb; die juengsten Worktrees sauber, keine uncommittete Arbeit.
+- **v180s Kandidat nachgemessen und umgelenkt.** L11s Token-je-Parameter-Liste (MiniCPM 192, LLaMA 3
+  39, Hunyuan 96) waere allein eine Referenztabelle (v168-Kriterium). Der Hebel lag eine Lecture
+  frueher: **Lecture 9 S. 45–49** stellt Chinchillas drei Methoden nebeneinander — als Bild (Exponenten
+  a = 0,50 / 0,49 / 0,46, Kaplan 0,73; Projektionen fuer Gophers 5,76·10²³: 67 / 63 / 40 Mrd.) — und
+  nennt Methode 3 „likely flawed“ (S. 49, Besiroglu et al.). Die App lehrte nur Methode 2 und nannte die
+  drei nirgends; **die Wahrheit des Labs `run-plan` ist ausgerechnet Methode 3** (Hoffmanns gedruckte,
+  gerundete Parameter). Alle Kennzahlen unten standen vorher 0-mal in der App.
+- **Nachgerechnet (C = 6ND):** D/N bei C_G: Methode 1 **21,39**, Methode 2 **24,19**, Methode 3 laut
+  Folie **60,00**, gedruckte Parameter **32,19 Mrd. → 92,65** (sie treffen die 40 Mrd. ihrer eigenen
+  Folie nicht), Faustregel 20 → 69,28 Mrd. Streuung 2,1523× in N, **4,6324× in D/N = das Quadrat**.
+  Drift je Dekade 10^(1−2a): 1 / 1,0471 / 1,2023 / 1,2496, Kaplan 0,3467. Hebel in Methode 3:
+  **D*/N* = (βB/(αA))^(2/(α+β))·(C/6)^((α−β)/(α+β))** — 10 % in B/A sind 36 % in D/N. MiniCPM (L11
+  S. 23, α = β = 0,30): (0,292/0,0754)^(1/0,30) = 91,21 gegen gedruckt 95,60; gemeinsamer Exponent in
+  [0,295; 0,305] → 98,46 bis 84,70. Am A3-Ziel von `run-plan` liegt dessen Wahrheit bei **D/N = 42,26**,
+  der Prior (20) um f = 1,4536 daneben (4,20 % Verschwendung auf ihrer Flaeche).
+- **Formelkarte `chinchilla-three-methods`** (DE/EN, Quellen L9 S. 45–50 · L11 S. 23–24, 33 · A3 S. 2–3,
+  8), kuratiert in Lecture 9 (ans Ende, nach der Methode-2-Kette), Lecture 11 direkt nach
+  `minicpm-shape-gap`, Concept `isoflops` vor `wallclock-bridge` (muss letzte bleiben), Schnellpfad
+  `a3-scaling`. Lecture 9 erreicht jetzt `run-plan`. 127 -> **128 Formeln**; Akkordeon-Kommentar
+  128/397/123/146/401.
+- **Lab `run-plan`: Modus C** „Lecture 9s drei Methoden und ihr D/N“ mit zwei Auswahlfeldern (Budget:
+  Gopher / 10²¹ / A3-Ziel; Gerade: Methode 1, 2, 3 laut Folie, 3 gedruckt, Faustregel): Tabelle aller
+  fuenf Geraden (a, N, D/N, Drift, Faktor gegen die Wahrheit, Verschwendung auf ihrer Flaeche), die
+  gewaehlte Gerade ausgerechnet samt **D/N-Probe gegen Methode 2 (q, √q)** und Spreizung als Quadrat,
+  der Hebel Zeile fuer Zeile, MiniCPM, drei Urteile.
+- **Korrekturen (Lernfehler):** `target-config` sagte, Hoffmann lande „mit ihrem Fit nahe 20“ und ein
+  Verhaeltnis **„ueber 30“** bedeute, dass Durchsatz oder Fit falsch sei — aber Hoffmanns Fit liegt am
+  A3-Ziel bei 42,26 und LLaMA 3 findet mit derselben IsoFLOP-Methode 39 (L11 S. 33). Jetzt: Methoden
+  1 und 2 nahe 20, der Fit nicht; Massstab ist das D/N der eigenen gemessenen Minima (Symbolglossar,
+  Durchsatzabsatz, Code-Kommentar, DE/EN). Modus As Ehrlichkeitsnotiz nennt jetzt, dass ihre Wahrheit
+  Methode 3 ist (D/N 42,26 statt 20).
+- **Neuer Guard-Block `card chinchilla three methods`** (137 -> **138 Bloecke**, 1.777 Pruefungen):
+  Folien als externe Konstanten; Optimum auf zweitem Weg (Bisektion auf dem Vorzeichen der
+  IsoFLOP-Steigung statt geschlossener Form — echter Abstand 3,6·10⁻¹⁵, Toleranz 1e-10), Verschwendung
+  auf zweitem Weg (Bisektion nach dem Compute gleichen Losses); geschlossene Form des Hebels gegen das
+  Suchergebnis an drei Budgets; alle 15 Zustaende in DE und EN Zelle fuer Zelle zurueckgelesen;
+  Options-Beschriftungen; Panel; Traegheit in beide Richtungen; die Korrekturen gegen Rueckfall;
+  jede Karten- und Satzzahl abgeleitet; Ausschluss-Sweep; acht Fixtures und Kontrolle.
+- **Render-Sweep:** `run-plan` nach dem `tcOld`/`tcNew`-Muster (`rpOld`/`rpNew`), 19 alte Anker um die
+  neuen Startwerte ergaenzt, vier neue Anker (92.65, 60.00, 1.4536 ×, Spreizung als Quadrat).
+- **Mutationstest: 57 Mutationen, 57 vom neuen Block gefangen, 0 anderswo, 0 entkommen, 0 inert,
+  3 gruene Kontrollen** (Kontrolle vor und nach gruen; 7 davon am Modell des Guards). Zwei Befunde
+  im ersten Durchgang: (1) eine Budget-Verschiebung um 1e-7 entkam, weil die Toleranz an der Praezision
+  einer Goldener-Schnitt-Suche hing (flaches Tal: ~1e-7) — ersetzt durch Bisektion auf der Steigung;
+  (2) ein mehrdeutiger Anker (der A3-Satz und die Kartenantwort teilen „A factor q there is √q in N“).
+- Cache-Bump auf **v158** (sw.js zweimal, index.html, README); README 127 -> 128 Formeln.
+- **Kein Browsertest** (unbeaufsichtigt gesperrt); Ersatz headless: alle 15 Zustaende in beiden
+  Sprachen zurueckgelesen, Deutsch-Scan des englischen Bildschirms, gopher/m2 (DE) und a3/r20 (EN)
+  zusaetzlich als Text gelesen.
+- **Volle Suite zweimal gruen: 138 Bloecke, exit 0** (416 s vor, 414 s nach der Verschaerfung des
+  Blocks); render coverage 118.279 -> **118.294 Zustaende** (genau +15), Akkordeon 128/397/123/146/401.
+- Commits: `3fe5f70` (feat), danach der docs-Commit mit activity, memory und Report
+  (`tmp/deep-review-2026-11-23-claude.md`).
+- **Naechste Kandidaten (ungeprueft):** Glossar „Irreduzible Entropie (E)“ nennt E = 1,69 „fuer den
+  WebText-Datensatz“ (Hoffmann trainierte auf MassiveText; nicht aus den Kurs-PDFs belegbar — Quelle
+  holen); Lecture 9 S. 44 (LR-Schedules: A3s `val_losses`-Zwischenwerte als IsoFLOP-Punkte waeren
+  Kaplans Fehler); DeepSeeks „within 0.25% of min“ (L11 S. 29).
 
 ## v180 - 2026-11-22 - MiniCPMs Formtabelle: was fest ist, was waechst und wie weit „~5x“ reicht
 
