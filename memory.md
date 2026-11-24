@@ -1867,3 +1867,18 @@
   dem *Vorzeichen der Steigung* auf Maschinenpraezision (gemessen 3,6·10⁻¹⁵). Eine Toleranz, die an
   der Suche haengt, liess im Mutationstest eine Verschiebung um 1e-7 durch.
 - Siehe [[cs336-extrapolation-lever-arm]], [[cs336-tolerance-is-resolution]].
+
+## DeepSeeks 0,25-%-Band und was A3 hochrechnen muss (v182)
+
+- Lecture 11 S. 28 druckt DeepSeeks zwei Batch-×-LR-Gitter **als Bild** (10¹⁷ und 10²⁰ FLOPs, Loss je
+  Zelle; bei 400 dpi lesbar), S. 29 Gleichung (1): η_opt = 0,3118·C^−0,1250, B_opt = 0,2920·C^0,3271,
+  gefittet durch alle Laeufe „within 0.25% of min“. Bei 10²⁰ sind das 20 von 120 Zellen, LR-Band 1,75
+  Zweierpotenzen, Batch-Band 1.
+- **Messbarkeit eines Hyperparameter-Gesetzes = Wanderung des Optimums / Bandbreite.** Ueber drei
+  Dekaden: LR 0,7118, Batch 3,2598 — deshalb „questionable“ nur beim LR-Fit. Dieselbe Flachheit macht
+  die LR-Wahl gutmuetig: uebernehmen bis zum 128-Fachen (7/8 Zweierpotenz, 1/8 je Verdopplung), den
+  Batch nur bis zum 2,8850-Fachen. Fuer A3 (48 gegen 1 h): Batch hochrechnen (×3,5476), LR uebernehmen.
+- Ein argmin aus einem kleinen Gitter ist Rauschen: bei 10¹⁷ fuenf verstreute Bandzellen, eine leere Zeile
+  dazwischen, Nachbarsprünge > 0,25 %.
+- Produktentscheidung: Glossar-E = 1,69 gehoert zu MassiveText (Hoffmann, Anhang A), nicht WebText.
+- Siehe [[cs336-extrapolation-lever-arm]], [[cs336-tolerance-is-resolution]].

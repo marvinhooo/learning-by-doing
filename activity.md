@@ -1,6 +1,67 @@
 # Activity
 
-Iteration Counter: 60
+Iteration Counter: 61
+
+## v182 - 2026-11-24 - DeepSeeks 0,25-%-Band: was du fuer A3 hochrechnen musst und was nicht
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 60 -> 61. Gebaut auf dem Kettenkopf v181 (`41f31a1`,
+  Branch `claude/optimistic-kalam-2e2159`), der zugewiesene Worktree `sweet-easley-8697d1` per
+  `git merge --ff-only` darauf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes`: keine
+  Spitze ausserhalb; die juengsten Worktrees sauber, keine uncommittete Arbeit.
+- **v181s drei Kandidaten nachgemessen.** L9 S. 44 (Kaplans LR-Schedule-Fehler) ist durch
+  `decay-horizon` abgedeckt („ein halbfertiger langer Lauf“), ein Zahlenfall braeuchte ein
+  Schedule-Modell, das die Folie nicht liefert — nicht gebaut. Glossar E = 1,69 „WebText“: Quelle geholt
+  (Hoffmann et al., Anhang A: Table A1 = Datensatz „used for Chinchilla and all scaling runs“ =
+  MassiveText) und korrigiert. **DeepSeeks „within 0.25% of min“ war der Hebel** — dahinter fehlte
+  Lecture 11s ganzer Batch-/LR-Block: S. 15 (MiniCPM, log BS = −6,24·log L + 20,91) und S. 28–29
+  (DeepSeeks zwei Gitter als Bild, Gleichung (1) η_opt = 0,3118·C^−0,1250, B_opt = 0,2920·C^0,3271).
+  0,3118 / 0,2920 / 0,3271 / 6,24 / 20,91 standen 0-mal in der App, obwohl A3 §3.3 als letzte Frage
+  „what hyperparameters would you use?“ stellt.
+- **Nachgerechnet** (Gitter bei 400 dpi transkribiert, die vom Stern verdeckte Zelle bei 800 dpi:
+  2,474): bei 10²⁰ und 0,25 % liegen **20 von 120 Zellen** im Band, LR ×3,3636 (w = 1,75), Batch ×2
+  (w = 1). Der Stern auf S. 28 ist Gleichung (1) bei 10²⁰ (2^−9,9861 / 2^19,9561). Ueber die drei
+  Dekaden zwischen den Gittern wandert das LR-Optimum 1,2457 Zweierpotenzen = **0,7118 Bandbreiten**,
+  das Batch-Optimum 3,2598 = **3,2598 Bandbreiten** — das ist „Learning rate fit looks a bit
+  questionable“ in einer Zahl. Uebernehmen statt hochrechnen geht fuer die LR bis zum **128-Fachen**
+  (7/8 Zweierpotenz bei 1/8 je Verdopplung), fuer den Batch nur bis zum 2,8850-Fachen. A3 (48 gegen 1 h,
+  Δ = 1,6812): LR ÷1,6224 (0,6981 < 0,875, uebernehmen), Batch ×3,5476 (1,8268 > 0,5, hochrechnen).
+  η_opt halbiert sich je 256×, B_opt verdoppelt sich je 8,3234×. Bei 10¹⁷ nur fuenf verstreute Zellen,
+  die Zeile 2^17,5 leer — Rauschen statt Form.
+- **Formelkarte `deepseek-hparam-band`** (DE/EN, Quellen L11 S. 14–16, 28–29 · A3 S. 3–4, 8),
+  kuratiert in Lecture 11 nach `chinchilla-three-methods`, Concept `scaling-optima` nach
+  `mup-transfer`, Schnellpfad `a3-scaling`. 128 -> **129 Formeln**.
+- **Neues Lab `hparam-band`** (Modul scaling, Lecture 11, Schnellpfad a3-scaling, objektiver Kurzcheck
+  mit vier Fragen): Gitter 10²⁰/10¹⁷ × Toleranz 0,1/0,25/0,5/1 % × Abstand 0,5/1/A3/2/3/4 Dekaden =
+  48 Zustaende; Heatmap mit Band und ★, Gleichung (1), Signal gegen Band, Uebernehmen oder
+  hochrechnen. 65 -> **66 Labs**.
+- **Korrektur (Lernfehler):** Glossar-Begriff „Irreduzible Entropie (E)“ nannte Hoffmanns E = 1,69 einen
+  WebText-Wert; jetzt MassiveText, „nicht A3s DCLM-Daten“ (DE/EN), mit Rueckfallschutz im Block.
+- **Neuer Guard-Block `card deepseek hparam band`** (138 -> **139 Bloecke**, 2.820 Pruefungen): Gitter
+  als externe Konstanten, Gleichung (1) gegen die Sterne von S. 29 (als Rundungsintervall — die
+  7B-Mitte gibt 4,2500·10⁻⁴ gegen gedruckt 4,2·10⁻⁴) und S. 28, Bänder auf zweitem Weg (Sortieren),
+  Strecken mit log10, alle 48 Zustaende in DE und EN zurueckgelesen (inkl. ★-Position und Urteilstext),
+  Kurzcheck gegen seine Fakten und Distraktoren, alle Karten-/Notiz-/Label-/Transferzahlen abgeleitet,
+  Ausschluss-Sweep, acht Fixtures und Kontrolle; dazu eine Render-Coverage-Registrierung (vier Anker).
+- **Was der Block beim Bauen fand:** die 10¹⁷-Notiz nannte 3,708 fuer die Zelle unter Gleichung (1) —
+  die Nachbarspalte; richtig 3,715. Und die volle Suite (`lab prose anchors`) fand, dass der Transfertext
+  die Vorfaktoren 0,3118 / 0,2920 nennt, die das Lab nirgends zeigte — jetzt eine eigene Zeile.
+- **Mutationstest: 61 Mutationen, 61 vom neuen Block gefangen, 0 anderswo, 0 entkommen, 0 inert,
+  Kontrolle vor und nach gruen** (5 am Guard-Modell).
+- Cache-Bump auf **v159** (sw.js zweimal, index.html, README); README 128 -> 129 Formeln, 65 -> 66 Labs.
+- **Kein Browsertest** (unbeaufsichtigt gesperrt); Ersatz headless: alle 48 Zustaende in beiden
+  Sprachen gerendert, Deutsch-Scan des englischen Bildschirms.
+- **Volle Suite gruen: 139 Bloecke, exit 0** (393 s); render coverage 118.294 -> **118.342 Zustaende**
+  ueber 23 Labs (genau +48), Lab-Render-Sweep 66 von 66 Labs, Akkordeon 129/400/124/147/404. Bis dahin
+  fand die Suite drei Dinge, die der eigene Block nicht sah: `lab prose anchors` (Transfertext nannte die
+  Vorfaktoren, das Lab zeigte sie nicht — jetzt eine Zeile „Gleichung (1)“), `formula field fallthrough`
+  (ein Umlaut-Alias landet auf der englischen Karte) und `card numerals` (das deutsche Zitat „within
+  0.25% of min“ druckte einen Dezimalpunkt — jetzt „innerhalb von 0,25 % des Minimums“).
+- Commits: `4d082ad` (feat), danach der docs-Commit mit activity, memory und Report
+  (`tmp/deep-review-2026-11-24-claude.md`).
+- **Naechste Kandidaten (ungeprueft):** L11 S. 16 (Cerebras: LR-Optimum ueber 0,04b–2,1b stabil — wie viel
+  Stabilitaet beweist ein flaches Tal?); L11 S. 30 (DeepSeeks Multi-Step 80/10/10 auf 31,6 % = 10^−0,5
+  und 10 %, gegen `decay-horizon`s WSD); L11 S. 32 („Scaling predicts final model loss“) gegen A3s
+  `predicted_final_loss`.
 
 ## v181 - 2026-11-23 - Chinchillas drei Methoden: dieselben Laeufe, verschiedene Tokens je Parameter
 
