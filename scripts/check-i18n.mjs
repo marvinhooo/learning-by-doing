@@ -9031,6 +9031,25 @@ const renderLabs = [
     ]
   },
   {
+    // hparam-band (v182): lecture 11's two DeepSeek grids, the band for a tolerance and the distance a
+    // probe's value may be carried. No mode: all three selects act in every state.
+    id: "hparam-band", entry: "hbStageMarkup", mode: null, update: "updateHparamBand",
+    names: ["HB_GRIDS", "HB_TOLS", "HB_REACH", "HB_LAW", "HB_SPAN", "HB_AXES", "hbLaw", "hbMove", "hbBand", "hbNearest",
+      "hbDecimals", "hbNum", "hbSigned", "hbPow", "hbTolLabel", "hbRead", "hbFind", "hbPick", "hbSelection", "hbAxis", "hbStageMarkup"],
+    options: { hbBudget: "HB_GRIDS", hbTol: "HB_TOLS", hbReach: "HB_REACH" },
+    controls: { hbBudget: [null], hbTol: [null], hbReach: [null] },
+    anchors: [
+      [{ hbBudget: "c20", hbTol: "0.0025", hbReach: "a3" }, 'data-hb-count="20"',
+        "twenty cells within 0.25 % at 1e20 is the band the card counts"],
+      [{ hbBudget: "c20", hbTol: "0.0025", hbReach: "a3" }, 'data-hb-verdict-eta="carry"',
+        "at A3's 48:1 the learning rate has to stay inside its band"],
+      [{ hbBudget: "c20", hbTol: "0.0025", hbReach: "a3" }, 'data-hb-verdict-batch="scale"',
+        "and the batch has to leave it, or the lab's answer to A3 is gone"],
+      [{ hbBudget: "c17", hbTol: "0.0025", hbReach: "a3" }, 'data-hb-count="5"',
+        "five scattered cells at 1e17 is the noise the note describes"]
+    ]
+  },
+  {
     // reward-landscape (v174): lecture 17's two sorting rewards and a binary one side by side. Mode A
     // has its curated answer and the deviation eps, mode B only the group size G; neither may move
     // the other's render, and the panel hides whichever pair is dead.
@@ -35347,4 +35366,447 @@ ${sliceDeclaration(source, "expNum")}
   ctChecks += ctCaught.length + 1;
 
   console.log(`card chinchilla three methods OK: ${ctChecks} checks -- lecture 9's three methods at Gopher's 5.76e23: method 1 ${ctG.m1.ratio.toFixed(2)}, method 2 ${ctG.m2.ratio.toFixed(2)}, method 3 per its slide ${ctG.m3.ratio.toFixed(2)} and with Hoffmann's printed parameters ${ctG.m3r.ratio.toFixed(2)} tokens per parameter (${(ctG.m3r.n / 1e9).toFixed(2)} B instead of the slide's 40), spread ${ctSpreadN.toFixed(4)}x in N and ${ctSpreadR.toFixed(4)}x in D/N, the square; drift per decade 10^(1-2a) = ${ctG.m2.drift.toFixed(4)} / ${ctG.m3.drift.toFixed(4)} / ${ctG.m3r.drift.toFixed(4)}; D*/N* = (beta B/(alpha A))^(2/(alpha+beta)) (C/6)^((alpha-beta)/(alpha+beta)) held against the bisected root of the IsoFLOP slope at three budgets and the waste against a bisection; MiniCPM ${ctMini(CT_MINICPM.exponent).toFixed(2)} against the printed 95.60; run-plan's truth at its own target ${ctT.m3r.ratio.toFixed(2)}, the prior ${ctT.r20.factor.toFixed(4)}x off; ${ctStates} states rendered and read back in German and English, inert in both directions, target-config's "their fit lands near 20" and "above 30" retired`);
+}
+
+// ---- card deepseek hparam band: lecture 11's two hyperparameter grids and the 0.25 % band (v182) ------
+// Lecture 11 prints DeepSeek's batch-size/learning-rate grids on PDF page 28 as an image (1e17 and 1e20
+// FLOPs, the loss written into every cell) and on page 29 fits eta_opt = 0.3118 C^-0.1250 and
+// B_opt = 0.2920 C^0.3271 through the runs "within 0.25% of min", remarking only that the learning-rate
+// fit "looks a bit questionable". Against the chain head none of it stood in the app -- 0.3118, 0.2920
+// and 0.3271 had 0 hits -- although A3 §3.3 asks which hyperparameters the 48-hour run should use. The
+// card and the lab hparam-band read the slides as two distances in log2: how far each optimum moves over
+// the three decades between the grids against the width of the band at one budget (0.7118 band widths
+// for the learning rate, 3.2598 for the batch), and whether a probe's best value carried across Delta
+// decades stays inside half the band (A3's 48 against 1 hour: the learning rate does, the batch does
+// not; the learning rate would have to move only from the 128-fold, 7/8 of a power of two at 1/8 per
+// doubling).
+//
+// This block types both grids as external constants, holds the law against the two stars of page 29 and
+// the star of page 28, recomputes every band on a second route (sorting all cells instead of filtering
+// them) and every distance with log10 instead of log2, renders all 48 states in both locales and reads
+// the numbers back, holds the short check against the facts it asks for, pins every figure of the card
+// and of the two static notes as derived, sweeps that the card's figures stood nowhere else, and proves
+// it can see with fixtures and a green control.
+{
+  const dbFail = message => { throw new Error(`card deepseek hparam band: ${message}`); };
+  let dbChecks = 0;
+  const dbCard = base.formulas.find(item => item.id === "deepseek-hparam-band");
+  const dbEn = englishFormulas["deepseek-hparam-band"];
+  if (!dbCard) dbFail("the card is not in FORMULAS");
+  if (!dbEn) dbFail("the card has no English twin");
+  if (!dbCard.answer || !dbEn.answer) dbFail("the card has no answer key in one language");
+  if (JSON.stringify(dbCard.sources) !== JSON.stringify(["l11", "a3"])) dbFail(`the card cites ${JSON.stringify(dbCard.sources)} instead of lecture 11 and A3`);
+  dbChecks += 4;
+
+  // --- curated by dependency, reachable from the lecture, the concept and the quick path -------------
+  const dbL11 = base.lectureGuides.l11.formulas;
+  if (dbL11.indexOf("chinchilla-three-methods") < 0 || dbL11.indexOf("deepseek-hparam-band") <= dbL11.indexOf("chinchilla-three-methods"))
+    dbFail("lecture 11 must print the card after chinchilla-three-methods -- slides 28-29 come after slides 23-24");
+  if (!base.lectureGuides.l11.labs.includes("hparam-band")) dbFail("lecture 11 does not reach the lab that reads its grids");
+  for (const [id, lecture] of Object.entries(base.lectureGuides))
+    if (id !== "l11" && (lecture.labs || []).includes("hparam-band")) dbFail(`${id} claims the lab, only lecture 11 prints DeepSeek's grids`);
+  const dbConcept = base.concepts.find(item => item.id === "scaling-optima").formulas;
+  if (dbConcept.indexOf("mup-transfer") < 0 || dbConcept.indexOf("deepseek-hparam-band") <= dbConcept.indexOf("mup-transfer"))
+    dbFail("scaling-optima must carry the card after mup-transfer, the transfer DeepSeek replaces by a direct fit");
+  const dbFind = (node, id) => { if (!node || typeof node !== "object") return null; if (node.id === id) return node; for (const v of Object.values(node)) { const hit = dbFind(v, id); if (hit) return hit; } return null; };
+  const dbStep = dbFind(readConstant("QUICK_PATH"), "a3-scaling");
+  if (!dbStep || !dbStep.core.includes("scaling_laws") || !(dbStep.formulas || []).includes("deepseek-hparam-band") || !(dbStep.labs || []).includes("hparam-band"))
+    dbFail("the quick-path step that carries scaling_laws does not carry the card and the lab, although A3 §3.3 asks for the hyperparameters");
+  if (!base.modules.find(module => module.id === "scaling").labs.includes("hparam-band")) dbFail("the lab is not listed in the scaling module");
+  if (!sliceDeclaration(source, "OBJECTIVE_LAB_IDS").includes('"hparam-band"')) dbFail("the lab is not an objective lab, so its check never counts");
+  if (!/"hparam-band":\["scaling-optima"\]/.test(sliceDeclaration(source, "LAB_CONCEPTS"))) dbFail("LAB_CONCEPTS does not route the lab to scaling-optima");
+  if (base.formulaRefs.deepseek_hparam_band !== "L11 S. 14–16, 28–29 · A3 S. 3–4, 8" || !englishSource.includes(`"deepseek_hparam_band": "L11 p. 14–16, 28–29 · A3 p. 3–4, 8"`))
+    dbFail("the page references are missing in one language");
+  dbChecks += 9;
+
+  // --- the external figures: lecture 11 pages 28 and 29, typed from the slide -----------------------
+  const DB_LAW = { eta: { c: 0.3118, a: -0.1250 }, batch: { c: 0.2920, a: 0.3271 } };   // p. 29, equation (1)
+  const DB_TOL = 0.0025;                                                                // p. 29: "within 0.25% of min"
+  const DB_STARS = [[9.2e6, 4.2e-4], [19.7e6, 3.2e-4]];                                 // p. 29: 7B and 67B, batch and LR as printed
+  const DB_MINICPM = { slope: 6.24, offset: 20.91 };                                    // p. 15: log(BS) = -6.24 log(L) + 20.91
+  const DB_GRIDS = {                                                                    // p. 28, read at 400 dpi
+    c20: { budget: 1e20, batch: [19, 19.5, 20, 20.5, 21, 21.5, 22, 22.5, 23, 23.5],
+      lr: [-11.25, -11, -10.75, -10.5, -10.25, -10, -9.75, -9.5, -9.25, -9, -8.75, -8.5],
+      loss: [[2.489, 2.489, 2.485, 2.482, 2.483, 2.484, 2.487, 2.487, 2.489, 2.501, 2.510, 2.512],
+        [2.487, 2.483, 2.481, 2.480, 2.479, 2.480, 2.477, 2.476, 2.479, 2.484, 2.495, 2.502],
+        [2.489, 2.485, 2.481, 2.477, 2.476, 2.474, 2.475, 2.476, 2.475, 2.478, 2.489, 2.492],
+        [2.495, 2.490, 2.486, 2.482, 2.478, 2.475, 2.474, 2.475, 2.476, 2.476, 2.476, 2.493],
+        [2.506, 2.501, 2.497, 2.493, 2.490, 2.487, 2.485, 2.482, 2.481, 2.482, 2.497, 2.499],
+        [2.518, 2.512, 2.509, 2.507, 2.502, 2.500, 2.499, 2.496, 2.507, 2.512, 2.508, 2.515],
+        [2.542, 2.532, 2.532, 2.522, 2.515, 2.525, 2.534, 2.538, 2.536, 2.530, 2.531, 2.543],
+        [2.569, 2.556, 2.551, 2.548, 2.561, 2.557, 2.560, 2.557, 2.566, 2.570, 2.562, 2.559],
+        [2.604, 2.593, 2.602, 2.603, 2.597, 2.597, 2.595, 2.605, 2.593, 2.597, 2.595, 2.614],
+        [2.675, 2.668, 2.660, 2.666, 2.645, 2.655, 2.643, 2.639, 2.646, 2.638, 2.645, 2.636]] },
+    c17: { budget: 1e17, batch: [15, 16, 16.5, 17, 17.5, 18, 18.5, 19, 19.5, 20],
+      lr: [-10.5, -10.25, -10, -9.75, -9.5, -9.25, -9, -8.75, -8.5, -8.25, -8, -7.75],
+      loss: [[3.872, 3.872, 3.886, 3.893, 3.900, 3.877, 3.891, 3.890, 3.878, 3.902, 3.912, 3.918],
+        [3.787, 3.781, 3.794, 3.775, 3.782, 3.759, 3.755, 3.784, 3.750, 3.747, 3.761, 3.805],
+        [3.757, 3.740, 3.711, 3.712, 3.741, 3.733, 3.720, 3.715, 3.708, 3.707, 3.693, 3.781],
+        [3.747, 3.744, 3.734, 3.724, 3.712, 3.695, 3.698, 3.693, 3.690, 3.753, 3.685, 3.744],
+        [3.779, 3.740, 3.741, 3.726, 3.701, 3.709, 3.709, 3.704, 3.746, 3.754, 3.743, 3.764],
+        [3.805, 3.770, 3.769, 3.739, 3.734, 3.730, 3.718, 3.691, 3.785, 3.775, 3.788, 3.809],
+        [3.880, 3.867, 3.839, 3.800, 3.796, 3.786, 3.910, 3.852, 3.835, 3.845, 3.862, 3.808],
+        [4.136, 4.071, 3.999, 3.964, 3.957, 4.047, 3.960, 3.970, 3.976, 3.920, 3.956, 3.960],
+        [4.653, 4.456, 4.764, 4.513, 4.347, 4.197, 4.281, 4.222, 4.156, 4.111, 4.078, 4.166],
+        [4.958, 5.152, 5.098, 5.013, 4.964, 5.001, 4.965, 4.770, 4.834, 4.715, 4.741, 4.614]] }
+  };
+  const DB_STAR_CELL = [20, -10];                                                       // p. 28 right: "Optimal Hyperparameters Fitted"
+  const dbNames = renderLabs.find(lab => lab.id === "hparam-band").names;
+  const dbApi = renderApi(dbNames, {});
+  for (const key of ["c20", "c17"]) {
+    const lab = dbApi.HB_GRIDS.find(grid => grid.key === key), slide = DB_GRIDS[key];
+    if (!lab) dbFail(`the lab has no grid ${key}`);
+    for (const field of ["budget", "batch", "lr", "loss"])
+      if (JSON.stringify(lab[field]) !== JSON.stringify(slide[field])) dbFail(`the lab's ${key}.${field} is not page 28 as read`);
+    if (slide.loss.length !== slide.batch.length || slide.loss.some(row => row.length !== slide.lr.length)) dbFail(`${key}: the grid is not ${slide.batch.length} x ${slide.lr.length}`);
+    dbChecks += 5;
+  }
+  if (dbApi.HB_GRIDS.length !== 2 || dbApi.HB_GRIDS[0].key !== "c20") dbFail("the lab does not open on the 1e20 grid, the one the card reads");
+  if (JSON.stringify(dbApi.HB_LAW) !== JSON.stringify(DB_LAW)) dbFail("the lab's law is not equation (1) of page 29");
+  if (dbApi.HB_TOLS[1] !== DB_TOL || JSON.stringify(dbApi.HB_TOLS) !== JSON.stringify([0.001, 0.0025, 0.005, 0.01])) dbFail("the tolerances are not 0.1 / 0.25 / 0.5 / 1 % with the slide's 0.25 % second");
+  if (dbApi.HB_SPAN !== Math.round(Math.log10(DB_GRIDS.c20.budget / DB_GRIDS.c17.budget))) dbFail("HB_SPAN is not the decades between the two grids");
+  const DB_REACH = [["half", 0.5], ["one", 1], ["a3", Math.log10(48)], ["two", 2], ["three", 3], ["four", 4]];
+  if (JSON.stringify(dbApi.HB_REACH.map(entry => [entry.key, entry.d])) !== JSON.stringify(DB_REACH)) dbFail("the distances are not 0.5 / 1 / log10 48 / 2 / 3 / 4 decades");
+  dbChecks += 5;
+  // the law against the slides' own stars: page 29 prints batch and LR of the 7B and 67B runs, both to
+  // two figures. The batch fixes C, and the LR the law gives over the batch's rounding interval has to
+  // meet the LR's rounding interval -- an equality would fail on the 7B star, whose 9.2M gives 4.2500e-4
+  // at its centre and reaches the printed 4.2e-4 only inside the interval. Page 28's star sits on the
+  // cell the law lands on at 1e20.
+  const dbLawAt = (key, budget) => DB_LAW[key].c * budget ** DB_LAW[key].a;
+  // the cell nearest to a point in log2, the way the lab places its star
+  const dbNear = (axis, x) => axis.reduce((best, value, k) => (Math.abs(value - x) < Math.abs(axis[best] - x) ? k : best), 0);
+  const dbEtaAtBatch = batch => dbLawAt("eta", (batch / DB_LAW.batch.c) ** (1 / DB_LAW.batch.a));
+  for (const [batch, eta] of DB_STARS) {
+    const half = 0.05e6, etaHalf = 0.05e-4;
+    const lo = dbEtaAtBatch(batch + half), hi = dbEtaAtBatch(batch - half);
+    if (!(lo <= eta + etaHalf && hi >= eta - etaHalf)) dbFail(`the law misses page 29's star at batch ${batch}: ${lo} to ${hi} against ${eta}`);
+    if (Math.abs(dbEtaAtBatch(batch) - eta) / eta > 0.02) dbFail(`the law lands more than 2 % from page 29's star at batch ${batch}`);
+    dbChecks += 2;
+  }
+  const dbFitLog = key => Math.log2(dbLawAt(key, DB_GRIDS.c20.budget));
+  if (Math.abs(dbFitLog("batch") - DB_STAR_CELL[0]) >= 0.05 || Math.abs(dbFitLog("eta") - DB_STAR_CELL[1]) >= 0.05)
+    dbFail("the law no longer lands within 0.05 powers of two of page 28's star, as the card says");
+  dbChecks++;
+
+  // --- second routes: the band by sorting, the distances in log10 -----------------------------------
+  const dbBand = (grid, tol) => {
+    const flat = grid.loss.flatMap((row, i) => row.map((value, j) => ({ value, i, j, b: grid.batch[i], l: grid.lr[j] }))).sort((x, y) => x.value - y.value);
+    const min = flat[0].value, limit = min * (1 + tol);
+    let k = 0;
+    while (k < flat.length && flat[k].value <= limit) k++;
+    const cells = flat.slice(0, k), span = field => Math.max(...cells.map(c => c[field])) - Math.min(...cells.map(c => c[field]));
+    return { min, limit, count: k, cells, wEta: span("l"), wBatch: span("b"), mins: flat.filter(c => c.value === min).length };
+  };
+  const dbMove = (key, decades) => Math.abs(DB_LAW[key].a) * decades / Math.log10(2);
+  const dbDmax = (key, width) => (width / 2) * Math.log10(2) / Math.abs(DB_LAW[key].a);
+  const dbClose = (a, b, tol) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+  const DB_TOLS = [0.001, 0.0025, 0.005, 0.01];
+  const dbBands = {};
+  for (const key of ["c20", "c17"]) for (const tol of DB_TOLS) {
+    const mine = dbBand(DB_GRIDS[key], tol), lab = dbApi.hbBand(dbApi.HB_GRIDS.find(grid => grid.key === key), tol);
+    if (lab.min !== mine.min || !dbClose(lab.threshold, mine.limit, 1e-15) || lab.cells.length !== mine.count) dbFail(`${key}/${tol}: the lab's band is ${lab.cells.length} cells under ${lab.threshold}, sorting gives ${mine.count} under ${mine.limit}`);
+    if (lab.eta.w !== mine.wEta || lab.batch.w !== mine.wBatch) dbFail(`${key}/${tol}: the lab's widths ${lab.eta.w}/${lab.batch.w} are not ${mine.wEta}/${mine.wBatch}`);
+    // no cell sits so close to the threshold that the comparison would turn on rounding
+    for (const row of DB_GRIDS[key].loss) for (const value of row) if (Math.abs(value - mine.limit) < 1e-9) dbFail(`${key}/${tol}: a cell sits on the threshold`);
+    dbBands[`${key}/${tol}`] = mine;
+    dbChecks += 3;
+  }
+  for (const key of ["eta", "batch"]) for (const decades of [1, 3, Math.log10(48)]) {
+    if (!dbClose(Math.abs(dbApi.hbMove(key, decades)), dbMove(key, decades), 1e-12)) dbFail(`${key}: the lab's movement over ${decades} decades is not ${dbMove(key, decades)}`);
+    dbChecks++;
+  }
+  const B = dbBands[`c20/${DB_TOL}`], S = dbBands[`c17/${DB_TOL}`];
+  const dbRatio = { eta: dbMove("eta", 3) / B.wEta, batch: dbMove("batch", 3) / B.wBatch };
+  const dbA3 = Math.log10(48), dbShift = { eta: dbMove("eta", dbA3), batch: dbMove("batch", dbA3) };
+  const dbMax = { eta: dbDmax("eta", B.wEta), batch: dbDmax("batch", B.wBatch) };
+  // the facts the card and the short check state
+  if (!(B.count === 20 && B.wEta === 1.75 && B.wBatch === 1 && B.mins === 2)) dbFail("the 1e20 band is no longer 20 cells, 1.75 by 1, with the minimum twice");
+  if (!(dbRatio.eta < 1 && dbRatio.batch > 1)) dbFail("the learning rate no longer moves less than its band and the batch more");
+  if (!(dbShift.eta < B.wEta / 2 && dbShift.batch > B.wBatch / 2)) dbFail("A3's distance no longer keeps the learning rate and moves the batch");
+  if (!dbClose(10 ** dbMax.eta, 128, 1e-12) || 2 ** ((B.wEta / 2) / Math.abs(DB_LAW.eta.a)) !== 128) dbFail("the learning rate's limit is no longer exactly the 128-fold");
+  const dbLrStep = DB_GRIDS.c20.lr[1] - DB_GRIDS.c20.lr[0], dbBatchStep = DB_GRIDS.c20.batch[1] - DB_GRIDS.c20.batch[0];
+  if (!(dbLrStep < dbBatchStep)) dbFail("the LR raster is no longer finer than the batch raster, so the distractor 'coarser' could be true");
+  const dbRows = [...new Set(S.cells.map(c => c.i))].sort((a, b) => a - b);
+  const dbGap = DB_GRIDS.c17.batch.findIndex((b, i) => i > dbRows[0] && i < dbRows[dbRows.length - 1] && !dbRows.includes(i));
+  if (S.count !== 5 || dbGap < 0 || DB_GRIDS.c17.batch[dbGap] !== 17.5) dbFail("the 1e17 band is no longer five cells with the row 2^17.5 empty between band rows");
+  const dbMinCell = S.cells.find(c => c.value === S.min);
+  if (dbMinCell.i === 0 || dbMinCell.j === 0 || dbMinCell.i === DB_GRIDS.c17.batch.length - 1 || dbMinCell.j === DB_GRIDS.c17.lr.length - 1) dbFail("the 1e17 minimum moved onto the edge, so the distractor 'edge' could be true");
+  const dbJump = [DB_GRIDS.c17.loss[6][5], DB_GRIDS.c17.loss[6][6], DB_GRIDS.c17.loss[6][7]];
+  if (JSON.stringify(dbJump) !== JSON.stringify([3.786, 3.910, 3.852]) || !(dbJump[1] - dbJump[0] > DB_TOL * S.min && dbJump[1] - dbJump[2] > DB_TOL * S.min))
+    dbFail("3.910 no longer stands between 3.786 and 3.852 with both jumps above the tolerance");
+  dbChecks += 8;
+
+  // --- every state, rendered in both locales and read back -----------------------------------------
+  const dbRender = (locale, translate) => {
+    const ordered = [...dbNames].sort((a, b) => declarationStart(a) - declarationStart(b));
+    const stubs = `
+      const esc = value => String(value ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+      const localeCode = () => "${locale}";
+${sliceDeclaration(source, "fixedNum")}
+${sliceDeclaration(source, "expNum")}
+`;
+    return runInNewContext(`${stubs}${ordered.map(name => sliceDeclaration(source, name)).join("\n")}; ({${ordered.join(",")}})`, { localizedUi: translate });
+  };
+  const dbDe = dbRender("de-DE", value => String(value)), dbEnApi = dbRender("en-US", panelTranslator);
+  const dbNum = (value, digits, locale) => Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const dbCell = (html, attr) => {
+    const hit = html.match(new RegExp(`data-hb-${attr}="([^"]*)"[^>]*>([\\s\\S]*?)</(?:strong|td)>`));
+    if (!hit) dbFail(`the markup carries no ${attr} cell`);
+    return { raw: hit[1], text: hit[2].replace(/<sup>/g, "^").replace(/<[^>]+>/g, "") };
+  };
+  const dbPow = (x, locale) => `2^${x < 0 ? "−" : ""}${dbNum(Math.abs(x), Number.isInteger(x) ? 0 : Number.isInteger(2 * x) ? 1 : 2, locale)}`;
+  let dbStates = 0;
+  for (const grid of ["c20", "c17"]) for (const tol of DB_TOLS) for (const [reachKey, decades] of DB_REACH) {
+    const band = dbBands[`${grid}/${tol}`], total = DB_GRIDS[grid].batch.length * DB_GRIDS[grid].lr.length;
+    const values = { hbBudget: grid, hbTol: String(tol), hbReach: reachKey };
+    for (const [locale, api] of [["de-DE", dbDe], ["en-US", dbEnApi]]) {
+      let page;
+      try { page = api.hbStageMarkup(values); } catch (error) { dbFail(`${grid}/${tol}/${reachKey}: the stage does not render from its own binding (${error.message})`); }
+      const num = (value, digits) => dbNum(value, digits, locale), where = `${locale} ${grid}/${tol}/${reachKey}`, de = locale === "de-DE";
+      if ((page.match(/data-hb-in="1"/g) || []).length !== band.count || (page.match(/data-hb-in="[01]"/g) || []).length !== total) dbFail(`${where}: ${band.count} marked cells of ${total} expected`);
+      for (const c of band.cells) if (!page.includes(`data-hb-cell="${c.i}-${c.j}" data-hb-in="1"`)) dbFail(`${where}: the band cell ${c.i}-${c.j} is not marked`);
+      if ((page.match(/data-hb-star="1"/g) || []).length !== 1) dbFail(`${where}: not exactly one star`);
+      const si = dbNear(DB_GRIDS[grid].batch, Math.log2(dbLawAt("batch", DB_GRIDS[grid].budget))), sj = dbNear(DB_GRIDS[grid].lr, Math.log2(dbLawAt("eta", DB_GRIDS[grid].budget)));
+      const starIn = DB_GRIDS[grid].loss[si][sj] <= band.limit;
+      if (!page.includes(`data-hb-cell="${si}-${sj}" data-hb-in="${starIn ? 1 : 0}" data-hb-star="1"`)) dbFail(`${where}: the star is not on the law's nearest cell ${si}-${sj}`);
+      if (dbCell(page, "star-in").text !== `(${dbPow(DB_GRIDS[grid].batch[si], locale)}, ${dbPow(DB_GRIDS[grid].lr[sj], locale)}) · ${num(DB_GRIDS[grid].loss[si][sj], 3)} · ${starIn ? (de ? "im Band" : "in the band") : (de ? "außerhalb des Bands" : "outside the band")}`)
+        dbFail(`${where}: the star row reads ${dbCell(page, "star-in").text}`);
+      if (dbCell(page, "count").text !== `${band.count} ${de ? "von" : "of"} ${total}`) dbFail(`${where}: the count reads ${dbCell(page, "count").text}`);
+      if (dbCell(page, "threshold").text !== num(band.limit, 6)) dbFail(`${where}: the threshold reads ${dbCell(page, "threshold").text}`);
+      const lo = field => Math.min(...band.cells.map(c => c[field])), hi = field => Math.max(...band.cells.map(c => c[field]));
+      for (const [key, field, width] of [["eta", "l", band.wEta], ["batch", "b", band.wBatch]]) {
+        const want = `${dbPow(lo(field), locale)} ${de ? "bis" : "to"} ${dbPow(hi(field), locale)} · w = ${num(width, 2)} · ${de ? "Faktor" : "factor"} ${num(2 ** width, 4)}`;
+        if (dbCell(page, `width-${key}`).text !== want) dbFail(`${where}: the ${key} width reads ${dbCell(page, `width-${key}`).text}, expected ${want}`);
+        const move = dbMove(key, 3), ratio = width > 0 ? move / width : null;
+        if (dbCell(page, `move-${key}`).text !== num(move, 4)) dbFail(`${where}: the ${key} movement`);
+        const ratioText = dbCell(page, `ratio-${key}`).text;
+        if (ratio === null ? !/^(unendlich|infinite) · /.test(ratioText) : ratioText !== num(ratio, 4)) dbFail(`${where}: the ${key} ratio reads ${ratioText}`);
+        const shift = dbMove(key, decades), carry = shift < width / 2, dmax = dbDmax(key, width);
+        if (dbCell(page, `shift-${key}`).text !== `${DB_LAW[key].a < 0 ? "÷" : "×"}${num(2 ** shift, 4)} · ${num(shift, 4)}`) dbFail(`${where}: the ${key} shift reads ${dbCell(page, `shift-${key}`).text}`);
+        if (dbCell(page, `verdict-${key}`).raw !== (carry ? "carry" : "scale")) dbFail(`${where}: the ${key} verdict is ${dbCell(page, `verdict-${key}`).raw}`);
+        const verdictText = carry ? (de ? "übernehmen · bleibt im Band" : "carry over · stays inside the band") : (de ? "hochrechnen · verlässt das Band" : "scale up · leaves the band");
+        if (dbCell(page, `verdict-${key}`).text !== verdictText) dbFail(`${where}: the ${key} verdict reads ${dbCell(page, `verdict-${key}`).text}`);
+        if (dbCell(page, `dmax-${key}`).text !== `${num(dmax, 4)} · ×${num(10 ** dmax, 4)}`) dbFail(`${where}: the ${key} limit reads ${dbCell(page, `dmax-${key}`).text}`);
+      }
+      const fitEta = dbLawAt("eta", DB_GRIDS[grid].budget), fitBatch = dbLawAt("batch", DB_GRIDS[grid].budget);
+      if (dbCell(page, "fit-eta").text !== `${(de ? fitEta.toExponential(4).replace(".", ",") : fitEta.toExponential(4))} = 2^−${num(-Math.log2(fitEta), 4)}`) dbFail(`${where}: the fitted LR reads ${dbCell(page, "fit-eta").text}`);
+      if (dbCell(page, "fit-batch").text !== `${num(fitBatch, 0)} = 2^${num(Math.log2(fitBatch), 4)}`) dbFail(`${where}: the fitted batch reads ${dbCell(page, "fit-batch").text}`);
+      if (dbCell(page, "law").text !== `η_opt = ${num(DB_LAW.eta.c, 4)}·C^(−${num(-DB_LAW.eta.a, 4)}) · B_opt = ${num(DB_LAW.batch.c, 4)}·C^(${num(DB_LAW.batch.a, 4)})`) dbFail(`${where}: the law row reads ${dbCell(page, "law").text}`);
+      if (/undefined|NaN|Infinity/.test(page)) dbFail(`${where}: undefined, NaN or Infinity in the markup`);
+      if (!de && GERMAN_WORDS.test(page.replace(/<[^>]+>/g, " "))) dbFail(`${where}: German prose on the English screen: ${page.replace(/<[^>]+>/g, " ").match(GERMAN_WORDS)[0]}`);
+      dbChecks += 26;
+    }
+    dbStates++;
+  }
+  if (dbStates !== 48) dbFail(`${dbStates} states rendered, the three selects offer 2 x 4 x 6`);
+
+  // --- the panel and the short check ----------------------------------------------------------------
+  const dbPanel = source.slice(source.indexOf('if(id==="hparam-band") return `'), source.indexOf('return `<div class="panel">Lab folgt.</div>`;'));
+  if (dbPanel.length < 500) dbFail("the panel cannot be located");
+  for (const id of ["hbBudget", "hbTol", "hbReach", "hbStage", "hbCheck", "hbCheckResult"]) if (source.split(`id="${id}"`).length - 1 !== 1) dbFail(`${id} is not declared exactly once`);
+  if (!dbPanel.includes('${index===0?"selected":""}>${esc(localizedUi(entry.label))}') || !dbPanel.includes('${index===1?"selected":""}>τ = ${hbTolLabel(value)}') || !dbPanel.includes('${entry.key==="a3"?"selected":""}'))
+    dbFail("the panel does not open on 1e20, 0.25 % and A3's distance");
+  if (!/\["hbBudget","hbTol","hbReach"\]\.forEach\(x=>document\.getElementById\(x\)\.oninput=updateHparamBand\)/.test(source)) dbFail("the binder does not listen to the three selects");
+  const dbKey = { hbCheckWhy: "bandWider", hbCheckA3: "batchOnly", hbCheckSmall: "noiseShaped", hbCheckReach: "x128" };
+  const dbCheckFn = sliceDeclaration(source, "checkHparamBand");
+  for (const [select, value] of Object.entries(dbKey)) {
+    const own = dbPanel.slice(dbPanel.indexOf(`id="${select}"`), dbPanel.indexOf("</select>", dbPanel.indexOf(`id="${select}"`)));
+    if (!own.includes(`<option value="${value}">`)) dbFail(`the select ${select} does not offer its correct answer ${value}`);
+    if ((own.match(/<option value="[a-zA-Z0-9]+">/g) || []).length !== 3) dbFail(`the select ${select} must offer exactly three answers`);
+    if (!sliceDeclaration(source, "restorePassedLab").includes(`${select}:"${value}"`)) dbFail(`restorePassedLab does not restore ${value} for ${select}`);
+    dbChecks += 3;
+  }
+  if (!dbCheckFn.includes('why==="bandWider"&&a3==="batchOnly"&&small==="noiseShaped"&&reach==="x128"')) dbFail("checkHparamBand does not accept exactly the four right answers");
+  if (!dbCheckFn.includes('user.labChecks["hparam-band"]=true') || !dbCheckFn.includes("saveUser(true)")) dbFail("the short check never records a pass");
+  dbChecks += 2;
+
+  // --- the card's figures and the two static notes, derived above and pinned in both languages ------
+  const dbTexts = locale => {
+    const card = locale === "de" ? dbCard : dbEn;
+    return { read: card.read, purpose: card.purpose, dims: card.dims, vars: card.vars.map(pair => pair.join(" — ")).join(" | "),
+      intuition: card.intuition, pitfall: card.pitfall, example: card.example, check: card.check, answer: card.answer };
+  };
+  const dbHits = (haystack, needle) => String(haystack).split(needle).length - 1;
+  const N = (value, digits) => locale => dbNum(value, digits, locale);
+  const dbBoth = (make, count = 1) => [make("de-DE"), make("en-US"), count];
+  const dbPair = (de, en, count = 1) => [de, en, count];
+  const L = l => l === "de-DE";
+  const dbElastic = Math.log(S.min / B.min) / Math.log(DB_GRIDS.c20.budget / DB_GRIDS.c17.budget);
+  const dbBand20 = tol => dbBands[`c20/${tol}`];
+  const DB_PINS = {
+    read: [dbPair("Gleichung (1) von S. 29", "equation (1) from p. 29")],
+    purpose: [dbPair("S. 28", "p. 28"), dbPair("S. 29", "p. 29"), dbBoth(l => `η_opt = ${N(DB_LAW.eta.c, 4)(l)}·C^(−${N(-DB_LAW.eta.a, 4)(l)})`),
+      dbBoth(l => `B_opt = ${N(DB_LAW.batch.c, 4)(l)}·C^(${N(DB_LAW.batch.a, 4)(l)})`), dbPair("„innerhalb von 0,25 % des Minimums“", "“within 0.25% of min”"),
+      dbPair("„Learning rate fit looks a bit questionable“", "“Learning rate fit looks a bit questionable”"), dbPair("48 B200-Stunden", "48 B200-hours"), dbPair("12 B200-Stunden", "12 B200-hours"), dbPair("§3.3", "§3.3")],
+    dims: [dbPair("177 Mio. und 2,94 Mrd.", "177 M and 2.94 B"), dbBoth(l => `${L(l) ? "liest" : "reads"} ${N(DB_GRIDS.c20.loss[2][5], 3)(l)}`),
+      dbBoth(l => `${N(DB_LAW.eta.c, 4)(l)} ${L(l) ? "und" : "and"} ${N(DB_LAW.batch.c, 4)(l)}`), dbBoth(l => `${L(l) ? "in der Lernrate ein Viertel" : "a quarter power of two per step in the learning rate"}`)],
+    vars: [dbBoth(l => `−${N(-DB_LAW.eta.a, 4)(l)} ${L(l) ? "für die Lernrate" : "for the learning rate"}, ${N(DB_LAW.batch.a, 4)(l)} ${L(l) ? "für die Batchgröße" : "for the batch size"}`),
+      dbBoth(l => `${N(2 ** (1 / -DB_LAW.eta.a), 0)(l)}${L(l) ? "-Fachen" : "-fold"}`), dbBoth(l => `${N(2 ** (1 / DB_LAW.batch.a), 4)(l)}${L(l) ? "-Fachen" : "-fold"}`),
+      dbBoth(l => `${N(B.min, 3)(l)} ${L(l) ? "bei" : "at"} 10²⁰ (${L(l) ? "zweimal" : "twice"}), ${N(S.min, 3)(l)} ${L(l) ? "bei" : "at"} 10¹⁷`),
+      dbBoth(l => `${N(B.wEta, 2)(l)} ${L(l) ? "in der Lernrate und" : "in the learning rate and"} ${N(B.wBatch, 0)(l)} ${L(l) ? "in der Batchgröße" : "in the batch size"}`),
+      dbBoth(l => `R = ${N(dbApi.HB_SPAN, 0)(l)}`), dbBoth(l => `log₁₀ 48 = ${N(dbA3, 4)(l)}`), dbBoth(l => `${N(1 / Math.log10(2), 4)(l)}`)],
+    intuition: [dbBoth(l => `${N(dbMove("batch", 3), 4)(l)} ${L(l) ? "Zweierpotenzen bei einem Band von einer" : "powers of two with a band of one"}`),
+      dbBoth(l => `${N(dbMove("eta", 3), 4)(l)} ${L(l) ? "Zweierpotenzen bei einem Band von" : "powers of two with a band of"} ${N(B.wEta, 2)(l)}`),
+      dbBoth(l => `${N(10 ** dbMax.eta, 0)(l)}`), dbBoth(l => `${N(10 ** dbMax.batch, 4)(l)}`)],
+    pitfall: [dbBoth(l => `${B.count} ${L(l) ? "der" : "of the"} ${DB_GRIDS.c20.loss.flat().length}`), dbBoth(l => `${L(l) ? "Faktor" : "factor of"} ${N(2 ** B.wEta, 4)(l)}`),
+      dbBoth(l => `2^${N(17.5, 1)(l)}`), dbBoth(l => `${N(Math.min(...DB_GRIDS.c17.loss[DB_GRIDS.c17.batch.indexOf(17.5)]), 3)(l)}`),
+      dbBoth(l => `${N(DB_TOL * S.min, 4)(l)} ${L(l) ? "Nats" : "nats"}`),
+      dbBoth(l => `${N(dbJump[1], 3)(l)} ${L(l) ? "steht zwischen" : "stands between"} ${N(dbJump[0], 3)(l)} ${L(l) ? "und" : "and"} ${N(dbJump[2], 3)(l)}`),
+      dbBoth(l => `log(BS) = −${N(DB_MINICPM.slope, 2)(l)}·log(L) + ${N(DB_MINICPM.offset, 2)(l)}`), dbBoth(l => `BS = ${N(Math.exp(DB_MINICPM.offset) / 1e9, 4)(l)}·10⁹·L^(−${N(DB_MINICPM.slope, 2)(l)})`),
+      dbBoth(l => `${N(dbElastic, 5)(l)}`), dbBoth(l => `C^${N(dbElastic * DB_MINICPM.slope, 4)(l)}`), dbBoth(l => `${N(DB_LAW.batch.a, 4)(l)} –`)],
+    example: [dbBoth(l => `2^19 ${L(l) ? "bis" : "to"} 2^${N(23.5, 1)(l)}`), dbBoth(l => `2^−${N(11.25, 2)(l)} ${L(l) ? "bis" : "to"} 2^−${N(8.5, 1)(l)}`),
+      dbBoth(l => `L_min = ${N(B.min, 3)(l)}`), dbPair("(2^20, 2^−10)", "(2^20, 2^−10)", 2), dbBoth(l => `(2^${N(20.5, 1)(l)}, 2^−${N(9.75, 2)(l)})`),
+      dbBoth(l => `(1 + ${N(DB_TOL, 4)(l)})·${N(B.min, 3)(l)} = ${N(B.limit, 6)(l)}`), dbBoth(l => `${B.count} ${L(l) ? "der" : "of the"} 120`),
+      dbBoth(l => `2^−${N(10.5, 1)(l)} ${L(l) ? "bis" : "to"} 2^−${N(8.75, 2)(l)}, ${L(l) ? "also" : "so"} w = ${N(B.wEta, 2)(l)} ${L(l) ? "und der Faktor" : "and the factor"} ${N(2 ** B.wEta, 4)(l)}`),
+      dbBoth(l => `2^${N(19.5, 1)(l)} ${L(l) ? "bis" : "to"} 2^${N(20.5, 1)(l)}, ${L(l) ? "also" : "so"} w = ${N(B.wBatch, 0)(l)} ${L(l) ? "und der Faktor" : "and the factor"} ${N(2 ** B.wBatch, 0)(l)}`),
+      dbBoth(l => `η = ${N(DB_LAW.eta.c, 4)(l)}·10^(−${N(2.5, 1)(l)}) = ${N(dbLawAt("eta", 1e20) * 1e4, 4)(l)}·10⁻⁴ = 2^−${N(-dbFitLog("eta"), 4)(l)}`),
+      dbBoth(l => `B = ${N(DB_LAW.batch.c, 4)(l)}·10^${N(20 * DB_LAW.batch.a, 3)(l)} = ${N(dbLawAt("batch", 1e20) / 1e6, 4)(l)}·10⁶ = 2^${N(dbFitLog("batch"), 4)(l)}`),
+      dbBoth(l => `${N(0.05, 2)(l)} ${L(l) ? "Zweierpotenzen" : "powers of two"}`),
+      dbBoth(l => `${N(-DB_LAW.eta.a, 3)(l)}·3·${N(1 / Math.log10(2), 4)(l)} = ${N(dbMove("eta", 3), 4)(l)}`), dbBoth(l => `${N(10 ** (3 * -DB_LAW.eta.a), 4)(l)}`),
+      dbBoth(l => `${N(DB_LAW.batch.a, 4)(l)}·3·${N(1 / Math.log10(2), 4)(l)} = ${N(dbMove("batch", 3), 4)(l)}`), dbBoth(l => `${N(10 ** (3 * DB_LAW.batch.a), 4)(l)}`),
+      dbBoth(l => `${N(dbMove("eta", 3), 4)(l)}/${N(B.wEta, 2)(l)} = ${N(dbRatio.eta, 4)(l)}`), dbBoth(l => `${N(dbMove("batch", 3), 4)(l)}/${N(B.wBatch, 0)(l)} = ${N(dbRatio.batch, 4)(l)}`),
+      dbBoth(l => `${N(dbMove("eta", 1), 4)(l)} ${L(l) ? "und die Batchgröße" : "and the batch size"} ${N(dbMove("batch", 1), 4)(l)}`),
+      dbBoth(l => `w/2 = ${N(B.wEta / 2, 3)(l)} ${L(l) ? "und" : "and"} ${N(B.wBatch / 2, 1)(l)}`), dbBoth(l => `Δ_max = ${N(dbMax.eta, 4)(l)}`),
+      dbBoth(l => `${N(B.wEta / 2, 3)(l)}/${N(-DB_LAW.eta.a, 3)(l)} = ${N((B.wEta / 2) / -DB_LAW.eta.a, 0)(l)} ${L(l) ? "und" : "and"} 2^7 = ${N(10 ** dbMax.eta, 0)(l)}`),
+      dbBoth(l => `${N(dbMax.batch, 4)(l)} ${L(l) ? "Dekaden für die Batchgröße" : "decades for the batch size"}, ${L(l) ? "das" : "the"} ${N(10 ** dbMax.batch, 4)(l)}`),
+      dbBoth(l => `Δ = log₁₀ 48 = ${N(dbA3, 4)(l)}`), dbBoth(l => `48^(1/8) = ${N(2 ** dbShift.eta, 4)(l)}`), dbBoth(l => `${N(dbShift.eta, 4)(l)} ${L(l) ? "Zweierpotenzen und weniger als" : "powers of two and less than"} ${N(B.wEta / 2, 3)(l)}`),
+      dbBoth(l => `48^${N(DB_LAW.batch.a, 4)(l)} = ${N(2 ** dbShift.batch, 4)(l)}`), dbBoth(l => `${N(dbShift.batch, 4)(l)} ${L(l) ? "Zweierpotenzen und mehr als" : "powers of two and more than"} ${N(B.wBatch / 2, 1)(l)}`),
+      dbPair(`0,1 % ${dbBand20(0.001).count} Zellen`, `0.1 % there are ${dbBand20(0.001).count} cells`), dbBoth(l => `×${N(2 ** dbBand20(0.001).wEta, 4)(l)}, ${L(l) ? "Batchgröße" : "batch size"} ×${N(2 ** dbBand20(0.001).wBatch, 0)(l)}`),
+      dbBoth(l => `${N(0.5, 1)(l)} % ${dbBand20(0.005).count} (×${N(2 ** dbBand20(0.005).wEta, 4)(l)} ${L(l) ? "und" : "and"} ×${N(2 ** dbBand20(0.005).wBatch, 0)(l)})`),
+      dbBoth(l => `1 % ${dbBand20(0.01).count} (×${N(2 ** dbBand20(0.01).wEta, 4)(l)} ${L(l) ? "und" : "and"} ×${N(2 ** dbBand20(0.01).wBatch, 4)(l)})`)],
+    check: [dbPair("10²⁰", "10²⁰"), dbPair("48", "48")],
+    answer: [dbBoth(l => `(a) ${B.count} ${L(l) ? "von" : "of"} 120`), dbBoth(l => `${L(l) ? "Faktor" : "factor"} ${N(2 ** B.wEta, 4)(l)}`),
+      dbBoth(l => `${N(dbMove("eta", 3), 4)(l)} ${L(l) ? "Zweierpotenzen bei einem Band von" : "powers of two with a band of"} ${N(B.wEta, 2)(l)}, ${L(l) ? "also" : "so"} ${N(dbRatio.eta, 4)(l)}`),
+      dbBoth(l => `${N(dbMove("batch", 3), 4)(l)} ${L(l) ? "bei einem Band von" : "with a band of"} ${N(B.wBatch, 0)(l)}, ${L(l) ? "also" : "so"} ${N(dbRatio.batch, 4)(l)}`),
+      dbBoth(l => `${L(l) ? "Faktor" : "factor"} ${N(2 ** dbShift.batch, 4)(l)}, ${L(l) ? "also" : "so"} ${N(dbShift.batch, 4)(l)}`),
+      dbBoth(l => `${L(l) ? "Faktor" : "factor"} ${N(2 ** dbShift.eta, 4)(l)}, ${L(l) ? "also" : "so"} ${N(dbShift.eta, 4)(l)} ${L(l) ? "gegen" : "against"} ${N(B.wEta / 2, 3)(l)}`),
+      dbBoth(l => `${N(10 ** dbMax.eta, 0)(l)}`), dbPair("1/8", "1/8"), dbPair("7/8", "7/8")]
+  };
+  // the fixed counts above are per field; most figures are unique, a few stand twice on purpose
+  const DB_COUNTS = { "2^20, 2^−10": 2 };
+  const dbVerify = (where, locale, texts) => {
+    const column = locale === "de" ? 0 : 1;
+    for (const [field, pins] of Object.entries(DB_PINS))
+      for (const pin of pins) {
+        const seen = dbHits(texts[field], pin[column]);
+        if (seen < pin[2]) dbFail(`${where}/${locale}/${field}: "${pin[column]}" stands ${seen} times, expected ${pin[2]}`);
+      }
+    const twin = dbTexts(locale === "de" ? "en" : "de");
+    const figures = (text, lang) => (String(text).match(/\d+(?:[.,]\d+)*/g) || [])
+      .map(token => (lang === "de" ? token.replace(/\.(?=\d{3}\b)/g, "").replace(",", ".") : token.replace(/,(?=\d{3}\b)/g, "")));
+    for (const field of Object.keys(DB_PINS)) {
+      const mine = figures(texts[field], locale), theirs = figures(twin[field], locale === "de" ? "en" : "de");
+      if (mine.join("|") !== theirs.join("|")) dbFail(`${where}/${field}: the two languages print different figures or a different order`);
+    }
+  };
+  for (const locale of ["de", "en"]) dbVerify("card", locale, dbTexts(locale));
+  dbChecks += Object.values(DB_PINS).flat().length * 2 + 18;
+  // the two static notes: their figures are the grid's and the law's
+  const dbNotes = Object.fromEntries(dbApi.HB_GRIDS.map(grid => [grid.key, grid.note]));
+  const DB_NOTE_PINS = {
+    c20: [dbBoth(l => N(dbMove("eta", 3), 4)(l)), dbBoth(l => `${N(B.wEta, 2)(l)}`), dbBoth(l => N(dbMove("batch", 3), 4)(l)), dbBoth(l => `${N(10 ** dbMax.eta, 0)(l)}`), dbBoth(l => N(10 ** dbMax.batch, 4)(l))],
+    c17: [dbBoth(l => `${N(DB_TOL * S.min, 4)(l)}`), dbBoth(l => `${N(dbJump[1], 3)(l)}`), dbBoth(l => `${N(dbJump[0], 3)(l)}`), dbBoth(l => `${N(dbJump[2], 3)(l)}`),
+      dbBoth(l => `2^${N(17.5, 1)(l)}`), dbBoth(l => `${N(DB_GRIDS.c17.loss[2][7], 3)(l)}`), dbBoth(l => `(2^${N(16.5, 1)(l)}, 2^−${N(8.75, 2)(l)})`),
+      dbBoth(l => N(dbMove("eta", 3) / S.wEta, 4)(l))]
+  };
+  // the note's star cell is the law's nearest cell at 1e17, outside the band; its loss is the grid's
+  const dbStar17 = [dbNear(DB_GRIDS.c17.batch, Math.log2(dbLawAt("batch", 1e17))), dbNear(DB_GRIDS.c17.lr, Math.log2(dbLawAt("eta", 1e17)))];
+  if (JSON.stringify(dbStar17) !== JSON.stringify([2, 7]) || DB_GRIDS.c17.loss[2][7] <= S.limit) dbFail("the law's 1e17 cell is no longer (2^16.5, 2^-8.75) outside the band, as the note says");
+  for (const [key, pins] of Object.entries(DB_NOTE_PINS)) {
+    const de = dbNotes[key], en = pack.ui[de];
+    if (!en) dbFail(`the ${key} note has no English entry`);
+    for (const [pde, pen] of pins) {
+      if (!de.includes(pde)) dbFail(`the German ${key} note no longer says "${pde}"`);
+      if (!en.includes(pen)) dbFail(`the English ${key} note no longer says "${pen}"`);
+      dbChecks += 2;
+    }
+  }
+  // the panel's and the transfer answer's figures stand in both languages and are the derived ones
+  const dbLab = base.labs.find(item => item.id === "hparam-band"), dbLabEn = pack.labs["hparam-band"];
+  if (!dbLab || !dbLabEn || !dbLabEn.transferAnswer) dbFail("the lab or its English twin is missing");
+  const dbTransfer = labAnswers["hparam-band"];
+  if (!dbTransfer) dbFail("the lab has no German transfer answer");
+  for (const [de, en] of [dbBoth(l => `log₁₀ 48 = ${N(dbA3, 4)(l)}`), dbBoth(l => `${N(2 ** dbShift.eta, 4)(l)}`), dbBoth(l => `${N(dbShift.eta, 4)(l)} < ${N(B.wEta / 2, 3)(l)}`),
+    dbBoth(l => `${N(2 ** dbShift.batch, 4)(l)}`), dbBoth(l => `${N(dbShift.batch, 4)(l)} > ${N(B.wBatch / 2, 1)(l)}`), dbBoth(l => `${N(10 ** dbMax.eta, 0)(l)}`)]) {
+    if (!dbTransfer.includes(de) || !dbLabEn.transferAnswer.includes(en)) dbFail(`the transfer answer no longer says "${de}" in both languages`);
+    dbChecks++;
+  }
+  for (const [label, factor] of [["0,5 Dekaden · das 3,1623-Fache an Compute", 10 ** 0.5], ["A3: 48 gegen 1 B200-Stunde · log₁₀ 48 = 1,6812 Dekaden", null]]) {
+    if (!dbApi.HB_REACH.some(entry => entry.label === label)) dbFail(`the distance label "${label}" is gone`);
+    if (factor !== null && !label.includes(dbNum(factor, 4, "de-DE"))) dbFail(`the distance label "${label}" does not name 10^0.5`);
+    if (!label.endsWith("Dekaden") && factor === null) dbFail("the A3 label lost its unit");
+    if (!pack.ui[label]) dbFail(`the distance label "${label}" has no English entry`);
+    dbChecks += 2;
+  }
+  if (!dbApi.HB_REACH.find(entry => entry.key === "a3").label.includes(dbNum(dbA3, 4, "de-DE"))) dbFail("the A3 label does not name log10 48");
+
+  // --- a correction made in the same run: the glossary named Hoffmann's E = 1.69 a WebText value ------
+  // Hoffmann et al., appendix A: Table A1 is "the training dataset makeup used for Chinchilla and all
+  // scaling runs" -- MassiveText; WebText2 is Kaplan's. The term now says so, in both languages.
+  if (source.includes("Restverlust für den WebText-Datensatz") || englishSource.includes("asymptotic loss limit for WebText"))
+    dbFail("the glossary again calls Hoffmann's E = 1.69 a WebText value; the fit ran on MassiveText");
+  if (!source.includes("E = 1,69 nats als asymptotischen Restverlust auf ihren MassiveText-Läufen") || !englishSource.includes("E = 1.69 nats as the asymptotic loss limit on their MassiveText runs"))
+    dbFail("the corrected E term is missing in one language");
+  dbChecks += 2;
+
+  // --- the figures the card was written for stood nowhere else -------------------------------------
+  const dbCutDe = text => {
+    const pieces = [text.slice(text.indexOf('{id:"deepseek-hparam-band"'), text.indexOf("\n", text.indexOf('{id:"deepseek-hparam-band"'))),
+      text.slice(text.indexOf('"deepseek-hparam-band": "'), text.indexOf("\n", text.indexOf('"deepseek-hparam-band": "'))),
+      text.slice(text.indexOf('      {\n        id:"hparam-band"'), text.indexOf('      {\n        id:"lsh-bands"')),
+      text.slice(text.indexOf('      "hparam-band": "'), text.indexOf("\n", text.indexOf('      "hparam-band": "'))),
+      text.slice(text.indexOf("    // hparam-band (v182)"), text.indexOf("    // lsh-bands: lecture 14"))];
+    if (pieces.some(piece => piece.length < 100)) dbFail("the German card, its answer, the lab or its functions cannot be located for the exclusion sweep");
+    return pieces.reduce((rest, piece) => rest.split(piece).join(""), text);
+  };
+  const dbCutEn = text => {
+    let rest = text;
+    for (const marker of ['    "deepseek-hparam-band": {', '    "hparam-band": {']) {
+      const start = rest.indexOf(marker);
+      if (start < 0) dbFail(`the English ${marker.trim()} cannot be located for the exclusion sweep`);
+      rest = rest.slice(0, start) + rest.slice(rest.indexOf("\n    },\n", start) + "\n    },\n".length);
+    }
+    for (const note of Object.values(dbNotes)) {
+      const line = `${JSON.stringify(note)}: ${JSON.stringify(pack.ui[note])}`;
+      if (!rest.includes(line)) dbFail("a note's English entry cannot be located for the exclusion sweep");
+      rest = rest.split(line).join("");
+    }
+    return rest;
+  };
+  const dbOutside = dbCutDe(source) + dbCutEn(englishSource);
+  if (dbOutside.length >= source.length + englishSource.length) dbFail("the exclusion sweep cut nothing out");
+  const dbBare = token => (dbOutside.match(new RegExp(`(?<![\\d.,])${token.replace(/[.,]/g, "\\$&")}(?![\\d])`, "g")) || []).length;
+  for (const [value, digits] of [[DB_LAW.eta.c, 4], [DB_LAW.batch.c, 4], [DB_LAW.batch.a, 4], [dbRatio.eta, 4], [dbRatio.batch, 4], [dbShift.batch, 4], [10 ** dbMax.batch, 4]])
+    for (const locale of ["de-DE", "en-US"]) {
+      const token = dbNum(value, digits, locale), seen = dbBare(token);
+      if (seen) dbFail(`"${token}" stands ${seen} times outside this card and its lab, so the gap it was written for has moved`);
+      dbChecks++;
+    }
+
+  // --- fixtures: the block has to be able to see, and a control that must stay green ---------------
+  const dbBust = (locale, key, from, to) => {
+    const texts = dbTexts(locale);
+    if (!String(texts[key]).includes(from)) dbFail(`fixture: ${locale}/${key} does not contain "${from}"`);
+    try { dbVerify("fixture", locale, { ...texts, [key]: String(texts[key]).replace(from, to) }); } catch { return true; }
+    return false;
+  };
+  const dbCaught = [
+    dbBust("de", "example", "= 0,7118", "= 0,7181"),                      // signal against band for the learning rate
+    dbBust("en", "answer", "3.5476", "3.4576"),                           // the batch's factor at A3's distance
+    dbBust("de", "pitfall", "C^0,3599", "C^0,3271"),                      // MiniCPM's slope turned into a compute exponent
+    dbBust("en", "example", "0.4601 decades", "0.4610 decades"),          // the batch's carry-over limit
+    dbBust("de", "vars", "8,3234-Fachen", "8,3227-Fachen"),               // the batch's doubling
+    dbBust("en", "intuition", "128 times", "256 times"),                  // the learning rate's limit against its halving
+    dbBust("de", "dims", "liest 2,474", "liest 2,476"),                   // the hidden cell
+    dbBust("en", "pitfall", "3.910 stands between 3.786 and 3.852", "3.910 stands between 3.852 and 3.786") // the order of the jump
+  ];
+  if (!dbCaught.every(Boolean))
+    dbFail(`fixture(s) ${dbCaught.map((caught, index) => (caught ? "" : index + 1)).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let dbControl = true;
+  try { for (const locale of ["de", "en"]) dbVerify("control", locale, dbTexts(locale)); } catch { dbControl = false; }
+  if (!dbControl) dbFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  dbChecks += dbCaught.length + 1;
+
+  console.log(`card deepseek hparam band OK: ${dbChecks} checks -- lecture 11's two DeepSeek grids typed from page 28 and held against the lab cell by cell; equation (1) reproduces page 29's two stars (4.2e-4 and 3.2e-4 from the printed batches) and lands ${Math.abs(dbFitLog("batch") - 20).toFixed(4)} / ${Math.abs(dbFitLog("eta") + 10).toFixed(4)} powers of two from page 28's star; at 1e20 and 0.25 % the band is ${B.count} of 120 cells, ${B.wEta} by ${B.wBatch} in log2, recomputed by sorting at all 8 grid-tolerance pairs; over the slides' three decades the learning rate moves ${dbRatio.eta.toFixed(4)} band widths and the batch ${dbRatio.batch.toFixed(4)}; at A3's 48:1 the learning rate moves ${dbShift.eta.toFixed(4)} < ${B.wEta / 2} and the batch ${dbShift.batch.toFixed(4)} > ${B.wBatch / 2}, the learning rate's limit exactly the ${(10 ** dbMax.eta).toFixed(6)}-fold; at 1e17 five scattered cells, the row 2^17.5 empty; ${dbStates} states rendered and read back in German and English, the short check held against the facts it asks for`);
 }

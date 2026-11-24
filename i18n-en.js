@@ -1480,7 +1480,7 @@ window.CS336_EN = Object.freeze({
       "title": "Empirical Power Laws",
       "level": "Scaling",
       "summary": "Empirical Power Laws describe how a Language Model's Loss decreases predictably—but with diminishing returns—as parameters, data, or compute increase within an observed range.",
-      "terms": [["Chinchilla scaling law", "The empirical power law modeling cross-entropy loss L(N, D) ≈ E + A·N^(-α) + B·D^(-β) relating model size N and dataset tokens D. Example: Under compute-optimal scaling, doubling the compute budget calls for increasing parameters N and tokens D symmetrically (N ∝ C^0.5, D ∝ C^0.5)."], ["Irreducible entropy (E)", "The theoretical lower entropy bound of language modeling remaining even with infinite model capacity and data due to intrinsic stochasticity. Example: A fitted scaling law yields E = 1.69 nats as the asymptotic loss limit for WebText."], ["Power law exponents (α, β)", "Empirical scaling rates (typically α ≈ 0.34 and β ≈ 0.28) governing how rapidly reducible loss decays with larger N or D. Example: Scaling N by 10x decreases the parameter-dependent error term by 10^(-0.34) ≈ 0.457 (a 54% reduction)."], ["Critical batch size (B*)", "The threshold batch size beyond which increasing batch parallelism yields diminishing step reduction returns, wasting compute. Example: Below B*, doubling batch size cuts required optimizer steps by half; above B*, step count plateaus and compute is wasted."], ["Gradient noise scale", "The ratio of stochastic gradient variance to true squared gradient norm determining critical batch size B*. Example: As loss decreases, true gradient magnitude shrinks, raising noise scale and allowing larger critical batch sizes B*."], ["FLOPs (Floating-Point Operations)", "Measures total training compute budget approximated by C ≈ 6·N·D for dense transformers. Example: For N = 1 billion parameters and D = 20 billion tokens, compute cost is C ≈ 6 · 10^9 · 2·10^10 = 1.2·10^20 FLOPs."], ["Log-log linearity", "The property where a pure power law L_red = A·N^(-α) plots as an exact straight line with slope -α on logarithmic axes. Example: Plotting log(L - E) against log(N) produces a line whose slope measures the empirical exponent -0.34."], ["Extrapolation risk", "The danger of erroneous loss forecasts when projecting scaling laws orders of magnitude beyond empirical fits or across recipe changes. Example: A law fitted on 100M models mispredicts 70B performance if the larger run encounters data repetition limits."]],
+      "terms": [["Chinchilla scaling law", "The empirical power law modeling cross-entropy loss L(N, D) ≈ E + A·N^(-α) + B·D^(-β) relating model size N and dataset tokens D. Example: Under compute-optimal scaling, doubling the compute budget calls for increasing parameters N and tokens D symmetrically (N ∝ C^0.5, D ∝ C^0.5)."], ["Irreducible entropy (E)", "The theoretical lower entropy bound of language modeling remaining even with infinite model capacity and data due to intrinsic stochasticity. Example: Hoffmann et al. fit E = 1.69 nats as the asymptotic loss limit on their MassiveText runs; the value belongs to that dataset and tokenizer, not to A3's DCLM data."], ["Power law exponents (α, β)", "Empirical scaling rates (typically α ≈ 0.34 and β ≈ 0.28) governing how rapidly reducible loss decays with larger N or D. Example: Scaling N by 10x decreases the parameter-dependent error term by 10^(-0.34) ≈ 0.457 (a 54% reduction)."], ["Critical batch size (B*)", "The threshold batch size beyond which increasing batch parallelism yields diminishing step reduction returns, wasting compute. Example: Below B*, doubling batch size cuts required optimizer steps by half; above B*, step count plateaus and compute is wasted."], ["Gradient noise scale", "The ratio of stochastic gradient variance to true squared gradient norm determining critical batch size B*. Example: As loss decreases, true gradient magnitude shrinks, raising noise scale and allowing larger critical batch sizes B*."], ["FLOPs (Floating-Point Operations)", "Measures total training compute budget approximated by C ≈ 6·N·D for dense transformers. Example: For N = 1 billion parameters and D = 20 billion tokens, compute cost is C ≈ 6 · 10^9 · 2·10^10 = 1.2·10^20 FLOPs."], ["Log-log linearity", "The property where a pure power law L_red = A·N^(-α) plots as an exact straight line with slope -α on logarithmic axes. Example: Plotting log(L - E) against log(N) produces a line whose slope measures the empirical exponent -0.34."], ["Extrapolation risk", "The danger of erroneous loss forecasts when projecting scaling laws orders of magnitude beyond empirical fits or across recipe changes. Example: A law fitted on 100M models mispredicts 70B performance if the larger run encounters data repetition limits."]],
       "mental": "If you plot model size and Loss on logarithmic axes, a Power Law looks approximately like a straight line. Across the measured range, doubling model size then produces a similar relative—not absolute—improvement. The line is a useful trend, not a law of nature: its deviations and range of validity are part of the claim.",
       "details": [
         "A common model is L(N,D) ≈ E + A·N^(-α) + B·D^(-β): N is the number of model parameters, D is the number of training tokens, and E is a residual Loss on the data distribution under study that does not disappear through scaling alone. The positive exponents α and β indicate how quickly the parameter- and data-related terms fall. All constants are estimated from controlled training runs and are not universal architectural constants.",
@@ -5201,6 +5201,57 @@ window.CS336_EN = Object.freeze({
       "check": "Lecture 9 projects, for Gopher's 5.76·10²³ FLOPs, 67, 63 and 40 B parameters with the three methods and calls method 3 flawed. (a) Which tokens per parameter do the three projections give under C = 6ND, and which do Hoffmann's printed parameters give? (b) Why do the ratios spread more than the sizes? (c) By what factor does D/N move per decade under each method? (d) How do you check in A3 whether your own fit puts its valley in the right place?",
       "answer": "(a) 21.39 · 24.19 · 60.00; with the printed parameters 32.19 B and 92.65. (b) Because N stands squared in D/N = C/(6N²): 1.575 in N is 2.4806 in D/N. (c) 10^(1−2a): 1.0000 (method 1), 1.0471 (method 2), 1.2023 (method 3), 1.2496 with the printed parameters; only a = 1/2 holds D/N fixed. (d) At each of your tiers compute the D/N at your fit's minimum, C_i/(6N*(C_i)²), against the D/N of your measured IsoFLOP minimum. A factor q there is √q in N, and every difference in the exponent is multiplied by the decades up to the target. For N* the minima carry the weight, the ones A3 recommends on p. 3; the surface only where its D/N agrees with them at your tiers."
     },
+    "deepseek-hparam-band": {
+      "cat": "Scaling",
+      "title": "DeepSeek's batch and LR law: the 0.25 % band is wider than the learning rate moves",
+      "expr": "η_opt = 0.3118·C^(−0.1250)   ·   B_opt = 0.2920·C^(0.3271)   ·   Band(τ) = {L ≤ (1+τ)·L_min}   ·   Signal/Band = |a|·R·log₂10 / w   ·   Δ_max = (w/2) / (|a|·log₂10)",
+      "read": "The first two terms are lecture 11's equation (1) from p. 29: best learning rate and best batch size in tokens as power laws in non-embedding compute C. The third says which runs DeepSeek counts as “best” at all: every run whose loss is at most τ above the smallest in the grid. The last two compare distances in log₂: how far an optimum moves over R decades, against the width w of that band at a single budget – and how far you may carry a probe's best value over before the movement leads out of half the band.",
+      "purpose": "Lecture 11 shows DeepSeek's two hyperparameter grids on p. 28 – batch size against learning rate at 10¹⁷ and at 10²⁰ FLOPs, the loss in every cell – and on p. 29 fits, through the runs “within 0.25% of min”, the equation η_opt = 0.3118·C^(−0.1250) and B_opt = 0.2920·C^(0.3271). All it adds is one sentence: “Learning rate fit looks a bit questionable”. Why the LR fit and not the batch fit? And A3 asks in §3.3 for the hyperparameters you would use for the predicted model size at 48 B200-hours, after measuring smaller runs with 12 B200-hours. Which of the two hyperparameters do you have to scale up for that, and which may you carry over?",
+      "dims": "C in non-embedding training FLOPs (that is how p. 29 labels the axis; p. 28 gives the FLOPs per token alongside, 177 M and 2.94 B), B in tokens per step, η dimensionless; w and the movement |a|·R·log₂10 are distances in log₂, R and Δ are in decades. Three model limits. (1) The grid values are read off an image (p. 28, at 400 dpi); the one cell the star partly hides reads 2.474. (2) The band width is measured on the raster: a quarter power of two per step in the learning rate, half a power of two in the batch size, and one cell more or less shifts w by exactly that step. (3) The prefactors 0.3118 and 0.2920 belong to DeepSeek's data, tokenizer and FLOP count; what carries over is the computation with the exponents, as a prior, not the constant.",
+      "vars": [
+        [
+          "η_opt, B_opt",
+          "best learning rate and best batch size in tokens by lecture 11's equation (1), p. 29"
+        ],
+        [
+          "C",
+          "non-embedding training FLOPs; the two grids on p. 28 sit at 10¹⁷ and 10²⁰"
+        ],
+        [
+          "a",
+          "exponent of the law: −0.1250 for the learning rate, 0.3271 for the batch size. η_opt ∝ C^(−1/8) halves exactly at every 256-fold of compute, B_opt doubles at every 8.3234-fold"
+        ],
+        [
+          "τ",
+          "tolerance: a run counts as “near optimal” if its loss is at most (1+τ)·L_min; lecture 11 names 0.25 %"
+        ],
+        [
+          "L_min",
+          "smallest loss in the grid: 2.474 at 10²⁰ (twice), 3.685 at 10¹⁷"
+        ],
+        [
+          "w",
+          "width of the band in log₂, per axis from the smallest to the largest exponent of a band cell; at 10²⁰ and 0.25 % 1.75 in the learning rate and 1 in the batch size"
+        ],
+        [
+          "R",
+          "span in decades over which the law is fitted; between the two grids R = 3"
+        ],
+        [
+          "Δ",
+          "distance between probe and target in decades of compute; A3 with 48 against 1 B200-hour at equal MFU log₁₀ 48 = 1.6812"
+        ],
+        [
+          "log₂10",
+          "3.3219: that many powers of two make one decade"
+        ]
+      ],
+      "intuition": "A law for the optimum is a law for the middle of a band, and whether it can be measured hangs on the ratio of two distances: how far that middle moves across the measured compute, and how wide the band is at a single budget. Over the slide's three decades the batch size moves 3.2598 powers of two with a band of one – the points lie on a clean line. The learning rate moves 1.2457 powers of two with a band of 1.75: over a thousandfold of compute less far than the band is wide at one budget, and the slope depends on where in each band the counted runs happen to lie. The same flatness is a gift for the choice: whoever carries over the learning rate of their largest probe stays inside the band as long as the target has less than 128 times the compute. The batch size leaves its half band already at 2.8850 times.",
+      "pitfall": "Four pitfalls. (1) Taking the scatter in the LR plot for measurement noise around a line: it is largely the band itself. At 10²⁰, 20 of the 120 runs lie within 0.25 %, across a factor of 3.3636 in the learning rate. (2) Taking a small grid's argmin for the optimum. At 10¹⁷ only five cells lie in the band, and they are not connected: the row 2^17.5 has none, its smallest value is 3.701, although the rows above and below it have some. 0.25 % is 0.0092 nats there, and neighbouring cells jump by more – 3.910 stands between 3.786 and 3.852. There the noise draws the shape of the band. (3) Carrying over the prefactors. 0.3118 and 0.2920 belong to DeepSeek's data, tokenizer and count. MiniCPM's rule on p. 15, log(BS) = −6.24·log(L) + 20.91, so BS = 1.2053·10⁹·L^(−6.24) tokens, even hangs on the loss itself and thus on the tokenizer. Both rules say the same thing only if L(C) is known: between the two grid minima the loss falls with elasticity 0.05768, and MiniCPM's 6.24 turns that into C^0.3599 against DeepSeek's 0.3271 – an order of magnitude and no confirmation, because these are two labs. (4) Taking hours for compute. Δ = log₁₀ 48 holds at equal MFU; a small probe runs at lower MFU, the true Δ in FLOPs is larger, and the batch size then lies even further outside.",
+      "example": "(1) The grid at 10²⁰ (p. 28 right, 2.94 B FLOPs per token): ten batch sizes from 2^19 to 2^23.5 tokens in half powers of two, twelve learning rates from 2^−11.25 to 2^−8.5 in quarters. L_min = 2.474, and twice: at (2^20, 2^−10) under the star and at (2^20.5, 2^−9.75). (2) The band: (1 + 0.0025)·2.474 = 2.480185. 20 of the 120 cells lie below it, in the learning rate from 2^−10.5 to 2^−8.75, so w = 1.75 and the factor 3.3636, in the batch size from 2^19.5 to 2^20.5, so w = 1 and the factor 2. (3) The star is equation (1) at 10²⁰: η = 0.3118·10^(−2.5) = 9.8600·10⁻⁴ = 2^−9.9861 and B = 0.2920·10^6.542 = 1.0171·10⁶ = 2^19.9561 tokens – both less than 0.05 powers of two from the star cell (2^20, 2^−10). (4) The movement over the three decades between the grids: in the learning rate 0.125·3·3.3219 = 1.2457 powers of two, so the factor 2.3714 down, in the batch size 0.3271·3·3.3219 = 3.2598, so the factor 9.5786 up. (5) Signal against band: learning rate 1.2457/1.75 = 0.7118, batch size 3.2598/1 = 3.2598. That is lecture 11's “a bit questionable” in one number. (6) Carry over or scale up: whoever carries over the probe's best value from the middle of its band stays inside the band as long as the movement stays below w/2. Per decade the learning rate moves 0.4152 and the batch size 1.0866 powers of two; with w/2 = 0.875 and 0.5 that gives Δ_max = 2.1072 decades for the learning rate – exactly the 128-fold, because 0.875/0.125 = 7 and 2^7 = 128 – and 0.4601 decades for the batch size, the 2.8850-fold. (7) A3: target 48 B200-hours against a 1-hour probe, at equal MFU Δ = log₁₀ 48 = 1.6812. The learning rate moves by 48^(1/8) = 1.6224, that is 0.6981 powers of two and less than 0.875 – inside the band. The batch size moves by 48^0.3271 = 3.5476, that is 1.8268 powers of two and more than 0.5 – far outside. (8) The tolerance is a choice: at 10²⁰, at 0.1 % there are 12 cells in the band (learning rate ×2.8284, batch size ×2), at 0.5 % 35 (×4.7568 and ×4) and at 1 % 54 (×6.7272 and ×5.6569).",
+      "check": "(a) How many cells of the 10²⁰ grid lie in the 0.25 % band, and across which factor in learning rate and batch size? (b) Why does lecture 11 view the LR fit sceptically and the batch fit not – in one number per hyperparameter? (c) Your largest A3 probe ran one B200-hour, the target has 48. Which of the two hyperparameters do you have to scale up, which may you carry over, and under which assumptions? (d) From which compute ratio between probe and target would you have to scale up the learning rate too, and why is that number so round?",
+      "answer": "(a) 20 of 120; in the learning rate from 2^−10.5 to 2^−8.75, so the factor 3.3636, in the batch size from 2^19.5 to 2^20.5, so the factor 2. (b) Over the three decades between the grids the LR optimum moves 1.2457 powers of two with a band of 1.75, so 0.7118 band widths; the batch optimum moves 3.2598 with a band of 1, so 3.2598 band widths. (c) Scale up the batch size: it moves by the factor 3.5476, so 1.8268 powers of two against half a band of 0.5. Carry over the learning rate: it moves by the factor 1.6224, so 0.6981 against 0.875. Assumptions: DeepSeek's exponents as a prior, the band at 10²⁰, equal MFU of probe and target, and a probe best value from the middle of its band. (d) From the 128-fold: η_opt ∝ C^(−1/8) moves by 1/8 of a power of two per doubling of compute, and half the band is 7/8, so it takes exactly seven doublings."
+    },
     "corpus-throughput": {
       "cat": "Data",
       "title": "Throughput and Extrapolation to the Full Corpus",
@@ -6287,6 +6338,7 @@ window.CS336_EN = Object.freeze({
     "isoflops_extrapolation": "A3 p. 2–3 · L9 p. 14–18",
     "minicpm_shape_gap": "L11 p. 11, 13–14 · A3 p. 1, 8",
     "chinchilla_three_methods": "L9 p. 45–50 · L11 p. 23–24, 33 · A3 p. 2–3, 8",
+    "deepseek_hparam_band": "L11 p. 14–16, 28–29 · A3 p. 3–4, 8",
     "validation_noise": "A3 p. 4, 7–8",
     "eval_overhead": "A3 p. 4–6 · L2 p. 9, 12",
     "seed_replication": "A3 p. 3–6 · L9 p. 17",
@@ -7570,6 +7622,43 @@ window.CS336_EN = Object.freeze({
       "misconception": "The usual error is to take more partial credit for a better reward because more answers receive signal. Lecture 17 justifies the second reward exactly so – it gives the third answer 6 instead of 1 –, and the same third answer is a trap under it. Density and shape are two separate properties. The second error is to take a trap for a plateau: on the plateau of the binary reward nothing moves, in the trap the gradient pulls back, because every worse draw receives a negative advantage. The third is to take partial credit for a bias of the estimator: the policy gradient stays unbiased, and the global optimum is the same sorted answer under all three rewards – what changes is the way there.",
       "transferQuestion": "Lecture 17 trains with sort_inclusion_ordering_reward and notes that the model learns better with centred rewards but stays stuck in local optima. A classmate suggests raising the learning rate or drawing more answers per prompt. What does this lab say about what the getting stuck depends on, and which change to the reward would remove it for lecture 17's model?",
       "transferAnswer": "It depends on the shape of the reward, not on the learning rate or the group size. Lecture 17's model draws every position independently; once it has contracted onto an answer, its draws mostly deviate at one position, and hitting k positions right at once becomes rare like ε^k. Under sort_inclusion_ordering_reward there are answers that no single change improves – 16 of 125 for the prompt [1, 0, 2] in the training setup, 149 of 4,096 in lecture 17's example, among them every unsorted permutation and so the lecture's own third answer [0, 3, 1, 2] with escape order 3. There the worse deviations receive a negative advantage, and the chance of a better draw at ε = 0.1 is 2.6239·10⁻⁵ among ten answers. More answers per prompt raise that chance only linearly, and a higher learning rate changes nothing about the landscape. What would remove it is sort_distance_reward: a sum of one term per position, at every wrong position the right digit improves on its own – not a single trap –, and still almost as dense as the partial-credit reward, 99.87 % against 99.97 % groups with signal at G = 10. A5 takes the third way, binary and without partial credit: no traps, plateaus instead, on which a group stays silent – bearable as long as the base model already solves part of the prompts."
+    },
+    "hparam-band": {
+      "title": "DeepSeek's grids: the 0.25 % band and what you have to scale up",
+      "time": "12 min",
+      "desc": "Read lecture 11's two hyperparameter grids from p. 28 cell by cell, move the tolerance up and down and see how wide “near optimal” is – and compare that with the distance by which equation (1) from p. 29 shifts the optimum over three decades. For A3 this says which hyperparameter you have to scale up for the 48-hour configuration and which you may carry over.",
+      "mental": "A scaling law for hyperparameters fits the middle of a band, not a point. It can be measured only if that middle moves farther across the measured compute than the band is wide at one budget – and it is needed only where the movement up to the target leads out of half the band. Both questions are answered by the same quotient of two distances in log₂.",
+      "formula": "η_opt = 0.3118·C^(−0.1250)  ·  B_opt = 0.2920·C^(0.3271)  ·  Band(τ) = {cells with L ≤ (1+τ)·L_min}  ·  Signal/Band = |a|·3·log₂10 / w  ·  carry over while |a|·Δ·log₂10 < w/2",
+      "symbols": [
+        [
+          "τ",
+          "Tolerance; lecture 11 names 0.25 %."
+        ],
+        [
+          "L_min",
+          "Smallest loss of the chosen grid."
+        ],
+        [
+          "w",
+          "Width of the band in log₂, per axis from the smallest to the largest exponent of a band cell."
+        ],
+        [
+          "a",
+          "Exponent from equation (1): −0.1250 for the learning rate, 0.3271 for the batch size."
+        ],
+        [
+          "Δ",
+          "Distance between probe and target in decades of compute."
+        ],
+        [
+          "★",
+          "The cell closest to equation (1) at this budget."
+        ]
+      ],
+      "observe": "Start at 10²⁰ and τ = 0.25 % and count the marked cells: 20, across 1.75 powers of two in the learning rate but only across one in the batch size. Read the rows signal against band below. Then switch to 10¹⁷: only five cells remain, and a whole row between them is empty. Pull the tolerance up to 1 % and back down to 0.1 % and watch the band grow and shrink. Finally choose 10²⁰ again and the distance “A3: 48 against 1 B200-hour” and read the two verdicts.",
+      "misconception": "The usual error is to take a questionable fit for a hyperparameter that is hard to hit. That lecture 11 views the LR fit sceptically does not mean the learning rate is hard to choose – on the contrary: the band is wide, and exactly that is why the slope can hardly be measured. The second error is to take both laws equally seriously because they stand in the same equation. For A3's distance one is almost irrelevant and the other decisive.",
+      "transferQuestion": "Your largest A3 probe ran one B200-hour, the target has 48. A classmate wants to scale up both learning rate and batch size with DeepSeek's equation (1). What does this lab say about what you have to scale up and what not, and which numbers from equation (1) may you carry over at all?",
+      "transferAnswer": "Only the exponents, and those only as a prior: 0.3118 and 0.2920 belong to DeepSeek's data, tokenizer and FLOP count. With −0.1250 and 0.3271 the best learning rate moves over log₁₀ 48 = 1.6812 decades by the factor 1.6224, so 0.6981 powers of two, and the best batch size by the factor 3.5476, so 1.8268. The 0.25 % band at 10²⁰ is 1.75 wide in the learning rate, and the carried-over learning rate stays inside it with 0.6981 < 0.875. In the batch size it is 1 wide, and 1.8268 > 0.5 lies far outside. So: scale up the batch size and carry over the learning rate from the middle of the probe's band. Only from the 128-fold of compute would the learning rate have to move too, and a probe with lower MFU than the target makes the distance in FLOPs larger than in hours."
     },
     "lsh-bands": {
       "title": "MinHash & LSH: b, r, and the threshold they create",
@@ -9160,6 +9249,73 @@ window.CS336_EN = Object.freeze({
     }
 },
   "ui": {
+    "Gleichung (1), Lecture 11 S. 29": "Equation (1), lecture 11 p. 29",
+    "DeepSeeks Gitter: das 0,25-%-Band": "DeepSeek's grids: the 0.25 % band",
+    "Gitter · Lecture 11, S. 28": "Grid · lecture 11, p. 28",
+    "Toleranz τ · Lecture 11 nennt 0,25 %": "Tolerance τ · lecture 11 names 0.25 %",
+    "Abstand zwischen Sonde und Ziel": "Distance between probe and target",
+    "Die Zahlen im Gitter sind von Lecture 11s Folie 28 abgelesen, einem Bild; Gleichung (1) steht auf Folie 29. Markiert ist jede Zelle, deren Loss höchstens τ über dem kleinsten des Gitters liegt, und ★ ist die Zelle, die Gleichung (1) bei diesem Budget am nächsten liegt. Sage vor jedem Wechsel voraus, in welcher Achse das Band breiter wird.": "The numbers in the grid are read off lecture 11's slide 28, an image; equation (1) is on slide 29. Every cell whose loss is at most τ above the grid's smallest is marked, and ★ is the cell closest to equation (1) at this budget. Before each switch, predict in which axis the band gets wider.",
+    "1. Lecture 11 nennt den LR-Fit „a bit questionable“. Was zeigt das 10²⁰-Gitter dazu?": "1. Lecture 11 calls the LR fit “a bit questionable”. What does the 10²⁰ grid show about that?",
+    "Das LR-Raster ist gröber als das Batch-Raster, deshalb ist das Optimum dort ungenauer abgelesen": "The LR raster is coarser than the batch raster, so the optimum is read less precisely there",
+    "Über die drei Dekaden zwischen den Gittern wandert das LR-Optimum weniger weit, als das 0,25-%-Band bei einem einzigen Budget breit ist": "Over the three decades between the grids the LR optimum moves less far than the 0.25 % band is wide at a single budget",
+    "Ein negativer Exponent lässt sich im Log-Raum schlechter fitten als ein positiver": "A negative exponent is harder to fit in log space than a positive one",
+    "2. A3: größte Sonde eine B200-Stunde, Ziel 48. Was musst du hochrechnen, wenn du DeepSeeks Exponenten und das 10²⁰-Band als Prior nimmst?": "2. A3: largest probe one B200-hour, target 48. What do you have to scale up if you take DeepSeek's exponents and the 10²⁰ band as a prior?",
+    "Beide, weil beide in Gleichung (1) stehen": "Both, because both stand in equation (1)",
+    "Nur die Lernrate, weil ihr Gesetz das fragwürdige ist": "Only the learning rate, because its law is the questionable one",
+    "Nur die Batchgröße; die übernommene Lernrate bleibt im Band": "Only the batch size; the carried-over learning rate stays inside the band",
+    "3. Was zeigt das 10¹⁷-Gitter bei τ = 0,25 %?": "3. What does the 10¹⁷ grid show at τ = 0.25 %?",
+    "Das Band hängt nicht zusammen: Eine Zeile zwischen zwei Bandzeilen ist leer, und Nachbarzellen springen um mehr als die Toleranz": "The band is not connected: a row between two band rows is empty, and neighbouring cells jump by more than the tolerance",
+    "Das Band ist zusammenhängend und in der Lernrate schmaler als bei 10²⁰, also ist das Optimum bei wenig Compute schärfer": "The band is connected and narrower in the learning rate than at 10²⁰, so the optimum is sharper at little compute",
+    "Das Minimum liegt am Rand des Gitters, deshalb ist das Band abgeschnitten": "The minimum lies at the edge of the grid, which is why the band is cut off",
+    "4. Ab welchem Compute-Verhältnis zwischen Sonde und Ziel müsstest du laut Gleichung (1) und dem 10²⁰-Band auch die Lernrate hochrechnen?": "4. From which compute ratio between probe and target would you, by equation (1) and the 10²⁰ band, have to scale up the learning rate too?",
+    "Ab dem 8-Fachen, weil sich dort die beste Batchgröße ungefähr verdoppelt": "From the 8-fold, because the best batch size roughly doubles there",
+    "Nie, weil das Band der Lernrate mit dem Compute mitwächst": "Never, because the learning rate's band grows with the compute",
+    "Ab dem 128-Fachen: η_opt ∝ C^(−1/8) wandert je Verdopplung um 1/8 Zweierpotenz, und das halbe Band ist 7/8": "From the 128-fold: η_opt ∝ C^(−1/8) moves by 1/8 of a power of two per doubling, and half the band is 7/8",
+    "DeepSeeks Hyperparametergitter und sein Band": "DeepSeek's hyperparameter grid and its band",
+    "10²⁰ FLOPs · 2,94 Mrd. FLOPs je Token · S. 28 rechts": "10²⁰ FLOPs · 2.94 B FLOPs per token · p. 28 right",
+    "10¹⁷ FLOPs · 177 Mio. FLOPs je Token · S. 28 links": "10¹⁷ FLOPs · 177 M FLOPs per token · p. 28 left",
+    "0,5 Dekaden · das 3,1623-Fache an Compute": "0.5 decades · 3.1623 times the compute",
+    "1 Dekade · das Zehnfache an Compute": "1 decade · ten times the compute",
+    "A3: 48 gegen 1 B200-Stunde · log₁₀ 48 = 1,6812 Dekaden": "A3: 48 against 1 B200-hour · log₁₀ 48 = 1.6812 decades",
+    "2 Dekaden · das Hundertfache an Compute": "2 decades · a hundred times the compute",
+    "3 Dekaden · die Spanne zwischen den beiden Gittern": "3 decades · the span between the two grids",
+    "4 Dekaden · etwa von 10²⁰ bis zu DeepSeeks 67B-Stern auf S. 29": "4 decades · roughly from 10²⁰ to DeepSeek's 67B star on p. 29",
+    "Lecture 11, S. 28: Loss je Zelle, Batchgröße in Tokens und Lernrate als Zweierpotenzen; markiert ist das Band, ★ ist Gleichung (1) von S. 29": "Lecture 11, p. 28: loss per cell, batch size in tokens and learning rate as powers of two; the band is marked, ★ is equation (1) from p. 29",
+    "Batch · Lernrate": "Batch · learning rate",
+    "Loss je Batchgröße und Lernrate": "Loss per batch size and learning rate",
+    "Kleinster Loss L_min": "Smallest loss L_min",
+    "Schwelle (1 + τ)·L_min": "Threshold (1 + τ)·L_min",
+    "Zellen im Band": "Cells in the band",
+    "Batchgröße": "Batch size",
+    "im Band": "in the band",
+    "Gleichung (1) bei diesem Budget · Lernrate": "Equation (1) at this budget · learning rate",
+    "Gleichung (1) bei diesem Budget · Batchgröße in Tokens": "Equation (1) at this budget · batch size in tokens",
+    "★ · die Zelle, die Gleichung (1) am nächsten liegt": "★ · the cell closest to equation (1)",
+    "außerhalb des Bands": "outside the band",
+    "unendlich · das Band ist eine einzige Zelle breit": "infinite · the band is a single cell wide",
+    "übernehmen · bleibt im Band": "carry over · stays inside the band",
+    "hochrechnen · verlässt das Band": "scale up · leaves the band",
+    "Signal gegen Band · die drei Dekaden zwischen den beiden Gittern": "Signal against band · the three decades between the two grids",
+    "Wanderung des Optimums gegen die Breite des Bands": "Movement of the optimum against the width of the band",
+    "Exponent a aus Gleichung (1)": "Exponent a from equation (1)",
+    "Wanderung über 3 Dekaden, log₂": "Movement over 3 decades, log₂",
+    "Bandbreite w, log₂": "Band width w, log₂",
+    "Signal/Band": "Signal/band",
+    "Übernehmen oder hochrechnen": "Carry over or scale up",
+    "Dekaden": "decades",
+    "Was der Bestwert einer Sonde bis zum Ziel wandert": "How far a probe's best value moves up to the target",
+    "Wanderung bis zum Ziel · Faktor und log₂": "Movement up to the target · factor and log₂",
+    "halbes Band w/2": "half band w/2",
+    "Urteil": "Verdict",
+    "übernehmen bis · Dekaden und Compute-Faktor": "carry over up to · decades and compute factor",
+    "Übernehmen heißt: den Bestwert der Sonde aus der Mitte ihres Bands nehmen. Er bleibt im Band, solange die Wanderung bis zum Ziel unter der halben Bandbreite liegt. Die Exponenten sind DeepSeeks, die Bandbreite die des gewählten Gitters; für A3 sind beide ein Prior und keine Messung.": "Carrying over means taking the probe's best value from the middle of its band. It stays inside the band as long as the movement up to the target stays below half the band width. The exponents are DeepSeek's, the band width is the chosen grid's; for A3 both are a prior and not a measurement.",
+    "Das Band ist breiter, als die Lernrate wandert": "The band is wider than the learning rate moves",
+    "Über das Tausendfache an Compute zwischen den beiden Gittern wandert das LR-Optimum 1,2457 Zweierpotenzen; das 0,25-%-Band ist hier schon 1,75 breit. Die Steigung des LR-Gesetzes hängt deshalb daran, wo in jedem Band die gezählten Läufe zufällig liegen – das ist Lecture 11s „a bit questionable“. Die Batchgröße wandert 3,2598 Zweierpotenzen bei einem Band von einer, dort trägt der Fit. Dieselbe Flachheit macht die Wahl der Lernrate gutmütig: Die übernommene Lernrate bleibt bis zum 128-Fachen an Compute im Band, die Batchgröße nur bis zum 2,8850-Fachen.": "Over the thousandfold of compute between the two grids the LR optimum moves 1.2457 powers of two; the 0.25 % band is already 1.75 wide here. The slope of the LR law therefore depends on where in each band the counted runs happen to lie – that is lecture 11's “a bit questionable”. The batch size moves 3.2598 powers of two with a band of one; there the fit holds. The same flatness makes choosing the learning rate forgiving: the carried-over learning rate stays inside the band up to the 128-fold of compute, the batch size only up to the 2.8850-fold.",
+    "Bei 10¹⁷ zeichnet das Rauschen das Band": "At 10¹⁷ the noise draws the band",
+    "0,25 % sind hier 0,0092 Nats, und benachbarte Zellen springen um mehr: 3,910 steht zwischen 3,786 und 3,852. Bei τ = 0,25 % bleiben fünf Zellen, und die Zeile 2^17,5 zwischen zwei Bandzeilen ist leer. Gleichung (1) zeigt hier auf die Zelle (2^16,5, 2^−8,75) mit 3,715, die außerhalb des Bands liegt. Das argmin eines kleinen Gitters ist eine einzelne Zelle; DeepSeek fittet deshalb durch alle Läufe im Band und nicht durch das Minimum. Auch die Tabelle Signal gegen Band misst hier nichts: Die Lernrate scheint mit 1,6610 Bandbreiten zu wandern, aber nur, weil das Band aus fünf verstreuten Zellen besteht.": "0.25 % is 0.0092 nats here, and neighbouring cells jump by more: 3.910 stands between 3.786 and 3.852. At τ = 0.25 % five cells remain, and the row 2^17.5 between two band rows is empty. Equation (1) points here at the cell (2^16.5, 2^−8.75) with 3.715, which lies outside the band. A small grid's argmin is a single cell; DeepSeek therefore fits through all runs in the band and not through the minimum. The table signal against band measures nothing here either: the learning rate seems to move by 1.6610 band widths, but only because the band consists of five scattered cells.",
+    "Die vier Antworten lesen dieselben zwei Strecken: Die Lernrate wandert über drei Dekaden weniger weit, als ihr Band breit ist – deshalb ist ihr Gesetz schwer zu messen und leicht zu befolgen; die Batchgröße wandert weiter, als ihr Band breit ist, und muss für A3s 48 Stunden hochgerechnet werden. Ein kleines Gitter zeigt Rauschen statt Form, und erst ab dem 128-Fachen müsste auch die Lernrate mit.": "The four answers read the same two distances: over three decades the learning rate moves less far than its band is wide – which is why its law is hard to measure and easy to follow; the batch size moves farther than its band is wide and has to be scaled up for A3's 48 hours. A small grid shows noise instead of shape, and only from the 128-fold would the learning rate have to move too.",
+    "Alle vier Antworten stehen auf dem Schirm. Für die erste bleib bei 10²⁰ und τ = 0,25 % und lies die Tabelle Signal gegen Band. Für die zweite wähle den Abstand A3 und lies die Spalte Urteil. Für die dritte stell auf 10¹⁷ um und such die leere Zeile zwischen den markierten. Für die vierte lies bei 10²⁰ die letzte Spalte der Lernrate.": "All four answers are on the screen. For the first, stay at 10²⁰ and τ = 0.25 % and read the table signal against band. For the second, choose the distance A3 and read the verdict column. For the third, switch to 10¹⁷ and look for the empty row between the marked ones. For the fourth, read the last column of the learning rate at 10²⁰.",
+    "DeepSeeks Gitter: das 0,25-%-Band und was du hochrechnen musst": "DeepSeek's grids: the 0.25 % band and what you have to scale up",
     "sort_distance_reward": "sort_distance_reward",
     "sort_inclusion_ordering_reward": "sort_inclusion_ordering_reward",
     "nur": "only",
