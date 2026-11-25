@@ -9050,6 +9050,20 @@ const renderLabs = [
     ]
   },
   {
+    // mup-ablations (v183): lecture 11's muP ablation tables (pp. 46-54) and two finer ones from
+    // Lingle's paper. No mode: the one select acts in every state.
+    id: "mup-ablations", entry: "maStageMarkup", mode: null, update: "updateMupAblations",
+    names: ["MA_C5", "MA_W3", "MA_W4", "MA_TABLES", "MA_NOTES", "MA_SLIDE", "maPow", "maSigned", "maArgmin", "maReport", "maSelection", "maStageMarkup"],
+    options: { maTable: "MA_TABLES" },
+    controls: { maTable: [null] },
+    anchors: [
+      [{ maTable: "baseline" }, 'data-ma-verdict="ok"', "the baseline's three argmins share 2^-6, the tick the card reads first"],
+      [{ maTable: "rmsVector" }, 'data-ma-verdict="fail"', "the vector gain's argmin moves, the slide's cross"],
+      [{ maTable: "sp" }, 'data-ma-edge="2048"', "SP's minimum at 2048 sits in the edge column, which the fine grid resolves"],
+      [{ maTable: "spFine" }, 'data-ma-argmins="-6,-7,-12"', "the fine grid's optima form no straight line"]
+    ]
+  },
+  {
     // reward-landscape (v174): lecture 17's two sorting rewards and a binary one side by side. Mode A
     // has its curated answer and the deviation eps, mode B only the group size G; neither may move
     // the other's render, and the panel hides whichever pair is dead.
@@ -35809,4 +35823,425 @@ ${sliceDeclaration(source, "expNum")}
   dbChecks += dbCaught.length + 1;
 
   console.log(`card deepseek hparam band OK: ${dbChecks} checks -- lecture 11's two DeepSeek grids typed from page 28 and held against the lab cell by cell; equation (1) reproduces page 29's two stars (4.2e-4 and 3.2e-4 from the printed batches) and lands ${Math.abs(dbFitLog("batch") - 20).toFixed(4)} / ${Math.abs(dbFitLog("eta") + 10).toFixed(4)} powers of two from page 28's star; at 1e20 and 0.25 % the band is ${B.count} of 120 cells, ${B.wEta} by ${B.wBatch} in log2, recomputed by sorting at all 8 grid-tolerance pairs; over the slides' three decades the learning rate moves ${dbRatio.eta.toFixed(4)} band widths and the batch ${dbRatio.batch.toFixed(4)}; at A3's 48:1 the learning rate moves ${dbShift.eta.toFixed(4)} < ${B.wEta / 2} and the batch ${dbShift.batch.toFixed(4)} > ${B.wBatch / 2}, the learning rate's limit exactly the ${(10 ** dbMax.eta).toFixed(6)}-fold; at 1e17 five scattered cells, the row 2^17.5 empty; ${dbStates} states rendered and read back in German and English, the short check held against the facts it asks for`);
+}
+
+// ---- card mup transfer evidence: lecture 11's muP ablation tables, every tick recomputed (v183) -----
+// Lecture 11 asks on PDF page 16 ("Is it?") and again on page 46 whether the best learning rate stays put
+// across width under muP, and pages 46-54 answer with the ablation tables of Lingle, "An Empirical Study
+// of muP Learning Rate Transfer" -- images, the loss per width 128/512/2048 against base learning rates
+// 2^-10..2^-2, each row with a transfer tick or cross, then an SP table and a run up to 10B parameters.
+// Against the chain head none of their numbers stood in the app (3.846, 2.953, 2.511, 7.247: 0 hits),
+// although the mup-derivation card names slides 49-53 and defers to "die Experimente der Lecture". The
+// card mup-transfer-evidence and the lab mup-ablations read the tables as two numbers per verdict: the
+// argmin per width (all twelve ticks of the slides follow from it) and the penalty for carrying the
+// smallest width's best learning rate to the largest (0.008 to 0.052 nats for the four crosses under
+// muP, 4.509 in SP). Two finer tables from the paper (v6, appendices A.3 and A.4) show what the slide's
+// raster hides: SP's optimum at 2048 sits at 2^-12, not in the edge column 2^-10, and the large run's
+// optimum moves to 2^-5 at 600M and 10B.
+//
+// This block types every table as an external constant (slides 46-54, read off the images and checked
+// against the paper) and holds the lab's data against it, checks that the paper's fine tables contain the
+// slide's columns, recomputes every argmin, margin and penalty on a second route (sorting each row),
+// holds all twelve slide ticks against the argmin rule, renders all 16 states in both locales and reads
+// them back, holds the short check against the facts it asks for (and its distractors against the facts
+// that make them wrong), pins every figure of the card, the notes, the transfer answer and the corrected
+// glossary term as derived, sweeps that the card's figures stand nowhere else, and proves it can see with
+// fixtures and a green control.
+{
+  const meFail = message => { throw new Error(`card mup transfer evidence: ${message}`); };
+  let meChecks = 0;
+  const meCard = base.formulas.find(item => item.id === "mup-transfer-evidence");
+  const meEn = englishFormulas["mup-transfer-evidence"];
+  if (!meCard) meFail("the card is not in FORMULAS");
+  if (!meEn) meFail("the card has no English twin");
+  if (!meCard.answer || !meEn.answer) meFail("the card has no answer key in one language");
+  if (JSON.stringify(meCard.sources) !== JSON.stringify(["l11", "a3"])) meFail(`the card cites ${JSON.stringify(meCard.sources)} instead of lecture 11 and A3`);
+  meChecks += 4;
+
+  // --- curated by dependency, reachable from the lecture, the concept and the quick path -------------
+  const meL11 = base.lectureGuides.l11.formulas;
+  if (meL11.indexOf("deepseek-hparam-band") < 0 || meL11.indexOf("mup-transfer-evidence") <= meL11.indexOf("deepseek-hparam-band"))
+    meFail("lecture 11 must print the card after deepseek-hparam-band -- slides 46-54 come after slides 28-29");
+  if (meL11.indexOf("mup-transfer-evidence") <= meL11.indexOf("mup-transfer")) meFail("lecture 11 must print the card after mup-transfer, the role table whose transfer it tests");
+  if (!base.lectureGuides.l11.labs.includes("mup-ablations")) meFail("lecture 11 does not reach the lab that reads its ablation tables");
+  for (const [id, lecture] of Object.entries(base.lectureGuides))
+    if (id !== "l11" && (lecture.labs || []).includes("mup-ablations")) meFail(`${id} claims the lab, only lecture 11 prints Lingle's tables`);
+  const meConcept = base.concepts.find(item => item.id === "scaling-optima").formulas;
+  if (meConcept.indexOf("mup-transfer") < 0 || meConcept.indexOf("mup-transfer-evidence") <= meConcept.indexOf("mup-transfer"))
+    meFail("scaling-optima must carry the card after mup-transfer, the transfer it measures");
+  const meFind = (node, id) => { if (!node || typeof node !== "object") return null; if (node.id === id) return node; for (const v of Object.values(node)) { const hit = meFind(v, id); if (hit) return hit; } return null; };
+  const meStep = meFind(readConstant("QUICK_PATH"), "a3-scaling");
+  if (!meStep || !meStep.core.includes("scaling_laws") || !(meStep.formulas || []).includes("mup-transfer-evidence") || !(meStep.labs || []).includes("mup-ablations"))
+    meFail("the quick-path step that carries scaling_laws does not carry the card and the lab, although A3 §3.3 asks for the learning rate of the 48-hour model");
+  if (!base.modules.find(module => module.id === "scaling").labs.includes("mup-ablations")) meFail("the lab is not listed in the scaling module");
+  if (!sliceDeclaration(source, "OBJECTIVE_LAB_IDS").includes('"mup-ablations"')) meFail("the lab is not an objective lab, so its check never counts");
+  if (!/"mup-ablations":\["scaling-optima"\]/.test(sliceDeclaration(source, "LAB_CONCEPTS"))) meFail("LAB_CONCEPTS does not route the lab to scaling-optima");
+  if (base.formulaRefs.mup_transfer_evidence !== "L11 S. 16, 46–54 · A3 S. 4–6, 8" || !englishSource.includes(`"mup_transfer_evidence": "L11 p. 16, 46–54 · A3 p. 4–6, 8"`))
+    meFail("the page references are missing in one language");
+  meChecks += 10;
+
+  // --- the external figures: lecture 11 pages 46-54, typed from the slides ---------------------------
+  // Every table is an image. Each was read off the slide and checked cell by cell against Lingle's paper
+  // (arXiv 2404.05728 v6: table 4 for the ablations, table 2 for SP, table 3 for the large run); the rows
+  // for Lion and weight decay carry no header on the slide and use the baseline's five columns. The two
+  // fine tables stand only in the paper (appendix A.3 table 6, appendix A.4 table 7).
+  const ME_C5 = [-10, -8, -6, -4, -2], ME_W3 = [128, 512, 2048], ME_W4 = [128, 512, 2048, 8192];
+  const ME = {
+    baseline: { slide: "ok", page: 46, lr: ME_C5, widths: ME_W3, loss: [[3.846, 3.743, 3.695, 3.884, 4.143], [3.114, 2.993, 2.953, 3.221, 3.506], [2.711, 2.553, 2.511, 2.563, 3.244]] },
+    projBias: { slide: "ok", page: 46, lr: ME_C5, widths: ME_W3, loss: [[3.838, 3.735, 3.705, 3.911, 4.269], [3.108, 2.986, 2.947, 2.970, 3.557], [2.710, 2.552, 2.529, 2.672, 3.418]] },
+    swiglu: { slide: "ok", page: 48, lr: ME_C5, widths: ME_W3, loss: [[3.800, 3.740, 3.715, 4.090, 7.024], [3.070, 2.975, 2.953, 3.175, 6.863], [2.677, 2.536, 2.505, 2.553, 4.571]] },
+    sqrelu: { slide: "ok", page: 48, lr: ME_C5, widths: ME_W3, loss: [[3.808, 3.735, 3.686, 3.999, 4.484], [3.071, 2.964, 2.929, 3.184, 7.299], [2.666, 2.516, 2.482, 2.532, 3.259]] },
+    batchUp: { slide: "ok", page: 49, lr: ME_C5, widths: ME_W3, loss: [[3.844, 3.735, 3.697, 3.716, 10.380], [3.141, 2.990, 2.965, 3.305, 10.373], [2.745, 2.556, 2.541, 2.697, 7.197]] },
+    batchDown: { slide: "ok", page: 49, lr: ME_C5, widths: ME_W3, loss: [[3.855, 3.774, 3.736, 3.945, 4.104], [3.120, 3.011, 2.977, 3.024, 3.521], [2.714, 2.568, 2.527, 2.549, 3.223]] },
+    spUnembed: { slide: "ok", page: 50, lr: ME_C5, widths: ME_W3, loss: [[3.861, 3.765, 3.699, 3.896, 4.161], [3.119, 2.990, 2.951, 3.265, 3.582], [2.716, 2.554, 2.509, 2.564, 7.471]] },
+    zeroQuery: { slide: "ok", page: 50, lr: ME_C5, widths: ME_W3, loss: [[3.836, 3.743, 3.694, 3.877, 4.167], [3.115, 2.992, 2.949, 3.135, 3.532], [2.711, 2.553, 2.510, 2.551, 3.272]] },
+    rmsVector: { slide: "fail", page: 51, lr: ME_C5, widths: ME_W3, loss: [[3.842, 3.744, 3.689, 3.670, 3.681], [3.101, 2.992, 2.951, 2.950, 3.412], [2.692, 2.553, 2.609, 2.605, 3.169]] },
+    rmsScalar: { slide: "fail", page: 51, lr: ME_C5, widths: ME_W3, loss: [[3.843, 3.749, 3.692, 3.670, 4.471], [3.106, 3.000, 2.961, 2.959, 3.515], [2.704, 2.570, 2.525, 2.542, 3.334]] },
+    lion: { slide: "fail", page: 52, lr: ME_C5, widths: ME_W3, loss: [[3.708, 3.736, 4.057, 4.344, 10.380], [2.952, 2.947, 3.416, 3.961, 10.285], [2.519, 2.511, 3.151, 10.377, 10.377]] },
+    weightDecay: { slide: "fail", page: 53, lr: ME_C5, widths: ME_W3, loss: [[3.760, 3.679, 3.694, 3.741, 4.011], [3.057, 2.963, 2.957, 3.139, 3.373], [2.686, 2.535, 2.502, 3.123, 6.594]] },
+    sp: { slide: "none", page: 54, lr: ME_C5, widths: ME_W3, loss: [[3.841, 3.757, 3.706, 3.879, 4.030], [3.013, 2.967, 2.987, 3.383, 7.403], [2.738, 2.902, 7.247, 7.477, 7.314]] },
+    large: { slide: "none", page: 54, lr: [-8, -6, -4], widths: ME_W4, loss: [[3.791, 3.766, 3.814], [3.016, 2.983, 3.004], [2.513, 2.459, 2.466], [2.238, 2.167, 2.169]] },
+    spFine: { slide: "paper", page: null, lr: [-13, -12, -11, -10, -9, -8, -7, -6, -5, -4], widths: ME_W3,
+      loss: [[4.187, 4.036, 3.917, 3.841, 3.792, 3.757, 3.726, 3.706, 3.724, 3.879], [3.264, 3.127, 3.051, 3.013, 2.988, 2.967, 2.961, 2.987, 3.185, 3.383], [2.623, 2.574, 2.605, 2.738, 2.739, 2.902, 2.853, 7.247, 7.142, 7.477]] },
+    largeFine: { slide: "paper", page: null, lr: [-8, -7, -6, -5, -4], widths: ME_W4,
+      loss: [[3.791, 3.768, 3.766, 3.773, 3.814], [3.016, 2.996, 2.983, 2.985, 3.004], [2.513, 2.477, 2.459, 2.456, 2.466], [2.238, 2.190, 2.167, 2.161, 2.169]] }
+  };
+  const ME_ORDER = ["baseline", "projBias", "swiglu", "sqrelu", "batchUp", "batchDown", "spUnembed", "zeroQuery", "rmsVector", "rmsScalar", "lion", "weightDecay", "sp", "large", "spFine", "largeFine"];
+  const ME_VOCAB = 32000;                                   // A3 p. 5: "vocab_size": 32_000
+  const ME_DEEPSEEK_TOL = 0.0025;                           // lecture 11 p. 29, the band of hparam-band
+  const meNames = renderLabs.find(lab => lab.id === "mup-ablations").names;
+  const meApi = renderApi(meNames, {});
+  if (JSON.stringify(meApi.MA_TABLES.map(t => t.key)) !== JSON.stringify(ME_ORDER)) meFail(`the lab's tables are ${meApi.MA_TABLES.map(t => t.key).join(", ")}, not the slides' order`);
+  for (const key of ME_ORDER) {
+    const lab = meApi.MA_TABLES.find(t => t.key === key), slide = ME[key];
+    for (const field of ["slide", "lr", "widths", "loss"])
+      if (JSON.stringify(lab[field]) !== JSON.stringify(slide[field])) meFail(`the lab's ${key}.${field} is not the table as read`);
+    if (slide.loss.length !== slide.widths.length || slide.loss.some(row => row.length !== slide.lr.length)) meFail(`${key}: the table is not ${slide.widths.length} x ${slide.lr.length}`);
+    if (slide.page !== null && !lab.label.includes(`S. ${slide.page}`)) meFail(`${key}: the label does not name slide ${slide.page}`);
+    if (slide.page === null && !/Lingle Tab\. [67], nicht auf der Folie$/.test(lab.label)) meFail(`${key}: a table from the paper must say it is not on the slide`);
+    meChecks += 6;
+  }
+  // the second source agrees with the first: the paper's fine tables contain the slide's columns
+  // (the fine SP grid stops at 2^-4 -- the paper extends it downwards, where the loss stopped falling)
+  for (const [fine, coarse, shared] of [["spFine", "sp", 4], ["largeFine", "large", 3]]) {
+    const common = ME[coarse].lr.filter(x => ME[fine].lr.includes(x));
+    if (common.length !== shared) meFail(`${fine} shares ${common.length} columns with ${coarse}, expected ${shared}`);
+    for (const x of common) ME[coarse].loss.forEach((row, i) => {
+      if (ME[fine].loss[i][ME[fine].lr.indexOf(x)] !== row[ME[coarse].lr.indexOf(x)]) meFail(`${fine} does not carry ${coarse}'s cell at width ${ME[coarse].widths[i]} and 2^${x}, so the two sources disagree`);
+      meChecks++;
+    });
+  }
+
+  // --- second route: argmin by sorting, every derived figure ------------------------------------------
+  const meRep = key => {
+    const t = ME[key], last = t.loss.length - 1;
+    const sorted = t.loss.map(row => row.map((value, j) => ({ value, j })).sort((a, b) => a.value - b.value));
+    for (const s of sorted) if (s[0].value === s[1].value) meFail(`${key}: a row has a tied minimum, so its argmin is not defined`);
+    const best = sorted.map(s => s[0].j), mins = sorted.map(s => s[0].value), margins = sorted.map(s => s[1].value - s[0].value);
+    const carried = t.loss[last][best[0]], penalty = carried - mins[last];
+    const edges = best.map((j, i) => (j === 0 || j === t.lr.length - 1 ? i : -1)).filter(i => i >= 0);
+    return { best, mins, margins, ok: new Set(best).size === 1, drift: t.lr[best[last]] - t.lr[best[0]], carried, penalty, rel: penalty / mins[last], edges, tight: Math.min(...margins), args: best.map(j => t.lr[j]) };
+  };
+  const R = Object.fromEntries(ME_ORDER.map(key => [key, meRep(key)]));
+  const meClose = (a, b) => Math.abs(a - b) <= 1e-12;
+  for (const key of ME_ORDER) {
+    const lab = meApi.maReport(meApi.MA_TABLES.find(t => t.key === key)), mine = R[key];
+    if (JSON.stringify(lab.best) !== JSON.stringify(mine.best) || lab.ok !== mine.ok || lab.drift !== mine.drift || JSON.stringify(lab.edges) !== JSON.stringify(mine.edges))
+      meFail(`${key}: the lab's argmins ${lab.best} / verdict ${lab.ok} / drift ${lab.drift} are not the sorted ones`);
+    if (!meClose(lab.penalty, mine.penalty) || !meClose(lab.rel, mine.rel) || !meClose(lab.tight, mine.tight) || lab.margins.some((m, i) => !meClose(m, mine.margins[i])))
+      meFail(`${key}: the lab's penalty or margins are not the sorted ones`);
+    meChecks += 2;
+  }
+  // every tick the slides print follows from the argmin rule -- the claim of step (6)
+  const meTicked = ME_ORDER.filter(key => ME[key].slide === "ok" || ME[key].slide === "fail");
+  if (meTicked.length !== 12) meFail(`${meTicked.length} ticked tables, the slides print twelve`);
+  for (const key of meTicked) if (R[key].ok !== (ME[key].slide === "ok")) meFail(`${key}: the slide prints ${ME[key].slide} but the argmins say ${R[key].ok ? "ok" : "fail"}`);
+  const meOks = meTicked.filter(key => ME[key].slide === "ok"), meFails = meTicked.filter(key => ME[key].slide === "fail");
+  if (meOks.length !== 8 || meFails.length !== 4) meFail("the slides no longer print eight ticks and four crosses");
+  meChecks += 14;
+  // the facts the card, the notes and the short check state
+  const meByPenalty = [...meFails].sort((a, b) => R[b].penalty - R[a].penalty);
+  if (JSON.stringify(meByPenalty) !== JSON.stringify(["rmsVector", "weightDecay", "rmsScalar", "lion"])) meFail(`the crosses by penalty are ${meByPenalty.join(", ")}`);
+  if (!(R.sp.penalty > 50 * R.rmsVector.penalty)) meFail("SP's penalty is no longer an order of magnitude beyond the largest muP cross");
+  if (JSON.stringify(R.sp.args) !== JSON.stringify([-6, -8, -10]) || JSON.stringify(R.sp.edges) !== JSON.stringify([2])) meFail("SP's argmins are no longer 2^-6, 2^-8, 2^-10 with the last at the edge");
+  if (JSON.stringify(R.spFine.args) !== JSON.stringify([-6, -7, -12]) || R.spFine.edges.length) meFail("the fine SP grid no longer puts the optima at 2^-6, 2^-7, 2^-12 inside the grid");
+  const meSteps = R.spFine.args.slice(1).map((x, i) => x - R.spFine.args[i]);
+  if (meSteps[0] === meSteps[1]) meFail("the fine SP optima now form a straight line, so the card's 'keine Gerade' is wrong");
+  if (JSON.stringify(R.lion.edges) !== JSON.stringify([0]) || R.lion.args[0] !== -10) meFail("Lion's argmin at 128 is no longer in the edge column 2^-10");
+  if (!(R.lion.penalty < Math.min(R.rmsVector.penalty, R.rmsScalar.penalty, R.weightDecay.penalty))) meFail("Lion's penalty is no longer the smallest of the four crosses");
+  if (!R.large.ok || R.largeFine.ok || JSON.stringify(R.largeFine.args) !== JSON.stringify([-6, -6, -5, -5])) meFail("the large run is no longer a tick on three columns and a one-doubling move on five");
+  if (!(R.largeFine.rel > ME_DEEPSEEK_TOL)) meFail("the five-column penalty is no longer just above DeepSeek's 0.25 %");
+  if (!(Math.abs(R.rmsVector.drift) > Math.abs(R.lion.drift))) meFail("Lion's argmin now moves as far as the vector gain's, so the distractor 'moves the farthest' could be true");
+  if (!(R.rmsScalar.drift * 2 === R.rmsVector.drift)) meFail("the scalar gain no longer halves the vector gain's movement");
+  // the distractor "the loss falls with width in every column" holds for a cross too, so it cannot be the tick's criterion
+  const meFalls = key => ME[key].lr.every((x, j) => ME[key].loss.every((row, i) => i === 0 || row[j] < ME[key].loss[i - 1][j]));
+  if (!meFails.some(meFalls)) meFail("no cross has a loss that falls with width in every column, so the distractor 'falling' is no longer refuted by a table");
+  const meGap = { slide: R.sp.mins[2] - R.baseline.mins[2], fine: R.spFine.mins[2] - R.baseline.mins[2] };
+  const meLnV = Math.log(ME_VOCAB);
+  const meUniform = [ME.batchUp.loss[0][4], ME.batchUp.loss[1][4], ME.lion.loss[2][3], ME.lion.loss[2][4]];
+  if (meUniform.some(value => Math.abs(value - meLnV) > 0.007)) meFail("a cell the card calls uniform no longer lies within 0.007 of ln 32,000");
+  meChecks += 14;
+
+  // --- every state, rendered in both locales and read back -----------------------------------------
+  const meRender = (locale, translate) => {
+    const ordered = [...meNames].sort((a, b) => declarationStart(a) - declarationStart(b));
+    const stubs = `
+      const esc = value => String(value ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+      const localeCode = () => "${locale}";
+${sliceDeclaration(source, "fixedNum")}
+`;
+    return runInNewContext(`${stubs}${ordered.map(name => sliceDeclaration(source, name)).join("\n")}; ({${ordered.join(",")}})`, { localizedUi: translate });
+  };
+  const meDe = meRender("de-DE", value => String(value)), meEnApi = meRender("en-US", panelTranslator);
+  const meNum = (value, digits, locale) => Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const meCell = (html, attr) => {
+    const hit = html.match(new RegExp(`data-ma-${attr}="([^"]*)"[^>]*>([\\s\\S]*?)</(?:strong|td)>`));
+    if (!hit) meFail(`the markup carries no ${attr} cell`);
+    return { raw: hit[1], text: hit[2].replace(/<sup>/g, "^").replace(/<[^>]+>/g, "") };
+  };
+  const mePow = x => `2^${x < 0 ? "−" : ""}${Math.abs(x)}`;
+  let meStates = 0;
+  for (const key of ME_ORDER) {
+    const t = ME[key], r = R[key], last = t.widths.length - 1;
+    for (const [locale, api] of [["de-DE", meDe], ["en-US", meEnApi]]) {
+      let page;
+      try { page = api.maStageMarkup({ maTable: key }); } catch (error) { meFail(`${key}: the stage does not render from its own binding (${error.message})`); }
+      const num = (value, digits) => meNum(value, digits, locale), where = `${locale} ${key}`, de = locale === "de-DE";
+      const stars = [...page.matchAll(/data-ma-cell="(\d+)-(\d+)" data-ma-best="1"/g)].map(m => [Number(m[1]), Number(m[2])]);
+      if (JSON.stringify(stars) !== JSON.stringify(r.best.map((j, i) => [i, j]))) meFail(`${where}: the starred cells are ${JSON.stringify(stars)}, not one per row at the argmin`);
+      if ((page.match(/data-ma-best="[01]"/g) || []).length !== t.widths.length * t.lr.length || (page.match(/">★ /g) || []).length !== t.widths.length) meFail(`${where}: the grid does not carry every cell with one star per row`);
+      for (const [i, row] of t.loss.entries()) for (const [j, value] of row.entries())
+        if (!page.includes(`data-ma-cell="${i}-${j}" data-ma-best="${j === r.best[i] ? 1 : 0}"${j === r.best[i] ? ' style="--heat:40%">★ ' : ">"}${num(value, 3)}</td>`)) meFail(`${where}: cell ${i}-${j} does not print ${num(value, 3)}`);
+      if (meCell(page, "argmins").raw !== r.args.join(",") || meCell(page, "argmins").text !== r.args.map(mePow).join(" · ")) meFail(`${where}: the argmins read ${meCell(page, "argmins").text}`);
+      if (meCell(page, "margins").text !== r.margins.map(m => num(m, 3)).join(" · ")) meFail(`${where}: the margins read ${meCell(page, "margins").text}`);
+      const verdictText = r.ok ? (de ? "✓ dieselbe Spalte bei jeder Breite" : "✓ the same column at every width") : (de ? "✗ das argmin wandert" : "✗ the argmin moves");
+      if (meCell(page, "verdict").raw !== (r.ok ? "ok" : "fail") || meCell(page, "verdict").text !== verdictText) meFail(`${where}: the verdict reads ${meCell(page, "verdict").text}`);
+      const slideText = { ok: "✓", fail: "✗", none: de ? "kein Häkchen gedruckt" : "no tick printed", paper: de ? "nicht auf der Folie" : "not on the slide" }[t.slide];
+      if (meCell(page, "slide").raw !== t.slide || meCell(page, "slide").text !== slideText) meFail(`${where}: the slide row reads ${meCell(page, "slide").text}`);
+      if (meCell(page, "drift").text !== `${r.drift === 0 ? "0" : `${r.drift < 0 ? "−" : "+"}${Math.abs(r.drift)}`} ${de ? "Zweierpotenzen" : "powers of two"}`) meFail(`${where}: the drift reads ${meCell(page, "drift").text}`);
+      const penaltyText = `${num(r.carried, 3)} − ${num(r.mins[last], 3)} = ${num(r.penalty, 3)} ${de ? "Nats" : "nats"} · ${num(100 * r.rel, 4)} %`;
+      if (meCell(page, "penalty").text !== penaltyText) meFail(`${where}: the penalty reads ${meCell(page, "penalty").text}, expected ${penaltyText}`);
+      const edgeText = r.edges.length ? `${r.edges.map(i => `${t.widths[i]}: ${mePow(r.args[i])}`).join(" · ")} · ${de ? "nur eine Schranke" : "only a bound"}` : (de ? "keins" : "none");
+      if (meCell(page, "edge").raw !== r.edges.map(i => t.widths[i]).join(",") || meCell(page, "edge").text !== edgeText) meFail(`${where}: the edge row reads ${meCell(page, "edge").text}`);
+      // the overview: every table once, the chosen one marked, each row's verdict, tick, penalty and margin
+      const rows = [...page.matchAll(/<tr data-ma-row="(\w+)" data-ma-current="([01])"[\s\S]*?<\/tr>/g)];
+      if (JSON.stringify(rows.map(m => m[1])) !== JSON.stringify(ME_ORDER) || rows.filter(m => m[2] === "1").map(m => m[1]).join() !== key) meFail(`${where}: the overview does not list every table once with ${key} marked`);
+      for (const [index, m] of rows.entries()) {
+        const k = ME_ORDER[index], x = R[k], html = m[0];
+        if (!html.includes(`data-ma-sum-verdict="${x.ok ? "ok" : "fail"}">${x.ok ? "✓" : "✗"}</td>`) || !html.includes(`data-ma-sum-slide="${ME[k].slide}">${ME[k].slide === "ok" ? "✓" : ME[k].slide === "fail" ? "✗" : "–"}</td>`)
+          || !html.includes(`>${num(x.penalty, 3)} · ${num(100 * x.rel, 4)} %</td>`) || !html.includes(`>${num(x.tight, 3)}</td>`) || !html.includes(`<td>${x.args.map(a => `2<sup>${a < 0 ? "−" : ""}${Math.abs(a)}</sup>`).join(" · ")}</td>`))
+          meFail(`${where}: the overview row ${k} does not print its verdict, tick, penalty, margin and argmins`);
+      }
+      const note = meApi.MA_NOTES[meApi.MA_TABLES.find(entry => entry.key === key).note];
+      const noteHeading = de ? note.heading : pack.ui[note.heading];
+      if (!noteHeading || !page.includes(`<strong>${noteHeading.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))}</strong>`)) meFail(`${where}: the note heading is missing`);
+      if (/undefined|NaN|Infinity/.test(page)) meFail(`${where}: undefined, NaN or Infinity in the markup`);
+      if (!de && GERMAN_WORDS.test(page.replace(/<[^>]+>/g, " "))) meFail(`${where}: German prose on the English screen: ${page.replace(/<[^>]+>/g, " ").match(GERMAN_WORDS)[0]}`);
+      meChecks += 14 + rows.length;
+    }
+    meStates++;
+  }
+  if (meStates !== 16) meFail(`${meStates} states rendered, the select offers 16`);
+  // every note is reachable, and the shared one is shared only by plain ticks
+  const meNoteUse = {};
+  for (const entry of meApi.MA_TABLES) (meNoteUse[entry.note] = meNoteUse[entry.note] || []).push(entry.key);
+  if (Object.keys(meNoteUse).sort().join() !== Object.keys(meApi.MA_NOTES).sort().join()) meFail("a note is unreachable or a table names a note that does not exist");
+  if (meNoteUse.transfer.some(key => !R[key].ok || ME[key].slide !== "ok")) meFail("the shared tick note is used by a table that is not a plain tick");
+  meChecks += 2;
+
+  // --- the panel and the short check ----------------------------------------------------------------
+  const mePanel = source.slice(source.indexOf('if(id==="mup-ablations") return `'), source.indexOf('return `<div class="panel">Lab folgt.</div>`;'));
+  if (mePanel.length < 500) meFail("the panel cannot be located");
+  for (const id of ["maTable", "maStage", "maCheck", "maCheckResult", "maCheckRead", "maCheckCost", "maCheckFine", "maCheckA3"]) if (source.split(`id="${id}"`).length - 1 !== 1) meFail(`${id} is not declared exactly once`);
+  if (!mePanel.includes('${index===0?"selected":""}>${esc(localizedUi(entry.label))}') || meApi.MA_TABLES[0].key !== "baseline") meFail("the panel does not open on the baseline, the table the card reads first");
+  if (!source.includes('document.getElementById("maTable").oninput=updateMupAblations;document.getElementById("maCheck").onclick=checkMupAblations;updateMupAblations()')) meFail("the binder does not listen to the select");
+  const meKey = { maCheckRead: "sameColumn", maCheckCost: "rmsVector", maCheckFine: "edgeBound", maCheckA3: "spSearch" };
+  const meCheckFn = sliceDeclaration(source, "checkMupAblations");
+  for (const [select, value] of Object.entries(meKey)) {
+    const own = mePanel.slice(mePanel.indexOf(`id="${select}"`), mePanel.indexOf("</select>", mePanel.indexOf(`id="${select}"`)));
+    if (!own.includes(`<option value="${value}">`)) meFail(`the select ${select} does not offer its correct answer ${value}`);
+    if ((own.match(/<option value="[a-zA-Z0-9]+">/g) || []).length !== 3) meFail(`the select ${select} must offer exactly three answers`);
+    if (!sliceDeclaration(source, "restorePassedLab").includes(`${select}:"${value}"`)) meFail(`restorePassedLab does not restore ${value} for ${select}`);
+    meChecks += 3;
+  }
+  if (!meCheckFn.includes('read==="sameColumn"&&cost==="rmsVector"&&fine==="edgeBound"&&a3==="spSearch"')) meFail("checkMupAblations does not accept exactly the four right answers");
+  if (!meCheckFn.includes('user.labChecks["mup-ablations"]=true') || !meCheckFn.includes("saveUser(true)")) meFail("the short check never records a pass");
+  // the answer options that carry a figure carry the derived one
+  if (!mePanel.includes(`RMSNorm-Gains als Vektor, ${meNum(R.rmsVector.penalty, 3, "de-DE")} Nats`) || !englishSource.includes(`"RMSNorm gains as a vector, ${meNum(R.rmsVector.penalty, 3, "en-US")} nats"`)) meFail("the right answer to question 2 no longer names the vector gain's penalty");
+  if (!mePanel.includes(`das Optimum liegt bei ${mePow(R.spFine.args[2])}`)) meFail("the right answer to question 3 no longer names the fine grid's optimum at 2048");
+  meChecks += 4;
+
+  // --- the card's figures, the notes, the transfer answer and the glossary, pinned in both languages --
+  const meTexts = locale => {
+    const card = locale === "de" ? meCard : meEn;
+    return { read: card.read, purpose: card.purpose, dims: card.dims, vars: card.vars.map(pair => pair.join(" — ")).join(" | "),
+      intuition: card.intuition, pitfall: card.pitfall, example: card.example, check: card.check, answer: card.answer };
+  };
+  const meHits = (haystack, needle) => String(haystack).split(needle).length - 1;
+  const N = (value, digits) => locale => meNum(value, digits, locale);
+  const B = (make, count = 1) => [make("de-DE"), make("en-US"), count];
+  const D = (de, en, count = 1) => [de, en, count];
+  const L = l => l === "de-DE";
+  const meCross = (key, l) => `${N(R[key].carried, 3)(l)} − ${N(R[key].mins[2], 3)(l)} = ${N(R[key].penalty, 3)(l)} (${N(100 * R[key].rel, 4)(l)} %)`;
+  const ME_PINS = {
+    purpose: [D("S. 16", "p. 16"), D("S. 46", "p. 46"), D("S. 47 fragt", "P. 47 then asks"), D("„Is it?“", "“Is it?”"), D("A3 §3.3", "A3 §3.3"),
+      D("zwölf Ablationen", "twelve ablations"), D("10 Mrd. Parameter", "10 B parameters"), D("2^−10 bis 2^−2", "2^−10 to 2^−2")],
+    dims: [D("Tiefe 24", "depth of 24"), D("Tiefe 12", "depth 12"), B(l => `${L(l) ? "Faktor" : "factor of"} ${2 ** (ME_C5[1] - ME_C5[0])}`)],
+    vars: [B(l => `${N(meLnV, 4)(l)}`), B(l => `${N(ME_VOCAB, 0)(l)}`, 2), D("128 bis 8192", "128 to 8192"), D("2 Mio. bis 10 Mrd.", "2 M to 10 B")],
+    intuition: [B(l => `${N(R.lion.penalty, 3)(l)} ${L(l) ? "und" : "and"} ${N(R.rmsVector.penalty, 3)(l)} Nats`.replace(" Nats", L(l) ? " Nats" : " nats")),
+      B(l => `${N(R.sp.penalty, 3)(l)} ${L(l) ? "Nats" : "nats"}`), B(l => `${L(l) ? "Faktors" : "factor of"} 4`)],
+    pitfall: [B(l => `${N(R.large.margins[3], 3)(l)} ${L(l) ? "von" : "separate it from"} 2^−4`), B(l => `${N(R.largeFine.penalty, 3)(l)} ${L(l) ? "Nats" : "nats"} = ${N(100 * R.largeFine.rel, 4)(l)} %`),
+      B(l => `${L(l) ? "Minimum" : "minimum"} ${N(R.sp.mins[2], 3)(l)}`), B(l => `2^−12 ${L(l) ? "mit" : "with"} ${N(R.spFine.mins[2], 3)(l)}`),
+      B(l => `${N(R.baseline.mins[2], 3)(l)} ${L(l) ? "von" : "shrinks from"} ${N(meGap.slide, 3)(l)} ${L(l) ? "auf" : "to"} ${N(meGap.fine, 3)(l)}`), B(l => `${N(meGap.slide / meGap.fine, 4)(l)}`),
+      B(l => `${N(R.rmsVector.tight, 3)(l)} ${L(l) ? "zwischen" : "decides between"} 2^−6 ${L(l) ? "und" : "and"} 2^−4`),
+      B(l => `${N(R.rmsVector.penalty, 3)(l)} ${L(l) ? "vor Weight Decay mit" : "is ahead of weight decay at"} ${N(R.weightDecay.penalty, 3)(l)}`),
+      B(l => `${N(meLnV, 4)(l)}`), B(l => `${N(meUniform[0], 3)(l)} ${L(l) ? "und" : "and"} ${N(meUniform[1], 3)(l)}`), B(l => `${L(l) ? "zweimal" : "twice"} ${N(meUniform[2], 3)(l)}`)],
+    example: [B(l => ME.baseline.loss[0].map(v => N(v, 3)(l)).join(" · ")), B(l => `${L(l) ? "das Minimum" : "the minimum"} ${N(R.baseline.mins[0], 3)(l)}`),
+      B(l => `${N(R.baseline.mins[1], 3)(l)} ${L(l) ? "und bei 2048" : "and at 2048"} ${N(R.baseline.mins[2], 3)(l)}`),
+      B(l => `${N(ME.baseline.loss[2][1], 3)(l)} ${L(l) ? "nur" : "is only"} ${N(ME.baseline.loss[2][1] - R.baseline.mins[2], 3)(l)}`),
+      B(l => `${N(ME.baseline.loss[2][3], 3)(l)} ${L(l) ? "nur" : "only"} ${N(ME.baseline.loss[2][3] - R.baseline.mins[2], 3)(l)}`),
+      D("2^−6, 2^−8, 2^−10", "2^−6, 2^−8, 2^−10"),
+      B(l => `${N(R.sp.carried, 3)(l)} ${L(l) ? "statt" : "there instead of"} ${N(R.sp.mins[2], 3)(l)}`), B(l => `${N(R.sp.penalty, 3)(l)} ${L(l) ? "Nats" : "nats"}, ${N(100 * R.sp.rel, 4)(l)} %`),
+      B(l => `${R.spFine.args.slice(0, 2).map(mePow).join(", ")} ${L(l) ? "und" : "and"} ${mePow(R.spFine.args[2])}`),
+      B(l => `${N(R.spFine.mins[0], 3)(l)}, ${N(R.spFine.mins[1], 3)(l)} ${L(l) ? "und" : "and"} ${N(R.spFine.mins[2], 3)(l)}`),
+      ...meByPenalty.map(key => B(l => meCross(key, l))), B(l => `${L(l) ? "acht ✓ und alle vier ✗" : "eight ✓ and all four ✗"}`), D("A1 S. 20", "A1 p. 20")],
+    check: [D("128 auf 2048", "128 to 2048")],
+    answer: [B(l => `${N(R.rmsVector.penalty, 3)(l)} ${L(l) ? "Nats" : "nats"}, ${N(100 * R.rmsVector.rel, 4)(l)} %`), B(l => `${N(R.sp.penalty, 3)(l)} ${L(l) ? "Nats" : "nats"}`),
+      B(l => `(${N(R.sp.carried, 3)(l)})`), B(l => `2^−12 (${N(R.spFine.mins[2], 3)(l)})`), B(l => `${L(l) ? "von" : "from"} ${N(meGap.slide, 3)(l)} ${L(l) ? "auf" : "to"} ${N(meGap.fine, 3)(l)}`),
+      B(l => `${L(l) ? "Faktor" : "factor of"} 4`)]
+  };
+  // the order of the four crosses in step (5) is the order of their penalties
+  for (const locale of ["de-DE", "en-US"]) {
+    const text = (locale === "de-DE" ? meCard : meEn).example;
+    const at = meByPenalty.map(key => text.indexOf(meCross(key, locale)));
+    if (at.some(i => i < 0) || at.some((i, k) => k && i < at[k - 1])) meFail(`${locale}: step (5) does not list the four crosses by falling penalty`);
+    meChecks++;
+  }
+  const meVerify = (where, locale, texts) => {
+    const column = locale === "de" ? 0 : 1;
+    for (const [field, pins] of Object.entries(ME_PINS))
+      for (const pin of pins) {
+        const seen = meHits(texts[field], pin[column]);
+        if (seen < pin[2]) meFail(`${where}/${locale}/${field}: "${pin[column]}" stands ${seen} times, expected ${pin[2]}`);
+      }
+    const twin = meTexts(locale === "de" ? "en" : "de");
+    const figures = (text, lang) => (String(text).match(/\d+(?:[.,]\d+)*/g) || [])
+      .map(token => (lang === "de" ? token.replace(/\.(?=\d{3}\b)/g, "").replace(",", ".") : token.replace(/,(?=\d{3}\b)/g, "")));
+    for (const field of Object.keys(ME_PINS)) {
+      const mine = figures(texts[field], locale), theirs = figures(twin[field], locale === "de" ? "en" : "de");
+      if (mine.join("|") !== theirs.join("|")) meFail(`${where}/${field}: the two languages print different figures or a different order`);
+    }
+  };
+  for (const locale of ["de", "en"]) meVerify("card", locale, meTexts(locale));
+  meChecks += Object.values(ME_PINS).flat().length * 2 + 18;
+  // the notes: their figures are the tables'
+  const meNotes = meApi.MA_NOTES;
+  const ME_NOTE_PINS = {
+    batch: [B(l => `${N(meUniform[0], 3)(l)} ${L(l) ? "und" : "and"} ${N(meUniform[1], 3)(l)}`), B(l => `ln ${N(ME_VOCAB, 0)(l)} = ${N(meLnV, 4)(l)}`), D("×2", "×2"), B(l => `×${N(0.5, 1)(l)}`)],
+    rmsVector: [B(l => N(R.rmsVector.tight, 3)(l)), B(l => `${N(R.rmsVector.margins[0], 3)(l)} ${L(l) ? "und" : "and"} ${N(R.rmsVector.margins[2], 3)(l)}`),
+      B(l => `${N(R.rmsVector.mins[2], 3)(l)} ${L(l) ? "statt" : "instead of"} ${N(R.baseline.mins[2], 3)(l)}`)],
+    rmsScalar: [B(l => N(R.rmsScalar.tight, 3)(l)), B(l => `${N(R.rmsScalar.margins[0], 3)(l)} ${L(l) ? "und" : "and"} ${N(R.rmsScalar.margins[2], 3)(l)}`),
+      B(l => `${L(l) ? "von" : "from"} ${N(R.rmsVector.penalty, 3)(l)} ${L(l) ? "auf" : "to"} ${N(R.rmsScalar.penalty, 3)(l)}`), D("zwei Zweierpotenzen statt vier", "two powers of two instead of four")],
+    lion: [B(l => `${L(l) ? "Minimum" : "minimum"} ${N(R.lion.mins[0], 3)(l)}`), B(l => `${N(R.lion.penalty, 3)(l)} ${L(l) ? "Nats" : "nats"}`), B(l => N(meUniform[0], 3)(l)), B(l => `${L(l) ? "zweimal" : "twice"} ${N(meUniform[2], 3)(l)}`), B(l => N(meLnV, 4)(l))],
+    weightDecay: [B(l => `${L(l) ? "um" : "is"} ${N(R.weightDecay.margins[0], 3)(l)}`), B(l => `${N(R.weightDecay.penalty, 3)(l)} ${L(l) ? "Nats" : "nats"} = ${N(100 * R.weightDecay.rel, 4)(l)} %`), B(l => `λ = ${N(0.1, 1)(l)}`), B(l => `weight_decay = ${N(0.01, 2)(l)}`)],
+    sp: [B(l => `${N(R.sp.carried, 3)(l)} ${L(l) ? "statt" : "there instead of"} ${N(R.sp.mins[2], 3)(l)}`), D("2^−6, 2^−8, 2^−10", "2^−6, 2^−8, 2^−10")],
+    spFine: [D("2^−13", "2^−13"), B(l => `${N(R.spFine.mins[2], 3)(l)} ${L(l) ? "statt" : "instead of"} ${N(R.sp.mins[2], 3)(l)}`),
+      B(l => `${L(l) ? "von" : "from"} ${N(meGap.slide, 3)(l)} ${L(l) ? "auf" : "to"} ${N(meGap.fine, 3)(l)}`), B(l => N(meGap.slide / meGap.fine, 4)(l))],
+    large: [B(l => N(R.large.margins[3], 3)(l)), D("2^21", "2^21"), D("128 bis 8192", "128 to 8192")],
+    largeFine: [B(l => `${N(R.largeFine.penalty, 3)(l)} ${L(l) ? "Nats" : "nats"} = ${N(100 * R.largeFine.rel, 4)(l)} %`), B(l => `${N(100 * ME_DEEPSEEK_TOL, 2)(l)} %`)]
+  };
+  if (R.rmsVector.tight !== R.rmsVector.margins[1]) meFail("the vector gain's tightest margin is no longer at 512, as the note says");
+  for (const [key, pins] of Object.entries(ME_NOTE_PINS)) {
+    const de = meNotes[key].note, en = pack.ui[de];
+    if (!en) meFail(`the ${key} note has no English entry`);
+    for (const [pde, pen] of pins) {
+      if (!de.includes(pde)) meFail(`the German ${key} note no longer says "${pde}"`);
+      if (!en.includes(pen)) meFail(`the English ${key} note no longer says "${pen}"`);
+      meChecks += 2;
+    }
+  }
+  // the transfer answer's figures stand in both languages and are the derived ones
+  const meLab = base.labs.find(item => item.id === "mup-ablations"), meLabEn = pack.labs["mup-ablations"];
+  if (!meLab || !meLabEn || !meLabEn.transferAnswer) meFail("the lab or its English twin is missing");
+  const meTransfer = labAnswers["mup-ablations"];
+  if (!meTransfer) meFail("the lab has no German transfer answer");
+  for (const [de, en] of [B(l => `${N(R.sp.carried, 3)(l)} ${L(l) ? "statt" : "instead of"} ${N(R.sp.mins[2], 3)(l)}`), B(l => `${N(R.sp.penalty, 3)(l)} ${L(l) ? "Nats" : "nats"}`),
+    D("(2^−6, 2^−8, 2^−10)", "(2^−6, 2^−8, 2^−10)"), B(l => `${L(l) ? "auf" : "at"} 2^−12 ${L(l) ? "statt auf die Randspalte" : "instead of the edge column"} 2^−10`), D("Folie 51", "slide 51")]) {
+    if (!meTransfer.includes(de) || !meLabEn.transferAnswer.includes(en)) meFail(`the transfer answer no longer says "${de}" in both languages`);
+    meChecks++;
+  }
+  if (!meLab.misconception.includes(`${meNum(R.rmsVector.penalty, 3, "de-DE")} Nats`) || !meLabEn.misconception.includes(`${meNum(R.rmsVector.penalty, 3, "en-US")} nats`)) meFail("the misconception no longer names the largest muP cross");
+  meChecks++;
+
+  // --- a correction made in the same run: the glossary invented a mechanism for the gains -----------
+  // The term said trainable RMSNorm gains "wachsen in breiten Modellen zu schnell an"; slide 51 and the
+  // paper report only that the learning rate stops transferring. The example now gives the measurement.
+  if (source.includes("wachsen sie in breiten Modellen zu schnell an") || englishSource.includes("they grow aggressively in wide models"))
+    meFail("the glossary again claims the gains grow too fast; slide 51 measures only that the learning rate stops transferring");
+  const meGlossDe = `von ${mePow(R.rmsVector.args[0])} bei Breite 128 auf ${mePow(R.rmsVector.args[2])} bei 2048; die 128er-Lernrate kostet bei 2048 ${meNum(R.rmsVector.penalty, 3, "de-DE")} Nats, Weight Decay λ = 0,1 auf S. 53 kostet ${meNum(R.weightDecay.penalty, 3, "de-DE")}.`;
+  const meGlossEn = `from ${mePow(R.rmsVector.args[0])} at width 128 to ${mePow(R.rmsVector.args[2])} at 2048; the learning rate of width 128 costs ${meNum(R.rmsVector.penalty, 3, "en-US")} nats at 2048, weight decay λ = 0.1 on p. 53 costs ${meNum(R.weightDecay.penalty, 3, "en-US")}.`;
+  if (!source.includes(meGlossDe) || !englishSource.includes(meGlossEn)) meFail("the corrected glossary example is missing or no longer carries the derived figures in one language");
+  meChecks += 2;
+
+  // --- the figures the card was written for stood nowhere else -------------------------------------
+  const meCutDe = text => {
+    const pieces = [text.slice(text.indexOf('{id:"mup-transfer-evidence"'), text.indexOf("\n", text.indexOf('{id:"mup-transfer-evidence"'))),
+      text.slice(text.indexOf('"mup-transfer-evidence": "'), text.indexOf("\n", text.indexOf('"mup-transfer-evidence": "'))),
+      text.slice(text.indexOf('      {\n        id:"mup-ablations"'), text.indexOf('      {\n        id:"lsh-bands"')),
+      text.slice(text.indexOf('      "mup-ablations": "'), text.indexOf("\n", text.indexOf('      "mup-ablations": "'))),
+      text.slice(text.indexOf('      if(id==="mup-ablations") return `'), text.indexOf("\n", text.indexOf('      if(id==="mup-ablations") return `'))),
+      text.slice(text.indexOf("    // mup-ablations (v183)"), text.indexOf("    // lsh-bands: lecture 14")),
+      meGlossDe];
+    if (pieces.some(piece => piece.length < 100)) meFail("the German card, its answer, the lab, its panel, its functions or the glossary example cannot be located for the exclusion sweep");
+    return pieces.reduce((rest, piece) => rest.split(piece).join(""), text);
+  };
+  const meCutEn = text => {
+    let rest = text;
+    for (const marker of ['    "mup-transfer-evidence": {', '    "mup-ablations": {']) {
+      const start = rest.indexOf(marker);
+      if (start < 0) meFail(`the English ${marker.trim()} cannot be located for the exclusion sweep`);
+      rest = rest.slice(0, start) + rest.slice(rest.indexOf("\n    },\n", start) + "\n    },\n".length);
+    }
+    for (const de of [...Object.values(meNotes).flatMap(n => [n.heading, n.note]), "RMSNorm-Gains als Vektor, 0,052 Nats"]) {
+      const line = `${JSON.stringify(de)}: ${JSON.stringify(pack.ui[de])}`;
+      if (!rest.includes(line)) meFail(`the English entry of "${de.slice(0, 40)}" cannot be located for the exclusion sweep`);
+      rest = rest.split(line).join("");
+    }
+    return rest.split(meGlossEn).join("");
+  };
+  const meOutside = meCutDe(source) + meCutEn(englishSource);
+  if (meOutside.length >= source.length + englishSource.length) meFail("the exclusion sweep cut nothing out");
+  const meBare = token => (meOutside.match(new RegExp(`(?<![\\d.,])${token.replace(/[.,]/g, "\\$&")}(?![\\d])`, "g")) || []).length;
+  for (const [value, digits] of [[R.sp.penalty, 3], [100 * R.rmsVector.rel, 4], [100 * R.weightDecay.rel, 4], [meGap.slide / meGap.fine, 4], [100 * R.largeFine.rel, 4], [100 * R.sp.rel, 4], [meLnV, 4], [ME.baseline.loss[0][0], 3]])
+    for (const locale of ["de-DE", "en-US"]) {
+      const token = meNum(value, digits, locale), seen = meBare(token);
+      if (seen) meFail(`"${token}" stands ${seen} times outside this card and its lab, so the gap it was written for has moved`);
+      meChecks++;
+    }
+
+  // --- fixtures: the block has to be able to see, and a control that must stay green ---------------
+  const meBust = (locale, key, from, to) => {
+    const texts = meTexts(locale);
+    if (!String(texts[key]).includes(from)) meFail(`fixture: ${locale}/${key} does not contain "${from}"`);
+    try { meVerify("fixture", locale, { ...texts, [key]: String(texts[key]).replace(from, to) }); } catch { return true; }
+    return false;
+  };
+  const meCaught = [
+    meBust("de", "example", "Strafe 4,509 Nats", "Strafe 4,590 Nats"),           // SP's penalty
+    meBust("en", "pitfall", "a factor of 3.6032", "a factor of 3.6023"),        // the shrinking gap
+    meBust("de", "intuition", "0,008 und 0,052", "0,052 und 0,008"),            // the range of the crosses turned round
+    meBust("en", "answer", "0.052 nats, 2.0368 %", "0.052 nats, 2.0386 %"),     // the vector gain's relative penalty
+    meBust("de", "vars", "10,3735", "10,3753"),                                 // ln 32,000
+    meBust("en", "example", "2.535 − 2.502 = 0.033", "2.535 − 2.505 = 0.030"),  // weight decay's cross
+    meBust("de", "pitfall", "0,006 Nats = 0,2776 %", "0,006 Nats = 0,2767 %"),  // the five-column penalty
+    meBust("en", "dims", "factor of 4", "factor of 2")                          // the raster's resolution
+  ];
+  if (!meCaught.every(Boolean))
+    meFail(`fixture(s) ${meCaught.map((caught, index) => (caught ? "" : index + 1)).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let meControl = true;
+  try { for (const locale of ["de", "en"]) meVerify("control", locale, meTexts(locale)); } catch { meControl = false; }
+  if (!meControl) meFail("the control fixture fired, so this block is measuring something other than the card it reads");
+  meChecks += meCaught.length + 1;
+
+  console.log(`card mup transfer evidence OK: ${meChecks} checks -- lecture 11's sixteen tables typed from pp. 46-54 and Lingle's appendices and held against the lab cell by cell; all twelve ticks of the slides follow from the argmin rule; the four crosses cost ${meByPenalty.map(key => R[key].penalty.toFixed(3)).join(" / ")} nats against SP's ${R.sp.penalty.toFixed(3)}; SP's edge minimum 2^-10 becomes 2^-12 on the fine grid and the gap to muP shrinks ${(meGap.slide / meGap.fine).toFixed(4)}-fold; ${meStates} states rendered in both locales`);
 }
