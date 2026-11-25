@@ -1882,3 +1882,22 @@
   dazwischen, Nachbarsprünge > 0,25 %.
 - Produktentscheidung: Glossar-E = 1,69 gehoert zu MassiveText (Hoffmann, Anhang A), nicht WebText.
 - Siehe [[cs336-extrapolation-lever-arm]], [[cs336-tolerance-is-resolution]].
+
+## μP auf dem Pruefstand: ein ✓ ist ein argmin, ein ✗ hat eine Groesse (v183)
+
+- Lecture 11 S. 46–54 druckt Lingles μP-Ablationstabellen **als Bild** (Loss je Breite 128/512/2048,
+  Basis-LR 2^−10…2^−2, Tiefe 24; S. 54 SP-Tabelle und Lauf bis 10 Mrd. bei Tiefe 12). Gegen Lingle
+  (arXiv 2404.05728 v6) Zelle fuer Zelle geprueft; die Arbeit nennt keine Vokabulargroesse (T5-Tokenizer).
+- **Alle zwoelf ✓/✗ der Folien folgen aus der argmin-Regel** (gleiche Spalte bei jeder Breite). Ein ✓
+  loest die beste LR nur auf Faktor 4 auf; ein ✗ braucht eine zweite Zahl, die **Strafe** beim
+  Uebertragen von der kleinsten auf die groesste Breite: RMSNorm-Vektor-Gain 0,052, Weight Decay
+  (λ = 0,1, AdamW-Form) 0,033, Skalar-Gain 0,017, Lion 0,008 Nats — SP dagegen 4,509 (Divergenz).
+- **Ein argmin am Rand ist eine Schranke:** SPs 2048er-Minimum steht in der Randspalte 2^−10; Lingles
+  feines Gitter (Anhang A.3, Tab. 6) legt es auf 2^−12 (2,574), die Optima 2^−6/2^−7/2^−12 sind keine
+  Gerade, und μPs Vorsprung bei 2048 schrumpft von 0,227 auf 0,063 (×3,6032). Der grosse Lauf mit fuenf
+  Spalten (Tab. 7) wandert bei 600 Mio./10 Mrd. auf 2^−5, Strafe 0,006 = 0,2776 %.
+- Produktentscheidung: Fuer A3 gilt die **SP-Zeile** (eine peak_value fuer alle Parameter, kein μP-Feld,
+  A1s lernbarer RMSNorm-Gain je Dimension) — LR an der groessten Sonde suchen, Gitter bis zum
+  beidseitigen Anstieg erweitern. Glossar „Stoerfaktoren beim Transfer“ behauptete einen Mechanismus
+  (Gains „wachsen zu schnell“), den weder Folie noch Arbeit tragen; jetzt die gemessene Wanderung.
+- Siehe [[cs336-band-vs-drift]], [[cs336-extrapolation-lever-arm]].

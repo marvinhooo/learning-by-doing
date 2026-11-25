@@ -1,6 +1,42 @@
 # Activity
 
-Iteration Counter: 61
+Iteration Counter: 62
+
+## v183 - 2026-11-25 - μP auf dem Prüfstand: ein ✓ ist ein argmin, ein ✗ hat eine Größe
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 61 -> 62. Gebaut auf dem Kettenkopf v182 (`44cb212`,
+  Branch `claude/sweet-easley-8697d1`), der zugewiesene Worktree `practical-kapitsa-f2a6e8` per
+  `git merge --ff-only` darauf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes`: keine
+  Spitze ausserhalb; der Worktree des Kettenkopfs sauber, keine uncommittete Arbeit.
+- **v182s drei Kandidaten nachgemessen.** L11 S. 32 (Loss-Vorhersage) ist durch das Ensemble-Lab mit
+  „Spanne von E“ abgedeckt; S. 30 (DeepSeeks 80/10/10, 31,6 %) ist eine Referenzangabe ohne offene
+  Rechnung, die Kostenfrage rechnet `decay-horizon` Modus B — beide nicht gebaut. **S. 16 („Is it?“)
+  war der Hebel**, weil die Lecture dieselbe Frage auf S. 46–54 mit Lingles Ablationstabellen
+  beantwortet: keine ihrer Zahlen stand in der App (3,846 / 2,953 / 2,511 / 7,247: 0 Treffer), obwohl
+  `mup-derivation` die Folien 49–53 nennt und auf „die Experimente der Lecture“ verweist.
+- **Nachgerechnet** (16 Tabellen von den Folienbildern, Zelle fuer Zelle gegen Lingle, arXiv
+  2404.05728 v6, geprueft): alle zwoelf ✓/✗ der Folien folgen aus der argmin-Regel. Strafe beim
+  Uebertragen 128 → 2048: RMSNorm-Vektor-Gain 0,052 (2,0368 %), Weight Decay λ = 0,1 0,033, Skalar-Gain
+  0,017, Lion 0,008 Nats; SP 4,509 (164,6822 %). SPs 2048er-Minimum steht in der Randspalte 2^−10, das
+  feine Gitter der Arbeit legt es auf 2^−12 (2,574): Optima 2^−6/2^−7/2^−12 keine Gerade, μPs
+  Vorsprung 0,227 → 0,063 (×3,6032). Grosser Lauf mit fuenf Spalten: Optimum bei 600 Mio./10 Mrd. auf
+  2^−5, Strafe 0,006 = 0,2776 %. ln 32.000 = 10,3735 markiert gleichverteilte (divergierte) Laeufe.
+- **Formelkarte `mup-transfer-evidence`** (DE/EN, Quellen L11 S. 16, 46–54 · A3 S. 4–6, 8), Lecture 11
+  nach `deepseek-hparam-band`, Concept `scaling-optima` nach `mup-transfer`, Schnellpfad `a3-scaling`.
+  129 -> **130 Formeln**.
+- **Neues Lab `mup-ablations`**: 16 Tabellen als Heatmap mit ★ je argmin, Urteil gegen Folien-Haekchen,
+  Strafe, Randwarnung, Uebersicht aller Tabellen, Notiz je Tabelle, Kurzcheck mit vier Fragen.
+  66 -> **67 Labs**.
+- **Glossar-Korrektur:** „Stoerfaktoren beim Transfer“ behauptete, Gains „wachsen zu schnell an“ —
+  ersetzt durch die gemessene Wanderung (DE/EN).
+- **Guard-Block `card mup transfer evidence`** (139 -> 140 Bloecke, 1.391 Pruefungen) plus
+  Render-Coverage-Registrierung mit vier Ankern. Mutationstest **65/0/0/0, Kontrolle vor und nach
+  gruen** (5 Mutationen am Guard-Modell). Volle Suite **gruen, 140 Bloecke, exit 0** (429 s), render coverage 118.358 Zustaende ueber 24 Labs,
+  Lab-Render-Sweep 67 von 67. Commits `1c455fa` (feat) und docs.
+- **Kein Browsertest** (geplanter Lauf); headless alle 16 Zustaende in DE und EN gerendert.
+- Cache-Bump auf **v160** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
 
 ## v182 - 2026-11-24 - DeepSeeks 0,25-%-Band: was du fuer A3 hochrechnen musst und was nicht
 
