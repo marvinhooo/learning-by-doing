@@ -1901,3 +1901,25 @@
   beidseitigen Anstieg erweitern. Glossar „Stoerfaktoren beim Transfer“ behauptete einen Mechanismus
   (Gains „wachsen zu schnell“), den weder Folie noch Arbeit tragen; jetzt die gemessene Wanderung.
 - Siehe [[cs336-band-vs-drift]], [[cs336-extrapolation-lever-arm]].
+
+## Speculative Sampling: warum die Stichprobe exakt ist und wann es schneller wird (v184)
+
+- Lecture 10 (S. 15–16, Trace-Zeilen 452–496) beweist die Exaktheit nur mit Buchstaben fuer zwei Tokens
+  und nennt die Annahmeregel nur „accept if it looks good“; die App fuehrte Speculative Decoding bis v183
+  nur als Satz (Nutzen „haengt von Akzeptanzrate, Draft-Kosten, Blocklaenge … ab“), ohne Regel und Zahl.
+- **Die Regel:** annehmen mit min(1, q/p), sonst aus norm(max(q − p, 0)) ziehen (p = Draft, q = Target wie
+  Lecture und Chen et al. 2023 Alg. 2; **Leviathan et al. 2022 vertauschen die Buchstaben**). Abgelehnt
+  wird Σ max(p − q, 0) = Σ max(q − p, 0) = 1 − α, also min(p, q) + max(q − p, 0) = q fuer jeden Draft.
+- **Stille Fehler:** „aus q nachziehen“ und „Residuum vertauscht“ behalten die Annahmerate α (Lecture-Fall
+  0,8) und liegen um TV 0,12 bzw. 0,2 daneben (vertauscht = exakt die Draft-Verteilung); die Schwelle
+  q ≥ p laesst uebersampelte Tokens ganz verschwinden (TV 0,6). Ein Rauchtest mit p = q sieht drei der
+  vier Fehler nicht; nur „Division vergessen“ stuerzt dort ab (Residuum leer). **Eine Annahmerate belegt
+  keine Korrektheit.**
+- **Tempo:** E = (1 − α^(γ+1))/(1 − α) (Leviathan Gl. 1), S = E/(1 + γc) (Thm. 3.8), ein γ hilft genau dann,
+  wenn α > c (Kor. 3.9). Erweitert um Lecture 10s eigene Roofline (989/3,35 = 295,2239, Intensitaet B·T):
+  der Pruefpass kostet max(1, B(γ+1)/295,2239) Decode-Schritte. Lecture-Fall, c = 8/70: S = 2,3070 bei B = 1
+  (bestes γ 5), 2,1813 bei B = 64 (bestes γ 3), 0,7014 bei B = 256 — dort verliert jedes γ.
+- Neue Karte `speculative-sampling` (L10, Concept `serving-optimizations`), neues Lab gleichen Namens
+  (Modul `inference`). Kein Assignment fragt danach (Concept steht auf der „lecture-only“-Liste).
+- Werkzeug: `review order` hatte einen festen Horizont von 30 Sitzungen × 10 Karten = 300; die 301. Karte
+  brach ihn. Jetzt ⌈Deck/10⌉ — die Aussage war nie die Zahl 30.

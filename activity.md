@@ -1,6 +1,41 @@
 # Activity
 
-Iteration Counter: 62
+Iteration Counter: 63
+
+## v184 - 2026-11-26 - Speculative Sampling: warum die Stichprobe exakt ist und wann es schneller wird
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 62 -> 63. Gebaut auf dem Kettenkopf v183 (`c018559`,
+  Branch `claude/practical-kapitsa-f2a6e8`), der zugewiesene Worktree `zealous-merkle-6be366` per
+  `git merge --ff-only` darauf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes`: keine
+  Spitze ausserhalb; keine neue uncommittete Arbeit in fremden Worktrees.
+- **v183s Kandidaten nicht gebaut** (L11 S. 48, Lingle Tab. 7 λ = 0: Feinheiten einer dicht abgedeckten
+  Lecture). Die Zaehlung je Lecture zeigte L4, L10 und L15 mit je nur einem Lab; in **Lecture 10 fehlte
+  Speculative Sampling** (S. 15–16) ganz: die App nannte die Abhaengigkeiten (Akzeptanzrate, Draft-Kosten,
+  Blocklaenge, parallele Pruefung), aber weder die Regel noch eine Zahl.
+- **Quellen nachgeprueft** (Hilfsagent, HTML-Fassungen): Leviathan et al. 2022 Gl. (1), Thm. 3.8, Kor. 3.9
+  (Target = p, Draft = q, also vertauscht gegen die Lecture); Chen et al. 2023 Alg. 2 (Lecture-Notation,
+  Extra-Token bei voller Annahme). L10 S. 3: 989e12/3,35e12 ≈ 295; S. 5: Intensitaet B·T.
+- **Formelkarte `speculative-sampling`** (DE/EN, Quellen L10 S. 3, 5, 15–16), Lecture 10 nach
+  `mlp-arithmetic-intensity`, Concept `serving-optimizations`. 130 -> **131 Formeln**.
+- **Neues Lab `speculative-sampling`**: 4 Faelle × 5 Pruefregeln (korrekt + vier stille Fehler) exakt an
+  einer Position, Durchsatz ueber γ = 1…8, c ∈ {8/70, 1/8, 0}, B ∈ {1, 64, 256} mit L10s Roofline,
+  Speedup-Zeile je γ, Kurzcheck mit vier Fragen. Modul `inference`. 67 -> **68 Labs**.
+- Befunde: „aus q nachziehen“ und „Residuum vertauscht“ behalten die Annahmerate 0,8 (TV 0,12 / 0,2;
+  vertauscht = Draft-Verteilung), Schwelle q ≥ p TV 0,6, Rauchtest p = q blind fuer drei von vier Fehlern;
+  E(γ = 4) = 3,3616, S = 2,3070 (B = 1), 2,1813 (B = 64), 0,7014 (B = 256, jedes γ verliert).
+- **Guard-Block `card speculative sampling`** (140 -> 141 Bloecke, 45.581 Pruefungen) plus
+  Render-Coverage-Registrierung mit fuenf Ankern. Fand selbst einen Fehler: EN „undefined – the residual
+  is empty“ (das Wort ist ein Render-Gesundheitsmarker) -> „not defined“.
+- **Fremde Pruefung angepasst:** `review order` hatte einen festen Horizont von 30 Sitzungen = 300 Karten;
+  die neue Karte ist die 301. Jetzt ⌈Deck/10⌉.
+- **Mutationstest 54/0/0/0**, zwei Kontrollmutationen und Kontrolle vor/nach gruen (5 am Guard-Modell).
+- **Volle Suite gruen, 141 Bloecke, exit 0** (445 s), render coverage 119.798 Zustaende ueber 25 Labs,
+  Lab-Render-Sweep 68 von 68, `review order` 301 Karten. Zwei Zwischenlaeufe fingen je eine Sache, die der
+  eigene Block nicht sah: `review order` (301. Karte) und `card numerals` („Theorem 3.8“/„Korollar 3.9“ in
+  der deutschen Karte; jetzt beim Namen genannt, das Lab behaelt die Nummern).
+- **Kein Browsertest** (geplanter Lauf); headless alle 1.440 Zustaende in DE und EN gerendert.
+- Cache-Bump auf **v161** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v183 - 2026-11-25 - μP auf dem Prüfstand: ein ✓ ist ein argmin, ein ✗ hat eine Größe
 

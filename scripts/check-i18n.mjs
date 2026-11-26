@@ -9064,6 +9064,28 @@ const renderLabs = [
     ]
   },
   {
+    // speculative-sampling (v184): lecture 10's two-token proof at one position and the throughput of the
+    // correct rule. No mode: case and rule move the exact position, gamma, cost and batch the throughput,
+    // and every select acts in every state.
+    id: "speculative-sampling", entry: "ssStageMarkup", mode: null, update: "updateSpeculativeSampling",
+    names: ["SS_EPS", "SS_INTENSITY", "SS_GAMMAS", "SS_BATCHES", "SS_COSTS", "SS_CASES", "SS_RULES", "ssKey", "ssRead", "ssSelection", "ssPosition",
+      "ssAlpha", "ssEnvelope", "ssTokens", "ssVerify", "ssSpeedup", "ssBest", "ssStageMarkup"],
+    options: { ssCase: "SS_CASES", ssRule: "SS_RULES", ssGamma: "SS_GAMMAS", ssCost: "SS_COSTS", ssBatch: "SS_BATCHES" },
+    controls: { ssCase: [null], ssRule: [null], ssGamma: [null], ssCost: [null], ssBatch: [null] },
+    anchors: [
+      [{ ssCase: "lecture", ssRule: "correct", ssGamma: "4", ssCost: "c70", ssBatch: "1" }, 'data-ss-speedup="2.307"',
+        "the lecture's pair at gamma 4 is the speedup the card's step (6) computes"],
+      [{ ssCase: "lecture", ssRule: "threshold", ssGamma: "4", ssCost: "c70", ssBatch: "1" }, 'data-ss-tv="0.6"',
+        "reading 'accept if it looks good' as a threshold has to drop A entirely"],
+      [{ ssCase: "lecture", ssRule: "swapped", ssGamma: "4", ssCost: "c70", ssBatch: "1" }, 'data-ss-rate="0.8"',
+        "the swapped residual keeps the acceptance rate, which is why no rate monitor sees it"],
+      [{ ssCase: "foreign", ssRule: "correct", ssGamma: "1", ssCost: "c70", ssBatch: "1" }, 'data-ss-speedup="0.9872"',
+        "alpha below c has to lose already at gamma 1"],
+      [{ ssCase: "lecture", ssRule: "correct", ssGamma: "4", ssCost: "c70", ssBatch: "256" }, 'data-ss-speedup="0.7014"',
+        "at B = 256 the verification pass is compute-bound and the lecture's pair gets slower"]
+    ]
+  },
+  {
     // reward-landscape (v174): lecture 17's two sorting rewards and a binary one side by side. Mode A
     // has its curated answer and the deviation eps, mode B only the group size G; neither may move
     // the other's render, and the panel hides whichever pair is dead.
@@ -9980,7 +10002,11 @@ console.log(`english render OK: ${englishStates} states across ${englishLabs} la
   const RESERVED = Math.floor(SESSION / 2);
   const roAlways = drive(() => "again", 30);
   const roMixed = (() => { let n = 0; return drive(() => (n++ % 3 === 0 ? "again" : "good"), 30); })();
-  const roGood = drive(() => "good", 30);
+  // A reader who knows everything has to meet every card in the fewest sessions that can hold the
+  // deck. Until v184 this horizon was a fixed 30, which at ten a session held exactly 300 cards --
+  // the 301st card (v184) broke a claim that was never about the number 30.
+  const roGoodSessions = Math.ceil(roDeck.length / SESSION);
+  const roGood = drive(() => "good", roGoodSessions);
   for (const [label, run] of [["alles Noch-nicht", roAlways], ["jede dritte verfehlt", roMixed], ["alles gewusst", roGood]]) {
     if (run.short !== null)
       throw new Error(`review order (${label}): session ${run.short} was short of ${SESSION} cards while the deck still held some`);
@@ -9992,7 +10018,7 @@ console.log(`english render OK: ${englishStates} states across ${englishLabs} la
       throw new Error(`review order (${label}): one session carried only ${run.minNew} unseen cards; ${RESERVED} of ${SESSION} stay reserved so a backlog can never stop new material`);
   }
   if (roGood.touched !== roDeck.length)
-    throw new Error(`review order: a reader who knows everything saw ${roGood.touched} of ${roDeck.length} cards in 30 sessions`);
+    throw new Error(`review order: a reader who knows everything saw ${roGood.touched} of ${roDeck.length} cards in ${roGoodSessions} sessions, the fewest that can hold the deck`);
 
   // 4. The reservation is for unseen cards only, so it has to lapse once none are left --
   //    otherwise a worked-through deck would pad the session with cards already known.
@@ -36244,4 +36270,357 @@ ${sliceDeclaration(source, "fixedNum")}
   meChecks += meCaught.length + 1;
 
   console.log(`card mup transfer evidence OK: ${meChecks} checks -- lecture 11's sixteen tables typed from pp. 46-54 and Lingle's appendices and held against the lab cell by cell; all twelve ticks of the slides follow from the argmin rule; the four crosses cost ${meByPenalty.map(key => R[key].penalty.toFixed(3)).join(" / ")} nats against SP's ${R.sp.penalty.toFixed(3)}; SP's edge minimum 2^-10 becomes 2^-12 on the fine grid and the gap to muP shrinks ${(meGap.slide / meGap.fine).toFixed(4)}-fold; ${meStates} states rendered in both locales`);
+}
+
+// ---- card speculative sampling: lecture 10's exactness proof and its throughput, recomputed (v184) ------
+// Lecture 10 (speculative_sampling, trace lines 452-496, PDF pages 15-16) introduces speculative sampling as
+// "modified rejection sampling with proposal p and target q", promises "guaranteed to be an exact sample
+// from the target model!", proves it with letters for two tokens and sums up "exploits asymmetry between
+// checking and generation". Against the chain head the platform named only what the benefit depends on
+// (acceptance rate, draft cost, block length, parallel verification) -- no rule, no number. The card
+// speculative-sampling and the lab of the same name compute one position exactly under the correct rule and
+// four silent bugs, then the throughput of the correct rule with Leviathan et al.'s E and speedup, priced
+// with lecture 10's own roofline (989e12 / 3.35e12 = 295.2239, intensity B*T on page 5).
+//
+// This block types the lecture's figures and the lab's four cases as external constants, recomputes every
+// output distribution on a second route (one closed form per rule instead of the lab's generic
+// accept/residual code) and every throughput figure on a second route (the geometric sum instead of the
+// closed form, the best gamma by sorting), holds Leviathan's corollary 3.9 against all cases, renders all
+// 1,440 states in both locales and reads them back, holds the short check against the facts it asks for
+// and its distractors against the facts that make them wrong, pins every figure of the card, the lab, the
+// notes and the transfer answer as derived, requires both languages to print the same figures in the same
+// order, and proves it can see with fixtures and a green control.
+{
+  const ssFail = message => { throw new Error(`card speculative sampling: ${message}`); };
+  let ssChecks = 0;
+  const ssCard = base.formulas.find(item => item.id === "speculative-sampling");
+  const ssEn = englishFormulas["speculative-sampling"];
+  if (!ssCard) ssFail("the card is not in FORMULAS");
+  if (!ssEn) ssFail("the card has no English twin");
+  if (!ssCard.answer || !ssEn.answer) ssFail("the card has no answer key in one language");
+  if (JSON.stringify(ssCard.sources) !== JSON.stringify(["l10"])) ssFail(`the card cites ${JSON.stringify(ssCard.sources)} instead of lecture 10`);
+  ssChecks += 4;
+
+  // --- curated by dependency, reachable from the lecture, the concept and the module ------------------
+  const ssL10 = base.lectureGuides.l10;
+  if (ssL10.formulas.indexOf("mlp-arithmetic-intensity") < 0 || ssL10.formulas.indexOf("speculative-sampling") <= ssL10.formulas.indexOf("mlp-arithmetic-intensity"))
+    ssFail("lecture 10 must print the card after mlp-arithmetic-intensity, whose B*T intensity prices the verification pass");
+  if (!ssL10.labs.includes("speculative-sampling")) ssFail("lecture 10 does not reach the lab that computes its speculative-sampling proof");
+  for (const [id, lecture] of Object.entries(base.lectureGuides))
+    if (id !== "l10" && (lecture.labs || []).includes("speculative-sampling")) ssFail(`${id} claims the lab, only lecture 10 teaches speculative sampling`);
+  if (!base.concepts.find(item => item.id === "serving-optimizations").formulas.includes("speculative-sampling"))
+    ssFail("serving-optimizations names acceptance rate, draft cost and block length but does not carry the card that computes them");
+  if (!base.modules.find(module => module.id === "inference").labs.includes("speculative-sampling")) ssFail("the lab is not listed in the inference module");
+  if (!sliceDeclaration(source, "OBJECTIVE_LAB_IDS").includes('"speculative-sampling"')) ssFail("the lab is not an objective lab, so its check never counts");
+  if (!/"speculative-sampling":\["serving-optimizations"\]/.test(sliceDeclaration(source, "LAB_CONCEPTS"))) ssFail("LAB_CONCEPTS does not route the lab to serving-optimizations");
+  if (base.formulaRefs.speculative_sampling !== "L10 S. 3, 5, 15–16" || !englishSource.includes(`"speculative_sampling": "L10 p. 3, 5, 15–16"`))
+    ssFail("the page references are missing in one language");
+  ssChecks += 9;
+
+  // --- the external figures ---------------------------------------------------------------------------
+  // Lecture 10 p. 3: flops_per_second = 989e12, memory_bandwidth = 3.35e12, round(accelerator_intensity)
+  // == 295; p. 5: intensity == B*T for B*T much smaller than D and F; pp. 15-16: draft p, target q, the
+  // two-token proof with p(A) > q(A), "e.g., 4" drafts, the pairs 70B/8B and 8B/1B. Leviathan et al. 2022
+  // (arXiv 2211.17192): eq. (1) E = (1 - a^(g+1))/(1 - a) under i.i.d. acceptance, theorem 3.8 speedup
+  // (1 - a^(g+1))/((1 - a)(g c + 1)), corollary 3.9: some g helps iff a > c, at g = 1 by (1 + a)/(1 + c);
+  // their target is p and their draft q. Chen et al. 2023 (arXiv 2302.01318) algorithm 2: target q, draft
+  // p, accept with min(1, q/p), resample from (q - p)+.
+  const SS_LECTURE = { flops: 989e12, bandwidth: 3.35e12, rounded: 295, drafts: 4, pairs: [[70, 8], [8, 1]] };
+  const ssI = SS_LECTURE.flops / SS_LECTURE.bandwidth;
+  if (Math.round(ssI) !== SS_LECTURE.rounded) ssFail("989e12 / 3.35e12 no longer rounds to lecture 10's 295");
+  const ssNames = renderLabs.find(lab => lab.id === "speculative-sampling").names;
+  const ssApi = renderApi(ssNames, {});
+  if (Math.abs(ssApi.SS_INTENSITY - ssI) > 1e-9) ssFail(`the lab's ridge ${ssApi.SS_INTENSITY} is not lecture 10's 989/3.35`);
+  const ssCost = Object.fromEntries(ssApi.SS_COSTS.map(entry => [entry.key, entry.c]));
+  if (JSON.stringify(ssApi.SS_COSTS.map(entry => entry.key)) !== JSON.stringify(["c70", "c8", "c0"])) ssFail("the cost options are no longer the lecture's two pairs and the free draft");
+  if (ssCost.c70 !== SS_LECTURE.pairs[0][1] / SS_LECTURE.pairs[0][0] || ssCost.c8 !== SS_LECTURE.pairs[1][1] / SS_LECTURE.pairs[1][0] || ssCost.c0 !== 0)
+    ssFail("the costs are not the parameter ratios of the lecture's pairs");
+  if (JSON.stringify(ssApi.SS_GAMMAS) !== "[1,2,3,4,5,6,7,8]" || !ssApi.SS_GAMMAS.includes(SS_LECTURE.drafts) || JSON.stringify(ssApi.SS_BATCHES) !== "[1,64,256]")
+    ssFail("the block lengths or batch sizes moved");
+  const SS = {
+    lecture: { p: [0.8, 0.2], q: [0.6, 0.4] },
+    garden: { p: [0.7, 0.1, 0.1, 0.1], q: [0.5, 0.3, 0.15, 0.05] },
+    distilled: { p: [0.5, 0.3, 0.15, 0.05], q: [0.5, 0.3, 0.15, 0.05] },
+    foreign: { p: [0.05, 0.05, 0, 0.9], q: [0.85, 0.1, 0.05, 0] }
+  };
+  const SS_ORDER = ["lecture", "garden", "distilled", "foreign"], SS_RULE_ORDER = ["correct", "resampleQ", "threshold", "noDivide", "swapped"];
+  if (JSON.stringify(ssApi.SS_CASES.map(c => c.key)) !== JSON.stringify(SS_ORDER)) ssFail("the cases moved");
+  if (JSON.stringify(ssApi.SS_RULES.map(r => r.key)) !== JSON.stringify(SS_RULE_ORDER) || ssApi.SS_RULES.filter(r => r.ok).map(r => r.key).join() !== "correct")
+    ssFail("the rules moved, or a rule other than the correct one claims to be correct");
+  for (const key of SS_ORDER) {
+    const lab = ssApi.SS_CASES.find(c => c.key === key);
+    if (JSON.stringify(lab.p) !== JSON.stringify(SS[key].p) || JSON.stringify(lab.q) !== JSON.stringify(SS[key].q)) ssFail(`${key}: the lab's distributions are not the typed ones`);
+    for (const v of [SS[key].p, SS[key].q]) if (Math.abs(v.reduce((a, b) => a + b, 0) - 1) > 1e-12) ssFail(`${key}: a distribution does not sum to one`);
+    if (lab.tokens.length !== SS[key].p.length) ssFail(`${key}: tokens and probabilities differ in length`);
+    ssChecks += 3;
+  }
+  if (!(SS.lecture.p[0] > SS.lecture.q[0])) ssFail("the lecture case lost the lecture's assumption p(A) > q(A)");
+
+  // --- second route: one closed form per rule, and the throughput by the geometric sum -----------------
+  const ssPlus = v => Math.max(v, 0), ssSum = v => v.reduce((a, b) => a + b, 0);
+  const ssModel = (key, rule) => {
+    const { p, q } = SS[key];
+    const alpha = ssSum(p.map((x, i) => Math.min(x, q[i])));
+    const up = q.map((x, i) => ssPlus(x - p[i])), down = p.map((x, i) => ssPlus(x - q[i]));
+    const residual = ssSum(up) > 1e-15 ? up.map(x => x / ssSum(up)) : up.map(() => 0);
+    const withResidual = kept => { const rest = 1 - ssSum(kept); return rest > 1e-12 && ssSum(up) <= 1e-15 ? null : kept.map((x, i) => x + (rest > 1e-12 ? rest * residual[i] : 0)); };
+    let out, rate, reject;
+    if (rule === "correct") { out = q.slice(); rate = alpha; }                                         // min(p,q) + max(q-p,0) = q
+    if (rule === "resampleQ") { out = q.map((x, i) => Math.min(p[i], x) + (1 - alpha) * x); rate = alpha; }
+    if (rule === "swapped") { out = p.slice(); rate = alpha; }                                         // min(p,q) + max(p-q,0) = p
+    if (rule === "threshold") { const kept = p.map((x, i) => (q[i] >= x ? x : 0)); out = withResidual(kept); rate = ssSum(kept); }
+    if (rule === "noDivide") { const kept = p.map((x, i) => x * q[i]); out = withResidual(kept); rate = ssSum(kept); }
+    reject = 1 - rate;
+    const tv = out ? ssSum(out.map((x, i) => Math.abs(x - q[i]))) / 2 : null;
+    return { alpha, up, down, residual, out, rate, reject, tv };
+  };
+  const ssE = (a, g) => { let total = 0; for (let k = 0; k <= g; k++) total += a ** k; return total; };
+  const ssV = (B, g) => Math.max(1, (B * (g + 1)) / ssI);
+  const ssS = (a, g, c, B) => ssE(a, g) / (ssV(B, g) + g * c);
+  const ssArg = (a, c, B) => [...ssApi.SS_GAMMAS].sort((x, y) => ssS(a, y, c, B) - ssS(a, x, c, B) || x - y)[0];
+  const ssEnv = key => { const { p, q } = SS[key]; if (p.some((x, i) => x === 0 && q[i] > 0)) return null; return Math.max(...p.map((x, i) => (x > 0 ? q[i] / x : 0))); };
+  const ssClose = (a, b, tol = 1e-12) => Math.abs(a - b) <= tol;
+  for (const key of SS_ORDER) {
+    const item = ssApi.SS_CASES.find(c => c.key === key);
+    const m0 = ssModel(key, "correct");
+    // the identity the proof rests on: what is rejected is what is missing
+    if (!ssClose(ssSum(m0.down), ssSum(m0.up)) || !ssClose(ssSum(m0.up), 1 - m0.alpha)) ssFail(`${key}: sum max(p-q,0), sum max(q-p,0) and 1 - alpha are no longer one number`);
+    if (!ssClose(ssApi.ssAlpha(item), m0.alpha)) ssFail(`${key}: the lab's alpha is not sum min(p, q)`);
+    const env = ssApi.ssEnvelope(item), mine = ssEnv(key);
+    if ((env === null) !== (mine === null) || (mine !== null && !ssClose(env, mine))) ssFail(`${key}: the lab's envelope ${env} is not max q/p ${mine}`);
+    for (const rule of SS_RULE_ORDER) {
+      const lab = ssApi.ssPosition(item, rule), m = ssModel(key, rule);
+      if (lab.crash !== (m.out === null)) ssFail(`${key}/${rule}: the lab ${lab.crash ? "crashes" : "does not crash"}, the closed form says otherwise`);
+      if (!ssClose(lab.rate, m.rate)) ssFail(`${key}/${rule}: acceptance rate ${lab.rate} against the closed form's ${m.rate}`);
+      if (m.out) {
+        if (lab.out.some((x, i) => !ssClose(x, m.out[i]))) ssFail(`${key}/${rule}: the output ${lab.out} is not the closed form ${m.out}`);
+        if (!ssClose(lab.tv, m.tv)) ssFail(`${key}/${rule}: the distance ${lab.tv} is not ${m.tv}`);
+      }
+      ssChecks += 3;
+    }
+    if (ssModel(key, "correct").tv !== 0 || ssApi.ssPosition(item, "correct").tv > 1e-12) ssFail(`${key}: the correct rule no longer yields exactly q`);
+    // two wrong rules keep the acceptance rate in every case
+    for (const rule of ["resampleQ", "swapped"]) if (!ssClose(ssModel(key, rule).rate, m0.alpha)) ssFail(`${key}/${rule}: the acceptance rate moved, so a rate monitor would see the bug after all`);
+    // throughput: the lab's closed forms against the geometric sum and the sort
+    for (const c of Object.values(ssCost)) for (const B of ssApi.SS_BATCHES) {
+      for (const g of ssApi.SS_GAMMAS) {
+        if (!ssClose(ssApi.ssTokens(m0.alpha, g), ssE(m0.alpha, g), 1e-11)) ssFail(`${key}: E at gamma ${g} is not the geometric sum`);
+        if (!ssClose(ssApi.ssSpeedup(m0.alpha, g, c, B), ssS(m0.alpha, g, c, B), 1e-11)) ssFail(`${key}: the speedup at gamma ${g}, c ${c}, B ${B} is not the second route's`);
+      }
+      if (ssApi.ssBest(m0.alpha, c, B) !== ssArg(m0.alpha, c, B)) ssFail(`${key}: the best gamma at c ${c}, B ${B} is ${ssApi.ssBest(m0.alpha, c, B)}, sorting gives ${ssArg(m0.alpha, c, B)}`);
+      ssChecks += 17;
+    }
+    // Leviathan's corollary 3.9 with a free verification pass: some gamma helps iff alpha > c, and at
+    // gamma = 1 the factor is (1 + alpha)/(1 + c)
+    for (const c of Object.values(ssCost)) {
+      const helps = ssApi.SS_GAMMAS.some(g => ssS(m0.alpha, g, c, 1) > 1);
+      if (helps !== m0.alpha > c) ssFail(`${key}: at c ${c} corollary 3.9 says ${m0.alpha > c}, the lab's gammas say ${helps}`);
+      if (!ssClose(ssS(m0.alpha, 1, c, 1), (1 + m0.alpha) / (1 + c))) ssFail(`${key}: gamma = 1 is not (1 + alpha)/(1 + c)`);
+      ssChecks += 2;
+    }
+  }
+
+  // --- the facts the card, the notes, the lab and the short check state --------------------------------
+  const ssM = (key, rule) => ssModel(key, rule);
+  const F = {};
+  F.acceptA = SS.lecture.q[0] / SS.lecture.p[0];
+  F.rejectA = SS.lecture.p[0] * (1 - F.acceptA);
+  F.alpha = ssM("lecture", "correct").alpha;
+  F.thresholdA = ssM("lecture", "threshold").out[0]; F.thresholdTv = ssM("lecture", "threshold").tv;
+  F.resampleA = ssM("lecture", "resampleQ").out[0]; F.resampleTv = ssM("lecture", "resampleQ").tv;
+  F.swappedA = ssM("lecture", "swapped").out[0]; F.swappedTv = ssM("lecture", "swapped").tv;
+  F.E4 = ssE(F.alpha, 4); F.p5 = F.alpha ** 5;
+  F.round1 = ssV(1, 4) + 4 * ssCost.c70;
+  F.S1 = ssS(F.alpha, 4, ssCost.c70, 1); F.best1 = ssArg(F.alpha, ssCost.c70, 1); F.bestS1 = ssS(F.alpha, F.best1, ssCost.c70, 1);
+  F.load64 = 64 * 5; F.V64 = ssV(64, 4); F.S64 = ssS(F.alpha, 4, ssCost.c70, 64); F.best64 = ssArg(F.alpha, ssCost.c70, 64); F.bestS64 = ssS(F.alpha, F.best64, ssCost.c70, 64);
+  F.load256 = 256 * 5; F.V256 = ssV(256, 4); F.S256 = ssS(F.alpha, 4, ssCost.c70, 256); F.best256 = ssArg(F.alpha, ssCost.c70, 256); F.bestS256 = ssS(F.alpha, F.best256, ssCost.c70, 256);
+  F.foreignAlpha = ssM("foreign", "correct").alpha; F.foreignS1 = ssS(F.foreignAlpha, 1, ssCost.c70, 1); F.foreignBest = ssArg(F.foreignAlpha, ssCost.c70, 1);
+  F.gardenResidual = ssM("garden", "correct").residual; F.gardenReject = ssM("garden", "correct").reject;
+  F.distilledReject = ssM("distilled", "noDivide").reject;
+  const ssFacts = [
+    [ssClose(F.acceptA, 0.75) && ssClose(F.rejectA, 0.2) && JSON.stringify(ssM("lecture", "correct").residual) === "[0,1]", "the lecture case no longer accepts A with 0.75, rejects 0.2 and puts the whole residual on B"],
+    [ssClose(F.alpha, 0.8) && ssClose(ssEnv("lecture"), 2) && ssClose(ssEnv("garden"), 3) && ssEnv("foreign") === null, "alpha 0.8, the envelopes 2 and 3 and the impossible one moved"],
+    [F.thresholdA === 0 && ssClose(F.thresholdTv, 0.6), "the threshold rule no longer drops A entirely"],
+    [ssClose(F.resampleA, 0.72) && ssClose(F.resampleTv, 0.12) && ssClose(F.swappedA, SS.lecture.p[0]) && ssClose(F.swappedTv, 1 - F.alpha), "resampling from q or the swapped residual no longer give 72 % and the draft's 80 %"],
+    [!ssClose(ssM("lecture", "threshold").rate, F.alpha) && !ssClose(ssM("lecture", "noDivide").rate, F.alpha), "the threshold rule or the forgotten division now keep the acceptance rate -- question 2 would have more than one answer"],
+    [["resampleQ", "threshold", "swapped"].every(r => ssM("distilled", r).tv === 0) && ssM("distilled", "noDivide").out === null && ssClose(F.distilledReject, 0.635), "the smoke test p = q no longer hides three bugs and crashes on the fourth with 0.635 rejected"],
+    [ssM("foreign", "threshold").tv < 1e-12 && ssM("garden", "threshold").out[0] === 0, "the threshold rule is no longer exact by accident in the foreign case, or no longer drops garden"],
+    [JSON.stringify(F.gardenResidual.map(x => +x.toFixed(12))) === "[0,0.8,0.2,0]" && ssClose(F.gardenReject, 0.25), "the garden residual is no longer 0.8 to 0.2 on park and yard"],
+    [F.best1 === 5 && F.best64 === 3 && F.best256 === 1 && F.bestS256 < 1 && F.S256 < 1, "the best gamma no longer moves 5 -> 3 -> 1 with the batch, or B = 256 is no longer slower at every gamma"],
+    [F.load64 > ssI && 64 * 4 <= ssI && F.load256 > ssI && F.V64 > 1, "B = 64 at gamma = 4 is no longer the first lab state above the ridge"],
+    [F.foreignAlpha < ssCost.c70 && F.foreignBest === 1 && F.foreignS1 < 1 && ssArg(ssM("garden", "correct").alpha, ssCost.c70, 1) === 4, "the foreign draft no longer loses at every gamma"]
+  ];
+  for (const [ok, why] of ssFacts) { if (!ok) ssFail(why); ssChecks++; }
+
+  // --- every state, rendered in both locales and read back -------------------------------------------
+  const ssRender = (locale, translate) => {
+    const ordered = [...ssNames].sort((a, b) => declarationStart(a) - declarationStart(b));
+    const stubs = `
+      const esc = value => String(value ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+      const localeCode = () => "${locale}";
+${sliceDeclaration(source, "fixedNum")}
+`;
+    return runInNewContext(`${stubs}${ordered.map(name => sliceDeclaration(source, name)).join("\n")}; ({${ordered.join(",")}})`, { localizedUi: translate });
+  };
+  const ssDe = ssRender("de-DE", value => String(value)), ssEnApi = ssRender("en-US", panelTranslator);
+  const ssNum = (value, digits, locale) => Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const ssAttr = (html, name) => { const hit = html.match(new RegExp(`data-ss-${name}="([^"]*)"`)); if (!hit) ssFail(`the markup carries no data-ss-${name}`); return hit[1]; };
+  let ssStates = 0;
+  for (const key of SS_ORDER) for (const rule of SS_RULE_ORDER) for (const g of ssApi.SS_GAMMAS) for (const costKey of Object.keys(ssCost)) for (const B of ssApi.SS_BATCHES) {
+    const state = { ssCase: key, ssRule: rule, ssGamma: String(g), ssCost: costKey, ssBatch: String(B) };
+    const m = ssModel(key, rule), alpha = m.alpha, c = ssCost[costKey];
+    const speed = ssS(alpha, g, c, B), best = ssArg(alpha, c, B);
+    for (const [locale, api] of [["de-DE", ssDe], ["en-US", ssEnApi]]) {
+      let page;
+      try { page = api.ssStageMarkup(state); } catch (error) { ssFail(`${JSON.stringify(state)}: the stage does not render from its own binding (${error.message})`); }
+      const where = `${locale} ${key}/${rule}/${g}/${costKey}/${B}`, de = locale === "de-DE", num = (v, d) => ssNum(v, d, locale);
+      const near = (attr, value) => { if (Math.abs(Number(ssAttr(page, attr)) - value) > 5e-5) ssFail(`${where}: data-ss-${attr} reads ${ssAttr(page, attr)}, the second route ${value}`); };
+      near("rate", m.rate); near("alpha", alpha); near("tokens", ssE(alpha, g)); near("verify", ssV(B, g)); near("speedup", speed);
+      if (m.out === null ? ssAttr(page, "tv") !== "crash" : Math.abs(Number(ssAttr(page, "tv")) - m.tv) > 5e-5) ssFail(`${where}: the distance reads ${ssAttr(page, "tv")}`);
+      if (Number(ssAttr(page, "best")) !== best) ssFail(`${where}: the best gamma reads ${ssAttr(page, "best")}, sorting gives ${best}`);
+      SS[key].p.forEach((_, i) => {
+        if (!page.includes(`<span data-ss-out="${i}">${m.out ? num(m.out[i], 4) : "–"}</span>`)) ssFail(`${where}: token ${i} does not print the output ${m.out ? num(m.out[i], 4) : "–"}`);
+      });
+      if (!page.includes(`data-ss-speedup="${ssAttr(page, "speedup")}">${num(speed, 4)}</span>`)) ssFail(`${where}: the speedup is not printed as ${num(speed, 4)}`);
+      const curve = [...page.matchAll(/<td data-ss-curve="(\d)"[^>]*>(★ )?([^<]*)<\/td>/g)];
+      if (curve.length !== 8 || curve.some((hit, k) => hit[3] !== num(ssS(alpha, k + 1, c, B), 4) || Boolean(hit[2]) !== (k + 1 === best))) ssFail(`${where}: the curve does not print S for gamma 1..8 with one star on ${best}`);
+      // the callout follows the state: the correct rule, a crash, a bug this state hides, or the deviation
+      const callout = m.out === null ? (de ? "Abgelehnt wird, aber das Residuum ist leer." : "Something is rejected, but the residual is empty.")
+        : rule === "correct" ? (de ? "Das ist die Regel aus Lecture 10 und Chen et al." : "This is the rule from lecture 10 and Chen et al.")
+          : m.tv < 5e-9 ? (de ? "Diese Regel liefert hier exakt q." : "This rule yields exactly q here.")
+            : (de ? "Abstand der Ausgabe zum Target:" : "Distance of the output to the target:");
+      if (!page.includes(`<strong>${callout}</strong>`)) ssFail(`${where}: the callout "${callout}" is missing`);
+      if (m.out && rule !== "correct" && m.tv >= 5e-9 && !page.includes(`</strong> ${num(100 * m.tv, 2)} %`)) ssFail(`${where}: the deviation is not printed as ${num(100 * m.tv, 2)} %`);
+      const verdict = speed > 1 ? (de ? "schneller als normales Decoding" : "faster than plain decoding") : (de ? "langsamer als normales Decoding" : "slower than plain decoding");
+      if (!page.includes(`${num(speed, 4)}</span> · ${verdict}`)) ssFail(`${where}: the speedup verdict is not "${verdict}"`);
+      if (/undefined|NaN|Infinity/.test(page)) ssFail(`${where}: undefined, NaN or Infinity in the markup`);
+      if (!de && GERMAN_WORDS.test(page.replace(/<code data-no-i18n>[^<]*<\/code>/g, " ").replace(/<[^>]+>/g, " "))) ssFail(`${where}: German prose on the English screen: ${page.replace(/<[^>]+>/g, " ").match(GERMAN_WORDS)[0]}`);
+      ssChecks += 12 + SS[key].p.length;
+    }
+    ssStates++;
+  }
+  if (ssStates !== 4 * 5 * 8 * 3 * 3) ssFail(`${ssStates} states rendered, the panel offers 1440`);
+
+  // --- the panel and the short check ------------------------------------------------------------------
+  const ssPanel = source.slice(source.indexOf('if(id==="speculative-sampling") return `'), source.indexOf('return `<div class="panel">Lab folgt.</div>`;'));
+  if (ssPanel.length < 500) ssFail("the panel cannot be located");
+  for (const id of ["ssCase", "ssRule", "ssGamma", "ssCost", "ssBatch", "ssStage", "ssCheck", "ssCheckResult", "ssCheckThreshold", "ssCheckRate", "ssCheckForeign", "ssCheckBatch"])
+    if (source.split(`id="${id}"`).length - 1 !== 1) ssFail(`${id} is not declared exactly once`);
+  if (!ssPanel.includes('${g===4?"selected":""}') || !ssPanel.includes('${index===0?"selected":""}>${esc(localizedUi(entry.label))}')) ssFail("the panel does not open on the lecture's four drafts and the first entry of each list");
+  if (!source.includes('["ssCase","ssRule","ssGamma","ssCost","ssBatch"].forEach(x=>document.getElementById(x).oninput=updateSpeculativeSampling);document.getElementById("ssCheck").onclick=checkSpeculativeSampling;updateSpeculativeSampling()'))
+    ssFail("the binder does not listen to all five selects");
+  const ssKey = { ssCheckThreshold: "never", ssCheckRate: "sameRate", ssCheckForeign: "none", ssCheckBatch: "compute" };
+  const ssCheckFn = sliceDeclaration(source, "checkSpeculativeSampling");
+  for (const [select, value] of Object.entries(ssKey)) {
+    const own = ssPanel.slice(ssPanel.indexOf(`id="${select}"`), ssPanel.indexOf("</select>", ssPanel.indexOf(`id="${select}"`)));
+    if (!own.includes(`<option value="${value}">`)) ssFail(`the select ${select} does not offer its correct answer ${value}`);
+    if ((own.match(/<option value="[a-zA-Z0-9]+">/g) || []).length !== 3) ssFail(`the select ${select} must offer exactly three answers`);
+    if (!sliceDeclaration(source, "restorePassedLab").includes(`${select}:"${value}"`)) ssFail(`restorePassedLab does not restore ${value} for ${select}`);
+    ssChecks += 3;
+  }
+  if (!ssCheckFn.includes('threshold==="never"&&rate==="sameRate"&&foreign==="none"&&batch==="compute"')) ssFail("checkSpeculativeSampling does not accept exactly the four right answers");
+  if (!ssCheckFn.includes('user.labChecks["speculative-sampling"]=true') || !ssCheckFn.includes("saveUser(true)")) ssFail("the short check never records a pass");
+  // the right answers are the facts, and every distractor is wrong for a reason the screen shows
+  const ssOption = (select, value) => { const at = ssPanel.indexOf(`<option value="${value}">`, ssPanel.indexOf(`id="${select}"`)); return ssPanel.slice(at, ssPanel.indexOf("</option>", at)); };
+  const ssDeN = (v, d) => ssNum(v, d, "de-DE");
+  const ssShort = [
+    [F.thresholdA === 0, "question 1: the threshold rule outputs A after all"],
+    [ssOption("ssCheckThreshold", "target").includes(`${ssDeN(100 * SS.lecture.q[0], 0)} %`) && F.thresholdA !== SS.lecture.q[0], "question 1: the 'like the target' distractor no longer names q(A) or became true"],
+    [ssOption("ssCheckThreshold", "draft").includes(`${ssDeN(100 * SS.lecture.p[0], 0)} %`) && F.thresholdA !== SS.lecture.p[0], "question 1: the 'like the draft' distractor no longer names p(A) or became true"],
+    [SS_RULE_ORDER.filter(r => r !== "correct" && ssClose(ssM("lecture", r).rate, F.alpha)).join() === "resampleQ,swapped", "question 2: the rules with the correct acceptance rate are no longer exactly 'resample from q' and 'letters swapped'"],
+    [ssOption("ssCheckForeign", "none").includes(`α = ${ssDeN(F.foreignAlpha, 1)} liegt unter c ≈ ${ssDeN(ssCost.c70, 4)}`) && F.foreignBest === 1 && F.foreignS1 < 1, "question 3: the right answer no longer names alpha and c, or some gamma now helps"],
+    [ssApi.SS_GAMMAS.every((g, k) => !k || ssS(F.foreignAlpha, g, ssCost.c70, 1) < ssS(F.foreignAlpha, g - 1, ssCost.c70, 1)), "question 3: more drafts would help the foreign draft after all"],
+    [ssOption("ssCheckBatch", "compute").includes(`${ssDeN(F.load256, 0)} Tokens je Gewichtslesen, weit über ${ssDeN(ssI, 4)}`) && ssOption("ssCheckBatch", "compute").includes(`kostet ${ssDeN(F.V256, 4)} Decode-Schritte`), "question 4: the right answer no longer names 1,280 tokens, the ridge and 4.3357 steps"],
+    [ssPanel.includes(`Bei B = 1 ist der Speedup ${ssDeN(F.S1, 4)}, bei B = 256 nur ${ssDeN(F.S256, 4)}`), "question 4 no longer quotes the two speedups it asks about"]
+  ];
+  for (const [ok, why] of ssShort) { if (!ok) ssFail(why); ssChecks++; }
+
+  // --- every figure of the card, the lab, the notes and the transfer answer, pinned and twinned ---------
+  const ssLab = base.labs.find(item => item.id === "speculative-sampling"), ssLabEn = pack.labs["speculative-sampling"];
+  if (!ssLab || !ssLabEn || !labAnswers["speculative-sampling"] || !ssLabEn.transferAnswer) ssFail("the lab, its English twin or a transfer answer is missing");
+  const ssDataStrings = [...ssApi.SS_CASES.flatMap(c => [c.label, c.heading, c.note]), ...ssApi.SS_RULES.flatMap(r => [r.label, r.accept, r.after, r.verdict]), ...ssApi.SS_COSTS.map(c => c.label)];
+  const ssTexts = locale => {
+    const card = locale === "de" ? ssCard : ssEn, lab = locale === "de" ? { ...ssLab, transferAnswer: labAnswers["speculative-sampling"] } : ssLabEn;
+    const ui = value => (locale === "de" ? value : pack.ui[value]);
+    const texts = { read: card.read, purpose: card.purpose, dims: card.dims, vars: card.vars.map(pair => pair.join(" — ")).join(" | "), intuition: card.intuition,
+      pitfall: card.pitfall, example: card.example, check: card.check, answer: card.answer };
+    for (const field of ["desc", "mental", "formula", "observe", "misconception", "transferQuestion", "transferAnswer"]) texts[`lab.${field}`] = lab[field];
+    ssDataStrings.forEach((value, index) => { texts[`data.${index}`] = ui(value); });
+    return texts;
+  };
+  const ssFigures = (text, lang) => (String(text).match(/\d+(?:[.,]\d+)*/g) || [])
+    .map(token => (lang === "de" ? token.replace(/\.(?=\d{3}\b)/g, "").replace(",", ".") : token.replace(/,(?=\d{3}\b)/g, "")));
+  const N = (value, digits) => ssDeN(value, digits);
+  const notes = Object.fromEntries(ssApi.SS_CASES.map((c, i) => [c.key, `data.${3 * i + 2}`]));
+  const SS_PINS = {
+    dims: [N(ssI, 4)],
+    vars: [N(ssCost.c70, 4), N(ssCost.c8, 3)],
+    pitfall: [`${N(100 * SS.lecture.q[0], 0)} %`, N(F.thresholdTv, 1), `${N(100 * F.resampleA, 0)} %`, `bleibt ${N(F.alpha, 1)}`, N(F.foreignS1, 4), N(F.load256, 0), N(F.V256, 4), N(F.S256, 4), `α = ${N(F.foreignAlpha, 1)}`],
+    example: [N(F.acceptA, 2), `${N(F.rejectA, 1)}. Das Residuum`, N(F.p5, 5), N(F.E4, 4), N(F.round1, 4), N(F.S1, 4), `das beste γ ist ${F.best1} mit ${N(F.bestS1, 4)}`,
+      `${N(F.load64, 0)} Tokens`, N(F.V64, 4), `S fällt auf ${N(F.S64, 4)}`, `wandert auf ${F.best64} mit ${N(F.bestS64, 4)}`, `M = max q/p = ${Math.round(ssEnv("lecture"))}`],
+    answer: [`${N(100 * F.resampleA, 0)} %`, N(F.resampleTv, 2), `${N(100 * F.swappedA, 0)} % A`, N(F.swappedTv, 1), N(ssCost.c70, 4), N(F.foreignS1, 4), N(F.V256, 4), N(F.S256, 4), `nur ${N(F.bestS256, 4)}`],
+    "lab.observe": [N(F.acceptA, 4), N(SS.lecture.q[0], 4), `zwei behalten ${N(F.alpha, 4)}`],
+    "lab.transferAnswer": [N(F.alpha, 4), N(F.resampleTv, 4), N(F.swappedTv, 4), `${N(F.load64, 0)} Tokens`, N(ssI, 4), N(F.V64, 4), `von ${N(F.S1, 4)} auf ${N(F.S64, 4)}`, `von ${F.best1} (${N(F.bestS1, 4)}) auf ${F.best64} (${N(F.bestS64, 4)})`],
+    [notes.lecture]: [N(F.acceptA, 2), `${N(F.rejectA, 1)}, und das Residuum`, `M = max q/p = ${Math.round(ssEnv("lecture"))}`],
+    [notes.garden]: [`${N(F.gardenResidual[1], 1)} zu ${N(F.gardenResidual[2], 1)}`, `M = ${Math.round(ssEnv("garden"))}`],
+    [notes.distilled]: [N(F.distilledReject, 3)],
+    [notes.foreign]: [N(ssCost.c70, 4), `α = ${N(F.foreignAlpha, 1)}`, N(F.foreignS1, 4)]
+  };
+  const ssBound = (text, token) => (String(text).match(new RegExp(`(?<![\\d.,])${token.replace(/[.,()]/g, "\\$&")}(?![\\d])`, "g")) || []).length;
+  const ssVerifyTexts = (where, de, en) => {
+    for (const [field, pins] of Object.entries(SS_PINS))
+      for (const pin of pins) if (!ssBound(de[field], pin)) ssFail(`${where}/${field}: "${pin}" is not in the German text, so the text no longer prints the derived figure`);
+    for (const field of Object.keys(de)) {
+      if (typeof en[field] !== "string" || !en[field]) ssFail(`${where}/${field}: no English twin`);
+      if (ssFigures(de[field], "de").join("|") !== ssFigures(en[field], "en").join("|")) ssFail(`${where}/${field}: the two languages print different figures or a different order`);
+    }
+  };
+  ssVerifyTexts("card", ssTexts("de"), ssTexts("en"));
+  ssChecks += Object.values(SS_PINS).flat().length + Object.keys(ssTexts("de")).length;
+  // the panel's own text nodes: translated, and the same figures in both languages
+  const ssStripTemplates = text => { let out = "", depth = 0; for (let i = 0; i < text.length; i++) { if (!depth && text[i] === "$" && text[i + 1] === "{") { depth = 1; i++; continue; } if (depth) { if (text[i] === "{") depth++; else if (text[i] === "}") depth--; continue; } out += text[i]; } return out; };
+  const ssPanelText = ssStripTemplates(ssPanel.slice(ssPanel.indexOf("`") + 1));
+  const ssNodes = [...ssPanelText.split(/<[^>]*>/).map(part => part.trim()), ...[...ssPanelText.matchAll(/aria-label="([^"]+)"/g)].map(hit => hit[1])].filter(part => /[a-zäöüß]{3,}/i.test(part));
+  if (ssNodes.length < 20) ssFail(`only ${ssNodes.length} text nodes found in the panel`);
+  for (const node of ssNodes) {
+    const en = pack.ui[node] ?? (panelTranslator(node) !== node ? panelTranslator(node) : null);
+    if (!en) ssFail(`the panel text "${node.slice(0, 60)}" has no English entry`);
+    if (ssFigures(node, "de").join("|") !== ssFigures(en, "en").join("|")) ssFail(`the panel text "${node.slice(0, 60)}" prints different figures in English`);
+    ssChecks++;
+  }
+  // the stage's own fixed strings: every tr("...") literal, translated with the same figures
+  const ssCode = source.slice(source.indexOf("    // speculative-sampling (v184)"), source.indexOf("    // lsh-bands: lecture 14"));
+  const ssLiterals = [...ssCode.matchAll(/tr\("((?:[^"\\]|\\.)*)"\)/g)].map(hit => hit[1]).filter(value => /[a-zäöüß]{3,}/i.test(value));
+  if (ssLiterals.length < 40) ssFail(`only ${ssLiterals.length} translated literals found in the lab's code`);
+  for (const value of ssLiterals) {
+    if (!pack.ui[value]) ssFail(`the stage text "${value.slice(0, 60)}" has no English entry`);
+    if (ssFigures(value, "de").join("|") !== ssFigures(pack.ui[value], "en").join("|")) ssFail(`the stage text "${value.slice(0, 60)}" prints different figures in English`);
+    ssChecks++;
+  }
+  if (!ssCode.includes(`989/3,35 = ${N(ssI, 4)}`)) ssFail("the stage no longer prints the ridge as 989/3,35 = 295,2239");
+
+  // --- fixtures: the block has to be able to see, and a control that must stay green ---------------
+  const ssBust = (locale, field, from, to) => {
+    const de = ssTexts("de"), en = ssTexts("en"), mine = locale === "de" ? de : en;
+    if (!String(mine[field]).includes(from)) ssFail(`fixture: ${locale}/${field} does not contain "${from}"`);
+    mine[field] = String(mine[field]).replace(from, to);
+    try { ssVerifyTexts("fixture", de, en); } catch { return true; }
+    return false;
+  };
+  const ssCaught = [
+    ssBust("de", "example", "= 3,3616 Tokens", "= 3,3661 Tokens"),             // E at gamma = 4, both a pin and a twin
+    ssBust("en", "pitfall", "already γ = 1 gives 0.9872", "already γ = 1 gives 0.9827"), // the English twin alone
+    ssBust("de", "answer", "nur 0,9737", "nur 0,9773"),                          // the best gamma at B = 256
+    ssBust("en", "lab.transferAnswer", "from 2.3070 to 2.1813", "from 2.1813 to 2.3070"), // two speedups turned round
+    ssBust("de", "pitfall", "1.280 Tokens", "1.208 Tokens"),                     // the load at B = 256
+    ssBust("de", notes.foreign, "nur 0,9872", "nur 0,9782"),                    // a note
+    ssBust("en", "data.32", "0.1143", "0.1134")                                  // a data string, held by its twin alone
+  ];
+  if (!ssCaught.every(Boolean)) ssFail(`fixture(s) ${ssCaught.map((caught, index) => (caught ? "" : index + 1)).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let ssControl = true;
+  try { ssVerifyTexts("control", ssTexts("de"), ssTexts("en")); } catch { ssControl = false; }
+  if (!ssControl) ssFail("the control fixture fired, so this block is measuring something other than the texts it reads");
+  ssChecks += ssCaught.length + 1;
+
+  console.log(`card speculative sampling OK: ${ssChecks} checks -- lecture 10's two-token proof computed at one position under the correct rule and four silent bugs, each held against its own closed form; resampling from q and the swapped residual keep the acceptance rate ${F.alpha.toFixed(1)} while missing q by ${F.resampleTv.toFixed(2)} and ${F.swappedTv.toFixed(1)}; E = ${F.E4.toFixed(4)} tokens per target pass at gamma 4, speedup ${F.S1.toFixed(4)} at c = 8/70, ${F.S64.toFixed(4)} at B = 64 and ${F.S256.toFixed(4)} at B = 256 against the ridge ${ssI.toFixed(4)}; corollary 3.9 holds for all ${SS_ORDER.length} cases; ${ssStates} states rendered in both locales`);
 }
