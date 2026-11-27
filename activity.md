@@ -33,6 +33,15 @@ Iteration Counter: 64
 - **Guard-Block `card moe granularity`** (141 -> 142 Bloecke, 715 Pruefungen, 0,7 s in der Schlankfassung)
   plus Render-Coverage-Registrierung mit fuenf Ankern: zweiter Rechenweg ueber exakte BigInt-Fakultaeten,
   alle 13 Zustaende in DE und EN gerendert, Pins und Zwillingspruefung, sieben Fixtures und eine Kontrolle.
+- **Mutationstest 61/0/0/0**, zwei Kontrollmutationen und Kontrolle vor/nach gruen (5 am Guard-Modell); fuenf
+  deutsche Notiz-Mutanten fing der Deutsch-Scan des englischen Schirms statt des Pins, deshalb zusaetzlich
+  **6 gepaarte Mutationen** (DE-Text, EN-Schluessel, EN-Wert zusammen): 6/6 von den Pins selbst gefangen.
+- **Fremde Pruefung angepasst:** `card speculative sampling` (v184) schnitt sein Panel bis zum „Lab folgt“-Fallback
+  und las das neue Panel als seines; der Ausschnitt endet jetzt an seiner eigenen Zeile.
+- **Volle Suite gruen, 142 Bloecke, exit 0** (444 s), render coverage 119.811 Zustaende ueber 26 Labs,
+  Lab-Render-Sweep 69 von 69, `review order` 302 Karten, `accordion route` 409/413. `check-term-examples.py`
+  gruen; `check-reading-sync.mjs` braucht `playwright` (nicht installiert, vorbestehend).
+- **Kein Browsertest** (geplanter Lauf); headless alle 13 Zustaende in DE und EN gerendert.
 - Cache-Bump auf **v162** (sw.js zweimal, index.html, README).
 - Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
