@@ -1923,3 +1923,24 @@
   (Modul `inference`). Kein Assignment fragt danach (Concept steht auf der „lecture-only“-Liste).
 - Werkzeug: `review order` hatte einen festen Horizont von 30 Sitzungen × 10 Karten = 300; die 301. Karte
   brach ihn. Jetzt ⌈Deck/10⌉ — die Aussage war nie die Zahl 30.
+
+## Feine und geteilte Experten: gleiche FLOPs, andere Kombinationen (v185)
+
+- Lecture 4 Folie 20–23 (DeepSeeks feinere und geteilte Experten, DeepSeekMoE Abb. 3, OLMoEs Gegenbefund,
+  Routing-Tabelle von zwoelf Modellen) stand bis v184 nirgends in der App; MoE ist reiner Lecture-Stoff
+  (kein Assignment fragt danach, beide Concepts stehen auf der „lecture-only“-Liste).
+- **Was sich bei gleichen Parametern aendert:** n = m·N Experten zu je 1/m, k = m·K aktiv, also gesamt N und
+  aktiv K unveraendert; es waechst nur C(n − K_s, k − K_s) (DeepSeekMoE §3.1/§3.2). **Ein geteilter Expert
+  behaelt genau k/n der Kombinationen**, weil C(n − 1, k − 1)/C(n, k) = k/n — OLMoEs „almost 90 %“ (35.960 →
+  4.495) ist exakt 7/8, DeepSeeks (a) → (b) (120 → 15) dasselbe Achtel. „1 shared expert“ traegt in Abb. 3
+  50 / 25 / 12,5 % der aktiven Rechnung, weil er mit m schrumpft.
+- **OLMoEs Konfiguration mit geteiltem Expert ist DeepSeeks Balken (c)** (32 Experten, 4 aktiv, 1 geteilt);
+  Abb. 3 misst „mit gegen ohne“ nur bei m = 1 ((a) gegen (b)). Die beiden Ablationen beantworten die Frage
+  fuer verschiedene Aufbauten, kein Widerspruch an derselben Stelle.
+- **Kombinationen sind kein Qualitaetsmass:** DeepSeekMoE §4.4 (1/2/4 geteilt bei 64/8) 1.134,6-mal weniger
+  Kombinationen, Pile-Loss 1,808 / 1,806 / 1,811; OLMoE 8 → 35.960 → 4.426.165.368 Kombinationen bringt
+  rund 10 % und dann 1–2 %. DBRX „65x“ = C(16, 4)/C(8, 2).
+- Neue Karte `moe-fine-grained-shared` (L4 direkt nach `moe-output`, Concept `moe` mit zwei neuen Begriffen),
+  neues Lab `moe-granularity` (Modul `architecture`). Folie 23s „Fine-grained ratio“ bewusst nicht
+  verrechnet: die Folie sagt nicht, auf welches dichte FFN sie sich bezieht (eine Bezugsgroesse fuer alle
+  Zeilen ist nicht belegt; die Model-Configs wurden in v185 nicht geholt).

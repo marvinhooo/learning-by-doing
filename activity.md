@@ -1,6 +1,40 @@
 # Activity
 
-Iteration Counter: 63
+Iteration Counter: 64
+
+## v185 - 2026-11-27 - Feine und geteilte Experten: gleiche FLOPs, andere Kombinationen
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 63 -> 64. Gebaut auf dem Kettenkopf v184 (`d49f732`,
+  Branch `claude/zealous-merkle-6be366`), der zugewiesene Worktree `youthful-lewin-e5926b` per
+  `git merge --ff-only` darauf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes`: keine
+  Spitze ausserhalb; der Worktree des Kettenkopfs sauber.
+- **v184s Kandidat L4 (MoE, ein Lab) war der Hebel.** Lecture 4 Folie 20–23 — DeepSeeks feinere und
+  geteilte Experten, DeepSeekMoEs Ablation (Abb. 3), OLMoEs Gegenbefund und die Routing-Tabelle von zwoelf
+  Modellen — kam in der App gar nicht vor: „fine-grained“, „shared expert“, „DeepSeekMoE“ und „OlMoE“
+  0 Treffer. Ebenso DeepSeek v1–v3 (S. 41–43) bis auf einen Satz zum Bias.
+- **Quellen nachgeprueft** (Hilfsagent, HTML-Fassungen): DeepSeekMoE (arXiv 2401.06066) §3.1 C(16, 2) = 120
+  gegen C(64, 8) = 4.426.165.368, §3.2 mN − K_s geroutet / mK − K_s aktiv, §4.4 1/2/4 geteilte bei 64 Experten
+  und 8 aktiven: Pile-Loss 1,808 / 1,806 / 1,811, §4.5 geteilten Expert abschalten 1,808 → 2,414, 16B = 2
+  geteilt + 6 von 64; OLMoE (arXiv 2409.02060) §4.1.2 8/1, 32/4, 64/8: rund 10 % dann 1–2 %, §4.1.3
+  35.960 gegen 4.495, „almost 90%“; Databricks: DBRX „65x“. Folie 21 vergroessert gelesen (Balkenwerte nur
+  qualitativ uebernommen).
+- **Befunde:** Feinere Experten aendern bei gleichem N, K weder Gesamt- noch aktive Parameter, nur
+  C(n, k). Ein geteilter Expert behaelt immer genau k/n der Kombinationen (C(n − 1, k − 1)/C(n, k) = k/n):
+  OLMoEs „almost 90 %“ ist exakt 7/8, und DeepSeeks Schritt (a) → (b) kostet dasselbe Achtel (120 → 15) und
+  gewinnt trotzdem. „1 shared expert“ traegt in Abb. 3 50 / 25 / 12,5 % der aktiven Rechnung. **OLMoEs
+  Konfiguration mit geteiltem Expert ist exakt DeepSeeks Balken (c)** (32 Experten, 4 aktiv, 1 geteilt), den
+  Abb. 3 nie ohne geteilten Expert misst — die Arbeiten widersprechen sich nicht an derselben Stelle. §4.4:
+  1.134,6-mal weniger Kombinationen verschieben den Pile-Loss um 0,003. DBRX 65 = C(16, 4)/C(8, 2).
+- **Formelkarte `moe-fine-grained-shared`** (DE/EN, Quelle L4 S. 20–23), Lecture 4 direkt nach `moe-output`,
+  Concept `moe` (dazu zwei Begriffe: feingranulare und geteilte Experten). 131 -> **132 Formeln**.
+- **Neues Lab `moe-granularity`**: 12 Konfigurationen aus vier Studien (Abb. 3, §4.4, OLMoE Feinheit, OLMoE
+  geteilt) plus Folie 23 als Tabelle mit zwei gerechneten Spalten (Kombinationen, geteilter Anteil);
+  Kurzcheck mit vier Fragen. Modul `architecture`. 68 -> **69 Labs**; Lecture 4 hat damit zwei Labs.
+- **Guard-Block `card moe granularity`** (141 -> 142 Bloecke, 715 Pruefungen, 0,7 s in der Schlankfassung)
+  plus Render-Coverage-Registrierung mit fuenf Ankern: zweiter Rechenweg ueber exakte BigInt-Fakultaeten,
+  alle 13 Zustaende in DE und EN gerendert, Pins und Zwillingspruefung, sieben Fixtures und eine Kontrolle.
+- Cache-Bump auf **v162** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v184 - 2026-11-26 - Speculative Sampling: warum die Stichprobe exakt ist und wann es schneller wird
 

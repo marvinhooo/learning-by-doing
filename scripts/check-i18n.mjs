@@ -9086,6 +9086,22 @@ const renderLabs = [
     ]
   },
   {
+    // moe-granularity (v185): lecture 4's fine-grained and shared experts (pp. 20-23) and DeepSeekMoE's
+    // and OLMoE's ablations. No mode: the one select acts in every state.
+    id: "moe-granularity", entry: "mgStageMarkup", mode: null, update: "updateMoeGranularity",
+    names: ["MG_STUDIES", "MG_CONFIGS", "MG_TABLE", "MG_TABLE_VIEW", "MG_VIEWS", "mgKey", "mgChoose", "mgPct", "mgFactor", "mgSigned", "mgReport", "mgSelection",
+      "mgConfigStage", "mgTableStage", "mgStageMarkup"],
+    options: { mgView: "MG_VIEWS" },
+    controls: { mgView: [null] },
+    anchors: [
+      [{ mgView: "f3b" }, 'data-mg-kept="0.125"', "one shared expert keeps exactly k/n = 2/16 of DeepSeek's 120 combinations"],
+      [{ mgView: "f3c" }, 'data-mg-share="0.25"', "bar (c)'s shared expert carries a quarter of the active compute, the short check's first answer"],
+      [{ mgView: "s1" }, 'data-mg-combos="4495"', "OLMoE's shared layout counts C(31, 3) = 4,495, the same as bar (c)"],
+      [{ mgView: "r4" }, 'data-mg-rel="0.000881"', "four shared experts keep 1/1,134.6 of the combinations of one"],
+      [{ mgView: "table" }, 'data-mg-dbrx="65"', "DBRX's 65x is C(16, 4)/C(8, 2)"]
+    ]
+  },
+  {
     // reward-landscape (v174): lecture 17's two sorting rewards and a binary one side by side. Mode A
     // has its curated answer and the deviation eps, mode B only the group size G; neither may move
     // the other's render, and the panel hides whichever pair is dead.
@@ -36502,7 +36518,8 @@ ${sliceDeclaration(source, "fixedNum")}
   if (ssStates !== 4 * 5 * 8 * 3 * 3) ssFail(`${ssStates} states rendered, the panel offers 1440`);
 
   // --- the panel and the short check ------------------------------------------------------------------
-  const ssPanel = source.slice(source.indexOf('if(id==="speculative-sampling") return `'), source.indexOf('return `<div class="panel">Lab folgt.</div>`;'));
+  // The panel is one line; ending the slice at the fallback swept in every panel appended after it (v185).
+  const ssPanel = source.slice(source.indexOf('if(id==="speculative-sampling") return `'), source.indexOf("\n", source.indexOf('if(id==="speculative-sampling") return `')));
   if (ssPanel.length < 500) ssFail("the panel cannot be located");
   for (const id of ["ssCase", "ssRule", "ssGamma", "ssCost", "ssBatch", "ssStage", "ssCheck", "ssCheckResult", "ssCheckThreshold", "ssCheckRate", "ssCheckForeign", "ssCheckBatch"])
     if (source.split(`id="${id}"`).length - 1 !== 1) ssFail(`${id} is not declared exactly once`);
@@ -36623,4 +36640,339 @@ ${sliceDeclaration(source, "fixedNum")}
   ssChecks += ssCaught.length + 1;
 
   console.log(`card speculative sampling OK: ${ssChecks} checks -- lecture 10's two-token proof computed at one position under the correct rule and four silent bugs, each held against its own closed form; resampling from q and the swapped residual keep the acceptance rate ${F.alpha.toFixed(1)} while missing q by ${F.resampleTv.toFixed(2)} and ${F.swappedTv.toFixed(1)}; E = ${F.E4.toFixed(4)} tokens per target pass at gamma 4, speedup ${F.S1.toFixed(4)} at c = 8/70, ${F.S64.toFixed(4)} at B = 64 and ${F.S256.toFixed(4)} at B = 256 against the ridge ${ssI.toFixed(4)}; corollary 3.9 holds for all ${SS_ORDER.length} cases; ${ssStates} states rendered in both locales`);
+}
+
+// ---- card moe granularity: lecture 4's fine-grained and shared experts, recounted (v185) ------------
+// Lecture 4 (pp. 20-23) shows DeepSeek's two variations -- finer experts and a few always-on shared ones
+// --, DeepSeekMoE's ablation (fig. 3: "More experts, shared experts all seem to generally help"), OLMoE's
+// counter-finding ("Gains from fine-grained experts, none from shared experts") and a routing table of
+// twelve models. Against the chain head the platform mentioned none of it: "fine-grained", "shared
+// expert", "DeepSeekMoE" and "OlMoE" stood nowhere. Every comparison on those slides holds total and
+// active parameters fixed, so the card moe-fine-grained-shared and the lab moe-granularity compute what
+// still changes: the router's subsets C(mN - K_s, mK - K_s) (DeepSeekMoE, arXiv 2401.06066, sections
+// 3.1-3.2) and the shared expert's share K_s/k of the active compute. One shared expert keeps exactly
+// k/n of the subsets -- OLMoE's "almost 90%" (arXiv 2409.02060, section 4.1.3) is exactly 7/8 --, and
+// OLMoE's shared layout (32 experts, 4 active, 1 shared) is the routing layout of DeepSeek's bar (c).
+//
+// This block types the slides' and the papers' figures as external constants, recounts every
+// combination on a second route (exact BigInt factorials instead of the lab's multiplicative loop),
+// holds the k/n identity, the parameter invariance and the layout claims against the configurations,
+// renders all 13 states in both locales and reads them back, holds the short check against the facts it
+// asks for and its distractors against the facts that make them wrong, pins every figure of the card,
+// the lab, the notes and the transfer answer as derived, requires both languages to print the same
+// figures in the same order, and proves it can see with fixtures and a green control.
+{
+  const mgFail = message => { throw new Error(`card moe granularity: ${message}`); };
+  let mgChecks = 0;
+  const mgCard = base.formulas.find(item => item.id === "moe-fine-grained-shared");
+  const mgEn = englishFormulas["moe-fine-grained-shared"];
+  if (!mgCard) mgFail("the card is not in FORMULAS");
+  if (!mgEn) mgFail("the card has no English twin");
+  if (!mgCard.answer || !mgEn.answer) mgFail("the card has no answer key in one language");
+  if (JSON.stringify(mgCard.sources) !== JSON.stringify(["l04"])) mgFail(`the card cites ${JSON.stringify(mgCard.sources)} instead of lecture 4 alone`);
+  mgChecks += 4;
+
+  // --- curated where the slides are, after the routing it subdivides ---------------------------------
+  const mgL04 = base.lectureGuides.l04;
+  if (mgL04.formulas.indexOf("moe-fine-grained-shared") !== mgL04.formulas.indexOf("moe-output") + 1 || mgL04.formulas.indexOf("moe-output") < 0)
+    mgFail("lecture 4 must print the card directly after moe-output, the top-k routing it subdivides, and before capacity and balance (slides 28-34)");
+  if (!mgL04.labs.includes("moe-granularity")) mgFail("lecture 4 does not reach the lab that recounts its slides 20-23");
+  for (const [id, lecture] of Object.entries(base.lectureGuides))
+    if (id !== "l04" && (lecture.labs || []).includes("moe-granularity")) mgFail(`${id} claims the lab, only lecture 4 shows fine-grained and shared experts`);
+  const mgMoe = base.concepts.find(item => item.id === "moe");
+  if (!mgMoe || JSON.stringify(mgMoe.formulas) !== JSON.stringify(["moe-output", "moe-fine-grained-shared"])) mgFail("the moe concept must carry moe-output and then this card");
+  const mgTermsDe = mgMoe.terms.map(term => term[0]), mgTermsEn = pack.concepts.moe.terms.map(term => term[0]);
+  if (!mgTermsDe.includes("Feingranulare Experten (Fine-grained Experts)") || !mgTermsDe.includes("Geteilter Expert (Shared Expert)") || !mgTermsEn.includes("Fine-grained experts") || !mgTermsEn.includes("Shared expert") || mgTermsDe.length !== mgTermsEn.length)
+    mgFail("the moe concept no longer names fine-grained and shared experts in both languages");
+  if (!base.modules.find(module => module.id === "architecture").labs.includes("moe-granularity")) mgFail("the lab is not listed in the architecture module");
+  if (!sliceDeclaration(source, "OBJECTIVE_LAB_IDS").includes('"moe-granularity"')) mgFail("the lab is not an objective lab, so its check never counts");
+  if (!/"moe-granularity":\["moe"\]/.test(sliceDeclaration(source, "LAB_CONCEPTS"))) mgFail("LAB_CONCEPTS does not route the lab to the moe concept");
+  if (base.formulaRefs.moe_fine_grained_shared !== "L4 S. 20–23" || !englishSource.includes(`"moe_fine_grained_shared": "L4 p. 20–23"`)) mgFail("the page references are missing in one language");
+  mgChecks += 10;
+
+  // --- the external figures ---------------------------------------------------------------------------
+  // Lecture 4 p. 21, the legend of DeepSeekMoE's fig. 3: [shared, routed active, routed], all four with
+  // "the same number of parameters and activated parameters". DeepSeekMoE section 3.1: N = 16, top-2 gives
+  // C(16,2) = 120, split by 4 gives C(64,8) = 4,426,165,368; section 3.2: mN - K_s routed, mK - K_s active
+  // routed; section 4.4: 64 experts, 8 active, 1/2/4 shared at Pile loss 1.808/1.806/1.811, the 1:3 ratio
+  // kept; section 4.5: shared expert off and one more routed on, 1.808 -> 2.414; DeepSeekMoE 16B: 2 shared
+  // + 6 of 64. OLMoE section 4.1.2: 8/1, 32/4, 64/8 at constant parameters, ~10 % then 1-2 %, ~130B tokens;
+  // section 4.1.3: 4 of 32 against 1 shared + 3 of 31, 35,960 against 4,495, "almost 90%". Lecture 4
+  // p. 23: the routing table as printed. Databricks: DBRX 16 choose 4 against 8 choose 2, "65x".
+  const MG_SLIDE21 = [[0, 2, 16], [1, 1, 15], [1, 3, 31], [1, 7, 63]];
+  const MG_DSM = { N: 16, K: 2, top2: 120n, fine: 4426165368n, ratio: [[1, 1.808], [2, 1.806], [4, 1.811]], disabled: 2.414, sixteenB: [2, 6, 64] };
+  const MG_OLMOE = { gran: [[8, 1], [32, 4], [64, 8]], plain: 35960n, shared: 4495n, almost: 0.9, gain: [10, 1, 2], tokens: 130 };
+  const MG_SLIDE23 = [["GShard", 2048, 2, 0, ""], ["Switch Transformer", 64, 1, 0, ""], ["ST-MOE", 64, 2, 0, ""], ["Mixtral", 8, 2, 0, ""], ["DBRX", 16, 4, 0, ""],
+    ["Grok", 8, 2, 0, ""], ["DeepSeek v1", 64, 6, 2, "1/4"], ["Qwen 1.5", 60, 4, 4, "1/8"], ["DeepSeek v3", 256, 8, 1, "1/14"], ["OlMoE", 64, 8, 0, "1/8"],
+    ["MiniMax", 32, 2, 0, "~1/4"], ["Llama 4 (maverick)", 128, 1, 1, "1/2"]];
+  const MG_DBRX = 65n;
+  const mgNames = renderLabs.find(lab => lab.id === "moe-granularity").names;
+  const mgApi = renderApi(mgNames, {});
+  const MG_ORDER = ["f3a", "f3b", "f3c", "f3d", "r1", "r2", "r4", "g8", "g32", "g64", "s0", "s1"];
+  if (JSON.stringify(mgApi.MG_CONFIGS.map(c => c.key)) !== JSON.stringify(MG_ORDER)) mgFail("the configurations moved");
+  if (JSON.stringify(mgApi.MG_VIEWS.map(v => v.key)) !== JSON.stringify([...MG_ORDER, "table"])) mgFail("the select no longer offers the twelve configurations and then the table");
+  const mgStudy = key => mgApi.MG_STUDIES.find(s => s.key === key);
+  const mgCfg = key => mgApi.MG_CONFIGS.find(c => c.key === key);
+  const mgLayout = key => { const c = mgCfg(key), s = mgStudy(c.study); return { n: c.m * s.N, k: c.m * s.K, ks: c.ks, m: c.m, N: s.N, K: s.K }; };
+  if (mgStudy("fig3").N !== MG_DSM.N || mgStudy("fig3").K !== MG_DSM.K || mgStudy("ratio").N !== MG_DSM.N || mgStudy("ratio").K !== MG_DSM.K) mgFail("DeepSeekMoE's base is no longer N = 16, K = 2");
+  ["f3a", "f3b", "f3c", "f3d"].forEach((key, i) => {
+    const L = mgLayout(key), [ks, active, routed] = MG_SLIDE21[i];
+    if (L.ks !== ks || L.k - L.ks !== active || L.n - L.ks !== routed) mgFail(`${key}: the lab builds ${L.ks} shared + ${L.k - L.ks} of ${L.n - L.ks}, slide 21 prints ${ks} shared + ${active} of ${routed}`);
+  });
+  ["r1", "r2", "r4"].forEach((key, i) => {
+    const L = mgLayout(key), [ks, pile] = MG_DSM.ratio[i];
+    if (L.n !== 64 || L.k !== 8 || L.ks !== ks || mgCfg(key).pile !== pile) mgFail(`${key}: section 4.4 is 64 experts, 8 active, ${ks} shared at Pile loss ${pile}`);
+  });
+  ["g8", "g32", "g64"].forEach((key, i) => { const L = mgLayout(key); if (L.n !== MG_OLMOE.gran[i][0] || L.k !== MG_OLMOE.gran[i][1] || L.ks) mgFail(`${key}: OLMoE's granularity row is ${MG_OLMOE.gran[i].join("/")}`); });
+  if (JSON.stringify(mgLayout("s0")) !== JSON.stringify({ n: 32, k: 4, ks: 0, m: 4, N: 8, K: 1 }) || mgLayout("s1").ks !== 1 || mgLayout("s1").n !== 32 || mgLayout("s1").k !== 4)
+    mgFail("OLMoE's shared pair is no longer 4 of 32 against 1 shared + 3 of 31");
+  if (JSON.stringify(mgApi.MG_TABLE.map(r => [r.model, r.routed, r.active, r.shared, r.ratio])) !== JSON.stringify(MG_SLIDE23)) mgFail("the routing table no longer reads as slide 23 prints it");
+  mgChecks += 12;
+
+  // --- second route: exact factorials, and the identities the card rests on ---------------------------
+  const mgFact = n => { let r = 1n; for (let i = 2n; i <= BigInt(n); i++) r *= i; return r; };
+  const mgC = (n, k) => mgFact(n) / (mgFact(k) * mgFact(n - k));
+  const mgNum = big => { if (big > BigInt(Number.MAX_SAFE_INTEGER)) mgFail(`${big} is beyond 2^53, the lab could not print it exactly`); return Number(big); };
+  const mgModel = key => {
+    const L = mgLayout(key), combos = mgC(L.n - L.ks, L.k - L.ks), full = mgC(L.n, L.k);
+    let up = 1n, down = 1n; for (let i = 0; i < L.ks; i++) { up *= BigInt(L.k - i); down *= BigInt(L.n - i); }
+    return { ...L, combos, full, up, down, kept: Number(up) / Number(down), share: L.ks / L.k, total: L.n / L.m, active: L.k / L.m };
+  };
+  const M = Object.fromEntries(MG_ORDER.map(key => [key, mgModel(key)]));
+  for (const key of MG_ORDER) {
+    const m = M[key], r = mgApi.mgReport(mgCfg(key));
+    // the kept fraction is a product of k/n terms, exactly: C(n - K_s, k - K_s) * n!/(n-K_s)! = C(n, k) * k!/(k-K_s)!
+    if (m.combos * m.down !== m.full * m.up) mgFail(`${key}: C(n - K_s, k - K_s)/C(n, k) is not the product of the K_s fractions (k - i)/(n - i)`);
+    if (r.combos !== mgNum(m.combos) || r.full !== mgNum(m.full)) mgFail(`${key}: the lab counts ${r.combos} and ${r.full}, the factorials ${m.combos} and ${m.full}`);
+    if (Math.abs(r.kept - m.kept) > 1e-15) mgFail(`${key}: the lab keeps ${r.kept}, the product ${m.kept}`);
+    if (m.total !== m.N || m.active !== m.K || r.total !== m.N || r.active !== m.K) mgFail(`${key}: total and active are not the study's N and K -- the comparison would no longer be at equal parameters`);
+    if (r.share !== m.share) mgFail(`${key}: the shared share is not K_s/k`);
+    mgChecks += 5;
+  }
+  for (const row of mgApi.MG_TABLE) { if (mgApi.mgChoose(row.routed, row.active) !== mgNum(mgC(row.routed, row.active))) mgFail(`${row.model}: the table's count is not C(${row.routed}, ${row.active})`); mgChecks++; }
+  // the numbers the papers print, recounted
+  const mgFacts = [
+    [mgC(16, 2) === MG_DSM.top2 && mgC(64, 8) === MG_DSM.fine, "DeepSeekMoE's 120 and 4,426,165,368 are no longer C(16, 2) and C(64, 8)"],
+    [mgC(32, 4) === MG_OLMOE.plain && mgC(31, 3) === MG_OLMOE.shared, "OLMoE's 35,960 and 4,495 are no longer C(32, 4) and C(31, 3)"],
+    [M.s0.combos === MG_OLMOE.plain && M.s1.combos === MG_OLMOE.shared, "the lab's OLMoE pair does not count OLMoE's two numbers"],
+    [1 - Number(MG_OLMOE.shared) / Number(MG_OLMOE.plain) === 0.875 && 0.875 < MG_OLMOE.almost && 0.875 > 0.85, "OLMoE's 'almost 90%' is no longer exactly 7/8"],
+    [M.s1.kept === M.s1.k / M.s1.n && M.f3b.kept === M.f3b.k / M.f3b.n && M.f3d.kept === M.f3d.k / M.f3d.n && M.s1.kept === 1 / 8 && M.f3b.kept === 1 / 8, "one shared expert no longer keeps exactly k/n = 1/8 in both papers"],
+    [mgC(16, 4) % mgC(8, 2) === 0n && mgC(16, 4) / mgC(8, 2) === MG_DBRX, "DBRX's 65x is no longer C(16, 4)/C(8, 2)"],
+    [M.f3a.combos === MG_DSM.top2 && M.f3d.full === MG_DSM.fine, "the figure's GShard bar and the unshared finest segmentation are no longer section 3.1's two numbers"],
+    // the layout claim: OLMoE's shared configuration is bar (c), and fig. 3 never measures (c) without its shared expert
+    [M.s1.n === M.f3c.n && M.s1.k === M.f3c.k && M.s1.ks === M.f3c.ks && M.s1.combos === M.f3c.combos && M.f3c.m !== M.s1.m, "OLMoE's shared layout is no longer bar (c)'s, or no longer differs in expert size"],
+    [!["f3a", "f3b", "f3c", "f3d"].some(key => M[key].n === 32 && M[key].k === 4 && M[key].ks === 0), "fig. 3 now has (c)'s layout without a shared expert after all"],
+    [["f3a", "f3b", "f3c", "f3d"].flatMap((a, i, all) => all.slice(i + 1).filter(b => M[a].m === M[b].m && M[a].ks !== M[b].ks).map(b => `${a}/${b}`)).join() === "f3a/f3b", "the only with/without comparison at equal segmentation in fig. 3 is no longer (a) against (b)"],
+    [JSON.stringify(["f3a", "f3b", "f3c", "f3d"].map(key => M[key].share)) === "[0,0.5,0.25,0.125]", "the shared share no longer halves from bar (b) on"],
+    [M.f3b.combos * 8n === M.f3a.combos && M.f3d.combos * 8n === M.f3d.full, "the shared expert no longer costs exactly an eighth in fig. 3"],
+    [Math.abs(MG_DSM.ratio[2][1] - MG_DSM.ratio[0][1] - 0.003) < 1e-12 && Math.abs(Math.max(...MG_DSM.ratio.map(r => r[1])) - Math.min(...MG_DSM.ratio.map(r => r[1])) - 0.005) < 1e-12, "the Pile-loss differences are no longer 0.003 and a spread of 0.005"],
+    [MG_DSM.ratio.reduce((best, r) => (r[1] < best[1] ? r : best))[0] === 2 && M.r2.ks * 3 === M.r2.k - M.r2.ks && MG_DSM.sixteenB[0] * 3 === MG_DSM.sixteenB[1], "the kept 1:3 ratio is no longer section 4.4's best row or DeepSeekMoE 16B's layout"],
+    [(Number(M.r1.combos) / Number(M.r4.combos)).toFixed(1) === "1134.6" && (Number(M.g64.combos) / Number(M.g32.combos)).toFixed(1) === "123085.8", "the factors 1,134.6 and 123,085.8 moved"],
+    [M.g32.combos / M.g8.combos === MG_OLMOE.shared && mgC(32, 4) * 4n / 32n === mgC(31, 3), "the coincidence 35,960/8 = C(31, 3) the card leaves unspoken has changed shape"],
+    [MG_DSM.disabled > MG_DSM.ratio[0][1], "section 4.5's disabled shared expert no longer raises the loss"]
+  ];
+  for (const [ok, why] of mgFacts) { if (!ok) mgFail(why); mgChecks++; }
+  // slide 23 in two computed columns
+  const mgT = Object.fromEntries(MG_SLIDE23.map(([model, routed, active, shared]) => [model, { combos: mgC(routed, active), share: shared / (active + shared), routed }]));
+  const mgTop = Object.entries(mgT).sort((a, b) => (b[1].combos > a[1].combos ? 1 : b[1].combos < a[1].combos ? -1 : 0));
+  const mgTable = [
+    [mgTop[0][0] === "DeepSeek v3" && mgTop.filter(e => e[1].combos === mgTop[mgTop.length - 1][1].combos).map(e => e[0]).sort().join() === "Grok,Mixtral", "the most and fewest combinations are no longer DeepSeek v3 and the Mixtral/Grok tie"],
+    [mgT["Llama 4 (maverick)"].combos === 128n && mgT["Llama 4 (maverick)"].combos < mgT["ST-MOE"].combos && mgT["ST-MOE"].routed * 2 === mgT["Llama 4 (maverick)"].routed, "Llama 4 no longer has fewer combinations than ST-MOE with half its experts"],
+    [mgT.GShard.combos < mgT["DeepSeek v1"].combos && mgT.GShard.routed === 32 * mgT["DeepSeek v1"].routed, "GShard's 2,048 experts no longer give fewer combinations than DeepSeek v1's 64"],
+    [Math.min(...Object.values(mgT).map(v => v.share)) === 0 && Math.max(...Object.values(mgT).map(v => v.share)) === 0.5, "the shared share no longer ranges from 0 to 50 %"]
+  ];
+  for (const [ok, why] of mgTable) { if (!ok) mgFail(why); mgChecks++; }
+
+  // --- every state, rendered in both locales and read back -------------------------------------------
+  const mgRender = (locale, translate) => {
+    const ordered = [...mgNames].sort((a, b) => declarationStart(a) - declarationStart(b));
+    const stubs = `
+      const esc = value => String(value ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+      const localeCode = () => "${locale}";
+${sliceDeclaration(source, "fixedNum")}
+`;
+    return runInNewContext(`${stubs}${ordered.map(name => sliceDeclaration(source, name)).join("\n")}; ({${ordered.join(",")}})`, { localizedUi: translate });
+  };
+  const mgDe = mgRender("de-DE", value => String(value)), mgEnApi = mgRender("en-US", panelTranslator);
+  const mgFmt = (value, digits, locale) => Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const mgAttr = (html, name) => { const hit = html.match(new RegExp(`data-mg-${name}="([^"]*)"`)); if (!hit) mgFail(`the markup carries no data-mg-${name}`); return hit[1]; };
+  const mgPctText = (x, locale) => { const v = 100 * x, d = Number.isInteger(v) ? 0 : Number.isInteger(10 * v) ? 1 : 2; return `${mgFmt(v, d, locale)} %`; };
+  let mgStates = 0;
+  for (const key of [...MG_ORDER, "table"]) {
+    for (const [locale, api] of [["de-DE", mgDe], ["en-US", mgEnApi]]) {
+      let page;
+      try { page = api.mgStageMarkup({ mgView: key }); } catch (error) { mgFail(`${key}: the stage does not render from its own binding (${error.message})`); }
+      const where = `${locale} ${key}`, de = locale === "de-DE", num = (v, d) => mgFmt(v, d, locale);
+      if (/undefined|NaN|Infinity/.test(page)) mgFail(`${where}: undefined, NaN or Infinity in the markup`);
+      if (!de && GERMAN_WORDS.test(page.replace(/<[^>]+>/g, " "))) mgFail(`${where}: German prose on the English screen: ${page.replace(/<[^>]+>/g, " ").match(GERMAN_WORDS)[0]}`);
+      if (key === "table") {
+        if (Number(mgAttr(page, "dbrx")) !== Number(MG_DBRX)) mgFail(`${where}: DBRX against Mixtral reads ${mgAttr(page, "dbrx")}`);
+        for (const [model, t] of Object.entries(mgT)) {
+          const row = page.slice(page.indexOf(`data-mg-model="${model}"`), page.indexOf("</tr>", page.indexOf(`data-mg-model="${model}"`)));
+          if (!row.includes(`data-mg-table-combos="${t.combos}">${num(Number(t.combos), 0)}</td>`)) mgFail(`${where}: ${model} does not print C = ${t.combos}`);
+          if (!row.includes(`>${mgPctText(t.share, locale)}</td>`)) mgFail(`${where}: ${model} does not print the shared share ${mgPctText(t.share, locale)}`);
+        }
+        if (mgAttr(page, "most") !== String(mgTop[0][1].combos) || !page.includes(`Mixtral, Grok ${num(28, 0)}`)) mgFail(`${where}: the extremes row does not name DeepSeek v3 and the Mixtral/Grok tie`);
+        if (mgAttr(page, "share-range") !== "0-0.5") mgFail(`${where}: the shared share range is not 0 to 50 %`);
+        mgChecks += 4 + 2 * MG_SLIDE23.length;
+      } else {
+        const m = M[key], peers = MG_ORDER.filter(other => mgCfg(other).study === mgCfg(key).study), first = M[peers[0]];
+        if (Number(mgAttr(page, "n")) !== m.n || Number(mgAttr(page, "total")) !== m.N || Number(mgAttr(page, "active")) !== m.K) mgFail(`${where}: n, total or active misread`);
+        if (Math.abs(Number(mgAttr(page, "share")) - m.share) > 5e-7 || !page.includes(`>${mgPctText(m.share, locale)}</span>`)) mgFail(`${where}: the shared share is not printed as ${mgPctText(m.share, locale)}`);
+        if (mgAttr(page, "combos") !== String(m.combos) || !page.includes(`C(${m.n - m.ks}, ${m.k - m.ks}) = <span data-mg-combos="${m.combos}">${num(Number(m.combos), 0)}</span>`)) mgFail(`${where}: the combinations are not printed as C(${m.n - m.ks}, ${m.k - m.ks}) = ${m.combos}`);
+        if (m.ks ? Math.abs(Number(mgAttr(page, "kept")) - m.kept) > 5e-7 : mgAttr(page, "kept") !== "1") mgFail(`${where}: the kept fraction reads ${mgAttr(page, "kept")}, the product ${m.kept}`);
+        if (m.ks && !page.includes(`C(${m.n}, ${m.k}) = ${num(Number(m.full), 0)}`)) mgFail(`${where}: the unshared count C(${m.n}, ${m.k}) is not printed`);
+        const rel = Number(m.combos) / Number(first.combos);
+        if (Math.abs(Number(mgAttr(page, "rel")) - rel) > 5e-7 * Math.max(1, rel)) mgFail(`${where}: the factor against the first row reads ${mgAttr(page, "rel")}, the counts ${rel}`);
+        const relText = Math.abs(rel - 1) < 1e-12 ? "= 1" : rel > 1 ? `× ${num(rel, 1)}` : `÷ ${num(1 / rel, 1)}`;
+        if (!page.includes(`data-mg-rel="${mgAttr(page, "rel")}">${relText}</span>`)) mgFail(`${where}: the factor is not printed as ${relText}`);
+        if ("pile" in mgCfg(key)) {
+          const diff = mgCfg(key).pile - mgCfg(peers[0]).pile, diffText = Math.abs(diff) < 5e-7 ? num(0, 3) : `${diff > 0 ? "+" : "−"}${num(Math.abs(diff), 3)}`;
+          if (!page.includes(`>${num(mgCfg(key).pile, 3)}</span> · ${diffText}`)) mgFail(`${where}: the Pile loss and its difference are not printed as ${num(mgCfg(key).pile, 3)} · ${diffText}`);
+        }
+        const callout = m.ks === 0 ? (de ? "Kein geteilter Expert." : "No shared expert.") : m.ks === 1 ? (de ? "Ein geteilter Expert behält genau k/n der Kombinationen." : "One shared expert keeps exactly k/n of the combinations.") : (de ? "Jeder weitere geteilte Expert multipliziert mit einem weiteren Bruch." : "Every further shared expert multiplies by a further fraction.");
+        if (!page.includes(`<strong>${callout}</strong>`)) mgFail(`${where}: the callout "${callout}" is missing`);
+        const rows = [...page.matchAll(/<tr data-mg-row="(\w+)"( class="row-active")?>/g)];
+        if (rows.map(hit => hit[1]).join() !== peers.join() || rows.filter(hit => hit[2]).map(hit => hit[1]).join() !== key) mgFail(`${where}: the study table does not list ${peers.join(", ")} with ${key} highlighted`);
+        for (const peer of peers) if (!page.includes(`data-mg-sum-combos="${M[peer].combos}">${num(Number(M[peer].combos), 0)}</td>`)) mgFail(`${where}: the study row ${peer} does not print ${M[peer].combos}`);
+        mgChecks += 10 + peers.length;
+      }
+    }
+    mgStates++;
+  }
+  if (mgStates !== 13) mgFail(`${mgStates} states rendered, the select offers 13`);
+
+  // --- the panel and the short check ------------------------------------------------------------------
+  const mgPanel = source.slice(source.indexOf('if(id==="moe-granularity") return `'), source.indexOf("\n", source.indexOf('if(id==="moe-granularity") return `')));
+  if (mgPanel.length < 500) mgFail("the panel cannot be located");
+  for (const id of ["mgView", "mgStage", "mgCheck", "mgCheckResult", "mgCheckShare", "mgCheckKept", "mgCheckSame", "mgCheckRatio"])
+    if (source.split(`id="${id}"`).length - 1 !== 1) mgFail(`${id} is not declared exactly once`);
+  if (!mgPanel.includes('${index===0?"selected":""}>${esc(localizedUi(entry.label))}')) mgFail("the select does not open on the first configuration");
+  if (!source.includes('if(id==="moe-granularity"){document.getElementById("mgView").oninput=updateMoeGranularity;document.getElementById("mgCheck").onclick=checkMoeGranularity;updateMoeGranularity()}'))
+    mgFail("the binder does not listen to the select");
+  const mgKeyAnswers = { mgCheckShare: "quarter", mgCheckKept: "exact", mgCheckSame: "c", mgCheckRatio: "flat" };
+  const mgCheckFn = sliceDeclaration(source, "checkMoeGranularity");
+  for (const [select, value] of Object.entries(mgKeyAnswers)) {
+    const own = mgPanel.slice(mgPanel.indexOf(`id="${select}"`), mgPanel.indexOf("</select>", mgPanel.indexOf(`id="${select}"`)));
+    if (!own.includes(`<option value="${value}">`)) mgFail(`the select ${select} does not offer its correct answer ${value}`);
+    if ((own.match(/<option value="[a-zA-Z0-9]+">/g) || []).length !== 3) mgFail(`the select ${select} must offer exactly three answers`);
+    if (!sliceDeclaration(source, "restorePassedLab").includes(`${select}:"${value}"`)) mgFail(`restorePassedLab does not restore ${value} for ${select}`);
+    mgChecks += 3;
+  }
+  if (!mgCheckFn.includes('share==="quarter"&&kept==="exact"&&same==="c"&&ratio==="flat"')) mgFail("checkMoeGranularity does not accept exactly the four right answers");
+  if (!mgCheckFn.includes('user.labChecks["moe-granularity"]=true') || !mgCheckFn.includes("saveUser(true)")) mgFail("the short check never records a pass");
+  const mgOption = (select, value) => { const at = mgPanel.indexOf(`<option value="${value}">`, mgPanel.indexOf(`id="${select}"`)); return mgPanel.slice(at, mgPanel.indexOf("</option>", at)); };
+  const D = (v, d) => mgFmt(v, d, "de-DE");
+  const mgShort = [
+    [mgOption("mgCheckShare", "quarter").startsWith(`<option value="quarter">${D(100 * M.f3c.share, 0)} %`) && M.f3c.share === 1 / M.f3c.m / M.f3c.K && M.f3c.m === 2 && mgOption("mgCheckShare", "quarter").includes("ein halbes Standard-FFN"), "question 1: the right answer no longer names bar (c)'s share and its reason, a half-size expert out of K = 2"],
+    [mgOption("mgCheckShare", "half").includes(`${D(100 * M.f3b.share, 0)} %`) && M.f3b.share !== M.f3c.share && mgOption("mgCheckShare", "eighth").includes(`${D(100 * M.f3d.share, 1)} %`) && M.f3d.share !== M.f3c.share, "question 1: the distractors no longer carry the shares of bars (b) and (d), or one became (c)'s"],
+    [mgOption("mgCheckKept", "exact").includes(`${D(100 * (1 - M.s1.kept), 1)} %`) && mgOption("mgCheckKept", "exact").includes(`k/n = ${M.s1.k}/${M.s1.n}`), "question 2: the right answer no longer names 87.5 % and k/n = 4/32"],
+    [M.g64.k / M.g64.n === M.s1.k / M.s1.n && M.s1.kept === mgModel("f3d").kept, "question 2: the loss would grow with the number of experts at a fixed active share, so 'grows' became true"],
+    [M.f3b.m === 1 && M.f3b.kept < 1, "question 2: at m = 1 a shared expert costs no combinations after all"],
+    [mgOption("mgCheckSame", "c").includes(`${M.s1.n} Experten, ${M.s1.k} aktiv, ${M.s1.ks} geteilt`) && M.f3b.n !== M.s1.n && M.f3d.n !== M.s1.n, "question 3: only bar (c) may share OLMoE's layout, and the right answer must name it"],
+    [mgOption("mgCheckRatio", "flat").includes(`Faktor ${D(Number(M.r1.combos) / Number(M.r4.combos), 1)}`) && mgOption("mgCheckRatio", "flat").includes(`Spanne von ${D(0.005, 3)}`), "question 4: the right answer no longer names 1,134.6 and the 0.005 spread"],
+    [mgCfg("r4").pile - mgCfg("r1").pile < 0.01 && !(mgCfg("r1").pile > mgCfg("r2").pile && mgCfg("r2").pile > mgCfg("r4").pile), "question 4: the Pile loss now rises clearly or falls with every shared expert"]
+  ];
+  for (const [ok, why] of mgShort) { if (!ok) mgFail(why); mgChecks++; }
+
+  // --- every figure of the card, the lab, the notes and the transfer answer, pinned and twinned ---------
+  const mgLab = base.labs.find(item => item.id === "moe-granularity"), mgLabEn = pack.labs["moe-granularity"];
+  if (!mgLab || !mgLabEn || !labAnswers["moe-granularity"] || !mgLabEn.transferAnswer) mgFail("the lab, its English twin or a transfer answer is missing");
+  const mgDataStrings = [...mgApi.MG_STUDIES.flatMap(s => [s.origin, s.heading, s.note]), ...mgApi.MG_CONFIGS.flatMap(c => [c.label, ...("measured" in c ? [c.measured] : [])]),
+    mgApi.MG_TABLE_VIEW.label, mgApi.MG_TABLE_VIEW.heading, mgApi.MG_TABLE_VIEW.note];
+  const mgTexts = locale => {
+    const card = locale === "de" ? mgCard : mgEn, lab = locale === "de" ? { ...mgLab, transferAnswer: labAnswers["moe-granularity"] } : mgLabEn;
+    const ui = value => (locale === "de" ? value : pack.ui[value]);
+    const texts = { read: card.read, purpose: card.purpose, dims: card.dims, vars: card.vars.map(pair => pair.join(" — ")).join(" | "), intuition: card.intuition,
+      pitfall: card.pitfall, example: card.example, check: card.check, answer: card.answer };
+    for (const field of ["desc", "mental", "formula", "observe", "misconception", "transferQuestion", "transferAnswer"]) texts[`lab.${field}`] = lab[field];
+    mgDataStrings.forEach((value, index) => { texts[`data.${index}`] = ui(value); });
+    return texts;
+  };
+  const mgFigures = (text, lang) => (String(text).match(/\d+(?:[.,]\d+)*/g) || [])
+    .map(token => (lang === "de" ? token.replace(/\.(?=\d{3}\b)/g, "").replace(",", ".") : token.replace(/,(?=\d{3}\b)/g, "")));
+  const G = big => D(Number(big), 0);
+  const P = x => `${D(100 * x, Number.isInteger(100 * x) ? 0 : 1)} %`;
+  const note = key => `data.${3 * mgApi.MG_STUDIES.findIndex(s => s.key === key) + 2}`;
+  const tableNote = `data.${mgDataStrings.length - 1}`;
+  const fR = D(Number(M.r1.combos) / Number(M.r4.combos), 1), fG = D(Number(M.g64.combos) / Number(M.g32.combos), 1);
+  const MG_PINS = {
+    intuition: [`von ${G(M.f3a.combos)} auf ${G(M.f3d.full)}`],
+    pitfall: [P(M.f3b.share), P(M.f3c.share), P(M.f3d.share), `${P(1 - M.s1.kept)} = 1 − ${M.s1.k}/${M.s1.n}`, `1 − ${M.f3b.k}/${M.f3b.n}`, `${fR}-mal`, `um ${D(mgCfg("r4").pile - mgCfg("r1").pile, 3)}`, `von ${G(M.s0.combos)} auf ${G(M.g64.combos)}`],
+    example: [`16·15/2 = ${G(M.f3a.combos)}`, `C(15, 1) = ${G(M.f3b.combos)} = ${G(M.f3a.combos)} · ${M.f3b.k}/${M.f3b.n}`, `1/2 = ${P(M.f3b.share)}`, `31·30·29/6 = ${G(M.f3c.combos)}`, `1/4 = ${P(M.f3c.share)}`,
+      `C(64, 8) = ${G(M.f3d.full)}`, `C(63, 7) = ${G(M.f3d.combos)} = ${G(M.f3d.full)} · ${M.f3d.k}/${M.f3d.n}`, `1/8 = ${P(M.f3d.share)}`, `C(32, 4) = ${G(M.s0.combos)} gegen C(31, 3) = ${G(M.s1.combos)}`,
+      `${M.s1.k}/${M.s1.n} = ${P(M.s1.kept)} übrig`, `${P(1 - M.s1.kept)} fallen weg`, `gesamt 32/2 = ${M.f3c.N}, aktiv 4/2 = ${M.f3c.K}`, `gesamt 64/4 = ${M.f3d.N}, aktiv 8/4 = ${M.f3d.K}`],
+    answer: [`8 · 1/4 = ${M.f3d.K}`, `1/8 = ${P(M.f3d.share)}`, `C(63, 7) = ${G(M.r1.combos)}`, `C(62, 6) = ${G(M.r2.combos)}`, `C(60, 4) = ${G(M.r4.combos)}`, `Faktor ${fR}`,
+      `${D(mgCfg("r1").pile, 3)}; ${D(mgCfg("r2").pile, 3)} und ${D(mgCfg("r4").pile, 3)}`, `um ${D(mgCfg("r4").pile - mgCfg("r1").pile, 3)}`],
+    "lab.observe": [`von ${G(M.f3a.combos)} auf ${G(M.f3b.combos)}`, G(M.f3d.combos), fR],
+    "lab.transferAnswer": [P(M.f3b.share), `${M.s1.n} Experten mit ${M.s1.k} aktiven`, P(M.s1.share), `${M.s1.ks} geteilt + ${M.s1.k - M.s1.ks} von ${M.s1.n - M.s1.ks}`, `k/n = 1/8`,
+      `${G(M.f3b.combos)} von ${G(M.f3a.combos)} und ${G(M.s1.combos)} von ${G(M.s0.combos)}`, `${fR}-mal`, `um ${D(mgCfg("r4").pile - mgCfg("r1").pile, 3)}`],
+    [note("fig3")]: [`${G(M.f3a.combos)} auf ${G(M.f3b.combos)}`, `k/n = ${M.f3b.k}/${M.f3b.n}`, `${G(M.f3c.combos)} und ${G(M.f3d.combos)}`, P(M.f3b.share), P(M.f3c.share), P(M.f3d.share)],
+    [note("ratio")]: [`${G(M.r1.combos)} über ${G(M.r2.combos)} auf ${G(M.r4.combos)}`, fR, `${P(M.r1.share)} auf ${P(M.r4.share)}`,
+      `${D(mgCfg("r1").pile, 3)}; ${D(mgCfg("r2").pile, 3)} und ${D(mgCfg("r4").pile, 3)}`, `Spanne von ${D(0.005, 3)}`, `von ${D(mgCfg("r1").pile, 3)} auf ${D(MG_DSM.disabled, 3)}`],
+    [note("granularity")]: [`von ${G(M.g8.combos)} auf ${G(M.g32.combos)}`, G(M.g64.combos), fG, `rund ${MG_OLMOE.gain[0]} %`, `${MG_OLMOE.gain[1]}–${MG_OLMOE.gain[2]} %`, `${MG_OLMOE.tokens} Mrd.`],
+    [note("shared")]: [`${G(M.s0.combos)} gegen ${G(M.s1.combos)}`, P(1 - M.s1.kept), `k/n = ${M.s1.k}/${M.s1.n}`, `mit ${M.f3b.k}/${M.f3b.n} dasselbe Achtel`],
+    [tableNote]: [`${G(mgT.DBRX.combos)} gegen ${G(mgT.Mixtral.combos)}`, `nur ${G(mgT["Llama 4 (maverick)"].combos)} Kombinationen`, `mit ${G(mgT["ST-MOE"].combos)}`, `${G(mgT.GShard.routed)} Experten ergeben ${G(mgT.GShard.combos)}`, G(mgT["DeepSeek v1"].combos), "0 % bis 50 %"]
+  };
+  const mgBound = (text, token) => (String(text).match(new RegExp(`(?<![\\d.,])${token.replace(/[.,()·+\-−/]/g, "\\$&")}(?![\\d])`, "g")) || []).length;
+  const mgVerifyTexts = (where, de, en) => {
+    for (const [field, pins] of Object.entries(MG_PINS))
+      for (const pin of pins) if (!mgBound(de[field], pin)) mgFail(`${where}/${field}: "${pin}" is not in the German text, so the text no longer prints the derived figure`);
+    for (const field of Object.keys(de)) {
+      if (typeof en[field] !== "string" || !en[field]) mgFail(`${where}/${field}: no English twin`);
+      if (mgFigures(de[field], "de").join("|") !== mgFigures(en[field], "en").join("|")) mgFail(`${where}/${field}: the two languages print different figures or a different order`);
+    }
+  };
+  mgVerifyTexts("card", mgTexts("de"), mgTexts("en"));
+  mgChecks += Object.values(MG_PINS).flat().length + Object.keys(mgTexts("de")).length;
+  // the two concept terms: their figures recounted and twinned
+  const mgTermDe = mgMoe.terms.slice(-2).map(term => term[1]).join(" | "), mgTermEn = pack.concepts.moe.terms.slice(-2).map(term => term[1]).join(" | ");
+  for (const pin of [`von ${G(M.f3a.combos)} auf ${G(M.f3d.full)}`, `von ${G(M.s0.combos)} auf ${G(M.s1.combos)}`]) if (!mgBound(mgTermDe, pin)) mgFail(`the concept terms no longer print "${pin}"`);
+  if (mgFigures(mgTermDe, "de").join("|") !== mgFigures(mgTermEn, "en").join("|")) mgFail("the concept terms print different figures in English");
+  mgChecks += 3;
+  // the panel's own text nodes: translated, and the same figures in both languages
+  const mgStripTemplates = text => { let out = "", depth = 0; for (let i = 0; i < text.length; i++) { if (!depth && text[i] === "$" && text[i + 1] === "{") { depth = 1; i++; continue; } if (depth) { if (text[i] === "{") depth++; else if (text[i] === "}") depth--; continue; } out += text[i]; } return out; };
+  const mgPanelText = mgStripTemplates(mgPanel.slice(mgPanel.indexOf("`") + 1));
+  const mgNodes = [...mgPanelText.split(/<[^>]*>/).map(part => part.trim()), ...[...mgPanelText.matchAll(/aria-label="([^"]+)"/g)].map(hit => hit[1])].filter(part => /[a-zäöüß]{3,}/i.test(part));
+  if (mgNodes.length < 20) mgFail(`only ${mgNodes.length} text nodes found in the panel`);
+  for (const node of mgNodes) {
+    const en = pack.ui[node] ?? (panelTranslator(node) !== node ? panelTranslator(node) : null);
+    if (!en) mgFail(`the panel text "${node.slice(0, 60)}" has no English entry`);
+    if (mgFigures(node, "de").join("|") !== mgFigures(en, "en").join("|")) mgFail(`the panel text "${node.slice(0, 60)}" prints different figures in English`);
+    mgChecks++;
+  }
+  // the stage's own fixed strings: every tr("...") literal, translated with the same figures
+  const mgCode = source.slice(source.indexOf("    // moe-granularity (v185)"), source.indexOf("    // lsh-bands: lecture 14"));
+  const mgLiterals = [...mgCode.matchAll(/tr\("((?:[^"\\]|\\.)*)"\)/g)].map(hit => hit[1]).filter(value => /[a-zäöüß]{3,}/i.test(value));
+  if (mgLiterals.length < 35) mgFail(`only ${mgLiterals.length} translated literals found in the lab's code`);
+  for (const value of mgLiterals) {
+    if (!pack.ui[value]) mgFail(`the stage text "${value.slice(0, 60)}" has no English entry`);
+    if (mgFigures(value, "de").join("|") !== mgFigures(pack.ui[value], "en").join("|")) mgFail(`the stage text "${value.slice(0, 60)}" prints different figures in English`);
+    mgChecks++;
+  }
+
+  // --- fixtures: the block has to be able to see, and a control that must stay green ---------------
+  const mgBust = (locale, field, from, to) => {
+    const de = mgTexts("de"), en = mgTexts("en"), mine = locale === "de" ? de : en;
+    if (!String(mine[field]).includes(from)) mgFail(`fixture: ${locale}/${field} does not contain "${from}"`);
+    mine[field] = String(mine[field]).replace(from, to);
+    try { mgVerifyTexts("fixture", de, en); } catch { return true; }
+    return false;
+  };
+  const mgCaught = [
+    mgBust("de", "example", "= 553.270.671", "= 553.270.617"),          // C(63, 7), a pin and a twin
+    mgBust("en", "pitfall", "exactly it is 87.5 %", "exactly it is 85.7 %"), // the English twin alone
+    mgBust("de", "answer", "Faktor 1.134,6", "Faktor 1.143,6"),          // the section 4.4 factor
+    mgBust("en", "lab.transferAnswer", "15 of 120 and 4,495 of 35,960", "4,495 of 35,960 and 15 of 120"), // two pairs turned round
+    mgBust("de", note("granularity"), "123.085,8", "123.058,8"),         // a note
+    mgBust("de", note("ratio"), "1,808; 1,806 und 1,811", "1,808; 1,811 und 1,806"), // the Pile losses reordered
+    mgBust("en", "data.0", "slide 21", "slide 12")                        // a data string, held by its twin alone
+  ];
+  if (!mgCaught.every(Boolean)) mgFail(`fixture(s) ${mgCaught.map((caught, index) => (caught ? "" : index + 1)).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let mgControl = true;
+  try { mgVerifyTexts("control", mgTexts("de"), mgTexts("en")); } catch { mgControl = false; }
+  if (!mgControl) mgFail("the control fixture fired, so this block is measuring something other than the texts it reads");
+  mgChecks += mgCaught.length + 1;
+
+  console.log(`card moe granularity OK: ${mgChecks} checks -- lecture 4's fine-grained and shared experts recounted on a second route (exact factorials): every comparison at equal total and active parameters, one shared expert keeps exactly k/n (OLMoE's "almost 90%" is 7/8, DeepSeek's (a) -> (b) the same eighth), OLMoE's shared layout is DeepSeek's bar (c), 1,134.6 times fewer combinations move the Pile loss by 0.003, DBRX's 65x is C(16,4)/C(8,2); all ${mgStates} states rendered in both locales, the short check held against the facts, every figure pinned and twinned, ${mgCaught.length} fixtures and a green control`);
 }

@@ -1113,7 +1113,7 @@ window.CS336_EN = Object.freeze({
       "title": "MoE (Mixture of Experts)",
       "level": "Advanced",
       "summary": "A Mixture of Experts increases model capacity by activating only a few of many Feed-Forward experts for each token.",
-      "terms": [["MoE (Mixture of Experts)", "An architecture replacing the dense FFN with E parallel expert networks, activating only top-k per token. Example: An MoE with E = 8 experts and k = 2 activates only 2 experts per token (25% of expert parameters)."], ["Active vs. total parameters", "Total parameters represent all E experts resident in RAM; active parameters count only the k experts computed per token. Example: For E = 8 experts of 100M parameters each and k = 2, total size is 800M parameters, but compute uses only 2·100M = 200M active parameters per token."], ["Router (gating network)", "A linear projection [D, E] producing routing scores across all E experts for each token. Example: For D = 512 and E = 8, the router maps the token hidden state to 8 logits [s_1, ..., s_8]."], ["Top-k routing", "Selects the k highest-scoring experts per token and weights their outputs via softmax. Example: For k = 2 and scores [0.1, 0.6, 0.05, 0.25] over 4 experts, experts 2 (0.6) and 4 (0.25) are selected and renormalized to 0.6/0.85 = 70.6% and 0.25/0.85 = 29.4%."], ["FLOPs (Floating-Point Operations)", "Measures floating-point operations; in MoE models, compute scales with active k rather than total E. Example: An MoE with E = 64 experts and k = 2 requires nearly the same FLOPs per token as a dense model with only 2 experts."], ["Expert parallelism (EP)", "Distributes E experts across multiple GPUs; tokens are routed to host GPUs via all-to-all network collectives. Example: Across 8 GPUs, each GPU hosts one of E = 8 experts and receives its allocated tokens over the interconnect."], ["All-to-all collective", "A distributed communication pattern where every GPU exchanges slices with all peer GPUs. Example: In MoE token dispatch, every GPU transmits token payloads to whichever GPU hosts the selected expert."], ["Load imbalance", "Occurs when tokens concentrate on a few popular experts while others sit idle, causing GPU pipeline stalls. Example: If 90% of tokens route to expert 1, GPU 1 bottlenecks the entire distributed system."]],
+      "terms": [["MoE (Mixture of Experts)", "An architecture replacing the dense FFN with E parallel expert networks, activating only top-k per token. Example: An MoE with E = 8 experts and k = 2 activates only 2 experts per token (25% of expert parameters)."], ["Active vs. total parameters", "Total parameters represent all E experts resident in RAM; active parameters count only the k experts computed per token. Example: For E = 8 experts of 100M parameters each and k = 2, total size is 800M parameters, but compute uses only 2·100M = 200M active parameters per token."], ["Router (gating network)", "A linear projection [D, E] producing routing scores across all E experts for each token. Example: For D = 512 and E = 8, the router maps the token hidden state to 8 logits [s_1, ..., s_8]."], ["Top-k routing", "Selects the k highest-scoring experts per token and weights their outputs via softmax. Example: For k = 2 and scores [0.1, 0.6, 0.05, 0.25] over 4 experts, experts 2 (0.6) and 4 (0.25) are selected and renormalized to 0.6/0.85 = 70.6% and 0.25/0.85 = 29.4%."], ["FLOPs (Floating-Point Operations)", "Measures floating-point operations; in MoE models, compute scales with active k rather than total E. Example: An MoE with E = 64 experts and k = 2 requires nearly the same FLOPs per token as a dense model with only 2 experts."], ["Expert parallelism (EP)", "Distributes E experts across multiple GPUs; tokens are routed to host GPUs via all-to-all network collectives. Example: Across 8 GPUs, each GPU hosts one of E = 8 experts and receives its allocated tokens over the interconnect."], ["All-to-all collective", "A distributed communication pattern where every GPU exchanges slices with all peer GPUs. Example: In MoE token dispatch, every GPU transmits token payloads to whichever GPU hosts the selected expert."], ["Load imbalance", "Occurs when tokens concentrate on a few popular experts while others sit idle, causing GPU pipeline stalls. Example: If 90% of tokens route to expert 1, GPU 1 bottlenecks the entire distributed system."], ["Fine-grained experts", "Each expert is split into m smaller ones, and m·k are activated instead of k; total and active parameters stay the same, only the choice becomes finer. Example: DeepSeekMoE replaces 2 of 16 experts with 8 of 64 quarters and raises the number of selectable subsets from 120 to 4,426,165,368."], ["Shared expert", "An expert every token passes through without the router choosing it. It costs freedom of choice: a single one leaves exactly the share k/n of the subsets. Example: in OLMoE, 1 shared + 3 of 31 instead of 4 of 32 drops the combinations from 35,960 to 4,495, exactly an eighth."]],
       "mental": "Imagine a workshop with many specialists and a front desk. For each token, the front desk decides which small number of specialists should handle it instead of sending every token through every workshop. This lets the model contain a very large number of parameters even though only a small fraction of them performs computation for each token.",
       "details": [
         "A Mixture of Experts (MoE) usually replaces the dense Feed-Forward Network in a Transformer Block with E independent experts and a Router. For N tokens of width D, the Router produces scores of shape N×E, selects the top-k experts in each row, and combines their outputs using normalized routing weights.",
@@ -4659,6 +4659,62 @@ window.CS336_EN = Object.freeze({
       "answer": "(a) L_bal = 0.01·4·(4·0.25·0.25) = 0.01·4·0.25 = 0.01, that is exactly α and hence the floor. All four g_i are equal, because all four token counts are: g_i = α·E·5/T² = 0.04·5/400 = 0.0005. So ḡ = Σ_i g_i·p_i = 0.0005 as well, and the gradient on the logits is p_j·(g_j − ḡ) = 0.25·(0.0005 − 0.0005) = 0 for all four experts, exactly. This is the precise form of the statement that the balance loss is not zero under even routing: its value is α and not zero, but it is a stationary point. The value above zero is therefore not a defect but the minimum. (b) Take T = 10, c = [6; 4; 0; 0] and P = [0.50; 0.30; 0.15; 0.05]. Then L_bal = 0.04·(0.6·0.50 + 0.4·0.30) = 0.04·0.42 = 0.0168 and ḡ = 0.00168 = L_bal/T. The two empty experts have c_i = 0 and therefore g_i = 0: the balance loss does not reward them directly at all, it only pushes the other two down. They are lifted solely through the softmax coupling, since ∂L_bal/∂z_j = p_j·(0 − ḡ) = −p_j·ḡ, that is −0.000252 for expert 3 and −0.000084 for expert 4. Both values are negative, so a gradient step lifts both logits, but in the ratio 3 to 1, exactly the ratio 0.15 to 0.05 of their current probabilities. The further an expert has already collapsed, the more weakly this loss lifts it, and as p_j goes to zero the lift vanishes entirely. That is precisely why the auxiliary loss alone is not enough against real expert collapse, and why DeepSeek v3 on slide 30 adds a learned per-expert bias.",
       "aliases": "moe balance loss gradient derivative slide 28 switch transformer load balancing argmax indicator non differentiable logit softmax coupling expert collapse dead expert deepseek bias aux loss floor ceiling downweighting"
     },
+    "moe-fine-grained-shared": {
+      "cat": "Architecture",
+      "title": "Fine and shared experts: same FLOPs, different combinations",
+      "expr": "n = m·N experts of 1/m FFN each, k = m·K active   ·   total n/m = N, active k/m = K   ·   combinations C(n − K_s, k − K_s)   ·   C(n − 1, k − 1)/C(n, k) = k/n",
+      "read": "Split each of the N experts into m equal parts: then there are n = m·N experts of 1/m standard FFN each, and instead of K, k = m·K are activated. Total and active parameters stay the same; the only thing that can grow is the number of subsets the router chooses from. If you make K_s experts shared, so that every token passes through them, the router only chooses k − K_s of n − K_s, and a single shared expert leaves exactly the share k/n of the subsets.",
+      "purpose": "Lecture 4 shows on slide 20 DeepSeek's two variations – finer experts and a few shared ones that are always on –, on slide 21 DeepSeekMoE's ablation (“More experts, shared experts all seem to generally help”), on slide 22 OLMoE's counter-finding (“Gains from fine-grained experts, none from shared experts”) and on slide 23 the routing table of twelve models. Each of these comparisons holds total and active parameters fixed. What changes at all then, what does a shared expert cost in freedom of choice, and why may the two ablations contradict each other?",
+      "dims": "N and K count in standard FFNs: this many dense feed-forward blocks all experts weigh together, this many compute per token. m is the segmentation factor, n = m·N the number of experts, k = m·K the number of active ones, K_s the number of shared ones among them; DeepSeekMoE writes mN − K_s routed and mK − K_s active routed. A shared expert is as large as a routed one, so 1/m standard FFN; in the paper's small validation model every expert is a quarter of a standard FFN. C(a, b) is the binomial coefficient “a choose b”, the number of b-element subsets of an a-element set. Subsets are counted, not weightings: two tokens with the same experts but different gates are one combination. And the router itself grows with n, one row per expert – negligible against the experts.",
+      "vars": [
+        [
+          "N",
+          "size of all experts together, in standard FFNs; 16 in DeepSeekMoE's ablation, 8 in OLMoE"
+        ],
+        [
+          "K",
+          "size of the active experts per token, in standard FFNs; DeepSeekMoE 2, OLMoE 1"
+        ],
+        [
+          "m",
+          "segmentation factor: every expert is split into m equal parts"
+        ],
+        [
+          "n = m·N",
+          "number of experts after segmentation, shared ones included"
+        ],
+        [
+          "k = m·K",
+          "number of active experts per token, shared ones included"
+        ],
+        [
+          "K_s",
+          "number of shared experts: always active, never routed"
+        ],
+        [
+          "n − K_s, k − K_s",
+          "routed experts and the active ones among them"
+        ],
+        [
+          "C(a, b)",
+          "binomial coefficient: number of ways to choose b of a, without order"
+        ],
+        [
+          "K_s/k",
+          "share of the shared experts in the active compute"
+        ],
+        [
+          "k/n",
+          "share of the subsets that a single shared expert leaves; at the same time the share of the experts that compute per token"
+        ]
+      ],
+      "intuition": "Finer experts are the same parameters in smaller pieces. The router then mixes more finely: instead of 2 of 16 it picks 8 of 64, and the number of subsets jumps from 120 to 4,426,165,368 without a single parameter or FLOP being added. A shared expert goes the opposite way: it takes a slot from the router, and because a random choice of k from n contains a given expert with probability k/n, exactly that share of the subsets remains. What it offers in return is not a combinatorial argument but a path every token passes through – for knowledge that every routed expert would otherwise have to learn on its own.",
+      "pitfall": "Three pitfalls. (1) Fine-grained does not mean larger: more experts at the same N and K are smaller experts, and total and active parameters stay exactly the same. What grows are the combinations and the number of small matrix multiplications per token. (2) “1 shared expert” is no fixed size. In DeepSeekMoE's figure it is a whole standard FFN in (b) and carries 50 % of the active compute, half of one with 25 % in (c), a quarter with 12.5 % in (d); the legend names all three the same. (3) Taking the combinations for a measure of quality. OLMoE justifies dropping shared experts with “almost 90 %” fewer combinations; exactly it is 87.5 % = 1 − 4/32. DeepSeek's step (a) → (b) loses the same share with 1 − 2/16 and gains anyway, in DeepSeekMoE §4.4 1,134.6 times fewer combinations move the Pile loss by 0.003, and in OLMoE the step from 35,960 to 4,426,165,368 combinations brings only 1–2 %.",
+      "example": "DeepSeekMoE's ablation from slide 21, N = 16 standard FFNs, K = 2 of them active. (1) GShard, m = 1, K_s = 0: 16 experts, 2 active, C(16, 2) = 16·15/2 = 120 combinations. (2) One shared expert, m = 1, K_s = 1: the router picks 1 of 15, so C(15, 1) = 15 = 120 · 2/16, exactly an eighth. The shared expert is a whole standard FFN and carries 1/2 = 50 % of the active compute. (3) m = 2: 32 experts of half a standard FFN each, total 32/2 = 16, active 4/2 = 2 as before. With one shared, the router picks 3 of 31: C(31, 3) = 31·30·29/6 = 4,495; the shared share is 1/4 = 25 %. (4) m = 4: 64 experts of a quarter each, total 64/4 = 16, active 8/4 = 2. Without a shared expert it would be C(64, 8) = 4,426,165,368, the number with which DeepSeekMoE §3.1 motivates the segmentation; with one shared, C(63, 7) = 553,270,671 = 4,426,165,368 · 8/64, again exactly an eighth. The shared share is 1/8 = 12.5 %. (5) OLMoE's pair with N = 8, K = 1 and m = 4: C(32, 4) = 35,960 against C(31, 3) = 4,495, so 4/32 = 12.5 % remain and 87.5 % drop out – the paper's “almost 90 %”. It is the same number as in step (3) because it is the same routing layout: 32 experts, 4 active, 1 shared.",
+      "check": "(a) Bar (d): 1 shared + 7 of 63. How large is each expert, how many standard FFNs compute per token, and what share does the shared one carry? (b) Why does one shared expert always leave exactly k/n of the combinations? (c) DeepSeekMoE §4.4 isolates, among 64 experts with 8 active, 1, 2 or 4 shared ones. By what factor do the combinations fall, and what does the Pile loss show?",
+      "answer": "(a) Each expert is 1/4 standard FFN, because 64 experts carry N = 16 together. Active are 8 · 1/4 = 2 standard FFNs as in GShard, and the shared one carries 1/8 = 12.5 % of that. (b) A given expert lies in C(n − 1, k − 1) of the C(n, k) subsets, and C(n − 1, k − 1)/C(n, k) = k/n: whoever picks k of n hits each single one with probability k/n. If it is always active, exactly these subsets remain. (c) From C(63, 7) = 553,270,671 via C(62, 6) = 61,474,519 to C(60, 4) = 487,635, by a factor of 1,134.6 in all. The Pile loss stands at 1.808, 1.806 and 1.811: more than a thousand times fewer combinations move it by 0.003, and the paper calls the difference not significant.",
+      "aliases": "moe fine grained expert segmentation shared expert isolation deepseekmoe olmoe combinations binomial routing flexibility granularity dbrx slide 20 21 22 23"
+    },
     "ring-allreduce": {
       "cat": "Parallelism",
       "title": "Ring All-Reduce Volume",
@@ -6373,6 +6429,7 @@ window.CS336_EN = Object.freeze({
     "logit_soft_cap": "L3 p. 57",
     "moe_capacity": "L4 p. 34",
     "moe_balance": "L4 p. 28–29",
+    "moe_fine_grained_shared": "L4 p. 20–23",
     "pipeline_efficiency": "L7 p. 31",
     "transformer_params": "A3 p. 8",
     "transformer_ledger": "A1 p. 27–28 · L2 p. 8–12",
@@ -7579,6 +7636,39 @@ window.CS336_EN = Object.freeze({
       "misconception": "The Balance Loss is not zero for uniform routing, although its gradient can promote balance. Expert Load and device load are not always identical.",
       "transferQuestion": "Why can perfect Expert balance still produce a slow All-to-All step?",
       "transferAnswer": "Perfect Expert balance counts assignments per Expert but does not automatically balance bytes, topology, or Expert-to-device placement. Several equally loaded Experts may share one device, token destinations may be uneven across links, and a slow Rank or unfavorable All-to-All route can still determine the straggler."
+    },
+    "moe-granularity": {
+      "title": "Fine and shared experts: what is left at equal FLOPs",
+      "time": "10 min",
+      "desc": "Lecture 4 shows on slides 20–23 DeepSeek's finer and shared experts, two ablations that seem to contradict each other, and a routing table of twelve models. All comparisons hold total and active parameters fixed. Compute what still changes – the router's combinations and the shared expert's share – and read what the measurements say about it.",
+      "mental": "Finer experts are the same parameters in smaller pieces: n = m·N experts of 1/m each, k = m·K active, so total N and active K stay. Only the number of subsets C(n, k) the router chooses from grows. A shared expert takes a slot from the router and keeps exactly k/n of these subsets; in return every token runs through it.",
+      "formula": "total n/m = N  ·  active k/m = K  ·  combinations C(n − K_s, k − K_s)  ·  C(n − 1, k − 1)/C(n, k) = k/n  ·  shared share K_s/k",
+      "symbols": [
+        [
+          "N, K",
+          "Total and active expert size in standard FFNs."
+        ],
+        [
+          "m",
+          "Segmentation factor."
+        ],
+        [
+          "n, k",
+          "Experts and active experts after segmentation, shared ones included."
+        ],
+        [
+          "K_s",
+          "Shared experts, always active."
+        ],
+        [
+          "C(a, b)",
+          "Number of b-element subsets of a."
+        ]
+      ],
+      "observe": "Start at Fig. 3 (a) and switch through to (d): total and active stay 16 and 2, the combinations first fall from 120 to 15 and then rise to 553,270,671, and from (b) on the shared share halves with every step. Switch to §4.4 and read the Pile loss next to the factor 1,134.6. Then OLMoE: first the granularity, then the pair with a shared expert – and compare its row with bar (c). Finally the table from slide 23.",
+      "misconception": "The usual error is to take finer experts for more parameters or more compute; both stay exactly the same, only the combinations grow. The second is to take the combinations for a measure of quality: a shared expert always keeps exactly k/n of them, an eighth in DeepSeek's Fig. 3 as in OLMoE – and the same calculation predicts the same in both papers while the measurements diverge.",
+      "transferQuestion": "A classmate says: “DeepSeek shows that shared experts help, OLMoE shows that they do not. One of the two papers has a mistake.” What does this lab say about that?",
+      "transferAnswer": "Neither has to have a mistake, because they do not measure the same comparison. In DeepSeek's Fig. 3 the only measurement with and without a shared expert at the same segmentation is (a) against (b) at m = 1, and there the shared expert carries 50 % of the active compute. OLMoE measures at 32 experts with 4 active, where it carries 25 % – that is exactly the routing layout of DeepSeek's bar (c), 1 shared + 3 of 31, which Fig. 3 never sets against 4 of 32 without a shared expert. The combinations do not settle the dispute either: in both cases exactly k/n = 1/8 remains with one shared expert, 15 of 120 and 4,495 of 35,960, and in DeepSeekMoE §4.4 1,134.6 times fewer combinations move the Pile loss by 0.003. What remains: a shared expert is a dense path within the same compute budget, and whether it pays off is a question of measurement for each layout – the two papers answer it for different layouts."
     },
     "rlvr-system-transfer": {
       "title": "A5 §6.4 · the 32-fold plan and the clip fraction",
@@ -9331,6 +9421,99 @@ window.CS336_EN = Object.freeze({
     }
 },
   "ui": {
+    "Feine und geteilte Experten bei gleichen FLOPs": "Fine and shared experts at equal FLOPs",
+    "Konfiguration · Lecture 4, Folie 20–23": "Configuration · lecture 4, slides 20–23",
+    "Jede Zeile hält Gesamt- und aktive Parameter fest, so wie die Arbeiten selbst. Sage vor jedem Wechsel voraus, ob die Kombinationen steigen oder fallen und wie viel der aktiven Rechnung der geteilte Expert trägt.": "Every row holds total and active parameters fixed, as the papers themselves do. Before each switch, predict whether the combinations rise or fall and how much of the active compute the shared expert carries.",
+    "1. Balken (c) von DeepSeeks Abb. 3: 1 geteilt + 3 von 31. Welchen Anteil der aktiven Rechnung trägt der geteilte Expert?": "1. Bar (c) of DeepSeek's Fig. 3: 1 shared + 3 of 31. What share of the active compute does the shared expert carry?",
+    "50 % – er ist ein ganzes Standard-FFN wie in (b)": "50 % – it is a whole standard FFN as in (b)",
+    "25 % – er ist so groß wie jeder geroutete Expert, also ein halbes Standard-FFN": "25 % – it is as large as every routed expert, so half a standard FFN",
+    "12,5 % – wie in (d)": "12.5 % – as in (d)",
+    "2. OLMoE schreibt, ein geteilter Expert eliminiere „almost 90 %“ der Kombinationen. Wie viel genau, und wovon hängt es ab?": "2. OLMoE writes that a shared expert eliminates “almost 90 %” of the combinations. How much exactly, and what does it depend on?",
+    "Genau 87,5 %: Übrig bleibt k/n = 4/32, bei jeder Segmentierung der aktive Anteil": "Exactly 87.5 %: what remains is k/n = 4/32, at every segmentation the active share",
+    "Rund 90 %, und der Verlust wächst mit der Zahl der Experten": "Around 90 %, and the loss grows with the number of experts",
+    "Es hängt am Segmentierungsfaktor m; bei m = 1 kostet ein geteilter Expert keine Kombinationen": "It depends on the segmentation factor m; at m = 1 a shared expert costs no combinations",
+    "3. Welcher Balken von DeepSeeks Abb. 3 hat denselben Routing-Aufbau wie OLMoEs Konfiguration mit geteiltem Expert?": "3. Which bar of DeepSeek's Fig. 3 has the same routing layout as OLMoE's configuration with a shared expert?",
+    "(b), weil beide genau einen geteilten Expert haben": "(b), because both have exactly one shared expert",
+    "(c): 32 Experten, 4 aktiv, 1 geteilt – nur die Expertengröße unterscheidet sich": "(c): 32 experts, 4 active, 1 shared – only the expert size differs",
+    "(d), weil beide fein segmentiert sind": "(d), because both are finely segmented",
+    "4. DeepSeekMoE §4.4 isoliert bei 64 Experten mit 8 aktiven 1, 2 oder 4 geteilte. Was zeigen Kombinationen und Pile-Loss?": "4. DeepSeekMoE §4.4 isolates, among 64 experts with 8 active, 1, 2 or 4 shared ones. What do the combinations and the Pile loss show?",
+    "Der Pile-Loss steigt deutlich, weil die Kombinationen um den Faktor 1.134,6 fallen": "The Pile loss rises clearly, because the combinations fall by a factor of 1,134.6",
+    "Die Kombinationen fallen um den Faktor 1.134,6, der Pile-Loss bleibt in einer Spanne von 0,005": "The combinations fall by a factor of 1,134.6, the Pile loss stays within a spread of 0.005",
+    "Der Pile-Loss fällt mit jedem geteilten Expert, weil geteiltes Wissen immer hilft": "The Pile loss falls with every shared expert, because shared knowledge always helps",
+    "Kombinationen, geteilter Anteil und Messung je Konfiguration": "Combinations, shared share and measurement per configuration",
+    "DeepSeek Abb. 3 · (a) GShard, 2 von 16 geroutet": "DeepSeek Fig. 3 · (a) GShard, 2 of 16 routed",
+    "DeepSeek Abb. 3 · (b) + geteilter Expert, 1 geteilt + 1 von 15": "DeepSeek Fig. 3 · (b) + shared expert, 1 shared + 1 of 15",
+    "DeepSeek Abb. 3 · (c) + feinere Experten, 1 geteilt + 3 von 31": "DeepSeek Fig. 3 · (c) + finer experts, 1 shared + 3 of 31",
+    "DeepSeek Abb. 3 · (d) + noch feiner, 1 geteilt + 7 von 63": "DeepSeek Fig. 3 · (d) + finer still, 1 shared + 7 of 63",
+    "DeepSeek §4.4 · 1 geteilt + 7 von 63, wie (d)": "DeepSeek §4.4 · 1 shared + 7 of 63, as (d)",
+    "DeepSeek §4.4 · 2 geteilt + 6 von 62, das Verhältnis 1:3": "DeepSeek §4.4 · 2 shared + 6 of 62, the 1:3 ratio",
+    "DeepSeek §4.4 · 4 geteilt + 4 von 60": "DeepSeek §4.4 · 4 shared + 4 of 60",
+    "OLMoE Feinheit · 8 Experten, 1 aktiv": "OLMoE granularity · 8 experts, 1 active",
+    "OLMoE Feinheit · 32 Experten, 4 aktiv": "OLMoE granularity · 32 experts, 4 active",
+    "OLMoE Feinheit · 64 Experten, 8 aktiv": "OLMoE granularity · 64 experts, 8 active",
+    "OLMoE geteilt · 4 von 32 geroutet, kein geteilter": "OLMoE shared · 4 of 32 routed, no shared one",
+    "OLMoE geteilt · 1 geteilt + 3 von 31": "OLMoE shared · 1 shared + 3 of 31",
+    "Folie 23 · die Routing-Tabelle von zwölf Modellen": "Slide 23 · the routing table of twelve models",
+    "über (a) in vier von sechs Benchmarks, bei ARC-challenge knapp darunter": "above (a) in four of six benchmarks, just below at ARC-challenge",
+    "über (b) außer bei PIQA": "above (b) except at PIQA",
+    "in allen sechs Benchmarks der beste Balken": "the best bar in all six benchmarks",
+    "rund 10 % besser bei HellaSwag und MMLU nach rund 130 Mrd. Tokens": "around 10 % better on HellaSwag and MMLU after around 130 B tokens",
+    "nur noch 1–2 % über 32 Experten": "only 1–2 % above 32 experts",
+    "ähnlich, etwas schlechter": "similar, slightly worse",
+    "DeepSeekMoE Abb. 3 · Lecture 4, Folie 21": "DeepSeekMoE Fig. 3 · lecture 4, slide 21",
+    "DeepSeekMoE §4.4 · nicht auf den Folien": "DeepSeekMoE §4.4 · not on the slides",
+    "OLMoE §4.1.2 · Lecture 4, Folie 22 unten": "OLMoE §4.1.2 · lecture 4, slide 22 bottom",
+    "OLMoE §4.1.3 · Lecture 4, Folie 22 oben": "OLMoE §4.1.3 · lecture 4, slide 22 top",
+    "Gleiche Parameter, gleiche FLOPs – was ändert sich dann?": "Same parameters, same FLOPs – what changes then?",
+    "Alle vier Balken haben 16 Standard-FFN an Expertenparametern und 2 davon je Token aktiv, so die Bildunterschrift. Es ändern sich zwei andere Zahlen. Die Kombinationen: Der geteilte Expert allein senkt 120 auf 15, genau k/n = 2/16, und erst die Segmentierung holt sie zurück, auf 4.495 und 553.270.671. Und die Größe des geteilten Experten: „1 shared expert“ ist in (b) ein ganzes Standard-FFN und trägt 50 % der aktiven Rechnung, in (c) ein halbes mit 25 %, in (d) ein Viertel mit 12,5 %. Balken (b) liegt trotz eines Achtels der Kombinationen in vier von sechs Benchmarks über (a). Die Kombinationen erklären den Gewinn des geteilten Experten also nicht.": "All four bars have 16 standard FFNs of expert parameters and 2 of them active per token, as the caption says. Two other numbers change. The combinations: the shared expert alone cuts 120 down to 15, exactly k/n = 2/16, and only the segmentation brings them back, to 4,495 and 553,270,671. And the size of the shared expert: “1 shared expert” is a whole standard FFN in (b) and carries 50 % of the active compute, half of one with 25 % in (c), a quarter with 12.5 % in (d). Despite an eighth of the combinations, bar (b) lies above (a) in four of six benchmarks. So the combinations do not explain the shared expert's gain.",
+    "Mehr als tausendmal weniger Kombinationen, kaum ein Unterschied": "More than a thousand times fewer combinations, hardly a difference",
+    "DeepSeekMoE hält 64 Experten mit 8 aktiven fest und isoliert 1, 2 oder 4 davon als geteilte. Die Kombinationen fallen von 553.270.671 über 61.474.519 auf 487.635, insgesamt um den Faktor 1.134,6, und der geteilte Anteil steigt von 12,5 % auf 50 %. Der Pile-Loss steht bei 1,808; 1,806 und 1,811, eine Spanne von 0,005; laut der Arbeit „do not significantly impact the performance“. Behalten hat sie das Verhältnis 1:3 der zweiten Zeile, 2 geteilte zu 6 gerouteten aktiven, und das ist der Aufbau von DeepSeekMoE 16B: 2 geteilt + 6 von 64. Dass der geteilte Expert im fertigen Modell trotzdem trägt, zeigt §4.5: ihn abschalten und dafür einen gerouteten mehr aktivieren hebt den Pile-Loss von 1,808 auf 2,414.": "DeepSeekMoE holds 64 experts with 8 active fixed and isolates 1, 2 or 4 of them as shared. The combinations fall from 553,270,671 via 61,474,519 to 487,635, by a factor of 1,134.6 in all, and the shared share rises from 12.5 % to 50 %. The Pile loss stands at 1.808, 1.806 and 1.811, a spread of 0.005; according to the paper, the ratios “do not significantly impact the performance”. It kept the 1:3 ratio of the second row, 2 shared to 6 routed active, and that is the layout of DeepSeekMoE 16B: 2 shared + 6 of 64. That the shared expert still carries weight in the finished model is shown in §4.5: switching it off and activating one more routed expert instead raises the Pile loss from 1.808 to 2.414.",
+    "Die Kombinationen explodieren, der Gewinn nicht": "The combinations explode, the gain does not",
+    "OLMoE hält aktive und Gesamtparameter fest und teilt die Experten feiner: 8 mit 1 aktiven, 32 mit 4, 64 mit 8. Die Kombinationen steigen von 8 auf 35.960 und dann auf 4.426.165.368 – der zweite Schritt multipliziert sie mit 123.085,8. Gemessen bringt der erste Schritt rund 10 % bei HellaSwag und MMLU nach rund 130 Mrd. Tokens, der zweite nur noch 1–2 %; die Arbeit nennt das „diminishing returns“. Die Kombinationen sind eine Obergrenze dafür, wie fein der Router mischen kann, keine Skala für die Qualität. 4.426.165.368 ist zugleich die Zahl, mit der DeepSeekMoE §3.1 die Segmentierung begründet.": "OLMoE holds active and total parameters fixed and splits the experts finer: 8 with 1 active, 32 with 4, 64 with 8. The combinations rise from 8 to 35,960 and then to 4,426,165,368 – the second step multiplies them by 123,085.8. Measured, the first step brings around 10 % on HellaSwag and MMLU after around 130 B tokens, the second only 1–2 %; the paper calls that “diminishing returns”. The combinations are an upper bound on how finely the router can mix, not a scale for quality. 4,426,165,368 is also the number with which DeepSeekMoE §3.1 motivates the segmentation.",
+    "„almost 90 %“ ist genau 7/8": "“almost 90 %” is exactly 7/8",
+    "OLMoE stellt 4 von 32 gerouteten Experten gegen 1 geteilten plus 3 von 31 und findet ähnliche Ergebnisse, mit geteiltem Expert etwas schlechter. Begründet wird das mit 35.960 gegen 4.495 Kombinationen, „almost 90 %“ weniger. Genau sind es 87,5 %, denn C(n − 1, k − 1)/C(n, k) = k/n = 4/32: Ein geteilter Expert behält immer genau den aktiven Anteil. DeepSeeks Schritt (a) → (b) verliert mit 2/16 dasselbe Achtel und gewinnt. Und OLMoEs Aufbau mit geteiltem Expert – 32 Experten, 4 aktiv, 1 geteilt – ist exakt DeepSeeks Balken (c), den Abb. 3 nie gegen 4 von 32 ohne geteilten Expert stellt. Die beiden Arbeiten widersprechen sich also nicht an derselben Stelle.": "OLMoE sets 4 of 32 routed experts against 1 shared plus 3 of 31 and finds similar results, slightly worse with the shared expert. The reason it gives: 35,960 against 4,495 combinations, “almost 90 %” fewer. Exactly it is 87.5 %, because C(n − 1, k − 1)/C(n, k) = k/n = 4/32: one shared expert always keeps exactly the active share. DeepSeek's step (a) → (b) loses the same eighth with 2/16 and gains. And OLMoE's layout with a shared expert – 32 experts, 4 active, 1 shared – is exactly DeepSeek's bar (c), which Fig. 3 never sets against 4 of 32 without a shared expert. So the two papers do not contradict each other at the same point.",
+    "Über die Kombinationen entscheidet k, nicht n": "k decides the combinations, not n",
+    "Gerechnet sind nur Spalten, die die Folie eindeutig festlegt: C(geroutet, aktiv) und der Anteil geteilter an allen aktiven Experten, gezählt in Einheiten eines gerouteten. DBRX mit 4 von 16 gegen Mixtral und Grok mit 2 von 8: 1.820 gegen 28, genau die „65x more possible combinations“ aus Databricks’ Ankündigung. Llama 4 (maverick) hat mit 128 Experten und 1 aktiven nur 128 Kombinationen, weniger als ST-MOE mit 2.016 bei der Hälfte der Experten, und GShards 2.048 Experten ergeben 2.096.128, weniger als DeepSeek v1 mit 74.974.368 aus 64. Der geteilte Anteil reicht von 0 % bis 50 %: „a few shared experts“ ist keine feste Größe. Die Spalte „Fine-grained ratio“ steht wie gedruckt; die Folie sagt nicht, auf welches dichte FFN sie sich bezieht, deshalb rechnet das Lab nicht mit ihr.": "Only columns the slide pins down are computed: C(routed, active) and the share of shared experts among all active ones, counted in units of one routed expert. DBRX with 4 of 16 against Mixtral and Grok with 2 of 8: 1,820 against 28, exactly the “65x more possible combinations” of Databricks' announcement. Llama 4 (maverick) with 128 experts and 1 active has only 128 combinations, fewer than ST-MOE with 2,016 at half the experts, and GShard's 2,048 experts give 2,096,128, fewer than DeepSeek v1 with 74,974,368 from 64. The shared share ranges from 0 % to 50 %: “a few shared experts” is no fixed size. The column “Fine-grained ratio” stands as printed; the slide does not say which dense FFN it refers to, so the lab does not compute with it.",
+    "Experten n = m·N und ihre Größe in Standard-FFN": "experts n = m·N and their size in standard FFNs",
+    "jeder Expert": "each expert",
+    "geteilt K_s · geroutet n − K_s": "shared K_s · routed n − K_s",
+    "aktiv je Token k = m·K · davon geroutet k − K_s": "active per token k = m·K · of them routed k − K_s",
+    "Expertenparameter gesamt n/m, in Standard-FFN": "expert parameters in total n/m, in standard FFNs",
+    "aktiv je Token k/m, in Standard-FFN": "active per token k/m, in standard FFNs",
+    "Anteil des geteilten Experten an der aktiven Rechnung K_s/k": "share of the shared experts in the active compute K_s/k",
+    "Kombinationen des Routers C(n − K_s, k − K_s)": "the router's combinations C(n − K_s, k − K_s)",
+    "übrig gegenüber ohne geteilten Expert, C(n − K_s, k − K_s)/C(n, k)": "left compared with no shared expert, C(n − K_s, k − K_s)/C(n, k)",
+    "alles – kein geteilter Expert": "all of them – no shared expert",
+    "Kombinationen gegenüber der ersten Zeile dieser Studie": "combinations against the first row of this study",
+    "Pile-Loss laut DeepSeekMoE §4.4 · Abstand zur ersten Zeile": "Pile loss according to DeepSeekMoE §4.4 · difference to the first row",
+    "Kein geteilter Expert.": "No shared expert.",
+    "Der Router wählt alle k aus allen n, also C(n, k) Teilmengen.": "The router picks all k from all n, so C(n, k) subsets.",
+    "Ein geteilter Expert behält genau k/n der Kombinationen.": "One shared expert keeps exactly k/n of the combinations.",
+    "C(n − 1, k − 1)/C(n, k) = k/n: Wer k aus n wählt, trifft einen bestimmten Experten mit Wahrscheinlichkeit k/n. Ist er immer aktiv, bleiben genau die Teilmengen, die ihn enthalten.": "C(n − 1, k − 1)/C(n, k) = k/n: whoever picks k of n hits a given expert with probability k/n. If it is always active, exactly the subsets that contain it remain.",
+    "Jeder weitere geteilte Expert multipliziert mit einem weiteren Bruch.": "Every further shared expert multiplies by a further fraction.",
+    "Mit K_s geteilten bleibt (k/n) · ((k − 1)/(n − 1)) · … mit K_s Faktoren übrig, jeder kleiner als der davor.": "With K_s shared ones, (k/n) · ((k − 1)/(n − 1)) · … with K_s factors remains, each smaller than the one before.",
+    "Die ganze Studie": "The whole study",
+    "Alle Konfigurationen dieser Studie mit Kombinationen und Messung": "All configurations of this study with combinations and measurement",
+    "Experten · aktiv · geteilt": "experts · active · shared",
+    "gesamt / aktiv, Standard-FFN": "total / active, standard FFNs",
+    "geteilter Anteil": "shared share",
+    "Kombinationen": "combinations",
+    "zur Zeile davor": "against the row before",
+    "Pile-Loss": "Pile loss",
+    "Gemessen heißt: so berichtet in der Quelle. Die Balken von Abb. 3 sind aus dem Diagramm abgelesen, das die Arbeit je Benchmark auf den besten Wert normiert.": "Measured means: as reported in the source. The bars of Fig. 3 are read off the chart, which the paper normalizes to the best value per benchmark.",
+    "Folie 23, wie gedruckt, und zwei gerechnete Spalten": "Slide 23, as printed, and two computed columns",
+    "Routing-Aufbau der zwölf Modelle von Folie 23": "Routing layout of the twelve models of slide 23",
+    "geroutet": "routed",
+    "aktiv": "active",
+    "geteilt": "shared",
+    "Fine-grained ratio, wie gedruckt": "fine-grained ratio, as printed",
+    "Kombinationen C(geroutet, aktiv)": "combinations C(routed, active)",
+    "geteilter Anteil der aktiven Experten": "shared share of the active experts",
+    "DBRX gegen Mixtral und Grok: C(16, 4)/C(8, 2)": "DBRX against Mixtral and Grok: C(16, 4)/C(8, 2)",
+    "die meisten Kombinationen · die wenigsten": "the most combinations · the fewest",
+    "geteilter Anteil, kleinster und größter Wert": "shared share, smallest and largest value",
+    "Die vier Antworten lesen dieselbe Rechnung: Bei festen Parametern ändern feinere Experten nur die Kombinationen, und ein geteilter Expert behält genau k/n von ihnen und trägt K_s/k der aktiven Rechnung. Ob er sich lohnt, entscheidet diese Rechnung nicht – die Messungen gehen bei gleichem Faktor auseinander und bewegen sich bei tausendfachem kaum.": "The four answers read the same calculation: at fixed parameters, finer experts change only the combinations, and a shared expert keeps exactly k/n of them and carries K_s/k of the active compute. Whether it pays off, this calculation does not decide – the measurements diverge at the same factor and barely move at a thousandfold one.",
+    "Alle vier Antworten stehen auf dem Schirm. Für die erste wähle Abb. 3 (c) und lies den geteilten Anteil. Für die zweite wähle OLMoEs Paar mit geteiltem Expert und lies die Zeile „übrig“. Für die dritte vergleiche dessen Experten, aktive und geteilte mit den vier Balken. Für die vierte wähle §4.4 und lies Kombinationen und Pile-Loss der drei Zeilen.": "All four answers are on the screen. For the first, pick Fig. 3 (c) and read the shared share. For the second, pick OLMoE's pair with a shared expert and read the row “left”. For the third, compare its experts, active and shared ones with the four bars. For the fourth, pick §4.4 and read the combinations and the Pile loss of the three rows.",
     "Speculative Sampling: eine Position, ein Durchsatz": "Speculative sampling: one position, one throughput",
     "Fall · Draft p gegen Target q": "Case · draft p against target q",
     "Prüfregel": "Verification rule",
