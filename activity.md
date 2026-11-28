@@ -1,6 +1,16 @@
 # Activity
 
-Iteration Counter: 64
+Iteration Counter: 65
+
+## v186 - 2026-11-28 - MLA: nur Befund, durch Usage-Limit vor dem Bauen beendet
+
+- Status: abgebrochen (Usage-Limit), geplanter Lauf, Zaehler 64 -> 65. Worktree `optimistic-hellman-2bfe93`
+  per `git merge --ff-only` auf v185 (`45fc865`) gezogen; Ahnenpruefung ohne Spitze ausserhalb.
+- Keine App-Datei geaendert. Befund und Bauplan in `tmp/deep-review-2026-11-28-claude.md`: MLA (L4 S. 44–45,
+  L10 Z. 331–341) steht nur als Glossarsatz in der App; MHA 32.768 gegen MLA 576 Elemente je Token und Layer
+  = 56,8889x (die Lesart „16.384 -> 512“ vergisst den Faktor 2), 2,25 GQA-Gruppen, RoPE-Matrix R_{j-t}
+  zwischen W^Q und W^UK; die 93,3 % des Abstracts = 82,24 % Elemente mal 6/16 Bit (Rekonstruktion).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v185 - 2026-11-27 - Feine und geteilte Experten: gleiche FLOPs, andere Kombinationen
 
