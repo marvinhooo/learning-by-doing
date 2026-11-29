@@ -1,6 +1,44 @@
 # Activity
 
-Iteration Counter: 65
+Iteration Counter: 66
+
+## v187 - 2026-11-29 - MLA: ein Latentvektor statt Keys und Values
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 65 -> 66. Der zugewiesene Worktree `musing-nobel-454b31`
+  stand auf v136 (`781cdad`); gebaut auf dem Kettenkopf v186 (`0979d74`, Branch
+  `claude/optimistic-hellman-2bfe93`) in einem neuen Worktree per `git worktree add -b` in den Scratchpad.
+  Ahnenpruefung ueber `refs/heads` und `refs/remotes`: keine Spitze ausserhalb. Haupt-Checkout seit dem
+  6. Oktober unberuehrt.
+- **v186s Bauplan umgesetzt.** MLA stand in der App als ein Glossarsatz ohne eine einzige Zahl. Quellen
+  diesmal lokal selbst gelesen: `2025 Lecture 4 - MoEs.pdf` S. 44–45 (die drei Gleichungen, „W^UK can be
+  merged into the Q projection“, der RoPE-Konflikt) und `Trace - lecture_10.pdf` S. 9 (Z. 333–335 die Masse,
+  Tabellen 8 und 9 im Bild).
+- **Neuer Befund ueber v186 hinaus: der gemessene Faktor gehoert einem anderen Zwilling.** Alle vier
+  gedruckten Cachezahlen von Table 9 entstehen exakt als 576 · L und 2 · Breite · L — Small 576 · 27 = 15.552
+  / 2 · 2.048 · 27 = 110.592, Large 576 · 60 = 34.560 / 2 · 7.168 · 60 = 860.160. Die MLA-Seite traegt also
+  DeepSeek-V2s 576, der MHA-Zwilling aber nicht dessen 128 × 128 = 16.384, sondern 7.168: gebaut auf dieselbe
+  Parameterzahl, nicht auf dieselbe Kopfform. Darum misst Table 9 24,8889 statt der gerechneten 56,8889.
+  Drei Faktoren gehoeren zu derselben Folie (32 die Lesart der Folie, 56,8889 vollstaendig, 24,8613 gedruckt
+  gemessen), und nur einer ist gemessen.
+- Formelkarte `mla-latent-cache` (DE/EN), Lecture 10 direkt nach `kv-cache` und Lecture 4 als letzte Formel
+  (deren Bonusfolien 44–45 drucken die Gleichungen); Concept `attention-variants` von „MHA, MQA & GQA“ auf
+  „MHA, MQA, GQA & MLA“ erweitert. 132 -> 133 Formeln. Die volle Suite hat die fehlende L4-Kuratierung
+  gefunden; der Guard haelt jetzt fuer jede genannte Quelle, dass die Lecture die Karte auch fuehrt.
+- Neues Lab `mla-cache` mit drei Ansichten: Cache-Ledger, Table 8/9 mit der Rekonstruktion, und eine
+  Absorptionsprobe auf 2x2-Ganzzahlen bei RoPE-Winkel π/2 (Scores 12, −5, −12, 5 gegen stur 12; entkoppelt
+  15, 13, 9, 11). Die zwei Regler sind in den Tabellenansichten wirkungslos und werden dort ausgeblendet.
+  69 -> 70 Labs.
+- Guard-Block `card mla latent cache` (142 -> 143 Bloecke, 1.374 Pruefungen) mit komplexer Arithmetik als
+  zweitem Rechenweg, Render-Sweep-Registrierung samt `forbid`-Ankern fuer die Falle.
+- **Mutationstest:** 37 Mutationen, **0 entkommen, 0 inert**, zwei gruene Kontrollmutationen, Kontrolle vor
+  und nach gruen. Schlankfassung ~1 s je Lauf. Zwei Funde an eigener Arbeit: die Karte druckte 24,8611
+  statt 24,8613, und 2.048 -> 2.049 entkam zunaechst, weil die auf 0,1K gerundete Tabellenzahl die Breite
+  gar nicht eindeutig festlegt — die Eindeutigkeit kommt erst aus „eine Attention-Breite ist eine ganze
+  Zahl von Koepfen der Breite 128“, und das verlangt der Guard jetzt, statt Eindeutigkeit zu behaupten.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: 72 headless Renders (36 Zustaende x 2 Sprachen) mit
+  Ruecklesepruefung jeder gedruckten Zahl, dazu der eingebaute Render-Sweep samt DOM-Stub-Pfad.
+- Cache-Bump auf **v163** (sw.js zweimal, index.html, README; README-Zaehlungen 133 Formeln, 70 Labs).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v186 - 2026-11-28 - MLA: nur Befund, durch Usage-Limit vor dem Bauen beendet
 

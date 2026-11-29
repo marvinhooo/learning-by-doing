@@ -1085,28 +1085,35 @@ window.CS336_EN = Object.freeze({
       ]
     },
     "attention-variants": {
-      "title": "MHA, MQA & GQA",
+      "title": "MHA, MQA, GQA & MLA",
       "level": "Advanced",
-      "summary": "Multi-Head Attention (MHA), Multi-Query Attention (MQA), and Grouped-Query Attention (GQA) differ in how many Query Heads have their own Key and Value Heads.",
-      "terms": [["MHA (Multi-Head Attention)", "The standard attention architecture where query, key, and value head counts are identical: H_q = H_kv. Example: For H_q = 32 and H_kv = 32, all 32 query heads have unique key and value heads."], ["MQA (Multi-Query Attention)", "An extreme architecture where all query heads share a single key and value head: H_kv = 1. Example: For H_q = 32 and H_kv = 1, all 32 queries attend to a single key/value stream, shrinking KV cache to 1/32 (~3.1%)."], ["GQA (Grouped-Query Attention)", "A hybrid architecture grouping query heads into clusters sharing key and value heads (1 < H_kv < H_q). Example: For H_q = 32 and H_kv = 8, each group of 32 / 8 = 4 query heads shares a KV head, reducing KV cache by a factor of 4."], ["KV cache memory footprint", "RAM consumed by historical key and value activations: 2 · B · T · H_kv · d_head · bytes. Example: For B = 4, T = 4096, d_head = 64 in 16-bit (2 bytes), MHA with H_kv = 32 requires 2·4·4096·32·64·2 = 134,217,728 bytes (128 MB), whereas GQA with H_kv = 8 uses only 33,554,432 bytes (32 MB)."], ["FLOPs (Floating-Point Operations)", "Measures floating-point operations across projections and score evaluations. Example: Generating a single token, GQA reduces projection FLOPs for K and V while drastically cutting memory bandwidth bottlenecks."], ["Inference memory bandwidth", "During autoregressive token decoding, memory bandwidth reading the KV cache from VRAM bounds speed far more than compute capability. Example: Using GQA with H_kv = 8 instead of 32 reads 4x fewer bytes per token from memory, multiplying decoding throughput."], ["Group size (H_q / H_kv)", "The number of query heads mapped to each shared key/value head; H_q must be evenly divisible by H_kv. Example: For H_q = 64 and H_kv = 8, the group size is 64 / 8 = 8 query heads per group."], ["Head dimension (d_head)", "The feature dimensionality of each individual attention head, satisfying H_q · d_head = D_model. Example: For hidden size D = 4096 and H_q = 32 query heads, each head has dimension d_head = 4096 / 32 = 128."]],
+      "summary": "Multi-Head Attention (MHA), Multi-Query Attention (MQA), and Grouped-Query Attention (GQA) differ in how many Query Heads have their own Key and Value Heads. Multi-Head Latent Attention (MLA) leaves that ladder and stores their common preimage instead.",
+      "terms": [["MHA (Multi-Head Attention)", "The standard attention architecture where query, key, and value head counts are identical: H_q = H_kv. Example: For H_q = 32 and H_kv = 32, all 32 query heads have unique key and value heads."], ["MQA (Multi-Query Attention)", "An extreme architecture where all query heads share a single key and value head: H_kv = 1. Example: For H_q = 32 and H_kv = 1, all 32 queries attend to a single key/value stream, shrinking KV cache to 1/32 (~3.1%)."], ["GQA (Grouped-Query Attention)", "A hybrid architecture grouping query heads into clusters sharing key and value heads (1 < H_kv < H_q). Example: For H_q = 32 and H_kv = 8, each group of 32 / 8 = 4 query heads shares a KV head, reducing KV cache by a factor of 4."], ["MLA (Multi-Head Latent Attention)", "Stores neither keys nor values but their common preimage: a latent vector c_t of width d_c from which both are reconstructed on read, plus d_h^R uncompressed dimensions, shared across all heads, that carry rotary position embedding (RoPE), the positional rotation from lecture 3. Example: DeepSeek-V2 replaces 2 · 128 · 128 = 32,768 stored elements per token and layer with 512 + 64 = 576, a factor of 56.8889; expressed as GQA that would be 576 / (2 · 128) = 2.25 groups."], ["Absorption of W^UK", "Because the score ⟨h W^Q, W^UK c⟩ applies two constant matrices one after the other, they may be collapsed into one: ⟨h W^Q W^UK, c⟩. Example: this is why the cache is never decompressed — the query moves into latent space once, after which every cached token costs only one dot product of width d_c."], ["KV cache memory footprint", "RAM consumed by historical key and value activations: 2 · B · T · H_kv · d_head · bytes. Example: For B = 4, T = 4096, d_head = 64 in 16-bit (2 bytes), MHA with H_kv = 32 requires 2·4·4096·32·64·2 = 134,217,728 bytes (128 MB), whereas GQA with H_kv = 8 uses only 33,554,432 bytes (32 MB)."], ["FLOPs (Floating-Point Operations)", "Measures floating-point operations across projections and score evaluations. Example: Generating a single token, GQA reduces projection FLOPs for K and V while drastically cutting memory bandwidth bottlenecks."], ["Inference memory bandwidth", "During autoregressive token decoding, memory bandwidth reading the KV cache from VRAM bounds speed far more than compute capability. Example: Using GQA with H_kv = 8 instead of 32 reads 4x fewer bytes per token from memory, multiplying decoding throughput."], ["Group size (H_q / H_kv)", "The number of query heads mapped to each shared key/value head; H_q must be evenly divisible by H_kv. Example: For H_q = 64 and H_kv = 8, the group size is 64 / 8 = 8 query heads per group."], ["Head dimension (d_head)", "The feature dimensionality of each individual attention head, satisfying H_q · d_head = D_model. Example: For hidden size D = 4096 and H_q = 32 query heads, each head has dimension d_head = 4096 / 32 = 128."]],
       "mental": "Several searchers can each ask their own question; these are the Query Heads, parallel Attention subspaces. In Multi-Head Attention, every searcher also has a separate register of Keys and Values; in Multi-Query Attention, they all share one register. Grouped-Query Attention forms groups of searchers that share a register, creating a compromise between expressive power and inference cost.",
       "details": [
         "Multi-Head Attention (MHA) typically shapes Queries, Keys, and Values as B×H_q×T×d_head and sets H_kv=H_q. Each Attention Head is a parallel attention channel that computes its own compatibility scores across the T positions.",
         "Multi-Query Attention (MQA) uses H_kv=1, while Grouped-Query Attention (GQA) uses a smaller number 1<H_kv<H_q. With H_q=32 and H_kv=8, each group of four Query Heads shares the same Keys and Values; the mapping must be explicit in the shapes or broadcasting, and H_q must be divisible by H_kv.",
         "During autoregressive Decoding, the Key-Value Cache stores roughly two tensors per Layer with shape B×T×H_kv×d_head. Fewer Key-Value Heads therefore reduce Cache memory and bytes read almost proportionally, although MQA can cost some model quality; GQA often offers a favorable middle ground."
+,
+        "Multi-Head Latent Attention (MLA) leaves this series rather than continuing it. MHA, GQA and MQA always store H_kv · d_head elements per token, layer and tensor and differ only in H_kv; MLA instead stores a single latent vector c_t = W^DKV · h_t, from which key and value are reconstructed through W^UK and W^UV. That removes both factors the other variants share: the number of heads and the factor 2 for keys and values. Lecture 4 shows the equations on slide 45, lecture 10 the measures: N·H = 16,384 compressed to d_c = 512.",
+        "The price is rotary position embedding (RoPE), the positional rotation from lecture 3. Without it, W^UK can be pulled into the Q projection so that the stored latent vector is read directly. With RoPE a rotation R_{j−t} sits between W^Q and W^UK that depends on the offset between the two positions, and a single precomputed product no longer exists. DeepSeek's way out is to rotate only part of it: d_h^R = 64 dimensions stay uncompressed, carry RoPE and are shared across all heads; the compressed remainder stays absorbable. That is why the sum reads 512 + 64."
       ],
       "pitfalls": [
         "Confusing fewer Key-Value Heads with fewer Query Heads: MQA and GQA retain many Query Heads and share only Keys and Values.",
         "Considering only training FLOPs: The main benefit often appears during memory-bandwidth-bound Decoding because the Key-Value Cache is smaller.",
-        "Combining arbitrary H_q and H_kv values: Without an integer group mapping, Query Heads cannot be assigned unambiguously to a Key-Value group."
+        "Combining arbitrary H_q and H_kv values: Without an integer group mapping, Query Heads cannot be assigned unambiguously to a Key-Value group.",
+        "Computing MLA's saving against half the reference: lecture 10's N·H = 16,384 is the width of keys or values, and MHA stores both. The factor against 576 is 56.8889, not 32.",
+        "Treating the absorption of W^UK as valid under RoPE: at offset zero it happens to be right, because R_0 is the identity. A test that only checks the token just generated against itself never sees the bug."
       ],
       "checks": [
         "What is the Query-group size when H_q=32 and H_kv=8, and which tensors are shared within the group?",
-        "Why does a smaller H_kv particularly accelerate autoregressive Decoding?"
+        "Why does a smaller H_kv particularly accelerate autoregressive Decoding?",
+        "DeepSeek-V2 stores 576 elements per token and layer instead of 2 · 128 · 128. Which GQA group count does that correspond to, and why does MLA's computation contain neither a factor 2 nor d_head?"
       ],
       "answers": [
         "The group size is H_q/H_kv=4. Each of the four Query Heads uses its own slice of the Query parameters and Query activations; in code, these slices are usually computed together by a fused Linear Layer. Within the group, they share the same Key- and Value-Head activations.",
-        "For each new token, the stored Keys and Values of all previous positions must be read. A smaller H_kv reduces exactly this Cache and its memory traffic, which often limits step-by-step Decoding more than raw compute performance does."
+        "For each new token, the stored Keys and Values of all previous positions must be read. A smaller H_kv reduces exactly this Cache and its memory traffic, which often limits step-by-step Decoding more than raw compute performance does.",
+        "576 / (2 · 128) = 2.25 groups — finer than any integral GQA, since one group already costs 2 · 128 = 256 elements and two groups cost 512. The factor 2 is missing because one latent vector carries key and value at once: both are linear images of the same c_t, and only the preimage is stored. d_head is missing because c_t does not exist per head but once for the whole layer; its width d_c is chosen freely and is not tied to a head shape. The only item left in the sum that still recalls a head width is d_h^R = 64 — and even that is shared across all heads."
       ]
     },
     "moe": {
@@ -4482,6 +4489,60 @@ window.CS336_EN = Object.freeze({
       "check": "Where do factor 2 and axis S come from, why is Q not stored as history, and which quantity does GQA reduce?",
       "answer": "Factor two counts Keys and Values as equally shaped tensors. S counts every previous position whose K and V will be read again. Q is relevant only to the currently computed position and is not needed as history. GQA reduces H_kv and therefore Cache size and memory traffic."
     },
+    "mla-latent-cache": {
+      "cat": "Inference",
+      "title": "MLA: one latent vector instead of keys and values",
+      "read": "Per layer and token position, store no longer one key and one value vector per head, but a single compressed latent vector of width d_c, plus d_h^R uncompressed dimensions that carry RoPE and are shared across all heads.",
+      "purpose": "How small does the KV cache get when keys and values are not stored but reconstructed from a shared latent vector on read — and what does RoPE cost here?",
+      "dims": "Per layer and position, c_t has shape [B,S,d_c] and the RoPE key [B,S,d_h^R]; neither carries a head axis. After multiplying by L and b_KV, M_MLA is a byte count. Two things are missing compared with M_KV: the factor 2, because one latent vector carries keys and values at once, and H_kv · d_head, because nothing is stored per head.",
+      "vars": [
+        [
+          "M_MLA",
+          "bytes occupied by the compressed cache"
+        ],
+        [
+          "L",
+          "number of transformer layers; each keeps its own cache"
+        ],
+        [
+          "B",
+          "number of sequences decoded concurrently"
+        ],
+        [
+          "S",
+          "number of token positions already stored per sequence"
+        ],
+        [
+          "d_c",
+          "width of the latent vector c_t = W^DKV · h_t; DeepSeek-V2 uses 512"
+        ],
+        [
+          "d_h^R",
+          "extra, uncompressed dimensions that carry RoPE; DeepSeek-V2 uses 64. This key is shared across all heads and therefore appears only once in the sum"
+        ],
+        [
+          "b_KV",
+          "bytes per stored value"
+        ],
+        [
+          "W^DKV",
+          "down projection that produces the latent vector from the hidden state"
+        ],
+        [
+          "W^UK, W^UV",
+          "up projections that reconstruct key and value from the same c_t; neither of them is stored"
+        ],
+        [
+          "H_kv · d_head",
+          "what stands in this place in M_KV and disappears entirely here"
+        ]
+      ],
+      "intuition": "A token's key and value are both linear images of the same hidden state. Instead of storing both images, MLA stores one preimage and computes them on read. This is not paid for in arithmetic, because W^UK sits between query and latent in the score and can be pulled into the Q projection: ⟨h W^Q, W^UK c⟩ = ⟨h W^Q W^UK, c⟩. The product W^Q W^UK is computed once; after that the cache is never decompressed but read directly.",
+      "pitfall": "Reading the missing factor 2 correctly and then setting it against the wrong reference: lecture 10 names N·H = 16,384, and that is the width of keys or values. MHA stores both, so 32,768 elements per token and layer — the factor is 56.8889, not 32. The second mistake is to treat absorption as free. Under RoPE a rotation that depends on the position offset sits between W^Q and W^UK; a once-precomputed product is then correct only at offset zero — exactly where a test will not notice.",
+      "example": "Lecture 10 (lines 333–335) gives DeepSeek-V2's measures: n_h = 128 heads of d_head = 128, so N·H = 16,384, compressed to d_c = 512, plus d_h^R = 64 for RoPE, 576 together. (1) MHA stores keys and values per token and layer: 2 · 128 · 128 = 32,768 elements. (2) MLA stores 512 + 64 = 576. The factor is 32,768/576 = 56.8889. (3) The slide suggests “16,384 → 512”, hence 32; it counts only one of the two matrices and drops the 64. Both numbers sit on the same slide, and neither is the measured one. (4) Expressed as GQA: 576/(2 · 128) = 2.25 groups — finer than any integral GQA. (5) Table 9 measures a third ratio: 860.2K → 34.6K elements per token, a factor of 24.8613. There the MHA twin is not 128 × 128 wide but built to the same parameter count; 34.6K is 576 · 60 layers.",
+      "check": "Why is the factor 2 missing from M_MLA, why does d_head no longer appear, and why does absorbing W^UK into the Q projection work only without RoPE?",
+      "answer": "(a) In M_KV the factor 2 counts two stored tensors, keys and values. MLA stores neither of them but their common preimage: c_t = W^DKV · h_t, from which k_t = W^UK · c_t and v_t = W^UV · c_t. One latent vector therefore carries both, and the 2 has nothing left to count. This point is half of the gain: miss it and you compare 16,384 instead of 32,768 against 576, computing half the factor. (b) d_head and H_kv disappear because the latent vector does not exist per head. In MHA, MQA and GQA the stored width is always H_kv · d_head, a number of heads times their width; d_c is instead chosen freely and stands once for the whole layer. That is also why MLA cannot be expressed as a GQA group count unless fractional groups are allowed: 576/(2 · 128) = 2.25. (c) Without RoPE the score is ⟨h W^Q, W^UK c⟩, and since both matrices are constant they may be collapsed into one: ⟨h W^Q W^UK, c⟩. Then each step projects one query into latent space and afterwards only multiplies it with the cached c — the cache is never decompressed. With RoPE the score becomes ⟨h W^Q R_t, R_j W^UK c⟩ = ⟨h W^Q R_{j−t} W^UK, c⟩. The rotation R_{j−t} depends on the offset between the two positions and sits between the two matrices, so there is no longer one shared product but one per offset. At j = t, R_0 is the identity, so the precomputed product happens to be right — a test that checks only the current token against itself never sees the bug. DeepSeek's way out is not to rotate everything: d_h^R = 64 dimensions stay uncompressed and carry RoPE, the rest stays absorbable. That is why the sum reads 512 + 64 and not 512."
+    },
     "inference-params-gqa": {
       "cat": "Inference",
       "title": "GQA Transformer: Matrix-Parameter Breakdown",
@@ -6388,6 +6449,7 @@ window.CS336_EN = Object.freeze({
     }
   },
   "formulaRefs": {
+    "mla_latent_cache": "L4 p. 44–45 · L10 lines 331–341",
     "utf8_byte_width": "A1 p. 3–5 (§2.1–2.2) · L1 p. 14–15",
     "bpe_merge_rule": "L1 p. 16–17 · A1 p. 5–7",
     "matmul": "A1 p. 17–18",
@@ -7669,6 +7731,43 @@ window.CS336_EN = Object.freeze({
       "misconception": "The usual error is to take finer experts for more parameters or more compute; both stay exactly the same, only the combinations grow. The second is to take the combinations for a measure of quality: a shared expert always keeps exactly k/n of them, an eighth in DeepSeek's Fig. 3 as in OLMoE – and the same calculation predicts the same in both papers while the measurements diverge.",
       "transferQuestion": "A classmate says: “DeepSeek shows that shared experts help, OLMoE shows that they do not. One of the two papers has a mistake.” What does this lab say about that?",
       "transferAnswer": "Neither has to have a mistake, because they do not measure the same comparison. In DeepSeek's Fig. 3 the only measurement with and without a shared expert at the same segmentation is (a) against (b) at m = 1, and there the shared expert carries 50 % of the active compute. OLMoE measures at 32 experts with 4 active, where it carries 25 % – that is exactly the routing layout of DeepSeek's bar (c), 1 shared + 3 of 31, which Fig. 3 never sets against 4 of 32 without a shared expert. The combinations do not settle the dispute either: in both cases exactly k/n = 1/8 remains with one shared expert, 15 of 120 and 4,495 of 35,960, and in DeepSeekMoE §4.4 1,134.6 times fewer combinations move the Pile loss by 0.003. What remains: a shared expert is a dense path within the same compute budget, and whether it pays off is a question of measurement for each layout – the two papers answer it for different layouts."
+    },
+    "mla-cache": {
+      "title": "MLA: one latent vector instead of keys and values",
+      "time": "14 min",
+      "desc": "Lecture 4 prints MLA's three equations on slide 45, the remark that “W^UK can be merged into the Q projection”, and the conflict with RoPE; lecture 10 supplies the measures (N·H = 16,384 down to C = 512, plus 64, 576 together) and tables 8 and 9. Work through both: what actually sits in the cache — and why the merge works without RoPE and fails with it.",
+      "mental": "MHA, GQA and MQA always store H_kv · d_head elements per token, layer and tensor, and only turn the H_kv dial. MLA does not turn that dial; it stores something else: not key and value but their common preimage c_t = W^DKV · h_t. Both are linear images of it, so the preimage suffices. That removes the factor 2 and the head axis in one stroke — and creates a new problem, because RoPE lands exactly between the two matrices one wanted to merge.",
+      "formula": "M_MLA/token/layer = d_c + d_h^R  ·  M_MHA/token/layer = 2 · n_h · d_head  ·  GQA equivalent = (d_c + d_h^R)/(2 · d_head)  ·  without RoPE ⟨h W^Q, W^UK c⟩ = ⟨h W^Q W^UK, c⟩  ·  with RoPE ⟨h W^Q R_t, R_j W^UK c⟩ = ⟨h W^Q R_{j−t} W^UK, c⟩",
+      "symbols": [
+        [
+          "n_h, d_head",
+          "Number of attention heads and the width of one head; DeepSeek-V2 uses 128 and 128, so N·H = 16,384."
+        ],
+        [
+          "d_c",
+          "Width of the latent vector, 512. It is chosen freely and not assembled from heads."
+        ],
+        [
+          "d_h^R",
+          "Uncompressed dimensions carrying RoPE, 64. This key is shared across all heads."
+        ],
+        [
+          "W^DKV, W^UK, W^UV",
+          "The down projection into latent space and the two up projections that reconstruct key and value from it."
+        ],
+        [
+          "Δ = j − t",
+          "Offset between the position of the stored key and that of the current token. R_Δ is the matching rotation; R_0 is the identity."
+        ],
+        [
+          "explicit / absorbed",
+          "The explicit route reconstructs the key from the cache and then computes the score; the absorbed route pulls W^UK into the Q projection and reads the cache directly."
+        ]
+      ],
+      "observe": "Start in the cache ledger and read the first three rows: 32,768 against 576 is a factor of 56.8889, while the slide suggests 32. Say where the difference comes from before reading the box below it. Then switch to tables 8 and 9 and work out why a third factor stands there. Finally, in the absorption probe, set RoPE to all dimensions and move Δ from 0 to 1 — that is exactly where the illegitimate merge is exposed, and at Δ = 0 it is not.",
+      "misconception": "The first error is to treat MLA as the next rung of the ladder MHA → GQA → MQA. That ladder turns an integral number of heads down and hits the floor at 2 · d_head; MLA leaves it and lands at 2.25 groups, a value GQA cannot take at all. The second is to read lecture 10's “16,384 → 512” as the saving: 16,384 is the width of keys or values, and both are stored. The third is to treat absorption as a mere implementation detail — it is the reason 64 dimensions have to stay uncompressed in the first place.",
+      "transferQuestion": "You are reimplementing MLA, pull W^UK into the Q projection as slide 45 suggests, and then rotate query and key with RoPE the way you know it from your MHA implementation. Your test compares the score of the token just generated with itself and is green. What have you built?",
+      "transferAnswer": "A silent bug that this particular test cannot see. The absorption ⟨h W^Q, W^UK c⟩ = ⟨h W^Q W^UK, c⟩ holds because both matrices are constant. As soon as RoPE enters, R_Δ sits between them: ⟨h W^Q R_t, R_j W^UK c⟩ = ⟨h W^Q R_{j−t} W^UK, c⟩, and that product depends on the offset. Your precomputed W^Q W^UK corresponds to R_0, that is, offset zero — and offset zero is exactly what your test checks, because it sets the current token against itself. At Δ = 0, R_0 is the identity, both routes give the same number, and the test turns green. For every other token in the context the score is wrong, and not slightly so: in this lab's probe it jumps from 12 to −5, −12 and 5, while the absorbed computation stubbornly claims 12. The model would train but could no longer tell positions apart. The way out is DeepSeek's: do not put RoPE on the compressed part, but on d_h^R = 64 extra dimensions, shared across all heads, that are cached uncompressed. The rest stays absorbable, and 512 becomes 512 + 64 = 576. A test that would have caught this needs only two positions instead of one."
     },
     "rlvr-system-transfer": {
       "title": "A5 §6.4 · the 32-fold plan and the clip fraction",
@@ -16041,5 +16140,119 @@ window.CS336_EN = Object.freeze({
     "contiguous().view(m, n) · erst ordnen, dann sehen": "contiguous().view(m, n) · order first, then view",
     "reshape(m, n) · die bequeme Variante": "reshape(m, n) · the convenient variant",
     "Sage in Modus A vor jedem Wechsel voraus, welche der acht Prüfungen anschlägt. Vier der fünf Varianten sind fehlerhaft, und fünf Prüfungen bestehen bei allen vier. Sage in Modus C voraus, ob der Aufruf eine Ausnahme wirft — und getrennt davon, ob die Werte danach noch stimmen. Bei m = n sind das zwei verschiedene Antworten.": "In mode A, predict before every change which of the eight checks catches it. Four of the five variants are faulty, and five checks pass for all four. In mode C, predict whether the call raises an exception — and, separately from that, whether the values are still right afterwards. At m = n those are two different answers."
+,
+    "kein Head-Index": "no head index",
+    "MHA je Token und Layer · Keys und Values, 2 · n_h · d_head": "MHA per token and layer · keys and values, 2 · n_h · d_head",
+    "MLA je Token und Layer · d_c + d_h^R, ohne Head-Achse und ohne Faktor 2": "MLA per token and layer · d_c + d_h^R, no head axis and no factor 2",
+    "vollständiger Faktor, beide Tensoren gezählt": "complete factor, both tensors counted",
+    "die Lesart der Folie · N·H = 16.384 auf C = 512": "the slide's reading · N·H = 16,384 down to C = 512",
+    "mit den 64 dazu": "with the 64 included",
+    "als GQA ausgedrückt · (d_c + d_h^R)/(2 · d_head)": "expressed as GQA · (d_c + d_h^R)/(2 · d_head)",
+    "Gruppen": "groups",
+    "Was je Token und Layer wirklich im Cache liegt": "What is actually in the cache per token and layer",
+    "Lecture 10, Z. 333–335 · Lecture 4, Folie 44–45 · DeepSeek-V2: n_h = 128, d_head = 128, d_c = 512, d_h^R = 64": "Lecture 10, lines 333–335 · Lecture 4, slides 44–45 · DeepSeek-V2: n_h = 128, d_head = 128, d_c = 512, d_h^R = 64",
+    "Der Faktor 2 ist die halbe Ersparnis.": "The factor 2 is half of the saving.",
+    "Lecture 10 schreibt „reduce N*H = 16384 to C = 512“, und N·H ist die Breite von Keys oder Values. MHA speichert beide, also 32.768 Elemente, MLA keines von beiden, sondern ihr gemeinsames Urbild. Wer die Folie wörtlich als Faktor 32 liest, verschenkt genau den Punkt, der MLA von GQA unterscheidet: Dort halbiert kein Trick die Zwei, denn Keys und Values werden einzeln gespeichert.": "Lecture 10 writes “reduce N*H = 16384 to C = 512”, and N·H is the width of keys or values. MHA stores both, so 32,768 elements; MLA stores neither, but their common preimage. Reading the slide literally as a factor of 32 gives away exactly the point that separates MLA from GQA: there, no trick halves the two, because keys and values are stored separately.",
+    "Gespeicherte Elemente je Token und Layer für vier Attention-Varianten": "Stored elements per token and layer for four attention variants",
+    "gespeicherte Breite": "stored width",
+    "Elemente je Token und Layer": "elements per token and layer",
+    "Faktor gegen MHA": "factor against MHA",
+    "2,25 Gruppen gibt es nicht, und genau das ist die Aussage.": "There is no such thing as 2.25 groups, and that is precisely the point.",
+    "GQA kann nur ganzzahlig: eine Gruppe kostet 2 · 128 = 256 Elemente, zwei kosten 512, drei kosten 768. MLAs 576 liegt dazwischen, weil seine Breite nicht aus Köpfen zusammengesetzt ist, sondern frei gewählt wurde. Die Reihe MHA → GQA → MQA regelt eine ganze Zahl herunter und stößt bei 256 auf den Boden; MLA verlässt die Reihe und landet mit 576 trotzdem näher am Boden als jedes GQA mit mehr als zwei Gruppen.": "GQA can only be integral: one group costs 2 · 128 = 256 elements, two cost 512, three cost 768. MLA's 576 falls in between, because its width is not assembled from heads but chosen freely. The ladder MHA → GQA → MQA turns an integer down and hits the floor at 256; MLA leaves the ladder and still lands, at 576, closer to that floor than any GQA with more than two groups.",
+    "der Faktor aus DeepSeek-V2s eigener Kopfform · 2 · 128 · 128 gegen 576": "the factor from DeepSeek-V2's own head shape · 2 · 128 · 128 against 576",
+    "der Faktor, den Table 9 misst · Large MoE": "the factor table 9 measures · large MoE",
+    "Breite des MHA-Zwillings, aus seiner eigenen Zahl zurückgerechnet": "width of the MHA twin, recovered from its own figure",
+    "statt": "instead of",
+    "Drei Faktoren, eine Folie – und nur einer ist gemessen": "Three factors, one slide — and only one of them is measured",
+    "Lecture 10, Z. 339–341 · DeepSeek-V2 Table 8 und Table 9, wie im Trace abgedruckt": "Lecture 10, lines 339–341 · DeepSeek-V2 tables 8 and 9, as reprinted in the trace",
+    "Table 9: KV-Cache je Token, gedruckt und nachgebaut": "Table 9: KV cache per token, as printed and rebuilt",
+    "Modellpaar": "model pair",
+    "MHA, gedruckt": "MHA, as printed",
+    "MLA, gedruckt": "MLA, as printed",
+    "Anteil": "share",
+    "Faktor, gedruckt": "factor, as printed",
+    "nachgebaut aus Layern und Breite": "rebuilt from layers and width",
+    "Faktor, exakt": "factor, exact",
+    "Der gemessene Faktor ist nicht der gerechnete, weil der Zwilling ein anderer ist.": "The measured factor is not the computed one, because the twin is a different model.",
+    "Alle vier gedruckten Cachezahlen entstehen exakt als 576 · L und 2 · Breite · L: 576 · 27 = 15.552 und 2 · 2.048 · 27 = 110.592, 576 · 60 = 34.560 und 2 · 7.168 · 60 = 860.160. Die MLA-Seite trägt also wirklich DeepSeek-V2s 576, der MHA-Zwilling aber nicht dessen 128 × 128 = 16.384, sondern 7.168 – er wurde auf dieselbe Parameterzahl gebaut, nicht auf dieselbe Kopfform. Deshalb misst Table 9 Faktor 24,8889, während DeepSeek-V2s eigene Maße 56,8889 ergeben. Beide Zahlen sind richtig; sie beantworten verschiedene Fragen.": "All four printed cache figures arise exactly as 576 · L and 2 · width · L: 576 · 27 = 15,552 and 2 · 2,048 · 27 = 110,592; 576 · 60 = 34,560 and 2 · 7,168 · 60 = 860,160. So the MLA side really does carry DeepSeek-V2's 576, but the MHA twin does not carry its 128 × 128 = 16,384 — it carries 7,168, because it was built to the same parameter count, not to the same head shape. That is why table 9 measures a factor of 24.8889 while DeepSeek-V2's own measures give 56.8889. Both numbers are correct; they answer different questions.",
+    "Table 8 · die Leiter, die MLA schlagen muss": "Table 8 · the ladder MLA has to beat",
+    "Table 8: weniger Key-Value-Heads kosten Qualität": "Table 8: fewer key-value heads cost quality",
+    "Dense 7B": "Dense 7B",
+    "Mittel": "mean",
+    "Table 9 · dieselben Benchmarks, MHA gegen MLA": "Table 9 · the same benchmarks, MHA against MLA",
+    "Table 9: MHA gegen MLA auf vier Benchmarks": "Table 9: MHA against MLA on four benchmarks",
+    "MLA vorn": "MLA ahead",
+    "Erst die Leiter lesen, dann den Sprung.": "Read the ladder first, then the jump.",
+    "Table 8 zeigt, was die übliche Reihe kostet: MQA ist auf allen vier Benchmarks am schwächsten, GQA liegt dazwischen, MHA gewinnt überall – weniger Key-Value-Heads sparen Speicher und kosten Qualität. Genau deshalb ist Table 9 die eigentliche Aussage: MLA ist nicht nur billiger als MHA, sondern in sieben von acht Spalten auch besser. Eine Kompression, die gewinnt, statt einen Preis zu verlangen, ist etwas anderes als eine weitere Stufe derselben Leiter.": "Table 8 shows what the usual ladder costs: MQA is weakest on all four benchmarks, GQA sits in between, MHA wins everywhere — fewer key-value heads save memory and cost quality. That is exactly why table 9 is the real claim: MLA is not merely cheaper than MHA but also better in seven of eight columns. A compression that wins instead of charging a price is something other than one more rung of the same ladder.",
+    "Query im Head-Raum · q = h W^Q": "query in head space · q = h W^Q",
+    "gecachter Latentvektor c · und der Key, den er erzeugt: k = W^UK c": "cached latent vector c · and the key it produces: k = W^UK c",
+    "daraus": "giving",
+    "einmal vorberechnet · W^Q W^UK": "precomputed once · W^Q W^UK",
+    "absorbierte Query im Latentraum · h W^Q W^UK": "absorbed query in latent space · h W^Q W^UK",
+    "Rotation beim Abstand Δ = j − t": "rotation at offset Δ = j − t",
+    "expliziter Score · ⟨q, k⟩, Cache dekomprimiert": "explicit score · ⟨q, k⟩, cache decompressed",
+    "absorbierter Score · ⟨h W^Q W^UK, c⟩, Cache direkt gelesen": "absorbed score · ⟨h W^Q W^UK, c⟩, cache read directly",
+    "expliziter Score · ⟨q, R_Δ k⟩, Cache dekomprimiert und rotiert": "explicit score · ⟨q, R_Δ k⟩, cache decompressed and rotated",
+    "absorbierter Score mit dem einen vorberechneten Produkt": "absorbed score using the one precomputed product",
+    "das Produkt, das bei diesem Abstand nötig wäre · W^Q R_Δ W^UK": "the product this offset would require · W^Q R_Δ W^UK",
+    "latenter Teil · absorbiert, vom Abstand unabhängig": "latent part · absorbed, independent of the offset",
+    "rotierter Teil · ⟨q^R, R_Δ k^R⟩, auf den geteilten 64 Dimensionen": "rotated part · ⟨q^R, R_Δ k^R⟩, on the shared 64 dimensions",
+    "Summe · expliziter und absorbierter Weg geben dasselbe": "sum · the explicit and the absorbed route agree",
+    "Die beiden Wege geben dasselbe.": "The two routes give the same number.",
+    "Der Cache muss nie dekomprimiert werden: Die Query wandert einmal in den Latentraum, danach kostet jeder gespeicherte Token ein Skalarprodukt der Breite d_c.": "The cache never has to be decompressed: the query moves into latent space once, after which every stored token costs one dot product of width d_c.",
+    "Die beiden Wege geben verschiedene Zahlen.": "The two routes give different numbers.",
+    "Zwischen W^Q und W^UK steht jetzt R_Δ, und das Produkt hängt vom Abstand ab. Ein einziges vorberechnetes W^Q W^UK gibt es nicht mehr – es bräuchte eines je Abstand, also so viele Matrizen wie Positionen im Kontext.": "R_Δ now sits between W^Q and W^UK, and the product depends on the offset. There is no single precomputed W^Q W^UK any more — it would take one per offset, that is, as many matrices as there are positions in the context.",
+    "Achtung: hier stimmt die verbotene Rechnung.": "Careful: the forbidden computation is right here.",
+    "Bei Δ = 0 ist R_0 die Einheitsmatrix, deshalb geben beide Wege dieselbe Zahl – obwohl die Absorption unter RoPE unzulässig ist. Wer seine Implementierung nur am gerade erzeugten Token gegen sich selbst prüft, bekommt grün und hat den Fehler trotzdem. Stelle Δ auf 1.": "At Δ = 0, R_0 is the identity matrix, so both routes give the same number — even though absorption under RoPE is invalid. Testing an implementation only on the token just generated against itself turns the test green and leaves the bug in place. Set Δ to 1.",
+    "Lecture 4, Folie 45 · zwei Dimensionen, RoPE-Winkel π/2, damit jede Rotation und jeder Score ganzzahlig bleibt": "Lecture 4, slide 45 · two dimensions, RoPE angle π/2, so that every rotation and every score stays an integer",
+    "Alle vier Abstände in dieser Variante": "All four offsets in this variant",
+    "Expliziter und absorbierter Score über vier Positionsabstände": "Explicit and absorbed score across four position offsets",
+    "explizit": "explicit",
+    "absorbiert": "absorbed",
+    "Die 64 sind kein Schönheitsfehler, sondern der Preis der Absorption.": "The 64 are not a blemish but the price of absorption.",
+    "Ohne RoPE wäre MLAs Cache 512 Elemente breit. RoPE lässt sich nicht einfach dazunehmen, weil die Rotation zwischen die beiden Matrizen gerät, die verschmolzen werden sollen. DeepSeek teilt deshalb auf: Der komprimierte Teil bleibt rotationsfrei und absorbierbar, und ein kleiner, über alle Heads geteilter Key von 64 Dimensionen trägt die Position. 512 + 64 = 576 ist also keine Rundung, sondern die Summe aus dem, was absorbiert werden kann, und dem, was dafür draußen bleiben muss.": "Without RoPE, MLA's cache would be 512 elements wide. RoPE cannot simply be added, because the rotation lands between the two matrices that were supposed to merge. DeepSeek therefore splits them: the compressed part stays rotation-free and absorbable, and a small key of 64 dimensions, shared across all heads, carries the position. So 512 + 64 = 576 is not a rounding but the sum of what can be absorbed and what has to stay outside for that to work.",
+    "Die vier Antworten hängen an einer Einsicht: MLA speichert nicht weniger Köpfe, sondern etwas anderes – das gemeinsame Urbild von Key und Value. Daraus folgt der fehlende Faktor 2, die gebrochene GQA-Gruppenzahl 2,25 und die Notwendigkeit, RoPE aus dem komprimierten Teil herauszuhalten. Und es folgt, warum drei verschiedene Faktoren zu derselben Folie gehören: Sie vergleichen gegen drei verschiedene Zwillinge.": "All four answers hang on one insight: MLA does not store fewer heads, it stores something else — the common preimage of key and value. From that follow the missing factor 2, the fractional GQA group count of 2.25, and the need to keep RoPE out of the compressed part. And from it follows why three different factors belong to the same slide: they compare against three different twins.",
+    "Alle vier Antworten stehen auf dem Schirm. Für die erste lies im Cache-Ledger die ersten drei Zeilen und vergleiche sie mit der Zeile „die Lesart der Folie“. Für die zweite lies die letzte Ledger-Zeile und die Spalte „Gruppen“ der Tabelle. Für die dritte wechsle zu Table 8 und 9 und lies die zurückgerechnete Breite des Zwillings. Für die vierte wechsle zur Absorptionsprobe, stelle RoPE auf alle Dimensionen und gehe die vier Abstände durch.": "All four answers are on screen. For the first, read the top three rows of the cache ledger and compare them with the row “the slide's reading”. For the second, read the last ledger row and the table's “groups” column. For the third, switch to tables 8 and 9 and read the twin's recovered width. For the fourth, switch to the absorption probe, set RoPE to all dimensions and step through the four offsets.",
+    "MHA · 128 Heads, jeder mit eigenem Key und Value": "MHA · 128 heads, each with its own key and value",
+    "GQA · 8 Gruppen, die Kopfform von DeepSeek 67B": "GQA · 8 groups, the head shape of DeepSeek 67B",
+    "MQA · eine einzige geteilte Gruppe": "MQA · a single shared group",
+    "MLA · ein Latentvektor plus geteilte RoPE-Dimensionen": "MLA · one latent vector plus shared RoPE dimensions",
+    "Small MoE · 15,8 gegen 15,7 Mrd. Parameter, 2,5 gegen 2,4 Mrd. aktiv": "Small MoE · 15.8 against 15.7 bn parameters, 2.5 against 2.4 bn active",
+    "Large MoE · 250,8 gegen 247,4 Mrd. Parameter, 25,0 gegen 21,5 Mrd. aktiv": "Large MoE · 250.8 against 247.4 bn parameters, 25.0 against 21.5 bn active",
+    "Dense 7B mit MQA": "Dense 7B with MQA",
+    "Dense 7B mit GQA (8 Gruppen)": "Dense 7B with GQA (8 groups)",
+    "Dense 7B mit MHA": "Dense 7B with MHA",
+    "ohne RoPE · der Fall, den Folie 45 zuerst rechnet": "without RoPE · the case slide 45 computes first",
+    "RoPE auf allen Dimensionen · die Verschmelzung wird ungültig": "RoPE on all dimensions · the merge becomes invalid",
+    "entkoppelt · 512 absorbierbar, 64 rotiert (DeepSeeks Ausweg)": "decoupled · 512 absorbable, 64 rotated (DeepSeek's way out)",
+    "Cache-Ledger · vier Varianten in DeepSeek-V2s Maßen": "Cache ledger · four variants in DeepSeek-V2's measures",
+    "Table 8 und 9 · was gemessen wurde und gegen welchen Zwilling": "Tables 8 and 9 · what was measured, and against which twin",
+    "Absorptionsprobe · warum RoPE die Verschmelzung verhindert": "Absorption probe · why RoPE prevents the merge",
+    "7,1 Mrd.": "7.1 bn",
+    "6,9 Mrd.": "6.9 bn"
+,
+    "Ein Latentvektor statt Keys und Values": "One latent vector instead of keys and values",
+    "Ansicht · Lecture 4, Folie 44–45 · Lecture 10, Z. 333–341": "View · Lecture 4, slides 44–45 · Lecture 10, lines 333–341",
+    "RoPE-Variante": "RoPE variant",
+    "Positionsabstand Δ = j − t": "Position offset Δ = j − t",
+    "Der Abstand null ist der Selbsttest, der nichts prüft: Dort ist R_0 die Einheitsmatrix, und auch die unzulässige Verschmelzung trifft die richtige Zahl.": "Offset zero is the self-test that tests nothing: there R_0 is the identity matrix, and even the illegitimate merge hits the right number.",
+    "Die beiden Tabellenansichten rechnen mit DeepSeek-V2s Maßen und brauchen weder Variante noch Abstand; beide Regler erscheinen erst in der Absorptionsprobe.": "Both table views compute with DeepSeek-V2's measures and need neither variant nor offset; both controls appear only in the absorption probe.",
+    "1. DeepSeek-V2 ersetzt N·H = 16.384 durch d_c = 512. Welcher Faktor steht am Cache, und warum?": "1. DeepSeek-V2 replaces N·H = 16,384 with d_c = 512. Which factor stands at the cache, and why?",
+    "32 – genau das Verhältnis 16.384 zu 512, wie die Folie es schreibt": "32 — exactly the ratio 16,384 to 512, as the slide writes it",
+    "56,8889 – MHA speichert Keys und Values, also 32.768, und MLA speichert 512 + 64": "56.8889 — MHA stores keys and values, so 32,768, and MLA stores 512 + 64",
+    "28,4444 – 16.384 zu 576, weil die 64 RoPE-Dimensionen mitgezählt werden müssen": "28.4444 — 16,384 to 576, because the 64 RoPE dimensions have to be counted too",
+    "2. Welcher GQA-Gruppenzahl entspricht MLAs Cache, und was folgt daraus?": "2. Which GQA group count does MLA's cache correspond to, and what follows from that?",
+    "2 Gruppen – 512 Elemente, die 64 sind ein Aufschlag ohne Entsprechung": "2 groups — 512 elements; the 64 are a surcharge with no counterpart",
+    "2,25 Gruppen – ein Wert, den GQA nicht annehmen kann, weil seine Breite aus ganzen Köpfen besteht": "2.25 groups — a value GQA cannot take, because its width is made of whole heads",
+    "1 Gruppe – MLA ist MQA mit zusätzlicher Kompression": "1 group — MLA is MQA with extra compression",
+    "3. Table 9 misst für das große Paar Faktor 24,8613, gerechnet sind es 56,8889. Woran liegt das?": "3. For the large pair, table 9 measures a factor of 24.8613, while the computation gives 56.8889. Why?",
+    "An der Rundung der gedruckten Werte auf 0,1K": "Because the printed values are rounded to 0.1K",
+    "Der MHA-Zwilling ist nicht 128 × 128 breit, sondern 7.168 – gebaut auf dieselbe Parameterzahl, nicht auf dieselbe Kopfform": "The MHA twin is not 128 × 128 wide but 7,168 — built to the same parameter count, not to the same head shape",
+    "An der Quantisierung des Caches auf durchschnittlich 6 Bit": "Because the cache is quantised to 6 bits on average",
+    "4. Bei welchem Positionsabstand liefert die unter RoPE unzulässige Absorption trotzdem die richtige Zahl?": "4. At which position offset does the absorption, illegitimate under RoPE, still give the right number?",
+    "Bei keinem – deshalb fällt der Fehler sofort auf": "At none — which is why the bug shows up immediately",
+    "Bei Δ = 0, weil R_0 die Einheitsmatrix ist – ein Selbsttest des aktuellen Tokens wird grün": "At Δ = 0, because R_0 is the identity matrix — a self-test of the current token turns green",
+    "Bei allen geraden Abständen, weil R_Δ dort symmetrisch ist": "At every even offset, because R_Δ is symmetric there",
+    "Cache-Ledger, gemessene Tabellen und Absorptionsprobe": "Cache ledger, measured tables and absorption probe"
   }
 });

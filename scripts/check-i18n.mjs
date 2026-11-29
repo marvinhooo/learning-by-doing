@@ -9102,6 +9102,30 @@ const renderLabs = [
     ]
   },
   {
+    // mla-cache (v187): lecture 4 p. 45 and lecture 10 lines 333-341. The view select is the mode; the
+    // RoPE variant and the offset act only inside the absorption probe, so the two table views have to
+    // be untouched by them and the panel has to hide them there.
+    id: "mla-cache", entry: "mlaStageMarkup", mode: "mlaView", update: "updateMlaCache",
+    names: ["MLA_SHAPE", "MLA_ROWS", "MLA_TABLE9", "MLA_TABLE8", "MLA_BENCH_NAMES", "MLA_PROBE", "MLA_ROT", "MLA_OFFSETS",
+      "MLA_MODES", "MLA_VIEWS", "mlaKey", "mlaElements", "mlaMatVec", "mlaVecMat", "mlaDot", "mlaMatMul", "mlaVec", "mlaMat",
+      "mlaSelection", "mlaProbe", "mlaLedgerStage", "mlaTableStage", "mlaAbsorbStage", "mlaStageMarkup"],
+    options: { mlaView: "MLA_VIEWS", mlaMode: "MLA_MODES", mlaOffset: "MLA_OFFSETS" },
+    controls: { mlaMode: ["absorb"], mlaOffset: ["absorb"] },
+    anchors: [
+      [{ mlaView: "ledger", mlaMode: "none", mlaOffset: "0" }, 'data-mla-mla="576"', "MLA's cache is d_c + d_h^R = 576 elements per token and layer"],
+      [{ mlaView: "ledger", mlaMode: "none", mlaOffset: "0" }, 'data-mla-full="56.888889"', "MHA stores a key and a value, so the complete factor is 32,768/576 and not the slide's 32"],
+      [{ mlaView: "ledger", mlaMode: "none", mlaOffset: "0" }, 'data-mla-groupcount="2.25"', "expressed as GQA, MLA needs 2.25 groups -- a count GQA cannot take"],
+      [{ mlaView: "table9", mlaMode: "none", mlaOffset: "0" }, 'data-mla-twin="7168"', "table 9's MHA twin is 7,168 wide, not DeepSeek-V2's 16,384 -- which is why it measures 24.9 and not 56.9"],
+      [{ mlaView: "absorb", mlaMode: "all", mlaOffset: "0" }, 'data-mla-trap="true"', "under RoPE the forbidden absorption is right at offset 0, the trap the fourth check question asks about"],
+      [{ mlaView: "absorb", mlaMode: "all", mlaOffset: "1" }, 'data-mla-verdict="differ"', "one position further the two routes part, which is what exposes the illegitimate merge"],
+      [{ mlaView: "absorb", mlaMode: "split", mlaOffset: "1" }, 'data-mla-latent="12"', "DeepSeek's split keeps the latent half offset-free and lets the shared 64 carry the position"]
+    ],
+    forbid: [
+      [{ mlaView: "absorb", mlaMode: "all", mlaOffset: "1" }, 'data-mla-trap="true"', "the trap warning may only stand where the forbidden absorption actually agrees"],
+      [{ mlaView: "absorb", mlaMode: "none", mlaOffset: "0" }, 'data-mla-trap="true"', "without RoPE there is nothing to warn about"]
+    ]
+  },
+  {
     // reward-landscape (v174): lecture 17's two sorting rewards and a binary one side by side. Mode A
     // has its curated answer and the deviation eps, mode B only the group size G; neither may move
     // the other's render, and the panel hides whichever pair is dead.
@@ -36942,7 +36966,7 @@ ${sliceDeclaration(source, "fixedNum")}
     mgChecks++;
   }
   // the stage's own fixed strings: every tr("...") literal, translated with the same figures
-  const mgCode = source.slice(source.indexOf("    // moe-granularity (v185)"), source.indexOf("    // lsh-bands: lecture 14"));
+  const mgCode = source.slice(source.indexOf("    // moe-granularity (v185)"), source.indexOf("    // mla-cache (v187)"));
   const mgLiterals = [...mgCode.matchAll(/tr\("((?:[^"\\]|\\.)*)"\)/g)].map(hit => hit[1]).filter(value => /[a-zäöüß]{3,}/i.test(value));
   if (mgLiterals.length < 35) mgFail(`only ${mgLiterals.length} translated literals found in the lab's code`);
   for (const value of mgLiterals) {
@@ -36975,4 +36999,460 @@ ${sliceDeclaration(source, "fixedNum")}
   mgChecks += mgCaught.length + 1;
 
   console.log(`card moe granularity OK: ${mgChecks} checks -- lecture 4's fine-grained and shared experts recounted on a second route (exact factorials): every comparison at equal total and active parameters, one shared expert keeps exactly k/n (OLMoE's "almost 90%" is 7/8, DeepSeek's (a) -> (b) the same eighth), OLMoE's shared layout is DeepSeek's bar (c), 1,134.6 times fewer combinations move the Pile loss by 0.003, DBRX's 65x is C(16,4)/C(8,2); all ${mgStates} states rendered in both locales, the short check held against the facts, every figure pinned and twinned, ${mgCaught.length} fixtures and a green control`);
+}
+
+// Lecture 4 prints MLA's three equations on p. 45 (c = W^DKV h, k = W^UK c, v = W^UV c), the remark that
+// W^UK "can be merged into the Q projection", and the RoPE conflict written out as an inner product;
+// lecture 10 lines 333-335 give the measures -- "reduce N*H = 16384 to C = 512", "512 + 64 = 576 total
+// dimensions" -- and lines 339-341 cite tables 8 and 9. The platform carried one glossary sentence about
+// MLA and not a single one of those numbers, so the card mla-latent-cache and the lab mla-cache compute
+// them.
+//
+// Three different factors belong to that one slide pair and the block holds all three apart: the slide's
+// own reading 16384/512 = 32, the complete one 2*128*128/576 = 56.8889 (N*H is the width of keys OR
+// values, and MHA stores both), and the one table 9 measures, 24.8889 -- whose MHA twin is not 128x128
+// wide but built to the same parameter count. That last claim is earned rather than asserted: all four
+// printed cache figures of table 9 are reproduced exactly by 576*L and 2*width*L, and the block requires
+// the (L, width) pair that does it to be the only one in a wide integer range, in both directions.
+//
+// The absorption probe runs on 2x2 integers at RoPE angle pi/2. Every score is recomputed on a second
+// route -- complex arithmetic, where the rotation is multiplication by i^delta and the score is
+// Re(conj(q)*i^delta*k) -- so the matrix route and the printed table never certify each other. The trap
+// the fourth check question asks about is held in both directions: under RoPE the forbidden absorption
+// must agree with the explicit score at offset 0 and must differ at every other offset.
+{
+  const mlaFail = message => { throw new Error(`card mla latent cache: ${message}`); };
+  let mlaChecks = 0;
+  const mlaCard = base.formulas.find(item => item.id === "mla-latent-cache");
+  const mlaEn = englishFormulas["mla-latent-cache"];
+  if (!mlaCard) mlaFail("the card is not in FORMULAS");
+  if (!mlaEn) mlaFail("the card has no English twin");
+  if (!mlaCard.answer || !mlaEn.answer) mlaFail("the card has no answer key in one language");
+  if (JSON.stringify(mlaCard.sources) !== JSON.stringify(["l10", "l04"])) mlaFail(`the card cites ${JSON.stringify(mlaCard.sources)} instead of lectures 10 and 4`);
+  mlaChecks += 4;
+
+  // --- curated where the measures are, directly after the cache it shrinks ----------------------------
+  const mlaL10 = base.lectureGuides.l10;
+  if (mlaL10.formulas.indexOf("mla-latent-cache") !== mlaL10.formulas.indexOf("kv-cache") + 1 || mlaL10.formulas.indexOf("kv-cache") < 0)
+    mlaFail("lecture 10 must print the card directly after kv-cache, the formula it replaces");
+  if (!mlaL10.labs.includes("mla-cache")) mlaFail("lecture 10 does not reach the lab that recounts its lines 333-341");
+  // lecture 4 prints the equations on its bonus slides 44-45, after the MoE material they close, so it
+  // curates the card as well -- but not the lab, which recounts lecture 10's measures
+  const mlaL04 = base.lectureGuides.l04;
+  if (mlaL04.formulas[mlaL04.formulas.length - 1] !== "mla-latent-cache")
+    mlaFail("lecture 4 must close with the card its bonus slides 44-45 print, after the MoE formulas");
+  if (mlaL04.labs.includes("mla-cache")) mlaFail("lecture 4 claims the lab; the lab recounts lecture 10's measures");
+  for (const id of mlaCard.sources) if (!(base.lectureGuides[id].formulas || []).includes("mla-latent-cache"))
+    mlaFail(`the card cites ${id}, but ${id} does not curate it`);
+  for (const [id, lecture] of Object.entries(base.lectureGuides))
+    if (id !== "l10" && (lecture.labs || []).includes("mla-cache")) mlaFail(`${id} claims the lab, only lecture 10 prints the measures`);
+  const mlaConcept = base.concepts.find(item => item.id === "attention-variants");
+  if (!mlaConcept || JSON.stringify(mlaConcept.formulas) !== JSON.stringify(["kv-cache", "mla-latent-cache", "decode-intensity-heads"]))
+    mlaFail("the attention-variants concept must carry kv-cache, then this card, then decode-intensity-heads");
+  const mlaTermsDe = mlaConcept.terms.map(term => term[0]), mlaTermsEn = pack.concepts["attention-variants"].terms.map(term => term[0]);
+  if (!mlaTermsDe.includes("MLA (Multi-Head Latent Attention)") || !mlaTermsDe.includes("Absorption von W^UK")
+    || !mlaTermsEn.includes("MLA (Multi-Head Latent Attention)") || !mlaTermsEn.includes("Absorption of W^UK") || mlaTermsDe.length !== mlaTermsEn.length)
+    mlaFail("the attention-variants concept no longer names MLA and the absorption in both languages");
+  if (!/MLA/.test(mlaConcept.title) || !/MLA/.test(pack.concepts["attention-variants"].title)) mlaFail("the concept title still stops at GQA in one language");
+  if (!base.modules.find(module => module.id === "inference").labs.includes("mla-cache")) mlaFail("the lab is not listed in the inference module");
+  if (!sliceDeclaration(source, "OBJECTIVE_LAB_IDS").includes('"mla-cache"')) mlaFail("the lab is not an objective lab, so its check never counts");
+  if (!/"mla-cache":\["attention-variants","kv-serving"\]/.test(sliceDeclaration(source, "LAB_CONCEPTS"))) mlaFail("LAB_CONCEPTS does not route the lab to its two concepts");
+  if (base.formulaRefs.mla_latent_cache !== "L4 S. 44–45 · L10 Z. 331–341" || !englishSource.includes(`"mla_latent_cache": "L4 p. 44–45 · L10 lines 331–341"`))
+    mlaFail("the page references are missing in one language");
+  mlaChecks += 11;
+
+  // --- the external figures, typed from the sources -----------------------------------------------------
+  // Lecture 10 trace lines 333-335, verbatim: "project down each key and value vector from N*H dimensions
+  // to C dimensions", "DeepSeek v2: reduce N*H = 16384 to C = 512", "MLA is not compatible with RoPE, so
+  // need to add additional 64 dimensions for RoPE, so 512 + 64 = 576 total dimensions". DeepSeek-V2
+  // section 3.1.2: n_h = 128 heads of d_h = 128, d_c = 512, d_h^R = 64. Table 8 as printed on trace p. 9
+  // (dense 7B with MQA / GQA-8 / MHA, four benchmarks); table 9 as printed (KV cache per token in
+  // thousands of elements, and the same four benchmarks for MHA against MLA).
+  const MLA_SRC = { NH: 16384, C: 512, ROPE: 64, TOTAL: 576, heads: 128, dHead: 128 };
+  const MLA_T9 = {
+    small: { mha: 110.6, mla: 15.6, bench: [[37.9, 39.0], [48.7, 50.0], [51.6, 50.9], [52.3, 53.4]] },
+    large: { mha: 860.2, mla: 34.6, bench: [[46.6, 50.7], [57.5, 59.0], [57.9, 59.2], [60.7, 62.5]] }
+  };
+  const MLA_T8 = { mqa: [33.2, 37.9, 30.0, 34.6], gqa: [35.6, 41.2, 37.7, 38.4], mha: [37.0, 45.2, 42.9, 43.5] };
+  // The probe's scores, read off by hand from the 2x2 integers, independent of both routes below.
+  const MLA_SCORES = { none: [12, 12, 12, 12], all: [12, -5, -12, 5], split: [15, 13, 9, 11] };
+
+  const mlaNames = renderLabs.find(lab => lab.id === "mla-cache").names;
+  const mlaApi = renderApi(mlaNames, {});
+  if (JSON.stringify(mlaApi.MLA_VIEWS.map(v => v.key)) !== JSON.stringify(["ledger", "table9", "absorb"])) mlaFail("the view select moved");
+  if (JSON.stringify(mlaApi.MLA_MODES.map(v => v.key)) !== JSON.stringify(["none", "all", "split"])) mlaFail("the RoPE variants moved");
+  if (JSON.stringify(mlaApi.MLA_OFFSETS) !== JSON.stringify([0, 1, 2, 3])) mlaFail("the offsets moved");
+  mlaChecks += 3;
+
+  // --- the shape the lab computes with is the one the lecture prints ------------------------------------
+  const S = mlaApi.MLA_SHAPE;
+  if (S.nh * S.dh !== MLA_SRC.NH) mlaFail(`the lab's head shape multiplies to ${S.nh * S.dh}, lecture 10 prints N*H = ${MLA_SRC.NH}`);
+  if (S.dc !== MLA_SRC.C || S.dr !== MLA_SRC.ROPE) mlaFail("the lab no longer uses d_c = 512 and d_h^R = 64");
+  if (S.dc + S.dr !== MLA_SRC.TOTAL) mlaFail("512 + 64 no longer reaches the 576 the trace prints");
+  const mlaRow = key => mlaApi.MLA_ROWS.find(row => row.key === key);
+  const mhaElems = mlaApi.mlaElements(mlaRow("mha")), mlaElems = mlaApi.mlaElements(mlaRow("mla"));
+  if (mhaElems !== 2 * MLA_SRC.NH) mlaFail(`MHA counts ${mhaElems}, two vectors of N*H are ${2 * MLA_SRC.NH}`);
+  if (mlaElems !== MLA_SRC.TOTAL) mlaFail(`MLA counts ${mlaElems} instead of ${MLA_SRC.TOTAL}`);
+  if (S.nh !== MLA_SRC.heads || S.dh !== MLA_SRC.dHead) mlaFail("the lab no longer uses 128 heads of width 128");
+  if (mlaApi.mlaElements(mlaRow("mqa")) !== 2 * S.dh) mlaFail("MQA is no longer one group of two vectors");
+  if (mlaApi.mlaElements(mlaRow("gqa8")) !== 2 * 8 * S.dh) mlaFail("the GQA row is no longer DeepSeek 67B's eight groups");
+  mlaChecks += 6;
+
+  // --- the three factors, each pinned and all three required to differ ----------------------------------
+  const mlaFull = mhaElems / mlaElems, mlaSlide = MLA_SRC.NH / MLA_SRC.C, mlaSlideFull = MLA_SRC.NH / MLA_SRC.TOTAL;
+  const mlaMeasured = MLA_T9.large.mha / MLA_T9.large.mla;
+  const mlaGroups = mlaElems / (2 * S.dh);
+  if (Math.abs(mlaFull - 512 / 9) > 1e-12) mlaFail(`the complete factor is ${mlaFull}, 32768/576 is 512/9`);
+  if (mlaSlide !== 32) mlaFail("the slide's own reading is no longer 32");
+  if (Math.abs(mlaGroups - 2.25) > 1e-12) mlaFail(`the GQA equivalent reads ${mlaGroups} instead of 2.25`);
+  if (Number.isInteger(mlaGroups)) mlaFail("the GQA equivalent became an integer, so the lab's point is gone");
+  // both directions: 2.25 has to sit strictly between the two integral group counts around it
+  if (!(2 * 2 * S.dh < mlaElems && mlaElems < 3 * 2 * S.dh)) mlaFail("576 no longer lies strictly between two and three GQA groups");
+  const mlaSpread = [mlaFull, mlaSlide, mlaSlideFull, mlaMeasured];
+  for (let i = 0; i < mlaSpread.length; i++) for (let j = i + 1; j < mlaSpread.length; j++)
+    if (Math.abs(mlaSpread[i] - mlaSpread[j]) < 0.5) mlaFail(`two of the four readings (${mlaSpread[i]}, ${mlaSpread[j]}) collapsed onto each other, so the lab's confrontation is empty`);
+  if (!(mlaMeasured < mlaSlideFull && mlaSlideFull < mlaSlide && mlaSlide < mlaFull)) mlaFail("the four readings no longer stand in the order the lab tells them in");
+  mlaChecks += 7;
+
+  // --- table 9 rebuilt, and the rebuild required to be the only one -------------------------------------
+  const round1 = value => Math.round(value * 10) / 10;
+  const mlaRebuild = key => {
+    const entry = mlaApi.MLA_TABLE9.find(row => row.key === key);
+    if (!entry) mlaFail(`the lab lost the ${key} row of table 9`);
+    return entry;
+  };
+  for (const key of ["small", "large"]) {
+    const row = mlaRebuild(key), printed = MLA_T9[key];
+    if (row.mhaPrinted !== printed.mha || row.mlaPrinted !== printed.mla) mlaFail(`${key}: the lab prints ${row.mhaPrinted}/${row.mlaPrinted}K, table 9 prints ${printed.mha}/${printed.mla}K`);
+    if (round1(mlaElems * row.layers / 1000) !== printed.mla) mlaFail(`${key}: 576 · ${row.layers} does not round to the printed ${printed.mla}K`);
+    if (round1(2 * row.mhaWidth * row.layers / 1000) !== printed.mha) mlaFail(`${key}: 2 · ${row.mhaWidth} · ${row.layers} does not round to the printed ${printed.mha}K`);
+    // the other direction: no other layer count in a wide range reproduces the MLA figure, and given it
+    // no other width reproduces the MHA figure -- so (layers, width) is read off the table, not guessed
+    const layerHits = [];
+    for (let L = 1; L <= 200; L++) if (round1(mlaElems * L / 1000) === printed.mla) layerHits.push(L);
+    if (layerHits.length !== 1 || layerHits[0] !== row.layers) mlaFail(`${key}: ${layerHits.length} layer counts reproduce ${printed.mla}K (${layerHits.join(", ")}), so the rebuild is not forced`);
+    const widthHits = [];
+    for (let W = 1; W <= 20000; W++) if (round1(2 * W * row.layers / 1000) === printed.mha) widthHits.push(W);
+    if (!widthHits.includes(row.mhaWidth)) mlaFail(`${key}: the width ${row.mhaWidth} does not reproduce ${printed.mha}K`);
+    if (widthHits.includes(MLA_SRC.NH)) mlaFail(`${key}: DeepSeek-V2's own N*H would reproduce the printed MHA figure, so the twin claim is empty`);
+    // the printed figure is rounded to 0.1K, so it does not pin the width on its own -- 2049 reproduces
+    // 110.6K just as 2048 does. What pins it is that an attention width is a whole number of heads of
+    // d_head = 128, the width lecture 10 gives: exactly one candidate is, and the lab must use it.
+    const headly = widthHits.filter(W => W % S.dh === 0);
+    if (headly.length !== 1) mlaFail(`${key}: ${headly.length} of the ${widthHits.length} candidate widths are a whole number of ${S.dh}-wide heads (${headly.join(", ")}), so the width is not pinned`);
+    if (headly[0] !== row.mhaWidth) mlaFail(`${key}: the lab uses ${row.mhaWidth}, but the only candidate that is a whole number of heads is ${headly[0]}`);
+    mlaChecks += 8;
+  }
+  if (mlaRebuild("large").mhaWidth === MLA_SRC.NH) mlaFail("the large twin became 128 x 128 wide after all");
+  if (!(mlaRebuild("large").mhaWidth < MLA_SRC.NH)) mlaFail("the twin is no longer narrower than DeepSeek-V2's own attention");
+  mlaChecks += 2;
+
+  // --- tables 8 and 9 as claims about quality ------------------------------------------------------------
+  const t8 = mlaApi.MLA_TABLE8;
+  for (const [key, scores] of Object.entries(MLA_T8)) {
+    const row = t8.find(entry => entry.key === key);
+    if (!row || JSON.stringify(row.scores) !== JSON.stringify(scores)) mlaFail(`table 8 row ${key} reads ${JSON.stringify(row && row.scores)} instead of ${JSON.stringify(scores)}`);
+    mlaChecks++;
+  }
+  for (let i = 0; i < 4; i++)
+    if (!(MLA_T8.mqa[i] < MLA_T8.gqa[i] && MLA_T8.gqa[i] < MLA_T8.mha[i]))
+      mlaFail(`table 8 column ${i}: the ladder MQA < GQA < MHA no longer holds, so the lab's "fewer heads cost quality" is wrong`);
+  mlaChecks += 4;
+  let mlaWins = 0, mlaLosses = [];
+  for (const key of ["small", "large"]) {
+    const row = mlaRebuild(key);
+    if (JSON.stringify(row.bench) !== JSON.stringify(MLA_T9[key].bench.map((pair, i) => [mlaApi.MLA_BENCH_NAMES[i], ...pair])))
+      mlaFail(`${key}: the benchmark pairs no longer match table 9`);
+    row.bench.forEach(([, mha, mla]) => { if (mla > mha) mlaWins++; else mlaLosses.push(key); });
+    mlaChecks++;
+  }
+  if (mlaWins !== 7) mlaFail(`MLA leads in ${mlaWins} of 8 columns, the lab's note says seven`);
+  if (mlaLosses.join() !== "small") mlaFail(`the one column MLA loses sits in ${mlaLosses.join()}, the note places it in the small pair`);
+  mlaChecks += 2;
+
+  // --- the probe, recomputed on a second route: complex arithmetic instead of matrices -----------------
+  // On a 2-vector, RoPE at angle pi/2 is multiplication by i, so R_delta is multiplication by i^delta and
+  // the score <q, R_delta k> is Re(conj(q) * i^delta * k). Nothing here touches the lab's matrices.
+  const mul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+  const conj = a => [a[0], -a[1]];
+  const iPow = d => [[1, 0], [0, 1], [-1, 0], [0, -1]][((d % 4) + 4) % 4];
+  const P = mlaApi.MLA_PROBE;
+  const qC = [P.h[0] * P.WQ[0][0] + P.h[1] * P.WQ[1][0], P.h[0] * P.WQ[0][1] + P.h[1] * P.WQ[1][1]];
+  const kC = [P.WUK[0][0] * P.c[0] + P.WUK[0][1] * P.c[1], P.WUK[1][0] * P.c[0] + P.WUK[1][1] * P.c[1]];
+  const scoreC = (a, b, d) => mul(mul(conj(a), iPow(d)), b)[0];
+  const ropeC = d => scoreC(P.qR, P.kR, d);
+  const latentC = scoreC(qC, kC, 0);
+  const secondRoute = { none: d => latentC, all: d => scoreC(qC, kC, d), split: d => latentC + ropeC(d) };
+  for (const mode of mlaApi.MLA_MODES) {
+    for (const delta of mlaApi.MLA_OFFSETS) {
+      const r = mlaApi.mlaProbe(mode, delta);
+      const want = secondRoute[mode.key](delta);
+      if (r.explicit !== want) mlaFail(`${mode.key}/${delta}: the lab's explicit score is ${r.explicit}, the complex route gives ${want}`);
+      if (r.explicit !== MLA_SCORES[mode.key][delta]) mlaFail(`${mode.key}/${delta}: the score is ${r.explicit}, the hand-read table says ${MLA_SCORES[mode.key][delta]}`);
+      if (!Number.isInteger(r.explicit) || !Number.isInteger(r.absorbed)) mlaFail(`${mode.key}/${delta}: a score left the integers, so the probe is no longer exact`);
+      if (r.agrees !== (r.explicit === r.absorbed)) mlaFail(`${mode.key}/${delta}: the verdict says ${r.agrees} while explicit ${r.explicit} and absorbed ${r.absorbed}`);
+      // the absorbed route must be the position-free product wherever it is allowed to be one
+      if (mode.key === "all" && r.absorbed !== latentC) mlaFail(`all/${delta}: the forbidden absorption must keep claiming the offset-free ${latentC}`);
+      mlaChecks += 4;
+    }
+  }
+  // the trap, both directions: under RoPE the forbidden absorption is right at 0 and wrong everywhere else
+  const allMode = mlaApi.MLA_MODES.find(m => m.key === "all");
+  if (!mlaApi.mlaProbe(allMode, 0).agrees) mlaFail("the trap is gone: at offset 0 the forbidden absorption no longer agrees, so the fourth check question has no answer");
+  for (const delta of [1, 2, 3]) if (mlaApi.mlaProbe(allMode, delta).agrees) mlaFail(`the trap never springs: at offset ${delta} the forbidden absorption still agrees`);
+  for (const key of ["none", "split"]) {
+    const mode = mlaApi.MLA_MODES.find(m => m.key === key);
+    for (const delta of mlaApi.MLA_OFFSETS) if (!mlaApi.mlaProbe(mode, delta).agrees) mlaFail(`${key}/${delta}: a legitimate route disagrees with itself`);
+  }
+  // the decoupled variant must actually depend on the offset, or it proves nothing about carrying position
+  const splitMode = mlaApi.MLA_MODES.find(m => m.key === "split");
+  const splitScores = mlaApi.MLA_OFFSETS.map(d => mlaApi.mlaProbe(splitMode, d).explicit);
+  if (new Set(splitScores).size !== 4) mlaFail(`the decoupled scores ${splitScores.join(", ")} do not separate the four offsets, so the 64 rotated dimensions carry no position`);
+  const noneMode = mlaApi.MLA_MODES.find(m => m.key === "none");
+  if (new Set(mlaApi.MLA_OFFSETS.map(d => mlaApi.mlaProbe(noneMode, d).explicit)).size !== 1) mlaFail("without RoPE the score must not depend on the offset");
+  // and the latent half of the decoupled variant must be the same number the absorption produces
+  for (const delta of mlaApi.MLA_OFFSETS) {
+    const r = mlaApi.mlaProbe(splitMode, delta);
+    if (r.latent !== latentC) mlaFail(`split/${delta}: the latent half reads ${r.latent} instead of the offset-free ${latentC}`);
+    if (r.explicit - r.latent !== ropeC(delta)) mlaFail(`split/${delta}: the rotated half is not the shared-key score`);
+    mlaChecks += 2;
+  }
+  mlaChecks += 10;
+
+  // --- every state rendered in both languages ------------------------------------------------------------
+  const mlaFmt = (value, digits, locale) => Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const mlaAttr = (html, name) => { const hit = html.match(new RegExp(`data-mla-${name}="([^"]*)"`)); if (!hit) mlaFail(`the markup carries no data-mla-${name}`); return hit[1]; };
+  const mlaRender = (locale, translate) => {
+    const ordered = [...mlaNames].sort((a, b) => declarationStart(a) - declarationStart(b));
+    const stubs = `
+      const esc = value => String(value ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+      const localeCode = () => "${locale}";
+${sliceDeclaration(source, "fixedNum")}
+`;
+    return runInNewContext(`${stubs}${ordered.map(name => sliceDeclaration(source, name)).join("\n")}; ({${ordered.join(",")}})`, { localizedUi: translate });
+  };
+  const mlaDe = mlaRender("de-DE", value => String(value)), mlaEnApi = mlaRender("en-US", panelTranslator);
+  let mlaStates = 0, mlaInert = new Map();
+  for (const view of ["ledger", "table9", "absorb"]) {
+    for (const mode of ["none", "all", "split"]) {
+      for (const offset of [0, 1, 2, 3]) {
+        for (const [locale, api] of [["de-DE", mlaDe], ["en-US", mlaEnApi]]) {
+          const state = { mlaView: view, mlaMode: mode, mlaOffset: String(offset) };
+          let page;
+          try { page = api.mlaStageMarkup(state); } catch (error) { mlaFail(`${view}/${mode}/${offset}: the stage does not render from its own binding (${error.message})`); }
+          const where = `${locale} ${view}/${mode}/${offset}`, num = (v, d) => mlaFmt(v, d, locale);
+          if (/undefined|NaN|Infinity/.test(page)) mlaFail(`${where}: undefined, NaN or Infinity in the markup`);
+          if (locale === "en-US" && GERMAN_WORDS.test(page.replace(/<[^>]+>/g, " "))) mlaFail(`${where}: German prose on the English screen: ${page.replace(/<[^>]+>/g, " ").match(GERMAN_WORDS)[0]}`);
+          if (view !== "absorb") {
+            // the two table views may not move with the two controls the panel hides there
+            const key = `${locale}/${view}`;
+            if (!mlaInert.has(key)) mlaInert.set(key, page);
+            else if (mlaInert.get(key) !== page) mlaFail(`${where}: the view changes with a control the panel hides here, so the control is not inert after all`);
+          }
+          if (view === "ledger") {
+            if (Number(mlaAttr(page, "mha")) !== mhaElems || Number(mlaAttr(page, "mla")) !== mlaElems) mlaFail(`${where}: the two cache widths misread`);
+            if (!page.includes(`2 · ${S.nh} · ${S.dh} = <span data-mla-mha="${mhaElems}">${num(mhaElems, 0)}</span>`)) mlaFail(`${where}: MHA is not printed as 2 · 128 · 128 = ${num(mhaElems, 0)}`);
+            if (!page.includes(`${S.dc} + ${S.dr} = <span data-mla-mla="${mlaElems}">${num(mlaElems, 0)}</span>`)) mlaFail(`${where}: MLA is not printed as 512 + 64 = ${num(mlaElems, 0)}`);
+            if (Math.abs(Number(mlaAttr(page, "full")) - mlaFull) > 5e-7) mlaFail(`${where}: the complete factor reads ${mlaAttr(page, "full")}`);
+            if (!page.includes(`>${num(mlaFull, 4)}</span>`)) mlaFail(`${where}: the complete factor is not printed as ${num(mlaFull, 4)}`);
+            if (Number(mlaAttr(page, "slide")) !== mlaSlide) mlaFail(`${where}: the slide's reading reads ${mlaAttr(page, "slide")}`);
+            if (Math.abs(Number(mlaAttr(page, "slidefull")) - mlaSlideFull) > 5e-7) mlaFail(`${where}: the slide's reading with the 64 reads ${mlaAttr(page, "slidefull")}`);
+            if (Math.abs(Number(mlaAttr(page, "groupcount")) - mlaGroups) > 1e-9 || !page.includes(`>${num(mlaGroups, 2)}</span>`)) mlaFail(`${where}: the GQA equivalent is not printed as ${num(mlaGroups, 2)}`);
+            for (const row of mlaApi.MLA_ROWS) {
+              const e = mlaApi.mlaElements(row), cell = page.slice(page.indexOf(`data-mla-row="${row.key}"`), page.indexOf("</tr>", page.indexOf(`data-mla-row="${row.key}"`)));
+              if (!cell.includes(`data-mla-elems="${e}">${num(e, 0)}</td>`)) mlaFail(`${where}: the ${row.key} row does not print ${num(e, 0)} elements`);
+              if (!cell.includes(`data-mla-factor="${mlaApi.mlaKey(mhaElems / e)}"`)) mlaFail(`${where}: the ${row.key} row does not carry its factor against MHA`);
+            }
+            mlaChecks += 8 + 2 * mlaApi.MLA_ROWS.length;
+          } else if (view === "table9") {
+            for (const key of ["small", "large"]) {
+              const row = mlaRebuild(key), printed = MLA_T9[key];
+              const cell = page.slice(page.indexOf(`data-mla-t9="${key}"`), page.indexOf("</tr>", page.indexOf(`data-mla-t9="${key}"`)));
+              if (!cell.includes(`data-mla-t9-mha="${printed.mha}">${num(printed.mha, 1)}K</td>`)) mlaFail(`${where}: ${key} does not print the printed MHA figure ${num(printed.mha, 1)}K`);
+              if (!cell.includes(`data-mla-t9-mla="${printed.mla}">${num(printed.mla, 1)}K</td>`)) mlaFail(`${where}: ${key} does not print the printed MLA figure ${num(printed.mla, 1)}K`);
+              const exact = 2 * row.mhaWidth * row.layers / (mlaElems * row.layers);
+              if (Math.abs(Number(mlaAttr(cell, "t9-exact")) - exact) > 5e-7) mlaFail(`${where}: ${key}'s exact factor reads ${mlaAttr(cell, "t9-exact")}`);
+              if (Math.abs(Number(mlaAttr(cell, "t9-factor")) - printed.mha / printed.mla) > 5e-7) mlaFail(`${where}: ${key}'s printed factor misread`);
+              mlaChecks += 4;
+            }
+            if (Math.abs(Number(mlaAttr(page, "own")) - mlaFull) > 5e-7) mlaFail(`${where}: the own-shape factor reads ${mlaAttr(page, "own")}`);
+            if (Math.abs(Number(mlaAttr(page, "measured")) - mlaMeasured) > 5e-7) mlaFail(`${where}: the measured factor reads ${mlaAttr(page, "measured")}`);
+            if (Number(mlaAttr(page, "twin")) !== mlaRebuild("large").mhaWidth) mlaFail(`${where}: the twin's width reads ${mlaAttr(page, "twin")}`);
+            for (const [key, row] of Object.entries(MLA_T9)) {
+              const wins = row.bench.filter(([a, b]) => b > a).length;
+              if (!page.includes(`data-mla-bench-wins="${wins}">${wins}/4</td>`)) mlaFail(`${where}: ${key} does not print ${wins}/4 benchmark wins`);
+            }
+            mlaChecks += 5;
+          } else {
+            const r = mlaApi.mlaProbe(mlaApi.MLA_MODES.find(m => m.key === mode), offset);
+            if (Number(mlaAttr(page, "explicit")) !== r.explicit) mlaFail(`${where}: the explicit score reads ${mlaAttr(page, "explicit")} instead of ${r.explicit}`);
+            if (Number(mlaAttr(page, "absorbed")) !== r.absorbed) mlaFail(`${where}: the absorbed score reads ${mlaAttr(page, "absorbed")} instead of ${r.absorbed}`);
+            if (mlaAttr(page, "verdict") !== (r.agrees ? "agree" : "differ")) mlaFail(`${where}: the verdict box does not match the two scores`);
+            const wantsTrap = mode === "all" && offset === 0;
+            if (page.includes('data-mla-trap="true"') !== wantsTrap) mlaFail(`${where}: the trap warning is ${wantsTrap ? "missing" : "shown"} where it should be the other way round`);
+            if (mlaAttr(page, "rot") !== mlaApi.MLA_ROT[offset].map(row => row.join(",")).join(";")) mlaFail(`${where}: the rotation printed is not R_${offset}`);
+            for (const delta of mlaApi.MLA_OFFSETS) {
+              const x = mlaApi.mlaProbe(mlaApi.MLA_MODES.find(m => m.key === mode), delta);
+              const cell = page.slice(page.indexOf(`data-mla-delta="${delta}"`), page.indexOf("</tr>", page.indexOf(`data-mla-delta="${delta}"`)));
+              if (!cell.includes(`data-mla-sum-explicit="${x.explicit}">${num(x.explicit, 0)}</td>`)) mlaFail(`${where}: the summary row ${delta} does not print ${num(x.explicit, 0)}`);
+              if (!cell.includes(`data-mla-sum-agree="${x.agrees ? "ja" : "nein"}"`)) mlaFail(`${where}: the summary row ${delta} carries the wrong verdict`);
+            }
+            const rows = [...page.matchAll(/<tr data-mla-delta="(\d)"( class="row-active")?>/g)];
+            if (rows.map(h => h[1]).join() !== "0,1,2,3" || rows.filter(h => h[2]).map(h => h[1]).join() !== String(offset)) mlaFail(`${where}: the offset table does not highlight exactly the selected offset`);
+            mlaChecks += 6 + 2 * mlaApi.MLA_OFFSETS.length;
+          }
+          mlaStates++;
+        }
+      }
+    }
+  }
+  if (mlaStates !== 3 * 3 * 4 * 2) mlaFail(`${mlaStates} states rendered, the product is ${3 * 3 * 4 * 2}`);
+
+  // --- the panel, the hidden controls and the short check -------------------------------------------------
+  const mlaPanelStart = source.indexOf('if(id==="mla-cache") return `');
+  const mlaPanel = source.slice(mlaPanelStart, source.indexOf("\n", mlaPanelStart));
+  if (mlaPanel.length < 500) mlaFail("the panel cannot be located");
+  for (const id of ["mlaView", "mlaStage", "mlaCheck", "mlaCheckResult", "mlaProbeFields", "mlaMode", "mlaOffset",
+    "mlaCheckFactor", "mlaCheckGroups", "mlaCheckMeasured", "mlaCheckTrap"])
+    if (source.split(`id="${id}"`).length - 1 !== 1) mlaFail(`${id} is not declared exactly once`);
+  if (!mlaPanel.includes('${index===0?"selected":""}>${esc(localizedUi(entry.label))}')) mlaFail("the select does not open on the first view");
+  // the two controls that are inert outside the probe have to be hidden there, and the group has to hold
+  // exactly them -- the render sweep above proves they are inert, this proves the reader never sees them
+  const mlaUpdate = sliceDeclaration(source, "updateMlaCache");
+  if (!mlaUpdate.includes('getElementById("mlaProbeFields").hidden=view.key!=="absorb"')) mlaFail("mlaProbeFields is not hidden exactly outside the absorption probe");
+  if (panelGroupControls("mlaProbeFields").sort().join() !== ["mlaMode", "mlaOffset"].sort().join())
+    mlaFail(`mlaProbeFields holds ${panelGroupControls("mlaProbeFields").join()}, expected the RoPE variant and the offset`);
+  if (!mlaUpdate.includes("mlaStageMarkup()")) mlaFail("the update never redraws the stage");
+  if (!source.includes('if(id==="mla-cache"){document.getElementById("mlaView").oninput=updateMlaCache;document.getElementById("mlaMode").oninput=updateMlaCache;document.getElementById("mlaOffset").oninput=updateMlaCache;document.getElementById("mlaCheck").onclick=checkMlaCache;updateMlaCache()}'))
+    mlaFail("the binder does not listen to all three controls");
+  mlaChecks += 15;
+
+  const mlaKeyAnswers = { mlaCheckFactor: "both", mlaCheckGroups: "fractional", mlaCheckMeasured: "twin", mlaCheckTrap: "zero" };
+  const mlaCheckFn = sliceDeclaration(source, "checkMlaCache");
+  for (const [select, value] of Object.entries(mlaKeyAnswers)) {
+    const own = mlaPanel.slice(mlaPanel.indexOf(`id="${select}"`), mlaPanel.indexOf("</select>", mlaPanel.indexOf(`id="${select}"`)));
+    if (!own.includes(`<option value="${value}">`)) mlaFail(`the select ${select} does not offer its correct answer ${value}`);
+    if ((own.match(/<option value="[a-zA-Z0-9]+">/g) || []).length !== 3) mlaFail(`the select ${select} must offer exactly three answers`);
+    if (!sliceDeclaration(source, "restorePassedLab").includes(`${select}:"${value}"`)) mlaFail(`restorePassedLab does not restore ${value} for ${select}`);
+    mlaChecks += 3;
+  }
+  if (!mlaCheckFn.includes('factor==="both"&&groups==="fractional"&&measured==="twin"&&trap==="zero"')) mlaFail("checkMlaCache does not accept exactly the four right answers");
+  if (!mlaCheckFn.includes('user.labChecks["mla-cache"]=true') || !mlaCheckFn.includes("saveUser(true)")) mlaFail("the short check never records a pass");
+  const D = (v, d) => mlaFmt(v, d, "de-DE");
+  // prose writes the typographic minus, toLocaleString emits a hyphen -- pin with the prose convention
+  const Dm = (v, d) => D(v, d).replace("-", "\u2212");
+  const mlaOption = (select, value) => { const at = mlaPanel.indexOf(`<option value="${value}">`, mlaPanel.indexOf(`id="${select}"`)); return mlaPanel.slice(at, mlaPanel.indexOf("</option>", at)); };
+  const mlaShort = [
+    [mlaOption("mlaCheckFactor", "both").includes(D(mlaFull, 4)) && mlaOption("mlaCheckFactor", "both").includes(D(mhaElems, 0)), "question 1: the right answer no longer names 56,8889 and the 32.768 it comes from"],
+    [mlaOption("mlaCheckFactor", "slide").includes(D(mlaSlide, 0)) && mlaSlide !== mlaFull, "question 1: the slide's distractor no longer carries 32, or 32 became the right answer"],
+    [mlaOption("mlaCheckFactor", "rope").includes(D(mlaSlideFull, 4)) && mlaSlideFull !== mlaFull, "question 1: the third distractor no longer carries 28,4444, or it became the right answer"],
+    [mlaOption("mlaCheckGroups", "fractional").includes(D(mlaGroups, 2)) && !Number.isInteger(mlaGroups), "question 2: the right answer no longer names 2,25, or the value became integral"],
+    [mlaOption("mlaCheckGroups", "two").includes(String(S.dc)) && 2 * 2 * S.dh === S.dc && S.dc !== mlaElems, "question 2: 'two groups' is only wrong because 512 misses the 64, and that stopped being true"],
+    [mlaOption("mlaCheckGroups", "one").includes("MQA") && mlaApi.mlaElements(mlaRow("mqa")) !== mlaElems, "question 2: MLA and MQA now cost the same, so the one-group distractor became true"],
+    [mlaOption("mlaCheckMeasured", "twin").includes(D(mlaRebuild("large").mhaWidth, 0)) && mlaOption("mlaCheckMeasured", "twin").includes(`${S.nh} × ${S.dh}`), "question 3: the right answer no longer names 7.168 against 128 × 128"],
+    [Math.abs(mlaMeasured - 2 * mlaRebuild("large").mhaWidth / mlaElems) < 0.03, "question 3: the rounding distractor became true -- the printed factor now differs from the rebuilt one by more than rounding"],
+    [mlaOption("mlaCheckTrap", "zero").includes("R_0") && mlaApi.mlaProbe(allMode, 0).agrees, "question 4: the right answer no longer names R_0, or offset 0 stopped agreeing"],
+    [[1, 2, 3].every(d => !mlaApi.mlaProbe(allMode, d).agrees), "question 4: the 'never' and 'every even offset' distractors became true"]
+  ];
+  for (const [ok, why] of mlaShort) { if (!ok) mlaFail(why); mlaChecks++; }
+
+  // --- every figure of the card, the lab and the data strings, pinned and twinned -------------------------
+  const mlaLab = base.labs.find(item => item.id === "mla-cache"), mlaLabEn = pack.labs["mla-cache"];
+  if (!mlaLab || !mlaLabEn || !labAnswers["mla-cache"] || !mlaLabEn.transferAnswer) mlaFail("the lab, its English twin or a transfer answer is missing");
+  const mlaDataStrings = [...mlaApi.MLA_ROWS.map(r => r.label), ...mlaApi.MLA_TABLE9.map(r => r.label), ...mlaApi.MLA_TABLE8.map(r => r.label),
+    ...mlaApi.MLA_MODES.map(m => m.label), ...mlaApi.MLA_VIEWS.map(v => v.label)];
+  const mlaTexts = locale => {
+    const card = locale === "de" ? mlaCard : mlaEn, lab = locale === "de" ? { ...mlaLab, transferAnswer: labAnswers["mla-cache"] } : mlaLabEn;
+    const ui = value => (locale === "de" ? value : pack.ui[value]);
+    const texts = { read: card.read, purpose: card.purpose, dims: card.dims, vars: card.vars.map(pair => pair.join(" — ")).join(" | "),
+      intuition: card.intuition, pitfall: card.pitfall, example: card.example, check: card.check, answer: card.answer };
+    for (const field of ["desc", "mental", "formula", "observe", "misconception", "transferQuestion", "transferAnswer"]) texts[`lab.${field}`] = lab[field];
+    mlaDataStrings.forEach((value, index) => { texts[`data.${index}`] = ui(value); });
+    return texts;
+  };
+  const mlaFigures = (text, lang) => (String(text).match(/\d+(?:[.,]\d+)*/g) || [])
+    .map(token => (lang === "de" ? token.replace(/\.(?=\d{3}\b)/g, "").replace(",", ".") : token.replace(/,(?=\d{3}\b)/g, "")));
+  const MLA_PINS = {
+    pitfall: [D(MLA_SRC.NH, 0), D(mhaElems, 0), D(mlaFull, 4)],
+    example: [`2 · ${S.nh} · ${S.dh} = ${D(mhaElems, 0)}`, `${S.dc} + ${S.dr} = ${D(mlaElems, 0)}`, `${D(mhaElems, 0)}/${D(mlaElems, 0)} = ${D(mlaFull, 4)}`,
+      `${D(mlaElems, 0)}/(2 · ${S.dh}) = ${D(mlaGroups, 2)}`, `${D(MLA_T9.large.mha, 1)}K`, `${D(MLA_T9.large.mla, 1)}K`, D(mlaMeasured, 4), `${D(mlaElems, 0)} · ${mlaRebuild("large").layers}`],
+    answer: [`${D(mlaElems, 0)}/(2 · ${S.dh}) = ${D(mlaGroups, 2)}`, `${D(MLA_SRC.NH, 0)} statt ${D(mhaElems, 0)}`, `${S.dc} + ${S.dr}`],
+    "lab.observe": [`${D(mhaElems, 0)}`, `${D(mlaElems, 0)}`, D(mlaFull, 4), D(mlaSlide, 0)],
+    "lab.misconception": [D(mlaGroups, 2), D(MLA_SRC.NH, 0)],
+    "lab.transferAnswer": [`${Dm(MLA_SCORES.all[0], 0)} auf ${Dm(MLA_SCORES.all[1], 0)}, ${Dm(MLA_SCORES.all[2], 0)} und ${Dm(MLA_SCORES.all[3], 0)}`,
+      `${S.dc} + ${S.dr} = ${D(mlaElems, 0)}`]
+  };
+  const E = (v, d) => mlaFmt(v, d, "en-US"), Em = (v, d) => E(v, d).replace("-", "−");
+  // mlaFigures below strips signs and cannot see an order swap among equal digits, so the one place
+  // where the sign sequence carries the lesson is anchored in English too, not only in German
+  const MLA_PINS_EN = {
+    "lab.transferAnswer": [`${Em(MLA_SCORES.all[0], 0)} to ${Em(MLA_SCORES.all[1], 0)}, ${Em(MLA_SCORES.all[2], 0)} and ${Em(MLA_SCORES.all[3], 0)}`]
+  };
+  const mlaBound = (text, token) => (String(text).match(new RegExp(`(?<![\\d.,])${token.replace(/[.,()·+\-−/×]/g, "\\$&")}(?![\\d])`, "g")) || []).length;
+  const mlaVerifyTexts = (where, de, en) => {
+    for (const [field, pins] of Object.entries(MLA_PINS))
+      for (const pin of pins) if (!mlaBound(de[field], pin)) mlaFail(`${where}/${field}: "${pin}" is not in the German text, so the text no longer prints the derived figure`);
+    for (const [field, pins] of Object.entries(MLA_PINS_EN))
+      for (const pin of pins) if (!mlaBound(en[field], pin)) mlaFail(`${where}/${field}: "${pin}" is not in the English text, so the signed sequence is anchored in one language only`);
+    for (const field of Object.keys(de)) {
+      if (typeof en[field] !== "string" || !en[field]) mlaFail(`${where}/${field}: no English twin`);
+      if (mlaFigures(de[field], "de").join("|") !== mlaFigures(en[field], "en").join("|")) mlaFail(`${where}/${field}: the two languages print different figures or a different order`);
+    }
+  };
+  mlaVerifyTexts("card", mlaTexts("de"), mlaTexts("en"));
+  mlaChecks += Object.values(MLA_PINS).flat().length + Object.values(MLA_PINS_EN).flat().length + Object.keys(mlaTexts("de")).length;
+
+  // the two concept terms: their figures recounted and twinned
+  const mlaTermDe = mlaConcept.terms.filter(t => /^MLA |^Absorption/.test(t[0])).map(t => t[1]).join(" | ");
+  const mlaTermEn = pack.concepts["attention-variants"].terms.filter(t => /^MLA |^Absorption/.test(t[0])).map(t => t[1]).join(" | ");
+  for (const pin of [`2 · ${S.nh} · ${S.dh} = ${D(mhaElems, 0)}`, `${S.dc} + ${S.dr} = ${D(mlaElems, 0)}`, `${D(mlaElems, 0)} / (2 · ${S.dh}) = ${D(mlaGroups, 2)}`])
+    if (!mlaBound(mlaTermDe, pin)) mlaFail(`the concept terms no longer print "${pin}"`);
+  if (mlaFigures(mlaTermDe, "de").join("|") !== mlaFigures(mlaTermEn, "en").join("|")) mlaFail("the concept terms print different figures in English");
+  mlaChecks += 4;
+
+  // the panel's own text nodes and the stage's tr() literals: translated, same figures
+  const mlaStrip = text => { let out = "", depth = 0; for (let i = 0; i < text.length; i++) { if (!depth && text[i] === "$" && text[i + 1] === "{") { depth = 1; i++; continue; } if (depth) { if (text[i] === "{") depth++; else if (text[i] === "}") depth--; continue; } out += text[i]; } return out; };
+  const mlaPanelText = mlaStrip(mlaPanel.slice(mlaPanel.indexOf("`") + 1));
+  const mlaNodes = [...mlaPanelText.split(/<[^>]*>/).map(part => part.trim()), ...[...mlaPanelText.matchAll(/aria-label="([^"]+)"/g)].map(hit => hit[1])].filter(part => /[a-zäöüß]{3,}/i.test(part));
+  if (mlaNodes.length < 20) mlaFail(`only ${mlaNodes.length} text nodes found in the panel`);
+  for (const node of mlaNodes) {
+    const en = pack.ui[node] ?? (panelTranslator(node) !== node ? panelTranslator(node) : null);
+    if (!en) mlaFail(`the panel text "${node.slice(0, 60)}" has no English entry`);
+    if (mlaFigures(node, "de").join("|") !== mlaFigures(en, "en").join("|")) mlaFail(`the panel text "${node.slice(0, 60)}" prints different figures in English`);
+    mlaChecks++;
+  }
+  const mlaCode = source.slice(source.indexOf("    // mla-cache (v187)"), source.indexOf("    // lsh-bands: lecture 14"));
+  if (mlaCode.length < 2000) mlaFail("the lab's code block cannot be located");
+  const mlaLiterals = [...mlaCode.matchAll(/tr\("((?:[^"\\]|\\.)*)"\)/g)].map(hit => hit[1]).filter(value => /[a-zäöüß]{3,}/i.test(value));
+  if (mlaLiterals.length < 60) mlaFail(`only ${mlaLiterals.length} translated literals found in the lab's code`);
+  for (const value of mlaLiterals) {
+    if (!pack.ui[value]) mlaFail(`the stage text "${value.slice(0, 60)}" has no English entry`);
+    if (mlaFigures(value, "de").join("|") !== mlaFigures(pack.ui[value], "en").join("|")) mlaFail(`the stage text "${value.slice(0, 60)}" prints different figures in English`);
+    mlaChecks++;
+  }
+
+  // --- fixtures: the block has to be able to see, and a control that must stay green ---------------------
+  const mlaBust = (locale, field, from, to) => {
+    const de = mlaTexts("de"), en = mlaTexts("en"), mine = locale === "de" ? de : en;
+    if (!String(mine[field]).includes(from)) mlaFail(`fixture: ${locale}/${field} does not contain "${from}"`);
+    mine[field] = String(mine[field]).replace(from, to);
+    try { mlaVerifyTexts("fixture", de, en); } catch { return true; }
+    return false;
+  };
+  const mlaCaught = [
+    mlaBust("de", "example", "2 · 128 · 128 = 32.768", "2 · 128 · 128 = 16.384"),   // the halved ledger, the lab's own subject
+    mlaBust("de", "example", "512 + 64 = 576", "512 + 64 = 578"),                    // the printed sum
+    mlaBust("en", "pitfall", "56.8889", "58.6889"),                                  // the English twin alone
+    mlaBust("de", "answer", "576/(2 · 128) = 2,25", "576/(2 · 128) = 2,52"),         // digits of the group count turned round
+    mlaBust("en", "lab.transferAnswer", "−5, −12 and 5", "5, −12 and −5"),           // the probe's scores reordered
+    mlaBust("de", "lab.observe", "56,8889", "56,8898"),                              // a figure inside the lab's prose
+    mlaBust("en", "data.4", "15.8", "15.7")                                          // a data string, held by its twin alone
+  ];
+  if (!mlaCaught.every(Boolean)) mlaFail(`fixture(s) ${mlaCaught.map((caught, index) => (caught ? "" : index + 1)).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let mlaControl = true;
+  try { mlaVerifyTexts("control", mlaTexts("de"), mlaTexts("en")); } catch { mlaControl = false; }
+  if (!mlaControl) mlaFail("the control fixture fired, so this block is measuring something other than the texts it reads");
+  mlaChecks += mlaCaught.length + 1;
+
+  console.log(`mla-cache OK: ${mlaChecks} checks, lecture 4 p. 45 and lecture 10 lines 333-341 made computable -- MHA's 2 · 128 · 128 = ${mhaElems} elements per token and layer against MLA's ${S.dc} + ${S.dr} = ${mlaElems}, a factor of ${mlaFull.toFixed(4)} where the slide's own "16384 to 512" reads ${mlaSlide} and table 9 measures ${mlaMeasured.toFixed(4)}; all four printed cache figures of table 9 rebuilt exactly as 576*L and 2*width*L with the only (L, width) pair in range, which is how the measured factor is shown to compare against a twin built to the parameter count rather than to DeepSeek-V2's 128x128; MLA expressed as GQA needs ${mlaGroups} groups, strictly between the two integral counts around it; the absorption probe's ${3 * 4} states recomputed on a complex-arithmetic second route, with the forbidden absorption required to agree at offset 0 and to differ at all three others -- the trap the fourth check question asks about; ${mlaStates} renders in both languages, the two table views proved untouched by the controls the panel hides there, and ${mlaCaught.length} fixtures caught against a green control`);
 }

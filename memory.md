@@ -1944,3 +1944,42 @@
   neues Lab `moe-granularity` (Modul `architecture`). Folie 23s „Fine-grained ratio“ bewusst nicht
   verrechnet: die Folie sagt nicht, auf welches dichte FFN sie sich bezieht (eine Bezugsgroesse fuer alle
   Zeilen ist nicht belegt; die Model-Configs wurden in v185 nicht geholt).
+
+## MLA: derselbe Eingriff, drei Faktoren und ein anderer Zwilling (v187)
+
+- **Ein Latentvektor ersetzt Key und Value zugleich.** c_t = W^DKV h_t, k = W^UK c, v = W^UV c (L4 S. 45).
+  Damit entfallen gegenueber M_KV beide Faktoren, die MHA/GQA/MQA teilen: der Faktor 2 (Keys und Values)
+  und die Head-Achse H_kv · d_head. DeepSeek-V2: 2 · 128 · 128 = 32.768 Elemente je Token und Layer gegen
+  d_c + d_h^R = 512 + 64 = **576**, also **56,8889x**. Als GQA ausgedrueckt **2,25 Gruppen** — ein Wert,
+  den GQA nicht annehmen kann (2 Gruppen = 512, 3 = 768).
+- **Lecture 10s „16.384 -> 512“ ist die halbe Ersparnis.** N*H ist die Breite von Keys *oder* Values;
+  gespeichert werden beide. Die Folie legt 32 nahe, vollstaendig sind es 56,8889. Wer den Faktor 2 vergisst,
+  verschenkt genau den Punkt, der MLA von GQA unterscheidet.
+- **Der gemessene Faktor gehoert einem anderen Zwilling.** Alle vier gedruckten Cachezahlen von Table 9
+  entstehen exakt als 576 · L und 2 · Breite · L: Small 576 · 27 = 15.552 / 2 · 2.048 · 27 = 110.592,
+  Large 576 · 60 = 34.560 / 2 · 7.168 · 60 = 860.160. Die MLA-Seite traegt DeepSeek-V2s 576, der
+  MHA-Zwilling aber **7.168 statt 16.384** — gebaut auf dieselbe Parameterzahl, nicht auf dieselbe
+  Kopfform. Darum misst Table 9 **24,8889** und nicht 56,8889. Drei Faktoren, eine Folie, nur einer
+  gemessen; beide Zahlen richtig, verschiedene Fragen.
+- **Table 8 ist die Leiter, Table 9 der Sprung.** MQA < GQA < MHA auf allen vier Benchmarks (weniger
+  KV-Heads kosten Qualitaet) — MLA ist dagegen in **sieben von acht** Spalten besser als MHA. Eine
+  Kompression, die gewinnt statt zu kosten, ist keine weitere Stufe derselben Leiter.
+- **RoPE verhindert die Absorption, und zwar unsichtbar bei Abstand null.** Ohne RoPE darf W^UK in die
+  Q-Projektion: ⟨h W^Q, W^UK c⟩ = ⟨h W^Q W^UK, c⟩. Mit RoPE steht R_{j−t} *zwischen* den Matrizen, also
+  gibt es ein Produkt je Abstand. **Bei Δ = 0 ist R_0 die Einheitsmatrix, dort stimmt die unzulaessige
+  Verschmelzung** — ein Test, der nur den aktuellen Token gegen sich selbst prueft, wird gruen. Deshalb
+  bleiben 64 Dimensionen unkomprimiert und geteilt: 512 + 64 ist die Summe aus Absorbierbarem und dem,
+  was dafuer draussen bleiben muss.
+- **Eine gerundete Tabellenzahl legt ihren Summanden nicht fest.** 110,6K (auf 0,1K gerundet) wird von
+  Breite 2.048 *und* 2.049 getroffen; die Eindeutigkeit kommt erst aus einer sachlichen Zusatzannahme
+  (eine Attention-Breite ist eine ganze Zahl von Koepfen der Breite d_head). Ein Guard, der aus einer
+  gerundeten Zahl Eindeutigkeit behauptet, behauptet mehr als die Quelle hergibt — die Annahme gehoert
+  in den Guard geschrieben. (Im grossen Paar ist 7.168 auch ohne sie eindeutig.)
+- **Ein Figurenvergleich ueber Ziffernfolgen ist blind fuer Vorzeichen und fuer Umstellungen gleicher
+  Ziffern.** „12 auf −5, −12 und 5“ und „12 auf 5, −12 und −5“ haben dieselben Ziffernfolgen; eine
+  Vertauschung in der englischen Fassung ist daher nur zu fangen, wenn die Folge auch *englisch* verankert
+  ist, nicht nur deutsch.
+- Neue Karte `mla-latent-cache` (L10 direkt nach `kv-cache`, Concept `attention-variants` von
+  „MHA, MQA & GQA“ auf „MHA, MQA, GQA & MLA“ erweitert), neues Lab `mla-cache` (Modul `inference`).
+  Die 93,3 % des DeepSeek-V2-Abstracts bewusst **nicht** verbaut: sie vergleichen zwei verschiedene Modelle
+  (95 gegen 60 Layer) und enthalten die 6-Bit-Quantisierung, also keine Aussage ueber MLA allein.
