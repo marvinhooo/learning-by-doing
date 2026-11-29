@@ -38,6 +38,7 @@ Iteration Counter: 66
 - **Kein Browsertest** (geplanter Lauf). Ersatz: 72 headless Renders (36 Zustaende x 2 Sprachen) mit
   Ruecklesepruefung jeder gedruckten Zahl, dazu der eingebaute Render-Sweep samt DOM-Stub-Pfad.
 - Cache-Bump auf **v163** (sw.js zweimal, index.html, README; README-Zaehlungen 133 Formeln, 70 Labs).
+- Commits: `954c020` (feat) und `063d95f` (Report), Branch `claude/deep-review-v187` auf v186 (`0979d74`).
 - Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v186 - 2026-11-28 - MLA: nur Befund, durch Usage-Limit vor dem Bauen beendet
