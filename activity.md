@@ -1,6 +1,70 @@
 # Activity
 
-Iteration Counter: 66
+Iteration Counter: 67
+
+## v188 - 2026-11-30 - Token Dropping: der Batch entscheidet, nicht deine Sequenz
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 66 -> 67. Der zugewiesene Worktree `happy-lalande-d71ab1`
+  stand auf v136 (`781cdad`); gebaut auf dem Kettenkopf v187 (`ae56d20`, Branch `claude/deep-review-v187`)
+  in einem neuen Worktree per `git worktree add -b` in den Scratchpad. Ahnenpruefung ueber alle Spitzen in
+  `refs/heads`: keine ausserhalb der Kette. Der Worktree des Kettenkopfs war sauber und seit dem
+  29. November unberuehrt, also keine laufende Session.
+- **Befund: die Folie war zitiert, ihr Satz war nie gelesen.** L4 S. 34 ist die einzige Folie des Kurses,
+  die sagt, was eine Routinggruppe beim Serving ist, und sie sagt es in echtem PDF-Text: „Token dropping
+  from routing happens at a batch level - this means that other people's queries can drop your token!"
+  Die Plattform zitierte genau diese Folie bereits (`formulaRefs.moe_capacity` = „L4 S. 34") und hatte nur
+  ihr **Bild** uebernommen, die Capacity-Formel. Der Satz stand nirgends; Suche nach `Batch-Ebene`,
+  `batch level`, `Batchzusammensetzung`, `fremde Tokens`: null Treffer. Das bestehende Lab `moe-routing`
+  rechnet Capacity und Overflow durch, aber bei festem T = 8 - ausgerechnet in der Dimension, in der die
+  Batchabhaengigkeit nicht existiert (dieselbe Falle wie v125s Leerlauf-Parameter).
+- Nebenbefund, nicht repariert: `pdftotext` findet im ganzen L4-PDF **kein** Vorkommen von „capacity";
+  `expert_capacity` und `capacity_factor=1` stehen nur in der eingebetteten Grafik. Die Karte
+  `moe-capacity` zitiert also fuer ihre Gleichung eine Folie, die diese Gleichung nie schreibt.
+- Formelkarte `moe-drop-ledger` (DE/EN), D = Σ_e max(0, L_e − C), in L4 direkt hinter `moe-capacity` und
+  im Konzept `moe-routing-capacity` an derselben Stelle. 133 -> 134 Formeln.
+- Neues Lab `moe-batch-drop` mit drei Ansichten: die sechs Tokens der Folie als Ledger (C = 2, Lasten
+  1/2/3, „over" faellt heraus, waehrend bei Expert 0 ein Slot leer bleibt und E·C = 6 exakt T·k = 6 ist);
+  dein Token unter Fremden (bei 3 fremden Tokens und c_f = 1 verlierst du 0 oder 2 deiner sechs, je nach
+  Platz im Batch - gleiche Gewichte, gleiche Eingabe); und die Risiko-Leiter (σ/μ = √((E−1)/T) exakt, der
+  Overflow-Erwartungswert in geschlossener Form, Drop-Rate faellt bei festem c_f von 18,2681 % auf
+  1,6489 %, Faktor 11,0786, waehrend z exakt 0 bleibt). 70 -> 71 Labs.
+- **Die Grenze des Modells steht so hart im Lab wie sein Ergebnis:** unter Unabhaengigkeit waeren Drops bei
+  grossem Batch ausgeschlossen und die Folie haette kein Thema; echtes Routing ist korreliert, die Tabelle
+  ist eine untere Schranke, und die Warnung der Folie ist eine Aussage ueber Korrelation statt ueber
+  Schwankung. Der Guard verlangt alle drei Teile in beiden Sprachen.
+- Guard-Block `card moe drop ledger` (143 -> 144 Bloecke, 303 Pruefungen): Drop-Zahl auf zwei Wegen ohne
+  gemeinsame Zeile, der Antwortschluessel durch Enumeration aller 3⁶ = 729 Routings in beiden Richtungen
+  bewiesen (90 balanciert), σ/μ gegen die aus der pmf summierten Momente statt gegen die geschlossene
+  Form, und der Overflow zusaetzlich gegen die Identitaet E[max(0,L−μ)] = ½E|L−μ|.
+- **Namenskollision, von der vollen Suite gefunden:** das Praefix `mbd` gehoerte schon
+  `microbatch-denominator`, samt eigenem `mbdStageMarkup`. `sliceDeclaration` zog die fremde Funktion
+  (`ReferenceError: mbdRead is not defined`), und dieselbe Kollision hatte vorher einen scheinbar fremden
+  Fehler erzeugt, den ich fast fuer vorbestehend gehalten haette. Namensraum jetzt `bdr`.
+- **Ein Regler, den der Sweep nicht sehen kann:** `lab prose anchors` probiert an einem `type="range"` nur
+  `min`, `max` und `Math.round((min+max)/2)`; bei 0,5 bis 2 sind das 0,5, 1 und 2, denn Math.round(1,25)=1.
+  Ausgerechnet c_f = 1,25, der von der Prosa zitierte Wert, war unerreichbar. Selects werden vollstaendig
+  durchgezaehlt, also ist der Capacity Factor jetzt ein Select.
+- **Die Tabelle widersprach ihrem eigenen Kasten** - gefunden erst beim Lesen des gerenderten Texts, von
+  keinem Zahlen-Guard: Auf der ersten Leiter [8,16,64,256,1024,4096] *steigt* die Drop-Rate bei c_f = 1,25
+  von T = 8 (7,9914 %) auf T = 16 (9,1540 %), weil ⌈1,25·8/8⌉ = 2 statt 1,25 den Abstand vervierfacht.
+  Nachgemessen: bei 4 von 7 Capacity Factors nicht monoton. Neue Sprossen sind Vielfache von 32, damit ist
+  c_f·T/E bei jedem angebotenen c_f ganzzahlig, das ⌈·⌉ rundet nie und die Rate faellt ueberall monoton.
+  Der Guard prueft jetzt beide Haelften bei jedem c_f.
+- Weitere Funde an eigener Arbeit: `max(0,1−2)` las sich auf Deutsch als max(0,1 − 2) (jetzt Semikolon);
+  eine Toleranz enger als der gemessene Abstand (jetzt gemessen, mit 50-facher Schranke); eine Zusicherung
+  `z(4096) > 8·z(64)`, die scheiterte, weil das Verhaeltnis *exakt* 8 ist - das √T-Gesetz selbst; zwei
+  vertauschte Zahlenpaare DE/EN; und eine aus v187 uebernommene Textknoten-Pruefung, die an meinem Panel
+  null Knoten fand und stumm durchgelaufen waere.
+- **Mutationstest:** 45 Mutationen, **41 gefangen, 0 entkommen**, 1 beweisbar inert (der Term bei j = C ist
+  null; der Grund ist gemessen, nicht vermutet), 3 gruene Kontrollen, Kontrolle vor und nach gruen.
+  Alle acht zunaechst entkommenen wurden geschlossen statt gestrichen - darunter Ceiling und k, die in den
+  Einstellungen des Labs selbst beide unsichtbar sind, und `BDR_FOREIGN_EXPERT`, dessen Verschiebung keine
+  einzige Zahl aendert und nur die Prosa kaputtmacht, die „Expert 2" beim Namen nennt.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: 588 headless Renders (294 Zustaende x 2 Sprachen) mit
+  Ruecklesepruefung von 1.960 Daten-Ankern, Sprachparitaet der Zahlen und Umlaut-/Wortsperre im englischen
+  Render; dazu der eingebaute Render-Sweep mit 9 Ankern und 3 `forbid`-Ankern.
+- Cache-Bump auf **v164** (sw.js zweimal, index.html, README; README-Zaehlungen 134 Formeln, 71 Labs).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v187 - 2026-11-29 - MLA: ein Latentvektor statt Keys und Values
 

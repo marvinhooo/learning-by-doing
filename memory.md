@@ -1983,3 +1983,41 @@
   „MHA, MQA & GQA“ auf „MHA, MQA, GQA & MLA“ erweitert), neues Lab `mla-cache` (Modul `inference`).
   Die 93,3 % des DeepSeek-V2-Abstracts bewusst **nicht** verbaut: sie vergleichen zwei verschiedene Modelle
   (95 gegen 60 Layer) und enthalten die 6-Bit-Quantisierung, also keine Aussage ueber MLA allein.
+
+## Token Dropping: der Batch entscheidet, nicht deine Sequenz (v188)
+
+- **Die Routinggruppe ist beim Serving der Batch.** L4 S. 34, echter PDF-Text: „Token dropping from
+  routing happens at a batch level - this means that other people's queries can drop your token!"
+  In C = ⌈c_f · T · k / E⌉ ist T die Routinggruppe, also beim Serving der ganze Batch samt fremder
+  Anfragen. Damit ist die Funktion, die ein MoE beim Serving berechnet, **keine Funktion der eigenen
+  Eingabe allein**. Der Effekt ueberlebt Temperatur 0, weil sich die Verteilung selbst aendert und
+  nicht die Ziehung daraus: ein verworfenes Token bekommt nur den Residual-Pfad.
+- **Das Drop-Ledger sieht jeden Expert einzeln.** D = Σ_e max(0, L_e − C). Die Lasten summieren sich
+  immer zu T·k und die Capacities zu E·C ≥ T·k, aggregiert reicht der Platz also stets — und trotzdem
+  faellt etwas heraus, weil ein freier Slot bei einem Expert den Ueberhang bei einem anderen nicht
+  aufnimmt. Das Beispiel der Folie zeigt beides gleichzeitig: T = 6, E = 3, k = 1, c_f = 1 gibt C = 2,
+  Lasten 1/2/3, „over" faellt heraus, **waehrend bei Expert 0 ein Slot leer bleibt** und E·C = 6 exakt
+  T·k = 6 ist. Bei c_f = 1 und durch E teilbarem T·k ist perfekte Balance deshalb nicht eine
+  Optimierung, sondern die **einzige** verlustfreie Konfiguration (bewiesen ueber alle 3⁶ = 729
+  Routings, in beiden Richtungen).
+- **Ein Capacity Factor allein ist keine Sicherheitsangabe.** Bei unabhaengigem gleichverteiltem
+  Routing ist L_e randweise Bin(T, k/E), also **σ/μ = √((E−1)/T) exakt**: Die mittlere Last waechst
+  mit T, ihre Streuung nur mit √T. Derselbe c_f ist deshalb bei verschiedenen Batchgroessen ein
+  voellig anderer Sicherheitsabstand — c_f = 1,25 bei E = 8 ist bei T = 64 ein z von 0,7559
+  (4,5313 % erwartete Drops) und bei T = 4.096 eines von 6,0474, exakt das 8-fache, weil z mit √T
+  waechst. Bei c_f = 1 ist z dagegen **identisch 0** fuer jedes T (C = μ), und die Drop-Rate faellt
+  trotzdem von 34,3609 % auf 1,6489 % — der Abfall gehoert also σ/μ und nicht z.
+- **Und genau deshalb ist die Rechnung eine untere Schranke.** Unter Unabhaengigkeit waeren Drops bei
+  grossem Batch praktisch ausgeschlossen, und die Folie haette kein Thema. Echtes Routing ist gelernt
+  und damit korreliert; ein Batch aus aehnlichen Anfragen konzentriert Last auf dieselben Experten,
+  und die mittelt sich nicht heraus. Die Warnung der Folie ist eine Aussage ueber **Korrelation**,
+  nicht ueber Schwankung.
+- **Praefix eines neuen Labs vor dem Schreiben gegen die App pruefen.** `mbd` war bereits von
+  `microbatch-denominator` belegt, samt eigenem `mbdStageMarkup`; `sliceDeclaration` zog daraufhin die
+  fremde Funktion, und die Kollision erzeugte zusaetzlich einen Fehler, der wie ein fremdes,
+  vorbestehendes Problem aussah. `grep -c '\bprefix' index.html` kostet eine Sekunde.
+- **Ein `type="range"` versteckt seine interessanten Werte vor `lab prose anchors`.** Der Sweep probiert
+  nur `min`, `max` und `Math.round((min+max)/2)`; bei 0,5 bis 2 sind das 0,5, 1 und 2, denn
+  Math.round(1,25) = 1. Ein von der Prosa zitierter Zwischenwert ist damit unerreichbar. Selects werden
+  vollstaendig durchgezaehlt — fuer eine kleine, diskrete Wertemenge ist ein Select deshalb nicht nur
+  die bessere Bedienung, sondern die pruefbare Variante.
