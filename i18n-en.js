@@ -1156,7 +1156,8 @@ window.CS336_EN = Object.freeze({
       "pitfalls": [
         "Confusing Expert Capacity with model capacity: it is a slot budget per routing group, not a parameter count.",
         "Treating auxiliary balance loss, Router z-loss, and per-Expert bias as interchangeable; they act on load, Logit scale, and selection respectively.",
-        "Assuming Expert Choice guarantees service for every token or that upcycling immediately creates specialized Experts."
+        "Assuming Expert Choice guarantees service for every token or that upcycling immediately creates specialized Experts.",
+        "Taking token dropping for a property of your own sequence: an Expert's load counts the whole batch."
       ],
       "checks": [
         "A routing group has T=12 tokens, E=4 Experts, k=2 assignments per token, and Capacity Factor c_f=1. How many assignments fit per Expert, and what must happen if one receives eight?",
@@ -4692,6 +4693,44 @@ window.CS336_EN = Object.freeze({
       "check": "With eight assignments and capacity six, how many enter overflow?",
       "answer": "With capacity six and eight incoming assignments, two are in overflow. The implementation must explicitly define whether it drops them, reroutes them, or processes them with a variable-capacity sparse operation."
     },
+    "moe-drop-ledger": {
+          "cat": "Architecture",
+          "title": "Token dropping: why the batch decides",
+          "read": "For every Expert separately, count how many assignments sit above its capacity, and add those overhangs up. Whatever stays free below capacity counts nowhere.",
+          "purpose": "Makes visible that overflow is a property of the whole routing group and not of the individual sequence: free slots at one Expert do not rescue an overflow at another.",
+          "dims": "L_e, C and D are counts in assignments. L_e sums over all T tokens of the routing group, at serving time therefore over all sequences in the batch; D is the number of assignments no slot takes.",
+          "vars": [
+                [
+                      "D",
+                      "Number of assignments that get no slot in this routing group"
+                ],
+                [
+                      "L_e",
+                      "Load of Expert e: how many of the T·k assignments fall on it"
+                ],
+                [
+                      "C",
+                      "Capacity per Expert, C = ⌈c_f · T · k / E⌉"
+                ],
+                [
+                      "max(0, ·)",
+                      "Count positive overhangs only; a free slot is not a negative overhang"
+                ],
+                [
+                      "Σ_e",
+                      "Over each of the E Experts separately, not over the total load"
+                ],
+                [
+                      "T",
+                      "Tokens of the routing group; at serving time the whole batch, foreign sequences included"
+                ]
+          ],
+          "intuition": "The sum of all loads is always T·k, and the sum of all capacities is E·C, hence at least T·k. In aggregate the room is therefore always sufficient. Something falls out anyway as soon as the load is uneven, because each max(0, ·) term sees only its own Expert: an unused slot at Expert 0 cannot absorb the overhang at Expert 2.",
+          "pitfall": "Do not read this as a property of your own sequence. L_e counts the whole batch; at serving time foreign requests help decide whether your token gets a slot, and on a tie the order within the batch decides. The same prompt can therefore produce two different outputs.",
+          "example": "Lecture 4 works the case out on slide 34. Six tokens (“the”, “quick”, “brown”, “fox”, “jumped”, “over”) form the routing group at E=3 Experts, k=1 and c_f=1, so C=⌈1·6·1/3⌉=2. The router sends “brown” to Expert 0, “the” and “jumped” to Expert 1, and “quick”, “fox” and “over” to Expert 2; the loads are L_0=1, L_1=2 and L_2=3. That makes D=max(0, 1−2)+max(0, 2−2)+max(0, 3−2)=0+0+1=1, and “over” is dropped. Yet E·C=3·2=6 is exactly T=6: in aggregate the room would have sufficed exactly, and a slot stays empty at Expert 0 while a token falls out at Expert 2.",
+          "check": "At c_f=1, with T·k divisible by E, E·C is exactly T·k. Which routing group then loses no token at all?",
+          "answer": "Only the perfectly balanced one. At c_f=1 with T·k divisible by E, C=T·k/E and therefore E·C=T·k: there are exactly as many slots as assignments. Any Expert even one assignment above the mean T·k/E therefore necessarily creates an overhang, and because the loads sum to T·k another Expert must leave exactly that many slots empty. A token is lost precisely when the load is unevenly distributed. At c_f=1, perfect balance is not an optimisation but the only lossless configuration — which is why c_f=1 is unusable in practice. A capacity factor above 1 buys exactly the imbalance that random routing produces anyway."
+    },
     "moe-balance": {
       "cat": "Architecture",
       "title": "MoE Auxiliary Balance Loss",
@@ -6490,6 +6529,7 @@ window.CS336_EN = Object.freeze({
     "z_loss": "L3 p. 54–55 · L4 p. 35–36",
     "logit_soft_cap": "L3 p. 57",
     "moe_capacity": "L4 p. 34",
+    "moe_drop_ledger": "L4 p. 34",
     "moe_balance": "L4 p. 28–29",
     "moe_fine_grained_shared": "L4 p. 20–23",
     "pipeline_efficiency": "L7 p. 31",
@@ -7768,6 +7808,43 @@ window.CS336_EN = Object.freeze({
       "misconception": "The first error is to treat MLA as the next rung of the ladder MHA → GQA → MQA. That ladder turns an integral number of heads down and hits the floor at 2 · d_head; MLA leaves it and lands at 2.25 groups, a value GQA cannot take at all. The second is to read lecture 10's “16,384 → 512” as the saving: 16,384 is the width of keys or values, and both are stored. The third is to treat absorption as a mere implementation detail — it is the reason 64 dimensions have to stay uncompressed in the first place.",
       "transferQuestion": "You are reimplementing MLA, pull W^UK into the Q projection as slide 45 suggests, and then rotate query and key with RoPE the way you know it from your MHA implementation. Your test compares the score of the token just generated with itself and is green. What have you built?",
       "transferAnswer": "A silent bug that this particular test cannot see. The absorption ⟨h W^Q, W^UK c⟩ = ⟨h W^Q W^UK, c⟩ holds because both matrices are constant. As soon as RoPE enters, R_Δ sits between them: ⟨h W^Q R_t, R_j W^UK c⟩ = ⟨h W^Q R_{j−t} W^UK, c⟩, and that product depends on the offset. Your precomputed W^Q W^UK corresponds to R_0, that is, offset zero — and offset zero is exactly what your test checks, because it sets the current token against itself. At Δ = 0, R_0 is the identity, both routes give the same number, and the test turns green. For every other token in the context the score is wrong, and not slightly so: in this lab's probe it jumps from 12 to −5, −12 and 5, while the absorbed computation stubbornly claims 12. The model would train but could no longer tell positions apart. The way out is DeepSeek's: do not put RoPE on the compressed part, but on d_h^R = 64 extra dimensions, shared across all heads, that are cached uncompressed. The rest stays absorbable, and 512 becomes 512 + 64 = 576. A test that would have caught this needs only two positions instead of one."
+    },
+    "moe-batch-drop": {
+          "title": "Token dropping: why foreign requests discard your token",
+          "time": "12 min",
+          "desc": "Lecture 4 writes a sentence on slide 34 that no other slide of the course says: “Token dropping from routing happens at a batch level – this means that other people’s queries can drop your token!” The same slide draws the case out in full. Recompute it, watch the same prompt acquire two outputs — and work out how large the risk at a fixed capacity factor really is.",
+          "mental": "Expert capacity looks like a property of your sequence and is not one. C hangs on T, and T is the routing group: the micro-batch while training, the batch while serving, where foreign requests stand next to yours. The drop sum runs over each Expert separately, so a free slot elsewhere rescues nothing. The function an MoE computes at serving time is therefore not a function of your input alone.",
+          "formula": "C = ⌈c_f · T · k / E⌉  ·  D = Σ_e max(0, L_e − C)  ·  under independent routing σ/μ = √((E−1)/T)  ·  z = (C − μ)/σ",
+          "symbols": [
+                [
+                      "T, k, E",
+                      "Tokens of the routing group, assignments per token, and number of Experts."
+                ],
+                [
+                      "c_f",
+                      "Capacity factor: the markup above the mean load T·k/E."
+                ],
+                [
+                      "L_e",
+                      "Load of Expert e, counted across the whole batch."
+                ],
+                [
+                      "D",
+                      "Number of assignments without a slot; every summand sees only its own Expert."
+                ],
+                [
+                      "σ/μ",
+                      "Relative fluctuation of the Expert load under independent uniform routing."
+                ],
+                [
+                      "z",
+                      "Distance of capacity from the mean, in standard deviations."
+                ]
+          ],
+          "observe": "Stay in the ledger first and read the fourth row at c_f = 1: E · C is exactly T · k, and a token falls out anyway. Say why before you read the box below it. Then switch to “Your token among strangers”, set the foreign load to 3, and flip only the order — the input stays unchanged. Finally read the columns σ/μ and √((E−1)/T) side by side in the third view, then the last box, which says where this calculation stops holding.",
+          "misconception": "The first error is to treat capacity as a property of your own sequence; L_e counts the whole batch. The second is to take the effect for sampling noise — it survives temperature 0, because the distribution itself changes rather than the draw from it. The third is to read a capacity factor as a safety level: without the batch size beside it, c_f = 1.25 says nothing at all, since at T = 64 the same value is a margin of 0.7559 standard deviations and at T = 4,096 one of 6.0474.",
+          "transferQuestion": "You run an MoE behind an API and tune the capacity factor on a debug batch of 64 tokens until you see no more drops. Production runs batches of 4,096 tokens. A customer reports that the same prompt occasionally returns different answers, although they decode at temperature 0. What happened to your setting, and what explains the customer's report?",
+          "transferAnswer": "Two different mistakes, and they point in opposite directions. On the setting: at T = 64 and E = 8, c_f = 1.25 is a margin of only 0.7559 standard deviations above the mean load, and the expected share of dropped tokens is 4.5313 %. The same c_f at T = 4,096 is a margin of 6.0474 standard deviations. The mean load grows with T but its spread only with √T, so the relative fluctuation shrinks like √((E−1)/T): you tuned the capacity factor at exactly the batch size where it needs the most reserve, and you then pay for that reserve in every production batch, in memory and compute, without needing it there. The customer's report, by contrast, is not explained by the capacity factor at all — it is explained by the routing group. C hangs on T, and at serving time T is the batch. Which tokens get a slot is therefore decided by the composition of the batch and, on a tie, by the order within it: by foreign requests that happened to be served alongside this one. A dropped token travels the residual path only; what stands at the output is then a different distribution, not merely a different draw from the same one, which is exactly why temperature 0 does not help. The two halves contradict each other only in appearance. The calculation above assumes independent routing and is therefore a lower bound: learned routing is correlated, a batch of similar requests concentrates load on the same Experts, and that shared load does not average out. The slide's warning therefore stays true at large batch, even though the table predicts almost nothing there."
     },
     "rlvr-system-transfer": {
       "title": "A5 §6.4 · the 32-fold plan and the clip fraction",
@@ -9520,6 +9597,89 @@ window.CS336_EN = Object.freeze({
     }
 },
   "ui": {
+    "Expert": "Expert",
+    "Capacity je Expert · C = ⌈c_f · T · k / E⌉": "Capacity per Expert · C = ⌈c_f · T · k / E⌉",
+    "Lasten der drei Experten · L_0, L_1, L_2": "Loads of the three Experts · L_0, L_1, L_2",
+    "verworfene Assignments · D = Σ_e max(0, L_e − C)": "dropped assignments · D = Σ_e max(0, L_e − C)",
+    "Slots insgesamt gegen Assignments insgesamt · E · C gegen T · k": "total slots against total assignments · E · C against T · k",
+    "exakt gleich viele": "exactly as many",
+    "mehr": "more",
+    "weniger": "fewer",
+    "leer gebliebene Slots": "slots left empty",
+    "Die sechs Tokens der Folie, als Arithmetik": "The slide's six tokens, as arithmetic",
+    "Lecture 4, Folie 34 · sechs Tokens, E = 3 Experten, k = 1 Zuweisung je Token. Die Folie zeichnet genau diesen Fall bei capacity_factor = 1.": "Lecture 4, slide 34 · six tokens, E = 3 Experts, k = 1 assignment per token. The slide draws exactly this case at capacity_factor = 1.",
+    "Last, Capacity, behaltene und verworfene Tokens je Expert": "Load, capacity, kept and dropped tokens per Expert",
+    "geroutete Tokens": "routed tokens",
+    "Last L_e": "load L_e",
+    "Capacity C": "capacity C",
+    "Slots frei": "slots free",
+    "Verworfen:": "Dropped:",
+    "Bei diesem Capacity Factor verliert die Gruppe kein Token.": "At this capacity factor the group loses no token.",
+    "Und zwar bei exakt ausreichendem Gesamtplatz: E · C ist hier genau so groß wie T · k. Aggregiert hätte jeder Token einen Slot, aber die Summe läuft über jeden Expert einzeln, und ein freier Slot bei Expert 0 nimmt den Überhang bei Expert 2 nicht auf. Bei c_f = 1 ist deshalb perfekte Balance nicht eine Optimierung, sondern die einzige verlustfreie Konfiguration.": "And it happens with exactly enough room in total: E · C here is precisely T · k. In aggregate every token would have a slot, but the sum runs over each Expert separately, and a free slot at Expert 0 does not absorb the overhang at Expert 2. At c_f = 1, perfect balance is therefore not an optimisation but the only lossless configuration.",
+    "Der Aufschlag über c_f = 1 kauft genau die Ungleichheit frei, die das Routing ohnehin erzeugt: Es gibt jetzt mehr Slots als Assignments, und der Überhang passt in die Reserve.": "The markup above c_f = 1 buys exactly the imbalance routing produces anyway: there are now more slots than assignments, and the overhang fits into the reserve.",
+    "Unter c_f = 1 gibt es weniger Slots als Assignments. Dann verliert selbst perfekte Balance Tokens, und zwar unabhängig davon, wie gut der Router ist.": "Below c_f = 1 there are fewer slots than assignments. Then even perfect balance loses tokens, no matter how good the router is.",
+    "dein Token": "your token",
+    "fremdes Token": "foreign token",
+    "Tokens in der Routinggruppe · deine plus fremde": "tokens in the routing group · yours plus foreign",
+    "Last auf Expert 2 · deine zwei plus die fremden": "load on Expert 2 · your two plus the foreign ones",
+    "deine verworfenen Tokens · in dieser Reihenfolge": "your dropped tokens · in this order",
+    "deine verworfenen Tokens · in der anderen Reihenfolge": "your dropped tokens · in the other order",
+    "verworfene fremde Tokens · in dieser Reihenfolge": "dropped foreign tokens · in this order",
+    "Derselbe Prompt, zweimal eine andere Ausgabe": "The same prompt, two different outputs",
+    "Deine sechs Tokens verteilen sich gleichmäßig auf die drei Experten, zwei davon auf Expert 2. Die fremde Anfrage im selben Batch geht vollständig auf Expert 2.": "Your six tokens spread evenly across the three Experts, two of them onto Expert 2. The foreign request in the same batch goes entirely to Expert 2.",
+    "Gleiche Gewichte, gleiche Eingabe, gleicher Capacity Factor — und trotzdem zwei verschiedene Ausgaben.": "Same weights, same input, same capacity factor — and two different outputs nonetheless.",
+    "In dieser Konstellation ändert die Reihenfolge nichts.": "In this configuration the order changes nothing.",
+    "Der Unterschied ist allein, an welcher Stelle des Batches dein Request einsortiert wurde. Damit ist die Funktion, die das Modell berechnet, keine Funktion deiner Sequenz mehr: Sie hängt an fremden Anfragen, die zufällig mit dir zusammen abgefertigt wurden. Genau das meint Folie 34 mit „other people’s queries can drop your token“.": "The only difference is where in the batch your request was placed. The function the model computes is therefore no longer a function of your sequence: it depends on foreign requests that happened to be served alongside you. That is exactly what slide 34 means by “other people’s queries can drop your token”.",
+    "Erhöhe die fremde Last oder senke den Capacity Factor, bis Expert 2 überläuft — erst dann entscheidet die Reihenfolge, wessen Tokens den Slot bekommen.": "Raise the foreign load or lower the capacity factor until Expert 2 overflows — only then does the order decide whose tokens get the slot.",
+    "Warum das kein Sampling-Rauschen ist.": "Why this is not sampling noise.",
+    "Temperatur und Seed wirken auf die Auswahl aus einer Verteilung. Hier ändert sich die Verteilung selbst, weil ein Teil deines Residual Streams durch einen Expert gelaufen ist oder eben nicht. Ein verworfenes Token bekommt in den meisten Implementierungen nur den Residual-Pfad, also die Identität statt der Expertfunktion. Deterministisches Decoding mit Temperatur 0 beseitigt diesen Effekt deshalb nicht.": "Temperature and seed act on the draw from a distribution. Here the distribution itself changes, because part of your residual stream went through an Expert or did not. In most implementations a dropped token keeps only the residual path, that is, the identity instead of the Expert function. Deterministic decoding at temperature 0 therefore does not remove this effect.",
+    "relative Schwankung der Expertlast · σ/μ = √((E−1)/T)": "relative fluctuation of the Expert load · σ/μ = √((E−1)/T)",
+    "fällt von": "falls from",
+    "auf": "to",
+    "Sicherheitsabstand in Standardabweichungen · z = (C − μ)/σ": "safety margin in standard deviations · z = (C − μ)/σ",
+    "steigt von": "rises from",
+    "erwarteter Anteil verworfener Tokens · bei unverändertem c_f": "expected share of dropped tokens · at unchanged c_f",
+    "Verhältnis der beiden Drop-Raten": "ratio of the two drop rates",
+    "unbegrenzt": "unbounded",
+    "Derselbe Capacity Factor, sechs Batchgrößen": "The same capacity factor, six batch sizes",
+    "E = 8 Experten, k = 1, unabhängiges gleichverteiltes Routing. Die Erwartungswerte sind exakt gerechnet, nicht simuliert: L_e ist randweise Bin(T, k/E).": "E = 8 Experts, k = 1, independent uniform routing. The expectations are computed in closed form, not sampled: L_e is marginally Bin(T, k/E).",
+    "Capacity, Mittel, Streuung und erwartete Drop-Rate über sechs Batchgrößen": "Capacity, mean, spread and expected drop rate across six batch sizes",
+    "erwartet verworfen": "expected dropped",
+    "Ein Capacity Factor allein ist keine Sicherheitsangabe.": "A capacity factor alone states no safety level.",
+    "Die mittlere Last wächst mit T, ihre Streuung aber nur mit √T, also schrumpft die relative Schwankung wie 1/√T. Derselbe Aufschlag über dem Mittel ist deshalb in einem großen Batch ein vielfach größerer Sicherheitsabstand als in einem kleinen. Wer c_f an einem kleinen Debug-Batch einstellt, überschätzt das Risiko im Produktionsbatch massiv — und wer umgekehrt von der Produktion auf kleine Batches schließt, unterschätzt es.": "The mean load grows with T, but its spread only with √T, so the relative fluctuation shrinks like 1/√T. The same markup above the mean is therefore a far larger safety margin in a big batch than in a small one. Tuning c_f on a small debug batch massively overestimates the risk in the production batch — and reasoning from production back to small batches underestimates it.",
+    "Und genau hier endet dieses Modell.": "And this is exactly where the model ends.",
+    "Die Rechnung setzt voraus, dass jedes Token unabhängig und gleichverteilt zu einem Expert geht. Dann wären Drops bei großem Batch praktisch ausgeschlossen, und Folie 34 hätte kein Thema. Echtes Routing ist gelernt und damit korreliert: Ein Batch aus lauter Code-Anfragen schickt überdurchschnittlich viele Tokens zu denselben Experten, und diese gemeinsame Last mittelt sich nicht heraus. Die Zahlen dieser Tabelle sind deshalb eine untere Schranke für das Risiko, kein Erwartungswert für den Produktionsbetrieb — und die Warnung der Folie ist eine Aussage über Korrelation, nicht über Schwankung.": "The calculation assumes every token goes to an Expert independently and uniformly. Drops would then be practically impossible at large batch, and slide 34 would have no subject. Real routing is learned and therefore correlated: a batch of nothing but coding requests sends an above-average number of tokens to the same Experts, and that shared load does not average out. The figures in this table are therefore a lower bound on the risk, not an expectation for production — and the slide's warning is a statement about correlation, not about fluctuation.",
+    "Die vier Antworten hängen an einem Satz: Die Last eines Experts ist eine Eigenschaft der Routinggruppe, und die Routinggruppe ist beim Serving der Batch. Daraus folgt alles andere — dass bei c_f = 1 nur perfekte Balance verlustfrei ist, dass derselbe Prompt zwei Ausgaben haben kann, dass die Drop-Rate bei festem c_f mit 1/√T fällt, und dass die Warnung der Folie trotzdem gilt, weil echtes Routing korreliert ist.": "All four answers hang on one sentence: an Expert's load is a property of the routing group, and at serving time the routing group is the batch. Everything else follows — that at c_f = 1 only perfect balance is lossless, that the same prompt can have two outputs, that the drop rate at fixed c_f falls like 1/√T, and that the slide's warning holds anyway because real routing is correlated.",
+    "Alle vier Antworten stehen auf dem Schirm. Für die erste stelle im Ledger c_f auf 1 und lies die Zeile „Slots insgesamt gegen Assignments insgesamt“. Für die zweite wechsle zu „Dein Token unter Fremden“ und vergleiche die beiden Reihenfolgen bei unveränderter Eingabe. Für die dritte lies in der dritten Ansicht die Spalten σ/μ und √((E−1)/T) nebeneinander. Für die vierte lies den letzten Kasten derselben Ansicht: Er sagt, welche Annahme die Tabelle macht und warum sie in der Produktion nicht gilt.": "All four answers are on screen. For the first, set c_f to 1 in the ledger and read the row “total slots against total assignments”. For the second, switch to “Your token among strangers” and compare the two orders at unchanged input. For the third, read the columns σ/μ and √((E−1)/T) side by side in the third view. For the fourth, read the last box of that same view: it says which assumption the table makes and why it fails in production.",
+    "Wessen Tokens fallen heraus": "Whose tokens fall out",
+    "Ansicht · Lecture 4, Folie 34": "View · lecture 4, slide 34",
+    "Capacity Factor c_f": "Capacity factor c_f",
+    "Tokens der fremden Anfrage · alle auf Expert 2": "Tokens of the foreign request · all onto Expert 2",
+    "Reihenfolge im Batch": "Order within the batch",
+    "Der Capacity Factor wirkt in allen drei Ansichten. Fremde Last und Reihenfolge gehören nur zur zweiten und erscheinen auch nur dort.": "The capacity factor acts in all three views. Foreign load and order belong to the second one only, and appear only there.",
+    "1. Bei c_f = 1 und durch E teilbarem T · k ist E · C genau T · k. Welche Routinggruppe verliert dann kein einziges Token?": "1. At c_f = 1, with T · k divisible by E, E · C is exactly T · k. Which routing group then loses no token at all?",
+    "Jede – aggregiert gibt es genau so viele Slots wie Assignments": "Every one of them – in aggregate there are exactly as many slots as assignments",
+    "Nur die perfekt ausbalancierte – jede Abweichung nach oben erzeugt zwingend einen Überhang": "Only the perfectly balanced one – any deviation upward necessarily creates an overhang",
+    "Keine – bei c_f = 1 fällt immer etwas heraus": "None – at c_f = 1 something always falls out",
+    "2. Ein Kunde dekodiert mit Temperatur 0 und bekommt für denselben Prompt verschiedene Antworten. Was erklärt das bei einem MoE?": "2. A customer decodes at temperature 0 and gets different answers for the same prompt. What explains that in an MoE?",
+    "Restliches Sampling-Rauschen im Decoder": "Residual sampling noise in the decoder",
+    "Die Routinggruppe ist der Batch – fremde Anfragen entscheiden mit, ob ein Token seinen Slot bekommt": "The routing group is the batch – foreign requests help decide whether a token gets its slot",
+    "Die Expertgewichte ändern sich zwischen zwei Anfragen": "The Expert weights change between two requests",
+    "3. Bei festem c_f und unabhängigem Routing: Wie ändert sich die erwartete Drop-Rate, wenn der Batch wächst?": "3. At fixed c_f and independent routing: how does the expected drop rate change as the batch grows?",
+    "Sie bleibt gleich, weil C proportional zu T mitwächst": "It stays the same, because C grows proportionally with T",
+    "Sie fällt, weil die relative Schwankung der Last wie 1/√T schrumpft": "It falls, because the relative fluctuation of the load shrinks like 1/√T",
+    "Sie steigt, weil mehr Tokens um dieselben Experten konkurrieren": "It rises, because more tokens compete for the same Experts",
+    "4. Warum verwerfen echte MoEs trotzdem Tokens, obwohl Produktionsbatches groß sind?": "4. Why do real MoEs drop tokens anyway, even though production batches are large?",
+    "Weil das Aufrunden in C bei großem T nicht mehr greift": "Because the rounding up in C no longer bites at large T",
+    "Weil gelerntes Routing korreliert ist – gemeinsame Last mittelt sich nicht heraus": "Because learned routing is correlated – shared load does not average out",
+    "Weil die Capacity in der Praxis unterhalb der mittleren Last gewählt wird": "Because in practice capacity is chosen below the mean load",
+    "Drop-Ledger der Folie, Batch mit fremden Tokens und Risiko über sechs Batchgrößen": "The slide's drop ledger, a batch with foreign tokens, and the risk across six batch sizes",
+    "deine Sequenz zuerst · dein Request kam vor dem fremden an": "your sequence first · your request arrived before the foreign one",
+    "die fremde Sequenz zuerst · du bist hinten im Batch": "the foreign sequence first · you are at the back of the batch",
+    "Folie 34 als Ledger · die sechs Tokens der Vorlesung": "Slide 34 as a ledger · the lecture's six tokens",
+    "Dein Token unter Fremden · derselbe Prompt, zwei Ausgaben": "Your token among strangers · the same prompt, two outputs",
+    "Wie groß ist das Risiko? · derselbe c_f über sechs Batchgrößen": "How large is the risk? · the same c_f across six batch sizes",
+    "bleibt bei": "stays at",
     "Feine und geteilte Experten bei gleichen FLOPs": "Fine and shared experts at equal FLOPs",
     "Konfiguration · Lecture 4, Folie 20–23": "Configuration · lecture 4, slides 20–23",
     "Jede Zeile hält Gesamt- und aktive Parameter fest, so wie die Arbeiten selbst. Sage vor jedem Wechsel voraus, ob die Kombinationen steigen oder fallen und wie viel der aktiven Rechnung der geteilte Expert trägt.": "Every row holds total and active parameters fixed, as the papers themselves do. Before each switch, predict whether the combinations rise or fall and how much of the active compute the shared expert carries.",

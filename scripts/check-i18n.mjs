@@ -9126,6 +9126,46 @@ const renderLabs = [
     ]
   },
   {
+    // moe-batch-drop (v188): the capacity factor is live in all three views and is listed as such, so
+    // the sweep proves it moves every one of them; foreign load and batch order belong to the stranger
+    // view alone and the panel hides them elsewhere, which is what `controls` makes the sweep check.
+    id: "moe-batch-drop", entry: "bdrStageMarkup", mode: "bdrView", update: "updateMoeBatchDrop",
+    names: ["BDR_SLIDE", "BDR_MINE", "BDR_FOREIGN_EXPERT", "BDR_FOREIGN_MAX", "BDR_CFS", "BDR_LADDER", "BDR_SCALE",
+      "BDR_ORDERS", "BDR_VIEWS", "bdrKey", "bdrDecades", "bdrCapacity", "bdrLoads", "bdrDrops", "bdrAssign", "BDR_LNF",
+      "bdrLnFactorial", "bdrBinom", "bdrExpectedDrop", "bdrPercent", "bdrSelection", "bdrSlideStage", "bdrStrangerStage",
+      "bdrScalingStage", "bdrStageMarkup"],
+    options: { bdrView: "BDR_VIEWS", bdrCf: (state, api) => api.BDR_CFS.map(String), bdrForeign: ["0", "3", "6"], bdrOrder: "BDR_ORDERS" },
+    controls: { bdrCf: ["slide", "strangers", "scaling"], bdrForeign: ["strangers"], bdrOrder: ["strangers"] },
+    anchors: [
+      [{ bdrView: "slide", bdrCf: "1", bdrForeign: "3", bdrOrder: "mine" }, 'data-bdr-drops="1"',
+        "the slide's own example loses exactly the one token the figure crosses out"],
+      [{ bdrView: "slide", bdrCf: "1", bdrForeign: "3", bdrOrder: "mine" }, 'data-bdr-slack="0"',
+        "and it loses it while E*C is exactly T*k -- aggregate room would have sufficed"],
+      [{ bdrView: "slide", bdrCf: "1", bdrForeign: "3", bdrOrder: "mine" }, 'data-bdr-unused="1"',
+        "a slot stays empty at another expert at the same time, which is why the per-expert sum is the point"],
+      [{ bdrView: "slide", bdrCf: "1.25", bdrForeign: "3", bdrOrder: "mine" }, 'data-bdr-verdict="clean"',
+        "a quarter of reserve already saves this example, so the control is not decorative"],
+      [{ bdrView: "strangers", bdrCf: "1", bdrForeign: "3", bdrOrder: "foreign" }, 'data-bdr-mine-lost="2"',
+        "behind three foreign tokens you lose two of your own"],
+      [{ bdrView: "strangers", bdrCf: "1", bdrForeign: "3", bdrOrder: "mine" }, 'data-bdr-mine-lost="0"',
+        "and in front of the same three you lose none -- same input, same capacity factor"],
+      [{ bdrView: "strangers", bdrCf: "1", bdrForeign: "3", bdrOrder: "foreign" }, 'data-bdr-foreign-lost="0"',
+        "the strangers lose nothing there, so the whole loss was yours"],
+      [{ bdrView: "scaling", bdrCf: "1", bdrForeign: "3", bdrOrder: "mine" }, 'data-bdr-cv="0.467707"',
+        "the smallest rung's relative spread is sqrt((E-1)/T) and the view prints it"],
+      [{ bdrView: "scaling", bdrCf: "1", bdrForeign: "3", bdrOrder: "mine" }, 'data-bdr-cv="0.04134"',
+        "and the largest rung's, which is what falling like 1/sqrt(T) means"]
+    ],
+    forbid: [
+      [{ bdrView: "slide", bdrCf: "1.25", bdrForeign: "3", bdrOrder: "mine" }, 'data-bdr-drops="1"',
+        "above c_f = 1 the example has to come out clean, or the capacity factor does nothing"],
+      [{ bdrView: "strangers", bdrCf: "1", bdrForeign: "0", bdrOrder: "foreign" }, 'data-bdr-nondet="yes"',
+        "with no foreign tokens in the batch there is nothing for the order to change, and the lab may not claim otherwise"],
+      [{ bdrView: "strangers", bdrCf: "2", bdrForeign: "6", bdrOrder: "foreign" }, 'data-bdr-nondet="yes"',
+        "and with enough capacity the order stops mattering too -- the warning is tied to overflow, not to the batch as such"]
+    ]
+  },
+  {
     // reward-landscape (v174): lecture 17's two sorting rewards and a binary one side by side. Mode A
     // has its curated answer and the deviation eps, mode B only the group size G; neither may move
     // the other's render, and the panel hides whichever pair is dead.
@@ -37455,4 +37495,423 @@ ${sliceDeclaration(source, "fixedNum")}
   mlaChecks += mlaCaught.length + 1;
 
   console.log(`mla-cache OK: ${mlaChecks} checks, lecture 4 p. 45 and lecture 10 lines 333-341 made computable -- MHA's 2 · 128 · 128 = ${mhaElems} elements per token and layer against MLA's ${S.dc} + ${S.dr} = ${mlaElems}, a factor of ${mlaFull.toFixed(4)} where the slide's own "16384 to 512" reads ${mlaSlide} and table 9 measures ${mlaMeasured.toFixed(4)}; all four printed cache figures of table 9 rebuilt exactly as 576*L and 2*width*L with the only (L, width) pair in range, which is how the measured factor is shown to compare against a twin built to the parameter count rather than to DeepSeek-V2's 128x128; MLA expressed as GQA needs ${mlaGroups} groups, strictly between the two integral counts around it; the absorption probe's ${3 * 4} states recomputed on a complex-arithmetic second route, with the forbidden absorption required to agree at offset 0 and to differ at all three others -- the trap the fourth check question asks about; ${mlaStates} renders in both languages, the two table views proved untouched by the controls the panel hides there, and ${mlaCaught.length} fixtures caught against a green control`);
+}
+
+// ---- card moe drop ledger: the sentence lecture 4 prints and the app had never read (v188) --------
+//
+// L4 p. 34 is the only slide of the course that says what a routing group IS at serving time, and it
+// says it in words rather than in a formula. Verbatim, and it is real text in the PDF, not figure
+// paint: "Token dropping from routing happens at a batch level - this means that other people's
+// queries can drop your token!" The platform already cited that exact slide -- formulaRefs
+// .moe_capacity is "L4 S. 34" -- and had taken only its picture, the capacity formula. The sentence,
+// the half that makes capacity a property of the BATCH and not of a sequence, was nowhere in the app.
+//
+// Three claims carry the card and the lab, and this block earns each instead of restating it:
+//   (1) The slide's own worked example. Six tokens, three experts, k = 1, capacity_factor = 1 -- all
+//       read off the figure. C = 2, the loads are 1/2/3, "over" is dropped, and a slot at expert 0
+//       stays EMPTY while that happens. The drop count is produced twice on routes that share no
+//       line: once as the ledger sum_e max(0, L_e - C), once by walking the batch in order and
+//       counting what finds no slot.
+//   (2) "At c_f = 1 only perfect balance is lossless" -- what the card's answer key claims. An answer
+//       key is a claim like any other, so it is proved here by enumerating all 3^6 = 729 routings of
+//       the slide's six tokens, in BOTH directions: D = 0 for every balanced routing and D > 0 for
+//       every unbalanced one.
+//   (3) The quantitative half the slide does not have. Under independent uniform routing L_e is
+//       marginally Bin(T, k/E), so sigma/mu = sqrt((E-1)/T) EXACTLY. The guard recomputes the lab's
+//       cv from the pmf (sum j^2 p - mu^2) rather than from that closed form, so the identity is
+//       measured against a second route. The expected overflow is held the same way: the lab sums the
+//       tail (j - C) P(L = j), and wherever C = mu the guard checks it against the exactly equivalent
+//       E[max(0, L - mu)] = 1/2 E|L - mu| -- a different formula for the same number, over the whole
+//       support instead of the tail.
+//
+// The model's LIMIT is held as hard as its result. Independence is what makes the table fall like
+// 1/sqrt(T); real routing is learned and correlated, which is precisely why slide 34 has a subject at
+// all. A lab that printed only the falling column would teach the opposite of the slide it is built
+// on, so the guard requires the limit to stand in the lab's prose in both languages.
+{
+  const bdrFail = message => { throw new Error(`card moe drop ledger: ${message}`); };
+  let bdrChecks = 0;
+  const bdrCard = base.formulas.find(item => item.id === "moe-drop-ledger");
+  const bdrEn = englishFormulas["moe-drop-ledger"];
+  if (!bdrCard) bdrFail("the card is not in FORMULAS");
+  if (!bdrEn) bdrFail("the card has no English twin");
+  if (!bdrCard.answer || !bdrEn.answer) bdrFail("the card has no answer key in one language");
+  if (JSON.stringify(bdrCard.sources) !== JSON.stringify(["l04"])) bdrFail(`the card cites ${JSON.stringify(bdrCard.sources)} instead of lecture 4 alone`);
+  bdrChecks += 4;
+
+  // --- curated where the capacity formula already is, and only there ----------------------------------
+  const bdrL04 = base.lectureGuides.l04;
+  if (bdrL04.formulas.indexOf("moe-drop-ledger") !== bdrL04.formulas.indexOf("moe-capacity") + 1 || bdrL04.formulas.indexOf("moe-capacity") < 0)
+    bdrFail("lecture 4 must print the card directly after moe-capacity, the formula whose T it reinterprets");
+  if (bdrL04.formulas[bdrL04.formulas.length - 1] !== "mla-latent-cache")
+    bdrFail("the insertion pushed something past the card lecture 4 has to close with");
+  if (!bdrL04.labs.includes("moe-batch-drop")) bdrFail("lecture 4 does not reach the lab that recounts its slide 34");
+  for (const [id, lecture] of Object.entries(base.lectureGuides))
+    if (id !== "l04" && (lecture.formulas || []).includes("moe-drop-ledger")) bdrFail(`${id} curates the card, but only lecture 4 prints the slide`);
+  const bdrConcept = base.concepts.find(item => item.id === "moe-routing-capacity");
+  if (!bdrConcept) bdrFail("the moe-routing-capacity concept is gone");
+  if (bdrConcept.formulas.indexOf("moe-drop-ledger") !== bdrConcept.formulas.indexOf("moe-capacity") + 1)
+    bdrFail("the concept must carry the card directly after moe-capacity");
+  // position 1 is load-bearing: a lecture that curates none of a concept's cards prints only the first
+  if (bdrConcept.formulas[0] === "moe-drop-ledger") bdrFail("the card became the concept's first formula, which changes what uncurating lectures print");
+  if (!/\bBatch\b/.test(bdrConcept.pitfalls.join(" ")) || !/\bbatch\b/.test(pack.concepts["moe-routing-capacity"].pitfalls.join(" ")))
+    bdrFail("the concept no longer warns, in both languages, that an expert's load counts the whole batch");
+  if (bdrConcept.pitfalls.length !== pack.concepts["moe-routing-capacity"].pitfalls.length) bdrFail("the two languages carry a different number of pitfalls");
+  if (!base.modules.find(module => module.id === "architecture").labs.includes("moe-batch-drop")) bdrFail("the lab is not listed in the architecture module");
+  if (!sliceDeclaration(source, "OBJECTIVE_LAB_IDS").includes('"moe-batch-drop"')) bdrFail("the lab is not an objective lab, so its check never counts");
+  if (!/"moe-batch-drop":\["moe-routing-capacity","moe"\]/.test(sliceDeclaration(source, "LAB_CONCEPTS"))) bdrFail("LAB_CONCEPTS does not route the lab to its two concepts");
+  if (base.formulaRefs.moe_drop_ledger !== "L4 S. 34" || !englishSource.includes(`"moe_drop_ledger": "L4 p. 34"`))
+    bdrFail("the page reference is missing in one language");
+  // the card sits on the same slide as the formula whose T it reinterprets -- if that ever moves, the
+  // claim "the app cited this slide and read only half of it" stops being true
+  if (base.formulaRefs.moe_drop_ledger !== base.formulaRefs.moe_capacity) bdrFail("the card and moe-capacity no longer cite the same slide");
+  bdrChecks += 12;
+
+  // --- the figure on slide 34, typed from the source ---------------------------------------------------
+  // Read off the printed figure: six tokens in this order, the router's expert indices below them,
+  // "capacity_factor=1" above the permutation column, "brown" alone in its box marked "(unused)",
+  // "the"/"jumped" and "quick"/"fox" filling theirs, and the red cross on "over" marked "(dropped)".
+  const BDR_SRC = { tokens: ["the", "quick", "brown", "fox", "jumped", "over"], route: [1, 2, 0, 2, 1, 2],
+    E: 3, k: 1, cf: 1, capacity: 2, loads: [1, 2, 3], dropped: ["over"], unusedAt: 0 };
+  const BDR_SENTENCE = "Token dropping from routing happens at a batch level";
+
+  const bdrNames = renderLabs.find(lab => lab.id === "moe-batch-drop").names;
+  const bdrApi = renderApi(bdrNames, {});
+  if (JSON.stringify(bdrApi.BDR_VIEWS.map(v => v.key)) !== JSON.stringify(["slide", "strangers", "scaling"])) bdrFail("the view select moved");
+  if (JSON.stringify(bdrApi.BDR_ORDERS.map(v => v.key)) !== JSON.stringify(["mine", "foreign"])) bdrFail("the two batch orders moved");
+  if (JSON.stringify(bdrApi.BDR_SLIDE.tokens) !== JSON.stringify(BDR_SRC.tokens)) bdrFail("the lab no longer uses the slide's six tokens");
+  if (JSON.stringify(bdrApi.BDR_SLIDE.route) !== JSON.stringify(BDR_SRC.route)) bdrFail("the lab no longer uses the router assignment the figure prints");
+  if (bdrApi.BDR_SLIDE.E !== BDR_SRC.E || bdrApi.BDR_SLIDE.k !== BDR_SRC.k) bdrFail("the lab no longer uses three experts and k = 1");
+  if (!bdrApi.BDR_CFS.includes(BDR_SRC.cf)) bdrFail("the capacity factor the figure prints is not among the lab's settings");
+  bdrChecks += 6;
+
+  // --- the two operators that are idle in this lab's own settings -------------------------------------
+  // At every setting the slide and the ladder use, T*k/E is a whole number, so ceil and floor agree; and
+  // k is 1 throughout, so it cancels. Both would therefore survive any check made only on the lab's own
+  // states. They are checked against the card's formula directly instead, on a grid where the quotient
+  // is fractional and k is not 1.
+  for (const T of [6, 7, 12]) for (const k of [1, 2, 3]) for (const E of [3, 4, 8]) for (const cf of bdrApi.BDR_CFS) {
+    const want = Math.ceil(cf * T * k / E), got = bdrApi.bdrCapacity(T, k, E, cf);
+    if (got !== want) bdrFail(`capacity(T=${T}, k=${k}, E=${E}, c_f=${cf}) is ${got}, the card's formula gives ${want}`);
+  }
+  // and where the quotient is not whole the rounding has to go up, or the card's "never down" is false
+  const bdrFrac = bdrApi.bdrCapacity(BDR_SRC.tokens.length, BDR_SRC.k, BDR_SRC.E, 1.25);
+  if (bdrFrac !== 3) bdrFail(`at c_f = 1.25 the slide's own group needs ceil(2.5) = 3 slots, the lab says ${bdrFrac}`);
+  if (!(bdrFrac > 1.25 * BDR_SRC.tokens.length * BDR_SRC.k / BDR_SRC.E)) bdrFail("capacity no longer sits strictly above a fractional mean, so the ceiling does nothing");
+  bdrChecks += 2;
+
+  // --- the stranger view's constants are claims its prose makes ---------------------------------------
+  const bdrMineLoads = bdrApi.bdrLoads(bdrApi.BDR_MINE, BDR_SRC.E);
+  if (bdrApi.BDR_MINE.length !== BDR_SRC.tokens.length) bdrFail("your own sequence no longer has as many tokens as the slide's group");
+  if (!bdrMineLoads.every(load => load === bdrApi.BDR_MINE.length / BDR_SRC.E))
+    bdrFail(`your own tokens spread ${JSON.stringify(bdrMineLoads)}; the view's prose says they spread evenly over the three experts`);
+  if (bdrMineLoads[bdrApi.BDR_FOREIGN_EXPERT] !== 2)
+    bdrFail(`the prose says two of your tokens meet the strangers' expert; ${bdrMineLoads[bdrApi.BDR_FOREIGN_EXPERT]} do`);
+  bdrChecks += 3;
+
+  // --- the settings the prose quotes have to be settings the reader can reach -------------------------
+  // The misconception and the transfer answer name c_f = 1.25 at T = 64 against T = 4,096. A figure the
+  // prose quotes and the controls cannot produce is a figure the reader cannot check.
+  for (const T of [64, 4096]) if (!bdrApi.BDR_LADDER.includes(T)) bdrFail(`the prose quotes T = ${T}, which the ladder no longer offers`);
+  if (!bdrApi.BDR_CFS.includes(1.25)) bdrFail("the prose quotes c_f = 1.25, which the capacity factor control no longer offers");
+  bdrChecks += 3;
+
+  // --- the slide's example, computed twice on routes that share no line --------------------------------
+  const C0 = bdrApi.bdrCapacity(BDR_SRC.tokens.length, BDR_SRC.k, BDR_SRC.E, BDR_SRC.cf);
+  if (C0 !== BDR_SRC.capacity) bdrFail(`the lab computes capacity ${C0} where the figure prints ${BDR_SRC.capacity}`);
+  const loads0 = bdrApi.bdrLoads(BDR_SRC.route, BDR_SRC.E);
+  if (JSON.stringify(loads0) !== JSON.stringify(BDR_SRC.loads)) bdrFail(`the loads come out ${JSON.stringify(loads0)}, the figure shows ${JSON.stringify(BDR_SRC.loads)}`);
+  const ledgerDrops = bdrApi.bdrDrops(loads0, C0);
+  const walk = bdrApi.bdrAssign(BDR_SRC.route, BDR_SRC.E, C0);
+  const walkDrops = walk.dropped.length;
+  if (ledgerDrops !== walkDrops) bdrFail(`the ledger sum says ${ledgerDrops} and walking the batch says ${walkDrops} -- the card's formula and the lab's simulation disagree`);
+  if (ledgerDrops !== BDR_SRC.dropped.length) bdrFail(`${ledgerDrops} tokens are dropped, the figure drops ${BDR_SRC.dropped.length}`);
+  if (JSON.stringify(walk.dropped.map(index => BDR_SRC.tokens[index])) !== JSON.stringify(BDR_SRC.dropped))
+    bdrFail(`the lab drops ${JSON.stringify(walk.dropped.map(i => BDR_SRC.tokens[i]))}, the figure crosses out ${JSON.stringify(BDR_SRC.dropped)}`);
+  // the point of the whole card: a slot stays free at one expert while a token falls out at another
+  const free0 = walk.filled.map(count => C0 - count);
+  if (free0[BDR_SRC.unusedAt] <= 0) bdrFail(`expert ${BDR_SRC.unusedAt} has no free slot, but the figure marks its box "(unused)"`);
+  if (free0.reduce((a, b) => a + b, 0) !== ledgerDrops) bdrFail("free slots and dropped assignments no longer balance, so E*C = T*k is not what the example shows");
+  if (BDR_SRC.E * C0 !== BDR_SRC.tokens.length * BDR_SRC.k) bdrFail("at c_f = 1 the aggregate room is no longer exactly the assignment count, which is the example's whole sting");
+  bdrChecks += 8;
+
+  // --- the answer key proved, not asserted: all 3^6 routings of the six tokens -------------------------
+  // "At c_f = 1 and T*k divisible by E, only the perfectly balanced group is lossless." Both directions.
+  let balancedSeen = 0, unbalancedSeen = 0;
+  const T6 = BDR_SRC.tokens.length, mean6 = T6 * BDR_SRC.k / BDR_SRC.E;
+  for (let code = 0; code < Math.pow(BDR_SRC.E, T6); code++) {
+    const route = [];
+    for (let i = 0, rest = code; i < T6; i++, rest = Math.floor(rest / BDR_SRC.E)) route.push(rest % BDR_SRC.E);
+    const loads = bdrApi.bdrLoads(route, BDR_SRC.E);
+    const drops = bdrApi.bdrDrops(loads, C0);
+    const balanced = loads.every(load => load === mean6);
+    if (balanced) { balancedSeen++; if (drops !== 0) bdrFail("a perfectly balanced routing still loses a token at c_f = 1"); }
+    else { unbalancedSeen++; if (drops === 0) bdrFail("an unbalanced routing loses nothing at c_f = 1, so the answer key's 'only' is false"); }
+    if (bdrApi.bdrAssign(route, BDR_SRC.E, C0).dropped.length !== drops) bdrFail("ledger and walk disagree on some routing");
+  }
+  if (balancedSeen !== 90 || balancedSeen + unbalancedSeen !== 729)
+    bdrFail(`the enumeration saw ${balancedSeen} balanced of ${balancedSeen + unbalancedSeen}; 6!/(2!2!2!) = 90 of 3^6 = 729`);
+  bdrChecks += 3;
+
+  // --- the scaling half: the lab's own numbers, recomputed on a second route ---------------------------
+  const SC = bdrApi.BDR_SCALE, ladder = bdrApi.BDR_LADDER;
+  if (SC.E !== 8 || SC.k !== 1) bdrFail("the scaling view no longer runs at E = 8 and k = 1");
+  if (ladder.length < 5 || ladder.some((T, i) => i && T <= ladder[i - 1])) bdrFail("the batch ladder is not strictly increasing");
+  if (ladder.some(T => T % SC.E)) bdrFail("a ladder entry is not divisible by E, so C = mu no longer holds and the second route below would not apply");
+  // The ceiling must be idle on every rung at every capacity factor the control offers. It is not a
+  // tidiness rule: on a ladder with small rungs the rounding inflates the top rows so badly that at
+  // c_f = 1.25 the drop rate RISES from T = 8 to T = 16, and the table then contradicts the box above
+  // it. Both halves are checked -- no rung rounds, and the rate falls on every rung at every setting.
+  for (const cf of bdrApi.BDR_CFS) {
+    let previous = Infinity;
+    for (const T of ladder) {
+      const exact = cf * T * SC.k / SC.E;
+      if (exact !== Math.ceil(exact)) bdrFail(`c_f = ${cf}, T = ${T}: c_f*T*k/E is ${exact}, so the ceiling rounds and the margin this rung shows is not the one the law predicts`);
+      const row = bdrApi.bdrExpectedDrop(T, SC.E, SC.k, cf);
+      if (!(row.fraction < previous)) bdrFail(`c_f = ${cf}: the drop rate does not fall from the previous rung to T = ${T} (${previous} -> ${row.fraction}), so the view contradicts its own callout`);
+      previous = row.fraction;
+    }
+    bdrChecks += ladder.length;
+  }
+  // route B for the moments: build the pmf and take sum j p and sum j^2 p, never the closed form
+  const bdrMoments = T => {
+    const p = SC.k / SC.E; let m1 = 0, m2 = 0, mass = 0;
+    for (let j = 0; j <= T; j++) { const prob = bdrApi.bdrBinom(T, p, j); mass += prob; m1 += j * prob; m2 += j * j * prob; }
+    return { mass, mu: m1, sd: Math.sqrt(m2 - m1 * m1) };
+  };
+  // Tolerances measured, not chosen. Summing a 4,097-term pmf accumulates float error, so the second
+  // route cannot agree to the last bit; the worst relative gap over the whole ladder is tracked here
+  // and required at the end to sit at least 50x inside its tolerance. A tolerance nobody measured is
+  // either a disguised equality or a disguised pass, and this one has to be shown to be neither.
+  const BDR_TOL = { mass: 1e-9, mu: 1e-9, sd: 1e-6, fraction: 1e-9, cv: 1e-12 };
+  const bdrWorst = { mass: 0, mu: 0, sd: 0, fraction: 0, cv: 0 };
+  const bdrGap = (name, value) => { bdrWorst[name] = Math.max(bdrWorst[name], value); return value > BDR_TOL[name]; };
+  let prevCv = Infinity, prevFraction = Infinity;
+  for (const T of ladder) {
+    const lab = bdrApi.bdrExpectedDrop(T, SC.E, SC.k, 1);
+    const route = bdrMoments(T);
+    if (bdrGap("mass", Math.abs(route.mass - 1))) bdrFail(`T = ${T}: the pmf sums to ${route.mass}, so the second route is not a distribution`);
+    if (bdrGap("mu", Math.abs(lab.mu - route.mu) / route.mu) || bdrGap("sd", Math.abs(lab.sd - route.sd) / route.sd))
+      bdrFail(`T = ${T}: the lab's mean/spread (${lab.mu}, ${lab.sd}) disagree with the moments read off the pmf (${route.mu}, ${route.sd})`);
+    // the identity the view prints beside the measured column, held against the measured one
+    const cvRef = Math.sqrt((SC.E - 1) / T);
+    if (bdrGap("cv", Math.abs(lab.cv - cvRef) / cvRef))
+      bdrFail(`T = ${T}: sigma/mu is ${lab.cv}, sqrt((E-1)/T) is ${cvRef} -- the column the view prints beside it is not the same number`);
+    // at c_f = 1, C = mu exactly, so the tail sum must equal E * 1/2 E|L - mu| over the whole support
+    if (lab.C !== lab.mu) bdrFail(`T = ${T}: C is ${lab.C} and mu is ${lab.mu}; the half-absolute-deviation route needs them equal`);
+    // the term at j = C contributes (C - C) * P = 0, so starting the tail there instead of at C + 1 is
+    // arithmetically the same sum. Measured here rather than assumed, which is why a mutation moving
+    // that bound is inert by proof and not by oversight.
+    if ((lab.C - lab.C) * bdrApi.bdrBinom(T, SC.k / SC.E, lab.C) !== 0) bdrFail(`T = ${T}: the j = C term is not zero`);
+    let mad = 0; for (let j = 0; j <= T; j++) mad += Math.abs(j - lab.mu) * bdrApi.bdrBinom(T, SC.k / SC.E, j);
+    const viaMad = SC.E * 0.5 * mad / (T * SC.k);
+    if (bdrGap("fraction", Math.abs(lab.fraction - viaMad) / viaMad))
+      bdrFail(`T = ${T}: the tail sum gives ${lab.fraction} and the half-absolute-deviation identity gives ${viaMad}`);
+    if (!(lab.cv < prevCv) || !(lab.fraction < prevFraction))
+      bdrFail(`T = ${T}: at an unchanged capacity factor the relative spread or the drop rate failed to fall, which is the view's entire claim`);
+    prevCv = lab.cv; prevFraction = lab.fraction;
+    bdrChecks += 6;
+  }
+  for (const [name, tol] of Object.entries(BDR_TOL))
+    if (!(bdrWorst[name] * 50 < tol)) bdrFail(`the ${name} tolerance ${tol} is not slack: the measured worst gap is ${bdrWorst[name]}, closer than the 50x this block claims`);
+  bdrChecks += Object.keys(BDR_TOL).length;
+  // and the other direction of the headline: the fall is real, not a rounding artefact
+  const dropFirst = bdrApi.bdrExpectedDrop(ladder[0], SC.E, SC.k, 1).fraction;
+  const dropLast = bdrApi.bdrExpectedDrop(ladder[ladder.length - 1], SC.E, SC.k, 1).fraction;
+  if (!(dropFirst / dropLast > 10)) bdrFail(`at c_f = 1 the drop rate falls only by ${dropFirst / dropLast}x across the ladder, too little for the view to be worth printing`);
+  // z is identically zero at c_f = 1 -- so the fall cannot be attributed to the standardised margin,
+  // and the view's own prose has to credit sigma/mu instead. If this ever stops holding, the adaptive
+  // "stays at" branch of the ledger line is dead code and the explanation is wrong.
+  for (const T of ladder) if (bdrApi.bdrExpectedDrop(T, SC.E, SC.k, 1).z !== 0) bdrFail(`T = ${T}: z is not 0 at c_f = 1, so C is no longer exactly the mean`);
+  // at a capacity factor above 1 the margin does grow, and like sqrt(T)
+  for (const T of ladder) {
+    const r = bdrApi.bdrExpectedDrop(T, SC.E, SC.k, 1.25);
+    const expected = (r.C - r.mu) / r.sd;
+    if (Math.abs(r.z - expected) > 1e-12) bdrFail(`T = ${T}: the lab's z is not (C - mu)/sigma`);
+  }
+  // the two settings the lab's misconception and its transfer answer quote, and the law between them:
+  // neither ceiling rounds at c_f = 1.25 on these two rungs, so the margin grows by exactly sqrt(T)
+  const z64 = bdrApi.bdrExpectedDrop(64, SC.E, SC.k, 1.25), z4096 = bdrApi.bdrExpectedDrop(4096, SC.E, SC.k, 1.25);
+  const zRatio = z4096.z / z64.z, tRatio = Math.sqrt(4096 / 64);
+  if (Math.abs(zRatio - tRatio) / tRatio > 1e-12)
+    bdrFail(`the margin grows by ${zRatio} from T = 64 to T = 4096 where sqrt(T) growth demands exactly ${tRatio}`);
+  if (!(z64.fraction > 1e4 * z4096.fraction))
+    bdrFail(`the drop rate at the two quoted settings differs by only ${z64.fraction / z4096.fraction}x, too little for the misconception to be one`);
+  bdrChecks += 4 + ladder.length * 2;
+
+  // --- the stranger view: the nondeterminism has to be real, and flagged exactly when it is ------------
+  let differsSomewhere = 0, agreesSomewhere = 0;
+  for (const foreign of [0, 1, 2, 3, 4, 5, 6]) for (const cf of bdrApi.BDR_CFS) {
+    const run = which => {
+      const mine = bdrApi.BDR_MINE.map(expert => ({ owner: "mine", expert }));
+      const theirs = Array.from({ length: foreign }, () => ({ owner: "foreign", expert: bdrApi.BDR_FOREIGN_EXPERT }));
+      const batch = which === "mine" ? mine.concat(theirs) : theirs.concat(mine);
+      const T = batch.length, C = bdrApi.bdrCapacity(T, 1, BDR_SRC.E, cf), seen = Array(BDR_SRC.E).fill(0);
+      let lost = 0;
+      for (const token of batch) { if (seen[token.expert] < C) seen[token.expert]++; else if (token.owner === "mine") lost++; }
+      return lost;
+    };
+    const mineFirst = run("mine"), foreignFirst = run("foreign");
+    if (mineFirst > foreignFirst) bdrFail(`foreign ${foreign}, c_f ${cf}: being first in the batch cost more tokens than being last, which cannot happen`);
+    if (mineFirst !== foreignFirst) differsSomewhere++; else agreesSomewhere++;
+  }
+  if (!differsSomewhere) bdrFail("no setting of the stranger view loses a different number of your tokens in the two orders, so the lab demonstrates nothing");
+  if (!agreesSomewhere) bdrFail("every setting differs, so the view never shows the harmless case and the contrast is not a contrast");
+  bdrChecks += 2;
+
+  // --- the four check questions, tied to facts this block proved rather than to a key ------------------
+  const bdrPresets = source.slice(source.indexOf("const presets={"), source.indexOf("const presets={") + 9000);
+  const bdrAccepted = { bdrCheckBalance: "balanced", bdrCheckCause: "batch", bdrCheckScale: "sqrt", bdrCheckReal: "correlated" };
+  if (!bdrPresets.includes(`"moe-batch-drop":{${Object.entries(bdrAccepted).map(([k, v]) => `${k}:"${v}"`).join(",")}}`))
+    bdrFail("the revealed solution no longer matches the four answers this block proves");
+  const bdrChecker = source.slice(source.indexOf("function checkMoeBatchDrop"), source.indexOf("function checkMoeBatchDrop") + 2200);
+  if (!bdrChecker.includes('balance==="balanced"&&cause==="batch"&&scale==="sqrt"&&real==="correlated"'))
+    bdrFail("the lab's own checker accepts a different combination than the revealed solution");
+  const bdrPanel = source.slice(source.indexOf('if(id==="moe-batch-drop") return'), source.indexOf('if(id==="mla-cache") return'));
+  if (bdrPanel.length < 2000) bdrFail("the lab's panel markup cannot be located");
+  for (const [field, value] of Object.entries(bdrAccepted)) {
+    const select = bdrPanel.slice(bdrPanel.indexOf(`id="${field}"`));
+    const options = [...select.slice(0, select.indexOf("</select>")).matchAll(/<option value="([^"]*)"/g)].map(hit => hit[1]);
+    if (options.length !== 4) bdrFail(`${field} offers ${options.length - 1} answers besides the empty one, the block expects three`);
+    if (!options.includes(value)) bdrFail(`${field} no longer offers the answer the solution names`);
+    bdrChecks += 2;
+  }
+  // the controls the panel hides outside their own view -- a dial that does nothing where it is shown
+  // teaches that it does nothing, so the hiding is part of the lab and is checked, not assumed
+  if (!bdrPanel.includes('id="bdrStrangerFields" hidden')) bdrFail("the stranger controls are not hidden in the markup's initial state");
+  const bdrUpdate = source.slice(source.indexOf("function updateMoeBatchDrop"), source.indexOf("function updateMoeBatchDrop") + 400);
+  if (!bdrUpdate.includes('document.getElementById("bdrStrangerFields").hidden=view.key!=="strangers"'))
+    bdrFail("the update no longer hides the stranger controls outside their own view");
+  // and the opposite: the capacity factor is live in all three views, so it may never be hidden
+  if (bdrPanel.slice(bdrPanel.indexOf('id="bdrCf"') - 400, bdrPanel.indexOf('id="bdrCf"')).includes("hidden"))
+    bdrFail("the capacity factor sits inside a hidden block, although all three views use it");
+  bdrChecks += 3;
+
+  // --- the texts: every derived figure present, both languages printing the same ones ------------------
+  const bdrLab = base.labs.find(item => item.id === "moe-batch-drop"), bdrLabEn = pack.labs["moe-batch-drop"];
+  if (!bdrLab || !bdrLabEn || !labAnswers["moe-batch-drop"] || !bdrLabEn.transferAnswer) bdrFail("the lab, its English twin or a transfer answer is missing");
+  const bdrDataStrings = [...bdrApi.BDR_VIEWS.map(v => v.label), ...bdrApi.BDR_ORDERS.map(v => v.label)];
+  const bdrTexts = locale => {
+    const card = locale === "de" ? bdrCard : bdrEn, lab = locale === "de" ? { ...bdrLab, transferAnswer: labAnswers["moe-batch-drop"] } : bdrLabEn;
+    const ui = value => (locale === "de" ? value : pack.ui[value]);
+    const texts = { read: card.read, purpose: card.purpose, dims: card.dims, vars: card.vars.map(pair => pair.join(" — ")).join(" | "),
+      intuition: card.intuition, pitfall: card.pitfall, example: card.example, check: card.check, answer: card.answer };
+    for (const field of ["desc", "mental", "formula", "observe", "misconception", "transferQuestion", "transferAnswer"]) texts[`lab.${field}`] = lab[field];
+    bdrDataStrings.forEach((value, index) => { texts[`data.${index}`] = ui(value); });
+    return texts;
+  };
+  const bdrFigures = (text, lang) => (String(text).match(/\d+(?:[.,]\d+)*/g) || [])
+    .map(token => (lang === "de" ? token.replace(/\.(?=\d{3}\b)/g, "").replace(",", ".") : token.replace(/,(?=\d{3}\b)/g, "")));
+  const bdrFmt = (value, digits, locale) => Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const D = (v, d) => bdrFmt(v, d, "de-DE");
+  const bdrSum = sep => `max(0${sep} ${D(BDR_SRC.loads[0], 0)}−${D(C0, 0)})+max(0${sep} ${D(BDR_SRC.loads[1], 0)}−${D(C0, 0)})+max(0${sep} ${D(BDR_SRC.loads[2], 0)}−${D(C0, 0)})`;
+  const BDR_PINS = {
+    // every pin is built out of a value this block computed, so rewriting the computation breaks the text
+    example: [`C=⌈${D(BDR_SRC.cf, 0)}·${D(BDR_SRC.tokens.length, 0)}·${D(BDR_SRC.k, 0)}/${D(BDR_SRC.E, 0)}⌉=${D(C0, 0)}`,
+      `L_0=${D(loads0[0], 0)}`, `L_1=${D(loads0[1], 0)}`, `L_2=${D(loads0[2], 0)}`,
+      `${bdrSum(";")}=0+0+${D(ledgerDrops, 0)}=${D(ledgerDrops, 0)}`,
+      `E·C=${D(BDR_SRC.E, 0)}·${D(C0, 0)}=${D(BDR_SRC.E * C0, 0)}`, `T=${D(BDR_SRC.tokens.length, 0)}`],
+    answer: [`E·C=T·k`],
+    "lab.misconception": [D(z64.z, 4), D(z4096.z, 4), D(64, 0), D(4096, 0)],
+    "lab.transferAnswer": [D(z64.z, 4), D(z4096.z, 4), `${D(100 * z64.fraction, 4)} %`]
+  };
+  const BDR_PINS_EN = { example: [`${bdrSum(",")}=0+0+1=1`] };
+  const bdrBound = (text, token) => (String(text).match(new RegExp(`(?<![\\d.,])${token.replace(/[.,()·+\-−/×⌈⌉%]/g, "\\$&")}(?![\\d])`, "g")) || []).length;
+  const bdrVerifyTexts = (where, de, en) => {
+    for (const [field, pins] of Object.entries(BDR_PINS))
+      for (const pin of pins) if (!bdrBound(de[field], pin)) bdrFail(`${where}/${field}: "${pin}" is not in the German text, so the text no longer prints the derived figure`);
+    for (const [field, pins] of Object.entries(BDR_PINS_EN))
+      for (const pin of pins) if (!bdrBound(en[field], pin)) bdrFail(`${where}/${field}: "${pin}" is not in the English text`);
+    for (const field of Object.keys(de)) {
+      if (typeof en[field] !== "string" || !en[field]) bdrFail(`${where}/${field}: no English twin`);
+      if (bdrFigures(de[field], "de").join("|") !== bdrFigures(en[field], "en").join("|")) bdrFail(`${where}/${field}: the two languages print different figures or a different order`);
+    }
+    // the sentence the whole card exists for, quoted verbatim where the lecture prints it
+    if (!String(de["lab.desc"]).includes(BDR_SENTENCE) || !String(en["lab.desc"]).includes(BDR_SENTENCE))
+      bdrFail(`${where}: the lab no longer quotes lecture 4's own sentence verbatim in both languages`);
+  };
+  bdrVerifyTexts("card", bdrTexts("de"), bdrTexts("en"));
+  bdrChecks += Object.values(BDR_PINS).flat().length + Object.values(BDR_PINS_EN).flat().length + Object.keys(bdrTexts("de")).length + 1;
+
+  // --- the limit of the model, required in prose in both languages -------------------------------------
+  const bdrCode = source.slice(source.indexOf("    // moe-batch-drop (v188)"), source.indexOf("    // lsh-bands: lecture 14"));
+  if (bdrCode.length < 4000) bdrFail("the lab's code block cannot be located");
+  const bdrLiterals = [...bdrCode.matchAll(/tr\("((?:[^"\\]|\\.)*)"\)/g)].map(hit => hit[1]).filter(value => /[a-zäöüß]{3,}/i.test(value));
+  if (bdrLiterals.length < 50) bdrFail(`only ${bdrLiterals.length} translated literals found in the lab's code`);
+  const bdrLimitDe = bdrLiterals.find(value => /unabhängig/.test(value) && /untere Schranke/.test(value) && /korreliert/.test(value));
+  if (!bdrLimitDe) bdrFail("no sentence in the lab states all three parts of the model's limit: independence, lower bound, correlation");
+  const bdrLimitEn = pack.ui[bdrLimitDe];
+  if (!bdrLimitEn || !/independent/.test(bdrLimitEn) || !/lower bound/.test(bdrLimitEn) || !/correlated/.test(bdrLimitEn))
+    bdrFail("the English twin of the limit sentence does not carry all three parts");
+  bdrChecks += 3;
+
+  // --- the panel's text nodes and the stage's tr() literals: translated, same figures ------------------
+  // This panel hands every string to localizedUi explicitly rather than leaving German text nodes in
+  // the markup, so a text-node scan would read zero of them and pass by saying nothing. The check has
+  // to read what the panel actually uses: its localizedUi arguments, which is also the complete set,
+  // since any string that skipped the call would be untranslatable and is forbidden below.
+  const bdrPanelStrings = [...bdrPanel.matchAll(/localizedUi\("((?:[^"\\]|\\.)*)"\)/g)].map(hit => hit[1]).filter(value => /[a-zäöüß]{3,}/i.test(value));
+  if (bdrPanelStrings.length < 20) bdrFail(`only ${bdrPanelStrings.length} localized strings found in the panel, so this check is reading the wrong thing`);
+  // A German word reaching the markup outside localizedUi would never be translated at all. The
+  // ${...} expressions have to come off with balanced braces -- a non-greedy [^}]* stops inside the
+  // nested option templates and leaves their tails looking like stray text.
+  const bdrStrip = text => { let out = "", depth = 0; for (let i = 0; i < text.length; i++) { if (!depth && text[i] === "$" && text[i + 1] === "{") { depth = 1; i++; continue; } if (depth) { if (text[i] === "{") depth++; else if (text[i] === "}") depth--; continue; } out += text[i]; } return out; };
+  const bdrStripped = bdrStrip(bdrPanel.slice(bdrPanel.indexOf("`") + 1));
+  for (const node of bdrStripped.split(/<[^>]*>/)) if (/[a-zäöüß]{4,}/.test(node.trim()))
+    bdrFail(`the panel carries the untranslated text "${node.trim().slice(0, 60)}" outside localizedUi`);
+  for (const node of bdrPanelStrings) {
+    const en = pack.ui[node] ?? (typeof panelTranslator === "function" && panelTranslator(node) !== node ? panelTranslator(node) : null);
+    if (!en) bdrFail(`the panel text "${node.slice(0, 60)}" has no English entry`);
+    if (bdrFigures(node, "de").join("|") !== bdrFigures(en, "en").join("|")) bdrFail(`the panel text "${node.slice(0, 60)}" prints different figures in English`);
+    bdrChecks++;
+  }
+  for (const value of bdrLiterals) {
+    if (!pack.ui[value]) bdrFail(`the stage text "${value.slice(0, 60)}" has no English entry`);
+    if (bdrFigures(value, "de").join("|") !== bdrFigures(pack.ui[value], "en").join("|")) bdrFail(`the stage text "${value.slice(0, 60)}" prints different figures in English`);
+    bdrChecks++;
+  }
+
+  // --- the expert the strangers pile onto is named in prose, and the prose has to follow the constant -
+  // Moving BDR_FOREIGN_EXPERT leaves the arithmetic intact, because your own six tokens sit evenly on
+  // all three experts: every count comes out the same. What breaks is the text, which names expert 2
+  // by number in two places the reader sees. Nothing tied those words to the constant until here.
+  const bdrLoadRow = bdrLiterals.find(value => /^Last auf Expert \d/.test(value));
+  const bdrForeignLabel = bdrPanelStrings.find(value => /^Tokens der fremden Anfrage/.test(value));
+  if (!bdrLoadRow || !bdrForeignLabel) bdrFail("the stranger view no longer names the expert it loads, in its ledger row or in its control label");
+  for (const [where, text] of [["ledger row", bdrLoadRow], ["control label", bdrForeignLabel]]) {
+    const hit = text.match(/Expert (\d+)/);
+    if (!hit) bdrFail(`the ${where} no longer names the strangers' expert by number`);
+    if (Number(hit[1]) !== bdrApi.BDR_FOREIGN_EXPERT)
+      bdrFail(`the ${where} names expert ${hit[1]} while the lab loads expert ${bdrApi.BDR_FOREIGN_EXPERT}`);
+  }
+  bdrChecks += 3;
+
+  // --- fixtures: the block has to be able to see, and a control that must stay green -------------------
+  const bdrBust = (locale, field, from, to) => {
+    const de = bdrTexts("de"), en = bdrTexts("en"), mine = locale === "de" ? de : en;
+    if (!String(mine[field]).includes(from)) bdrFail(`fixture: ${locale}/${field} does not contain "${from}"`);
+    mine[field] = String(mine[field]).replace(from, to);
+    try { bdrVerifyTexts("fixture", de, en); } catch { return true; }
+    return false;
+  };
+  const bdrCaught = [
+    bdrBust("de", "example", "L_2=3", "L_2=4"),                                   // the overloaded expert, the example's subject
+    bdrBust("de", "example", "E·C=3·2=6", "E·C=3·2=9"),                           // the aggregate that makes the sting
+    bdrBust("en", "example", "0+0+1=1", "0+0+1=2"),                               // the English sum alone
+    bdrBust("de", "lab.misconception", "0,7559", "0,7595"),                       // digits of the small-batch margin turned round
+    bdrBust("en", "lab.transferAnswer", "6.0474", "6.0477"),                      // the large-batch margin, English twin alone
+    bdrBust("de", "lab.desc", "happens at a batch level", "happens at a sequence level"), // the quoted sentence itself
+    bdrBust("en", "data.0", "34", "43")                                           // a view label's slide number, held by its twin alone
+    // Limit, stated rather than discovered later: this verifier compares figures and pinned strings,
+    // so it sees a wrong NUMBER in a translated label and not a wrong WORD. Replacing "strangers"
+    // with "neighbours" in data.1 passes, and no figure-parity check can do otherwise. What holds the
+    // wording is the weaker requirement that every label has an English entry at all.
+  ];
+  if (!bdrCaught.every(Boolean)) bdrFail(`fixture(s) ${bdrCaught.map((caught, index) => (caught ? "" : index + 1)).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  let bdrControl = true;
+  try { bdrVerifyTexts("control", bdrTexts("de"), bdrTexts("en")); } catch { bdrControl = false; }
+  if (!bdrControl) bdrFail("the control fixture fired, so this block is measuring something other than the texts it reads");
+  bdrChecks += bdrCaught.length + 1;
+
+  console.log(`moe-batch-drop OK: ${bdrChecks} checks, lecture 4 p. 34 made computable -- the slide's own six tokens recomputed on two routes that share no line (ledger sum ${ledgerDrops}, batch walk ${walkDrops}), with E*C = ${BDR_SRC.E * C0} exactly T*k = ${BDR_SRC.tokens.length * BDR_SRC.k} and a free slot at expert ${BDR_SRC.unusedAt} while "${BDR_SRC.dropped[0]}" falls out; the card's answer key proved rather than asserted by enumerating all ${Math.pow(BDR_SRC.E, BDR_SRC.tokens.length)} routings, ${balancedSeen} of them balanced, in both directions; sigma/mu measured off the pmf and required to equal sqrt((E-1)/T) to 1e-12 on every rung, the expected overflow cross-checked against the half-absolute-deviation identity, and the drop rate required to fall (${(dropFirst * 100).toFixed(4)} % at T = ${ladder[0]} to ${(dropLast * 100).toFixed(4)} % at T = ${ladder[ladder.length - 1]}, ${(dropFirst / dropLast).toFixed(4)}x) at a capacity factor that never moved -- while z stays exactly 0 there, so the fall is credited to the relative spread and not to the standardised margin; the stranger view differs in ${differsSomewhere} of ${differsSomewhere + agreesSomewhere} settings and agrees in ${agreesSomewhere}, never costing more tokens for being first; the model's limit (independence, lower bound, correlation) required in prose in both languages, and ${bdrCaught.length} fixtures caught against a green control`);
 }
