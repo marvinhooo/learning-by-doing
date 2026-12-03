@@ -6345,6 +6345,46 @@ window.CS336_EN = Object.freeze({
       "check": "(a) You run RFT with A5's hyperparameters at p = 0.25 and observe that pruning takes 75 % of the responses away from the model. What share of the rollout step's arithmetic have you saved, what share falls on generating afterwards, and why does RFT nevertheless sit in a budget line of 9.0000 s per step alongside the most expensive variant? (b) A classmate concludes from the lab that old_log_probs makes a reweighted off-policy step a third more expensive, and therefore considers the off-policy line underbudgeted. Which two numbers is he missing, and by what share does the step really get more expensive?",
       "answer": "(a) You have saved 6N·D_gen·(φ_mean − p) = 6·10⁹·131,072·(0.8998718262 − 0.25) = 5.1108·10¹⁴ FLOPs, that is 52.6978 % of the arithmetic the step would have cost under baseline = “mean” (9.6983·10¹⁴ falls to 4.5875·10¹⁴). Afterwards σ = 1/(1 + 3·0.25) = 57.1429 % falls on generating: the majority. And that is exactly why the saving changes nothing in the budget — what fell away is arithmetic, and the 9.0000 s are not set by arithmetic. Even in the most expensive variant the step fills only 35.5773 % of what 9 s yield at A4's measured rate, and 6.0838 % of the ceiling at the dense peak; the 512 decode steps running in sequence stand there unchanged in every variant. A pruning that removes only gradient work cannot lower a price that does not hang on gradient work. (b) He is missing the reference point and the participation. The third is a third of the unpruned training term 6N·D_gen, because the lab counts microbatches: 32 extra forwards against 32 times forward and backward. Against the term that really runs at p = 0.25, 6N·D_gen·0.8998718262, it is 32,768/88,461 = 37.0423 % and therefore more than a third; against the whole step it is less, namely 2ND/(2ND + 6NDφ) = 27.0298 % — from 9.6983·10¹⁴ to 1.2320·10¹⁵ and not by 33.3333 % — and that is exactly σ, because the extra forward costs the same 2ND as generating the same responses. The line is not underbudgeted in any case: offpolicy_naive pays r = 0 and shares the same line, and both variants sit at 28.0070 % and 35.5773 % of the rate, far below what 9 seconds carry."
     },
+    "bon-dead-group": {
+          "cat": "RL",
+          "title": "Silent groups: pass@G, best-of-n, and the share without a gradient",
+          "expr": "P(all G wrong) = (1 − p)^G = 1 − pass@G   ·   P(group without signal) = p^G + (1 − p)^G   ·   filter keeps with (1 − p)^n",
+          "latex": "P(\\text{all }G\\text{ wrong})=(1-p)^G=1-\\mathrm{pass@}G\\qquad P(\\text{no signal})=p^G+(1-p)^G\\qquad P(\\text{kept})=(1-p)^n",
+          "read": "Read the first equation right to left: the share of prompts where not a single one of the G answers is correct is exactly one minus the pass@G value. The second adds the opposite case, in which all G answers are correct. The third says with what probability a difficulty filter of width n keeps a task.",
+          "purpose": "Connects three things the course names separately: the optional pass@k log from Assignment 5, the condition under which a GRPO group yields no gradient, and the best-of-n difficulty filtering of the Kimi and Qwen recipes. All three speak about the same event.",
+          "dims": "p, pass@G and all three probabilities are dimensionless and lie between 0 and 1. n and G are counts: n attempts in the filter, G rollouts in the learning group.",
+          "vars": [
+                [
+                      "p",
+                      "Solve rate of a single prompt per attempt, under the policy that is currently sampling"
+                ],
+                [
+                      "G",
+                      "Group size of the RL, in Assignment 5 §6.4 group_size = 8"
+                ],
+                [
+                      "n",
+                      "Width of the filter, in Lecture 16 p. 53 best-of-8; the same number, but a different role"
+                ],
+                [
+                      "pass@G",
+                      "Share of prompts with at least one correct answer among the first G rollouts"
+                ],
+                [
+                      "p^G",
+                      "Probability that all G answers are correct; this part is invisible in pass@G"
+                ],
+                [
+                      "(1 − p)^G",
+                      "Probability that none of the G answers is correct"
+                ]
+          ],
+          "intuition": "A GRPO group only learns when its rewards differ. If they are all equal, the group mean is the reward itself and every advantage is zero. With a binary verifier there are exactly two ways for that: all wrong or all correct. The first way is precisely what “fails on best-of-G” means — and therefore precisely what a best-of-n difficulty filter selects.",
+          "pitfall": "1 − pass@G is only the lower half. Every pass@k is one as soon as a single answer is correct, so no pass@k can report the fully solved groups; those have to be counted separately. And setting n equal to G is an observation about the course, not a rule of arithmetic: filter width and group size are freely chosen, and the computation depends on them differently.",
+          "example": "Suppose a prompt has p = 0.25 and G = 8. (1) All eight wrong: 0.75⁸ = 0.1001, so pass@8 = 0.8999. (2) All eight correct: 0.25⁸ = 1.5259·10⁻⁵. (3) Share without signal: 0.1001 + 0.0000153 = 0.1001. Of 32 prompts, roughly 3.2 therefore carry no gradient, and the pass@8 log would have said so. Filtering with n = 8 instead, this prompt is kept with probability 0.1001 — the harder, the more welcome.",
+          "check": "Why can no pass@k value reveal how many groups had all answers correct?",
+          "answer": "Because pass@k only sorts prompts by whether at least one answer was correct. As soon as a single one of the k answers is right, the value for that prompt is one — whether one, half, or all k were correct is collapsed into the same one. The information about how many of the G answers were correct is lost in the process, and it is exactly that information which decides the second route to a silent group. This is why 1 − pass@G is exactly the share of groups with nothing but wrong answers and only a lower bound on the share without signal; the fully solved groups need a counter of their own."
+    },
     "rl-memory-copies": {
       "cat": "RL",
       "title": "How many copies of the model an RL run holds at once",
@@ -6569,6 +6609,7 @@ window.CS336_EN = Object.freeze({
     "rollout_cost_split": "A5 p. 24–25, 31, 37–38 · L16 p. 57",
     "gspo_ratio": "A5 p. 32–35 · L16 p. 30–36",
     "ppo_clip": "A5 p. 34–35",
+    "bon_dead_group": "L16 p. 52–53, 63 · A5 §5, §6.4",
     "bradley_terry": "A5 Supplement p. 15",
     "dpo": "A5 Supplement p. 15–17 · L15 p. 55–58"
   },
@@ -7845,6 +7886,43 @@ window.CS336_EN = Object.freeze({
           "misconception": "The first error is to treat capacity as a property of your own sequence; L_e counts the whole batch. The second is to take the effect for sampling noise — it survives temperature 0, because the distribution itself changes rather than the draw from it. The third is to read a capacity factor as a safety level: without the batch size beside it, c_f = 1.25 says nothing at all, since at T = 64 the same value is a margin of 0.7559 standard deviations and at T = 4,096 one of 6.0474.",
           "transferQuestion": "You run an MoE behind an API and tune the capacity factor on a debug batch of 64 tokens until you see no more drops. Production runs batches of 4,096 tokens. A customer reports that the same prompt occasionally returns different answers, although they decode at temperature 0. What happened to your setting, and what explains the customer's report?",
           "transferAnswer": "Two different mistakes, and they point in opposite directions. On the setting: at T = 64 and E = 8, c_f = 1.25 is a margin of only 0.7559 standard deviations above the mean load, and the expected share of dropped tokens is 4.5313 %. The same c_f at T = 4,096 is a margin of 6.0474 standard deviations. The mean load grows with T but its spread only with √T, so the relative fluctuation shrinks like √((E−1)/T): you tuned the capacity factor at exactly the batch size where it needs the most reserve, and you then pay for that reserve in every production batch, in memory and compute, without needing it there. The customer's report, by contrast, is not explained by the capacity factor at all — it is explained by the routing group. C hangs on T, and at serving time T is the batch. Which tokens get a slot is therefore decided by the composition of the batch and, on a tie, by the order within it: by foreign requests that happened to be served alongside this one. A dropped token travels the residual path only; what stands at the output is then a different distribution, not merely a different draw from the same one, which is exactly why temperature 0 does not help. The two halves contradict each other only in appearance. The calculation above assumes independent routing and is therefore a lower bound: learned routing is correlated, a batch of similar requests concentrates load on the same Experts, and that shared load does not average out. The slide's warning therefore stays true at large batch, even though the table predicts almost nothing there."
+    },
+    "bon-difficulty-filter": {
+          "title": "The two eights: best-of-8 filter against a group of 8",
+          "time": "16 min",
+          "desc": "Lecture 16 names best-of-n difficulty filtering twice as a key step of a recipe — p. 53 for Kimi K1.5 (“Select only examples that models fail on best-of-8”) and p. 63 for Qwen 3 — and never works it out. A5 §6.4 runs GRPO with group_size = 8 and offers pass@k up to group_size as an optional log. Work out that this log measures exactly the share of your batch without a gradient, what the filter does to the distribution of difficulties, and from which capability jump onwards it pays off at all.",
+          "mental": "“Fails on best-of-n” means: all n answers wrong. At n = G that is exactly the event in which a GRPO group has all rewards equal and every advantage is zero. So the filter selects on the same event that erases the learning signal — and A5's optional pass@G log is its negation, hence the one number in the log that says which part of the gradient batch was empty. That the filter can still be right comes from the stage in between: between filtering and RL, an SFT round on long chains of thought raises the solve rate, and only above a certain jump does the verdict turn.",
+          "formula": "P(all G wrong) = (1 − p)^G = 1 − pass@G  ·  P(group without signal) = p^G + (1 − p)^G  ·  the filter keeps with (1 − p)^n, posterior Beta(a; b + n)  ·  jump p′ = p + s · (1 − p)  ·  prompts per batch = 256 / G",
+          "symbols": [
+                [
+                      "p",
+                      "Solve rate of a prompt per single attempt under the filtering policy."
+                ],
+                [
+                      "n",
+                      "Width of the filter; Lecture 16 p. 53 says best-of-8."
+                ],
+                [
+                      "G",
+                      "Group size of the RL; A5 §6.4 says group_size = 8. Two different eights, hence two controls."
+                ],
+                [
+                      "pass@k",
+                      "A5's suggested log: share of prompts with at least one correct answer among the first k rollouts."
+                ],
+                [
+                      "Beta(a; b)",
+                      "Distribution of difficulties across the tasks. The filter is conjugate, so the shape survives and only b grows by n."
+                ],
+                [
+                      "s",
+                      "Capability jump between filter and RL: the share of the distance to p = 1 that the stage in between closes."
+                ]
+          ],
+          "observe": "Stay in “A5's own batch” first and read the “Identity” row: pass@G plus the share with G wrong answers is exactly one. Say why that cannot be an approximation before you read on. Switch to the hard-heavy prior and see that the two halves of the silent groups now lie far apart — under the uniform prior they are equal by coincidence. Then go to “Kimi's filter” and compare the before and after columns of the first table row, then the band row below it. Set n to 2 and watch both factors shrink. Finally go to “The bet on the jump”, read the verdict column at s = 0 and then at s = 0.4, and only afterwards read the callout about the lever of group size.",
+          "misconception": "The first error is to take pass@k for a pure evaluation number; at k = G it is the gradient diagnosis. The second is to take 1 − pass@G for the whole share of silent groups — the fully solved groups are invisible in principle to any pass@k, because every pass@k is one as soon as one answer is correct. The third is to take n and G for the same number because the course sets both to 8: n is the width of the filter, G that of the learning group, and the computation depends on them differently. The fourth is to conclude from “the filter doubles the silent groups” that the filter is wrong: without a jump that holds, but even a small jump turns the verdict, and the size of the jump appears on no slide. The fifth is to take a larger group for the way out — the share falls harmonically, generation costs scale linearly, and at a fixed 256 responses per batch the number of prompts you can measure over shrinks.",
+          "transferQuestion": "You adopt Kimi's rule for your A5 run, filter your training set down to the tasks your SFT model fails at best-of-8, and start GRPO with group_size = 8. After ten rollout batches the validation reward is practically unchanged, the gradient norm is small, and your pass@8 log sits at 0.47. Which number tells you what happened, what is the mechanism, and which of the two obvious repairs — larger group or a stage between filter and RL — is the cheaper one?",
+          "transferAnswer": "The number is the pass@8 log itself: 1 − 0.47 = 0.53, so about 53 % of your 32 prompt groups carry no gradient, and all of them for the same reason — not a single answer in them was correct. That is not an aside but the identity from the first view: at k = G, 1 − pass@G is exactly the share of groups with nothing but wrong answers. Your value sits almost exactly on what this lab predicts for a freshly filtered set, namely 52.9453 % under the uniform prior and n = 8. The mechanism is the selection rule: “fails on best-of-8” is the same event as “group of 8 with identical rewards”. You selected your training set by exactly the property that makes the advantage zero, and additionally threw away the band around p = 0.5 where a group signal sits most densely — under the uniform prior it shrinks from 40 % to 4.0334 %. A small gradient norm and a flat reward are then not a bug in the code but the consequence of the data selection. Of the two repairs, the stage between filter and RL is the cheaper one, and clearly so. A larger group lowers the share only harmonically: under this prior it is practically 9/(G + 9), hence 52.9453 % at G = 8, 36.0000 % at G = 16 and 12.3288 % at G = 64. Halving it costs roughly a doubling of G, generation costs scale linearly in G, and at a fixed 256 responses per batch exactly four prompts remain at G = 64 — you buy signal and lose the ability to read it, because the standard error of the share grows as you do. A capability jump, by contrast, acts on the exponent: s* = 0.137078 already turns the verdict against the unfiltered set, and at s = 0.4 the filtered set sits at 1.2162 % against 18.7003 %. That stage is precisely the SFT on long chains of thought in Kimi and Qwen, and precisely why the recipes place it between filter and RL. Without it the filter rule does not transfer."
     },
     "rlvr-system-transfer": {
       "title": "A5 §6.4 · the 32-fold plan and the clip fraction",
@@ -9597,6 +9675,112 @@ window.CS336_EN = Object.freeze({
     }
 },
   "ui": {
+    "Prozentpunkten. Die Tabelle druckt vier Nachkommastellen; eine einzelne Messung legt den Anteil nur auf diese Größenordnung fest. Was G dabei immer kostet, sind Ablesepunkte: bei festen 256 Antworten je Batch bleiben genau 256 / G Prompts. Ob der Standardfehler mit G steigt oder fällt, hängt dagegen am Prior — bei diesem": "percentage points. The table prints four decimals; a single measurement pins the share only to that order of magnitude. What G always costs is reading points: at a fixed 256 responses per batch, exactly 256 / G prompts remain. Whether the standard error rises or falls with G, by contrast, hangs on the prior — under this one it",
+    "steigt er von G = 4 bis G = 64": "rises from G = 4 to G = 64",
+    "fällt er von G = 4 bis G = 64": "falls from G = 4 to G = 64",
+    ", denn mit G fallen die Zahl der Prompts und der Anteil q gleichzeitig, und welcher der beiden gewinnt, entscheidet die Verteilung.": ", because the number of prompts and the share q fall together as G grows, and which of the two wins is decided by the distribution.",
+    "A5s eigener Batch, und was pass@G darüber sagt": "A5's own batch, and what pass@G says about it",
+    "A5 §6.4 gibt rollout_batch_size = 256 Antworten und group_size = 8 vor und rechnet selbst vor: „256 means 32 prompts with 8 rollouts each“. Die 256 sind der Fixpunkt, also bestimmt G die Zahl der Prompts. Die Metrikliste schlägt vor, „pass@k for k between 1 and group_size“ zu loggen — „the fraction of prompts for which there is at least one correct answer within the first k rollouts“ — und nennt das ausdrücklich optional.": "A5 §6.4 prescribes rollout_batch_size = 256 responses and group_size = 8, and does the arithmetic itself: “256 means 32 prompts with 8 rollouts each”. The 256 is the fixed point, so G decides the number of prompts. The metrics list suggests logging “pass@k for k between 1 and group_size” — “the fraction of prompts for which there is at least one correct answer within the first k rollouts” — and calls that explicitly optional.",
+    "Antworten je Rollout-Batch · A5 §6.4": "Responses per rollout batch · A5 §6.4",
+    "Prompts je Batch = 256 / G": "Prompts per batch = 256 / G",
+    "Erwartete Werte des Logs, das A5 anbietet": "Expected values of the log A5 offers",
+    "Metrik": "Metric",
+    "Erwartungswert": "Expected value",
+    "Woher": "Where from",
+    "Anteil Prompts mit G falschen Antworten = 1 − pass@G": "Share of prompts with G wrong answers = 1 − pass@G",
+    "Anteil Prompts mit G richtigen Antworten · pass@G sieht ihn nicht": "Share of prompts with G correct answers · pass@G cannot see it",
+    "Anteil Gruppen ohne Gradienten = p^G + (1 − p)^G": "Share of groups without a gradient = p^G + (1 − p)^G",
+    "Gruppen mit Signal · der Rest": "Groups with signal · the remainder",
+    "Identität · pass@G plus Anteil mit G falschen Antworten": "Identity · pass@G plus the share with G wrong answers",
+    "Das optionale Log ist die Diagnose.": "The optional log is the diagnosis.",
+    "Bei k = G ist „mindestens eine richtige Antwort unter den ersten G“ genau die Verneinung von „alle G falsch“. Also ist 1 − pass@G exakt der Anteil der Prompts, deren Gruppe von unten kein Signal trägt — keine Näherung, eine Identität, und die Zeile darüber führt sie als Summe gleich eins vor. A5 bietet die Zahl als Nice-to-have an; sie ist die einzige im Log, die sagt, welcher Teil des Gradientenbatches leer war.": "At k = G, “at least one correct answer among the first G” is exactly the negation of “all G wrong”. So 1 − pass@G is exactly the share of prompts whose group carries no signal from below — not an approximation but an identity, and the row above demonstrates it as a sum equal to one. A5 offers the number as a nice-to-have; it is the only one in the log that says which part of the gradient batch was empty.",
+    "Was pass@k prinzipiell nicht sieht.": "What pass@k cannot see in principle.",
+    "Die andere Hälfte der stillen Gruppen sind die vollständig gelösten Prompts. Kein pass@k verrät sie, denn jedes pass@k ist eins, sobald eine einzige Antwort stimmt. 1 − pass@G ist deshalb nur eine untere Schranke für den Anteil ohne Signal; hier fehlen ihr": "The other half of the silent groups are the fully solved prompts. No pass@k reveals them, because every pass@k is one as soon as a single answer is correct. So 1 − pass@G is only a lower bound on the share without signal; here it is missing",
+    ", und beim gleichverteilten Prior sind beide Hälften sogar exakt gleich groß, weil Beta(1; 1) symmetrisch ist. Wer den Anteil ganz kennen will, muss die vollständig richtigen Gruppen getrennt zählen.": ", and under the uniform prior the two halves are even exactly equal, because Beta(1; 1) is symmetric. Knowing the share in full means counting the fully correct groups separately.",
+    "Ein Batch ist keine Messung.": "One batch is not a measurement.",
+    "Diese Zeilen sind Erwartungswerte. Gemessen wird der Anteil der Prompts mit G falschen Antworten an": "These rows are expected values. What gets measured is the share of prompts with G wrong answers across",
+    "Prompts, also mit Standardfehler √(q(1 − q)/Prompts) =": "prompts, hence with standard error √(q(1 − q)/prompts) =",
+    "Kimis Filter, Zahl für Zahl": "Kimi's filter, number by number",
+    "Lecture 16 S. 53 nennt die Regel für Kimi K1.5: „Select only examples that models fail on best-of-8“. S. 52 führt „Dataset construction (difficulty filtering)“ als einen von drei Kernschritten, und S. 63 sagt für Qwen 3 „Filtering for difficulty (by best-of-n, like kimi)“ und danach „RL with GRPO on only 3995 examples“. Keine Folie rechnet die Regel aus. n ist die Breite des Filters und G die der Lerngruppe; beide stehen im Kurs auf 8, sind aber zwei verschiedene Zahlen.": "Lecture 16 p. 53 states the rule for Kimi K1.5: “Select only examples that models fail on best-of-8”. Page 52 lists “Dataset construction (difficulty filtering)” as one of three key steps, and p. 63 says for Qwen 3 “Filtering for difficulty (by best-of-n, like kimi)” and then “RL with GRPO on only 3995 examples”. No slide works the rule out. n is the width of the filter and G that of the learning group; the course sets both to 8, yet they are two different numbers.",
+    "Breite des Filters n · Lecture 16 S. 53": "Width of the filter n · Lecture 16 p. 53",
+    "Gruppengröße G · A5 §6.4": "Group size G · A5 §6.4",
+    "Behalten ⟺ alle n Versuche falsch · Wahrscheinlichkeit": "Keep ⟺ all n attempts wrong · probability",
+    "Anteil der Aufgaben, die den Filter überleben · E[(1 − p)^n]": "Share of tasks that survive the filter · E[(1 − p)^n]",
+    "Verteilung danach · Bayes mit konjugiertem Prior": "Distribution afterwards · Bayes with a conjugate prior",
+    "Mittlere Lösungsrate vorher": "Mean solve rate before",
+    "Mittlere Lösungsrate danach": "Mean solve rate after",
+    "Derselbe Satz Aufgaben, vor und nach dem Filter": "The same set of tasks, before and after the filter",
+    "vor dem Filter": "before the filter",
+    "nach dem Filter": "after the filter",
+    "Gruppen ohne Gradienten": "Groups without a gradient",
+    "mal": "times",
+    "Aufgaben im Band p zwischen 0,3 und 0,7": "Tasks in the band p between 0.3 and 0.7",
+    "Der Filter wählt nach genau dem Ereignis aus, das GRPOs Gradienten löscht.": "The filter selects on exactly the event that erases GRPO's gradient.",
+    "„Fällt bei Best-of-n durch“ heißt: alle n Antworten falsch. Bei n = G ist dasselbe Ereignis genau der Fall, in dem eine Lerngruppe alle Rewards gleich hat und jeder Advantage null ist. Der Filter behält also die Prompts, bei denen eine Gruppe dieser Breite gerade nichts gelernt hat — und verwirft mit den leichten Aufgaben auch das Band um p = 0,5, in dem ein Gruppensignal am dichtesten sitzt. Dort ist der Anteil stiller Gruppen am kleinsten, nämlich 2 · 0,5^G =": "“Fails on best-of-n” means: all n answers wrong. At n = G that same event is exactly the case in which a learning group has all rewards equal and every advantage is zero. So the filter keeps the prompts where a group of that width has just learned nothing — and along with the easy tasks it discards the band around p = 0.5, where a group signal sits most densely. There the share of silent groups is smallest, namely 2 · 0.5^G =",
+    ".": ".",
+    "Richtung robust, Höhe nicht.": "Direction robust, magnitude not.",
+    "Über alle drei angebotenen Prioren hebt der Filter bei dieser Einstellung den Anteil stiller Gruppen, und zwar um Faktor": "Across all three priors on offer the filter raises the share of silent groups at this setting, by a factor of",
+    ". Dass die Richtung bei jeder Wahl dieselbe ist, macht sie zu einer Aussage über den Filter; die Höhe bleibt eine Aussage über den Prior, und den misst hier niemand.": ". That the direction is the same under every choice makes it a statement about the filter; the magnitude remains a statement about the prior, and nobody measures that here.",
+    "Filter vorn": "filter ahead",
+    "ungefiltert vorn": "unfiltered ahead",
+    "Die Wette: der Filter zahlt sich erst nach dem Sprung aus": "The bet: the filter only pays off after the jump",
+    "Zwischen Filtern und RL liegt bei Kimi und Qwen eine SFT-Stufe auf langen Gedankenketten, und Qwen entfernt ausdrücklich „things that the model gets right w/o CoT“. Die Lösungsrate der behaltenen Aufgaben steigt also, bevor GRPO sie sieht. Modell dafür: p′ = p + s · (1 − p), der Sprung schließt den Anteil s des Abstands zu eins. s = 0 ist kein Sprung.": "Between filtering and RL, Kimi and Qwen both place an SFT stage on long chains of thought, and Qwen explicitly removes “things that the model gets right w/o CoT”. The solve rate of the kept tasks therefore rises before GRPO ever sees them. Model for that: p′ = p + s · (1 − p), where the jump closes the share s of the distance to one. s = 0 is no jump.",
+    "Sprung s": "Jump s",
+    "Stille Gruppen · gefilterter Satz": "Silent groups · filtered set",
+    "Stille Gruppen · ungefilterter Satz": "Silent groups · unfiltered set",
+    "Urteil bei diesem Sprung": "Verdict at this jump",
+    "der Filter ist vorn": "the filter is ahead",
+    "ungefiltert ist vorn": "unfiltered is ahead",
+    "Sprung, ab dem der Filter einholt · s*": "Jump at which the filter catches up · s*",
+    "kein Wechsel": "no crossover",
+    "Anteil stiller Gruppen über dem Sprung": "Share of silent groups across the jump",
+    "gefiltert": "filtered",
+    "ungefiltert": "unfiltered",
+    "Das Vorzeichen des Befunds hängt an einer Zahl, die niemand loggt.": "The sign of the finding hangs on a number nobody logs.",
+    "Ohne Sprung ist der gefilterte Satz der schlechtere, und zwar deutlich. Schon ein Sprung von": "Without a jump the filtered set is the worse one, and clearly so. A jump of merely",
+    "—": "—",
+    "dreht das Urteil, und bei größeren Sprüngen ist der Filter um Größenordnungen vorn. Die Filterregel ist damit keine Aussage über die aktuelle Policy, sondern eine Wette auf die Stufe dazwischen. Wer sie prüfen will, muss die Lösungsrate der behaltenen Aufgaben vor und nach der SFT-Stufe messen — und genau diese Zahl steht auf keiner Folie.": "already turns the verdict around, and at larger jumps the filter is ahead by orders of magnitude. The filter rule is therefore not a statement about the current policy but a bet on the stage in between. Checking it means measuring the solve rate of the kept tasks before and after the SFT stage — and that is precisely the number no slide carries.",
+    "Der ungefilterte Satz wird nicht monoton besser.": "The unfiltered set does not improve monotonically.",
+    "Seine Spalte fällt erst und steigt dann wieder: Der Sprung schiebt die ohnehin leichten Aufgaben nach p = 1, wo die Gruppe aus dem anderen Grund verstummt. Stille Gruppen haben zwei Quellen, und ein Sprung bedient beide.": "Its column falls first and then rises again: the jump pushes the already easy tasks towards p = 1, where the group falls silent for the other reason. Silent groups have two sources, and a jump feeds both.",
+    "Der andere Hebel: eine größere Gruppe, bei unverändertem Filter und ohne Sprung": "The other lever: a larger group, with the filter unchanged and no jump",
+    "Prompts je Batch": "Prompts per batch",
+    "Die Gruppengröße ist der teure Hebel.": "Group size is the expensive lever.",
+    "Der Anteil fällt harmonisch statt exponentiell — beim gleichverteilten Prior und n = 8 ist er exakt 9/(G + 9) für den Teil von unten, und der Teil von oben ist dagegen verschwindend. Eine Halbierung kostet also etwa eine Verdopplung von G, die Generierung kostet linear in G (siehe die Karte „Was ein Rollout-Schritt kostet: Generierung gegen Gradientenarbeit“), und bei festen 256 Antworten bezahlst du zusätzlich mit Prompts: die rechte Spalte zählt sie. Der billige Hebel ist die Stufe zwischen Filter und RL, nicht die Gruppe.": "The share falls harmonically rather than exponentially — under the uniform prior and n = 8 it is exactly 9/(G + 9) for the part from below, while the part from above is vanishing beside it. Halving it therefore costs roughly a doubling of G, generation costs scale linearly in G (see the card “What a rollout step costs: generation against gradient work”), and at a fixed 256 responses you also pay in prompts: the right-hand column counts them. The cheap lever is the stage between filter and RL, not the group.",
+    "Grenzen dieses Modells, in beide Richtungen.": "Limits of this model, in both directions.",
+    "Die Rollouts eines Prompts sind hier unabhängig, und das ist bei A5s sampling_temperature = 1,0 aus einer festen Policy genau der Fall — anders als beim Routing eines MoE, wo Unabhängigkeit die falsche Annahme ist. Was das Modell dagegen setzt, ist der Prior über p, die Form des Sprungs und dass der Filter mit derselben Policy läuft wie das RL danach. Nach unten gilt: hebt das Training p weiter, sinkt der Anteil stiller Gruppen unter jede Zeile dieser Tabelle. Nach oben gilt: filtert ein stärkeres Modell als das, das danach trainiert, ist der behaltene Satz für die trainierende Policy härter als hier gerechnet, und der Anteil stiller Gruppen liegt höher.": "The rollouts of one prompt are independent here, and under A5's sampling_temperature = 1.0 from a fixed policy that is exactly the case — unlike the routing of an MoE, where independence is the wrong assumption. What the model does posit is the prior over p, the shape of the jump, and that the filter runs with the same policy as the RL afterwards. Downwards: if training raises p further, the share of silent groups drops below every row of this table. Upwards: if a stronger model filters than the one that trains afterwards, the kept set is harder for the training policy than computed here, and the share of silent groups is higher.",
+    "Die vier Antworten hängen an einem Satz: „fällt bei Best-of-n durch“ und „Lerngruppe derselben Breite ohne Signal“ sind dasselbe Ereignis. Daraus folgt alles andere — dass A5s optionales pass@G-Log exakt den Anteil ohne Signal von unten misst, dass es die vollständig gelösten Gruppen prinzipiell nicht sehen kann, dass der Filter den Anteil stiller Gruppen zunächst mehr als verdoppelt, und dass er trotzdem richtig sein kann, weil zwischen Filter und RL eine Stufe liegt, die p hebt.": "The four answers hang on one sentence: “fails on best-of-n” and “learning group of the same width without signal” are the same event. Everything else follows — that A5's optional pass@G log measures exactly the share without signal from below, that it cannot see the fully solved groups in principle, that the filter at first more than doubles the share of silent groups, and that it can still be right, because between filter and RL sits a stage that raises p.",
+    "Alle vier Antworten stehen auf dem Schirm. Für die erste lies in der ersten Ansicht die Zeile „Identität“ und daneben pass@G und den Anteil mit G falschen Antworten. Für die zweite lies im zweiten Kasten derselben Ansicht, welche Hälfte der stillen Gruppen kein pass@k verrät. Für die dritte wechsle zu „Kimis Filter“ und vergleiche die beiden Spalten der ersten Tabellenzeile. Für die vierte geh zu „Die Wette auf den Sprung“ und lies, was bei s = 0 und was bei s = 0,4 in der Urteilsspalte steht.": "All four answers are on screen. For the first, read the “Identity” row in the first view, and next to it pass@G and the share with G wrong answers. For the second, read in the second callout of the same view which half of the silent groups no pass@k reveals. For the third, switch to “Kimi's filter” and compare the two columns of the first table row. For the fourth, go to “The bet on the jump” and read what the verdict column says at s = 0 and at s = 0.4.",
+    "Filter, Gruppe und das Log dazwischen": "Filter, group, and the log in between",
+    "Ansicht": "View",
+    "Verteilung der Schwierigkeiten": "Distribution of difficulties",
+    "Breite des Filters n · Lecture 16 S. 53 nennt 8": "Width of the filter n · Lecture 16 p. 53 says 8",
+    "Gruppengröße G · A5 §6.4 nennt 8": "Group size G · A5 §6.4 says 8",
+    "Fähigkeitssprung s zwischen Filter und RL": "Capability jump s between filter and RL",
+    "Verteilung und Gruppengröße wirken in allen drei Ansichten. Die Filterbreite n gehört nicht zur ersten Ansicht, in der gar nicht gefiltert wird, und der Sprung nur zur dritten; beide erscheinen auch nur dort.": "Distribution and group size act in all three views. The filter width n does not belong to the first view, where nothing is filtered at all, and the jump belongs to the third alone; both appear only there.",
+    "Objektiver Transfer-Kurzcheck": "Objective transfer check",
+    "1. Was ist bei k = G das Verhältnis zwischen A5s pass@k-Log und dem Anteil der Gruppen ohne Gradienten?": "1. At k = G, what is the relation between A5's pass@k log and the share of groups without a gradient?",
+    "Keines – pass@k ist eine Evaluationszahl und sagt nichts über den Gradienten": "None – pass@k is an evaluation number and says nothing about the gradient",
+    "1 − pass@G ist exakt der Anteil der Gruppen mit lauter falschen Antworten – eine Identität, keine Näherung": "1 − pass@G is exactly the share of groups with nothing but wrong answers – an identity, not an approximation",
+    "Ungefähr gleich, solange die Rollouts unabhängig sind": "Roughly equal, as long as the rollouts are independent",
+    "2. Welchen Teil der stillen Gruppen kann kein pass@k-Wert melden?": "2. Which part of the silent groups can no pass@k value report?",
+    "Die Gruppen mit lauter falschen Antworten": "The groups with nothing but wrong answers",
+    "Die Gruppen mit lauter richtigen Antworten – jedes pass@k ist eins, sobald eine Antwort stimmt": "The groups with nothing but correct answers – every pass@k is one as soon as a single answer is right",
+    "Keinen – pass@1 bis pass@G bestimmen den Anteil vollständig": "None – pass@1 through pass@G determine the share completely",
+    "3. Was macht der Best-of-n-Filter bei unveränderter Policy mit dem Anteil stiller Gruppen?": "3. With the policy unchanged, what does the best-of-n filter do to the share of silent groups?",
+    "Er senkt ihn, weil nur noch lehrreiche Aufgaben übrig sind": "It lowers it, because only instructive tasks remain",
+    "Er hebt ihn, denn er wählt nach genau dem Ereignis aus, das den Advantage null macht": "It raises it, because it selects on exactly the event that makes the advantage zero",
+    "Er lässt ihn gleich, weil er nur die Zahl der Aufgaben ändert": "It leaves it unchanged, because it only alters the number of tasks",
+    "4. Woran hängt es, ob die Filterregel der Rezepte trotzdem richtig ist?": "4. What decides whether the recipes' filter rule is right after all?",
+    "An einer hinreichend großen Gruppe im RL": "A sufficiently large group in the RL",
+    "Am Fähigkeitssprung der Stufe zwischen Filter und RL – erst oberhalb von s* dreht das Urteil": "The capability jump of the stage between filter and RL – the verdict only turns above s*",
+    "Am Prior über die Schwierigkeiten, der die Richtung des Effekts umdrehen kann": "The prior over the difficulties, which can reverse the direction of the effect",
+    "A5s Batch mit pass@k, Kimis Best-of-n-Filter und die Wette auf den Fähigkeitssprung": "A5's batch with pass@k, Kimi's best-of-n filter, and the bet on the capability jump",
+    "gleichverteilt · p ~ Beta(1; 1), jede Schwierigkeit gleich häufig": "uniform · p ~ Beta(1; 1), every difficulty equally common",
+    "mittellastig · p ~ Beta(2; 2), wenige ganz leichte und ganz harte": "middle-heavy · p ~ Beta(2; 2), few very easy and very hard ones",
+    "schwerlastig · p ~ Beta(1; 3), die meisten Aufgaben sind hart": "hard-heavy · p ~ Beta(1; 3), most tasks are hard",
+    "A5s eigener Batch · pass@G ist der Anteil ohne Signal": "A5's own batch · pass@G is the share without signal",
+    "Kimis Filter · was Best-of-n übrig lässt": "Kimi's filter · what best-of-n leaves behind",
+    "Die Wette auf den Sprung · wann der Filter sich lohnt": "The bet on the jump · when the filter pays off",
     "Expert": "Expert",
     "Capacity je Expert · C = ⌈c_f · T · k / E⌉": "Capacity per Expert · C = ⌈c_f · T · k / E⌉",
     "Lasten der drei Experten · L_0, L_1, L_2": "Loads of the three Experts · L_0, L_1, L_2",

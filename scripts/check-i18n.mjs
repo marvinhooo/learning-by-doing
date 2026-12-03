@@ -9166,6 +9166,50 @@ const renderLabs = [
     ]
   },
   {
+    // bon-difficulty-filter (v189): the prior and the group size are live in all three views, so the
+    // sweep proves they move every one of them. The filter width n is inert in the batch view, where
+    // nothing is filtered, and the jump belongs to the bet view alone; `controls` is what makes the
+    // sweep check that the panel hides each of them everywhere else.
+    id: "bon-difficulty-filter", entry: "bonStageMarkup", mode: "bonView", update: "updateBonDifficultyFilter",
+    names: ["BON_PRIORS", "BON_RESPONSES", "BON_NS", "BON_GS", "BON_SHIFTS", "BON_BAND", "BON_LEVER", "BON_VIEWS",
+      "bonKey", "bonPct", "BON_LNF", "bonLnFactorial", "bonLnBeta", "bonBinom", "bonMomentQ", "bonMomentP",
+      "bonKeepRate", "bonPosterior", "bonDead", "bonAllWrong", "bonShiftedDead", "bonCrossover", "bonBetaCdf",
+      "bonBandMass", "bonPassKs", "bonSelection", "bonBatchStage", "bonFilterStage", "bonBetStage", "bonStageMarkup"],
+    options: { bonView: "BON_VIEWS", bonPrior: "BON_PRIORS", bonN: (state, api) => api.BON_NS.map(String),
+      bonG: (state, api) => api.BON_GS.map(String), bonShift: (state, api) => api.BON_SHIFTS.map(String) },
+    controls: { bonPrior: ["batch", "filter", "bet"], bonG: ["batch", "filter", "bet"], bonN: ["filter", "bet"], bonShift: ["bet"] },
+    anchors: [
+      [{ bonView: "batch", bonPrior: "uniform", bonN: "8", bonG: "8", bonShift: "0" }, 'data-bon-identity="1"',
+        "pass@G plus the all-wrong share closes to exactly one -- the identity the whole lab turns on"],
+      [{ bonView: "batch", bonPrior: "uniform", bonN: "8", bonG: "8", bonShift: "0" }, 'data-bon-prompts="32"',
+        "A5's own arithmetic: 256 responses at group_size 8 is 32 prompts"],
+      [{ bonView: "batch", bonPrior: "hard", bonN: "8", bonG: "8", bonShift: "0" }, 'data-bon-allwrong="0.272727"',
+        "under an asymmetric prior the two halves separate, which is the only state where an anchor can tell them apart"],
+      [{ bonView: "batch", bonPrior: "hard", bonN: "8", bonG: "8", bonShift: "0" }, 'data-bon-allright="0.006061"',
+        "and the half no pass@k can report is 45x smaller there -- equal under the symmetric priors"],
+      [{ bonView: "filter", bonPrior: "uniform", bonN: "8", bonG: "8", bonShift: "0" }, 'data-bon-keep="0.111111"',
+        "best-of-8 keeps one task in nine out of a uniform prior"],
+      [{ bonView: "filter", bonPrior: "uniform", bonN: "8", bonG: "8", bonShift: "0" }, 'data-bon-deadafter="0.529453"',
+        "and the kept set's silent share is 9/17 plus the vanishing half from above"],
+      [{ bonView: "filter", bonPrior: "uniform", bonN: "8", bonG: "8", bonShift: "0" }, 'data-bon-bandafter="0.040334"',
+        "while the signal band around p = 0.5 collapses from 40 % to 4.0334 %"],
+      [{ bonView: "bet", bonPrior: "uniform", bonN: "8", bonG: "8", bonShift: "0" }, 'data-bon-verdict="plain"',
+        "without a capability jump the filtered set is the worse one"],
+      [{ bonView: "bet", bonPrior: "uniform", bonN: "8", bonG: "8", bonShift: "0.4" }, 'data-bon-verdict="filter"',
+        "and at a jump of 0.4 it is ahead by more than an order of magnitude -- the same setting, the opposite verdict"],
+      [{ bonView: "bet", bonPrior: "uniform", bonN: "8", bonG: "8", bonShift: "0" }, 'data-bon-cross="0.137078"',
+        "the jump at which the verdict turns, bracketed rather than asserted"]
+    ],
+    forbid: [
+      [{ bonView: "bet", bonPrior: "uniform", bonN: "8", bonG: "8", bonShift: "0" }, 'data-bon-verdict="filter"',
+        "at s = 0 the filter may never be reported ahead, or the headline is inverted"],
+      [{ bonView: "bet", bonPrior: "uniform", bonN: "8", bonG: "8", bonShift: "0" }, 'data-bon-cross="none"',
+        "a crossover exists at every reachable setting, so the lab may not report its absence"],
+      [{ bonView: "batch", bonPrior: "uniform", bonN: "8", bonG: "8", bonShift: "0" }, 'data-bon-n="8"',
+        "the filter width may not appear in the view that does not filter"]
+    ]
+  },
+  {
     // reward-landscape (v174): lecture 17's two sorting rewards and a binary one side by side. Mode A
     // has its curated answer and the deviation eps, mode B only the group size G; neither may move
     // the other's render, and the panel hides whichever pair is dead.
@@ -37914,4 +37958,587 @@ ${sliceDeclaration(source, "fixedNum")}
   bdrChecks += bdrCaught.length + 1;
 
   console.log(`moe-batch-drop OK: ${bdrChecks} checks, lecture 4 p. 34 made computable -- the slide's own six tokens recomputed on two routes that share no line (ledger sum ${ledgerDrops}, batch walk ${walkDrops}), with E*C = ${BDR_SRC.E * C0} exactly T*k = ${BDR_SRC.tokens.length * BDR_SRC.k} and a free slot at expert ${BDR_SRC.unusedAt} while "${BDR_SRC.dropped[0]}" falls out; the card's answer key proved rather than asserted by enumerating all ${Math.pow(BDR_SRC.E, BDR_SRC.tokens.length)} routings, ${balancedSeen} of them balanced, in both directions; sigma/mu measured off the pmf and required to equal sqrt((E-1)/T) to 1e-12 on every rung, the expected overflow cross-checked against the half-absolute-deviation identity, and the drop rate required to fall (${(dropFirst * 100).toFixed(4)} % at T = ${ladder[0]} to ${(dropLast * 100).toFixed(4)} % at T = ${ladder[ladder.length - 1]}, ${(dropFirst / dropLast).toFixed(4)}x) at a capacity factor that never moved -- while z stays exactly 0 there, so the fall is credited to the relative spread and not to the standardised margin; the stranger view differs in ${differsSomewhere} of ${differsSomewhere + agreesSomewhere} settings and agrees in ${agreesSomewhere}, never costing more tokens for being first; the model's limit (independence, lower bound, correlation) required in prose in both languages, and ${bdrCaught.length} fixtures caught against a green control`);
+}
+
+// ---- card bon dead group: the two eights lecture 16 and A5 each name once (v189) ------------------
+//
+// L16 p. 52 lists "Dataset construction (difficulty filtering)" as one of three key steps of Kimi's
+// long-CoT strategy; p. 53 gives the rule verbatim -- "Select only examples that models fail on
+// best-of-8" -- and p. 63 repeats it for Qwen 3 as "Filtering for difficulty (by best-of-n, like
+// kimi)". No slide computes any of it. A5 §6.4 runs GRPO at group_size = 8, and its metrics list
+// offers "pass@k for k between 1 and group_size" as something that "might be useful" to log.
+//
+// Those are two different eights -- a filter width and a learning-group width -- and at n = G they
+// name the same event: "all n answers wrong" is exactly the state in which a GRPO group's rewards are
+// all equal and every advantage is zero. So A5's optional log is the complement of the share of the
+// batch that carried no gradient, and the recipes' filter selects for precisely that state. The app
+// computed p^G + (1-p)^G for a single slider p in rlvr-system-transfer and never asked where p comes
+// from; this block holds the lab that does.
+{
+
+  // --- bon-dead-group / bon-difficulty-filter (v189) ---------------------------------------------------
+  // Lecture 16 names best-of-n difficulty filtering twice as a key step of a recipe and computes it
+  // nowhere; A5 §6.4 runs GRPO at group_size = 8 and offers pass@k up to group_size as an optional log.
+  // The block holds three things: the identity (1 - pass@G is exactly the all-wrong share), what the
+  // filter does to the distribution of p, and that the verdict turns at a capability jump. Every float
+  // the lab computes is checked against exact BigInt rational arithmetic on a second route, because the
+  // first draft of the shifted moment alternated and returned 4.66 as a probability at G = 64.
+  const bonFail = message => { throw new Error(`card bon dead group: ${message}`); };
+  let bonChecks = 0;
+
+  // --- the two slides and the handout, typed from the sources -----------------------------------------
+  const BON_SRC = {
+    keyStepSlide: 52, kimiSlide: 53, qwenSlide: 63,
+    kimiSentence: "Select only examples that models fail on best-of-8",
+    qwenSentence: "Filtering for difficulty (by best-of-n, like kimi)",
+    keyStep: "Dataset construction (difficulty filtering)",
+    qwenRun: "RL with GRPO on only 3995 examples",
+    a5PassK: "pass@k for k between 1 and group_size",
+    a5Fraction: "the fraction of prompts for which there is at least one correct answer within the first k rollouts",
+    a5Shape: "256 means 32 prompts with 8 rollouts each",
+    filterN: 8, group: 8, responses: 256, prompts: 32
+  };
+
+  const bonCard = base.formulas.find(item => item.id === "bon-dead-group");
+  const bonEn = englishFormulas["bon-dead-group"];
+  if (!bonCard) bonFail("the card is not in FORMULAS");
+  if (!bonEn) bonFail("the card has no English twin");
+  if (!bonCard.answer || !bonEn.answer) bonFail("the card has no answer key in one language");
+  if (JSON.stringify(bonCard.sources) !== JSON.stringify(["l16", "a5"])) bonFail(`the card cites ${JSON.stringify(bonCard.sources)} instead of lecture 16 and assignment 5`);
+  bonChecks += 4;
+
+  // --- where the card and the lab are reachable from ---------------------------------------------------
+  const bonL16 = base.lectureGuides.l16;
+  if (bonL16.formulas.indexOf("bon-dead-group") !== bonL16.formulas.indexOf("rollout-cost-split") + 1 || bonL16.formulas.indexOf("rollout-cost-split") < 0)
+    bonFail("lecture 16 must print the card directly after rollout-cost-split, the card its group-size lever refers to");
+  if (!bonL16.labs.includes("bon-difficulty-filter")) bonFail("lecture 16 does not reach the lab that computes its slides 52, 53 and 63");
+  for (const [id, lecture] of Object.entries(base.lectureGuides))
+    if (id !== "l16" && (lecture.formulas || []).includes("bon-dead-group")) bonFail(`${id} curates the card, but only lecture 16 prints those slides`);
+  const bonConcept = base.concepts.find(item => item.id === "rlvr-systems");
+  if (!bonConcept) bonFail("the rlvr-systems concept is gone");
+  if (!bonConcept.formulas.includes("bon-dead-group")) bonFail("the concept that calls the Kimi and Qwen recipes confounded case studies does not carry the card that computes the one step they share");
+  if (bonConcept.formulas[0] === "bon-dead-group") bonFail("the card became the concept's first formula, which changes what uncurating lectures print");
+  // The formula list is structural and not translated, so there is nothing to compare across
+  // languages there; what has to match is the translated prose the concept carries beside it.
+  if (!pack.concepts["rlvr-systems"]) bonFail("the concept has no English twin");
+  if (bonConcept.pitfalls.length !== pack.concepts["rlvr-systems"].pitfalls.length) bonFail("the two languages carry a different number of pitfalls on the concept");
+  if (!/Kimi/.test(bonConcept.details.join(" ")) || !/Kimi/.test(pack.concepts["rlvr-systems"].details.join(" ")))
+    bonFail("the concept no longer names the Kimi recipe in both languages, so the card has nothing to attach to");
+  if (!base.modules.find(module => module.id === "rlvr").labs.includes("bon-difficulty-filter")) bonFail("the lab is not listed in the rlvr module");
+  if (!sliceDeclaration(source, "OBJECTIVE_LAB_IDS").includes('"bon-difficulty-filter"')) bonFail("the lab is not an objective lab, so its check never counts");
+  if (!/"bon-difficulty-filter":\["rlvr-systems","grpo-variants"\]/.test(sliceDeclaration(source, "LAB_CONCEPTS"))) bonFail("LAB_CONCEPTS does not route the lab to its two concepts");
+  if (base.formulaRefs.bon_dead_group !== "L16 S. 52–53, 63 · A5 §5, §6.4" || !englishSource.includes(`"bon_dead_group": "L16 p. 52–53, 63 · A5 §5, §6.4"`))
+    bonFail("the page reference is missing or wrong in one language");
+  bonChecks += 10;
+
+  // --- the lab's own constants are the handout's and the slides' ---------------------------------------
+  const bonNames = renderLabs.find(lab => lab.id === "bon-difficulty-filter").names;
+  const bonApi = renderApi(bonNames, {});
+  if (JSON.stringify(bonApi.BON_VIEWS.map(v => v.key)) !== JSON.stringify(["batch", "filter", "bet"])) bonFail("the view select moved");
+  if (bonApi.BON_RESPONSES !== BON_SRC.responses) bonFail(`the lab fixes ${bonApi.BON_RESPONSES} responses per rollout batch where A5 §6.4 sets ${BON_SRC.responses}`);
+  if (!bonApi.BON_NS.includes(BON_SRC.filterN)) bonFail(`best-of-${BON_SRC.filterN} is not among the filter widths the lab offers, although it is the one lecture 16 names`);
+  if (!bonApi.BON_GS.includes(BON_SRC.group)) bonFail(`group_size = ${BON_SRC.group} is not among the group sizes the lab offers, although A5 §6.4 sets it`);
+  if (bonApi.BON_RESPONSES / BON_SRC.group !== BON_SRC.prompts) bonFail(`256 / 8 is not the ${BON_SRC.prompts} prompts A5 itself computes`);
+  // every offered group size has to divide the response budget, or "prompts per batch" is not a count
+  for (const G of bonApi.BON_GS) if (bonApi.BON_RESPONSES % G) bonFail(`G = ${G} does not divide ${bonApi.BON_RESPONSES}, so the prompt count the first view prints is not a whole number`);
+  if (bonApi.BON_GS.some((G, i) => i && G <= bonApi.BON_GS[i - 1])) bonFail("the group sizes are not strictly increasing");
+  if (bonApi.BON_SHIFTS[0] !== 0) bonFail("the shift ladder does not start at s = 0, the setting the whole comparison needs");
+  if (bonApi.BON_SHIFTS.some((s, i) => i && s <= bonApi.BON_SHIFTS[i - 1])) bonFail("the shift ladder is not strictly increasing");
+  if (JSON.stringify(bonApi.BON_BAND) !== JSON.stringify([0.3, 0.7])) bonFail("the signal band the prose names is no longer the band the code uses");
+  for (const prior of bonApi.BON_PRIORS) {
+    if (!Number.isInteger(prior.a) || !Number.isInteger(prior.b) || prior.a < 1 || prior.b < 1)
+      bonFail(`prior ${prior.key} is Beta(${prior.a}; ${prior.b}); the exact second route below needs positive whole parameters`);
+    bonChecks += 1;
+  }
+  if (bonApi.BON_PRIORS.length !== 3) bonFail("the prose says three priors are on offer");
+  // The label is where a reader takes the parameters from, and the blind-half prose leans on one of
+  // them being symmetric. A prior that runs Beta(2; 3) under a label saying Beta(2; 2) still leaves the
+  // uniform prior symmetric, so every check on the numbers stays green -- only the label can tell.
+  for (const prior of bonApi.BON_PRIORS) {
+    const tag = `Beta(${prior.a}; ${prior.b})`;
+    if (!prior.label.includes(tag)) bonFail(`prior ${prior.key} runs ${tag}, but its label reads "${prior.label}"`);
+    if (!(pack.ui[prior.label] || "").includes(tag)) bonFail(`prior ${prior.key}: the English label does not print ${tag}`);
+    bonChecks += 2;
+  }
+  // The pass@k ladder doubles from 1, and the identity row reads its last entry, so the ladder has to
+  // end at G itself. Doubling reaches G only because every offered G divides 256 and is therefore a
+  // power of two -- the reason the lab carries no fallback that appends G.
+  for (const G of bonApi.BON_GS) {
+    if (G & (G - 1)) bonFail(`G = ${G} is not a power of two, so a doubling pass@k ladder skips it`);
+    const want = Array.from({ length: Math.log2(G) + 1 }, (_, i) => 2 ** i);
+    if (JSON.stringify(bonApi.bonPassKs(G)) !== JSON.stringify(want)) bonFail(`G = ${G}: the pass@k ladder is ${JSON.stringify(bonApi.bonPassKs(G))}, not 1, 2, 4, ... up to G`);
+    bonChecks += 2;
+  }
+  bonChecks += 10 + bonApi.BON_GS.length;
+
+  // --- route B: exact rational arithmetic, sharing no line with the lab --------------------------------
+  // B(a, b+m)/B(a, b) = (b+m-1)! (a+b-1)! / ((b-1)! (a+b+m-1)!), exactly, for whole a and b.
+  const bonFac = n => { let r = 1n; for (let i = 2n; i <= BigInt(n); i++) r *= i; return r; };
+  const bonGcd = (x, y) => { x = x < 0n ? -x : x; y = y < 0n ? -y : y; while (y) { const t = x % y; x = y; y = t; } return x; };
+  const bonRat = (n, d) => { const k = bonGcd(n, d) || 1n; return { n: n / k, d: d / k }; };
+  const bonNum = r => Number(r.n) / Number(r.d);
+  const bonAdd = (x, y) => bonRat(x.n * y.d + y.n * x.d, x.d * y.d);
+  const bonMul = (x, y) => bonRat(x.n * y.n, x.d * y.d);
+  const bonQexact = (a, b, m) => bonRat(bonFac(b + m - 1) * bonFac(a + b - 1), bonFac(b - 1) * bonFac(a + b + m - 1));
+  const bonPexact = (a, b, m) => bonRat(bonFac(a + m - 1) * bonFac(a + b - 1), bonFac(a - 1) * bonFac(a + b + m - 1));
+  const bonBinExact = (n, k) => bonRat(bonFac(n), bonFac(k) * bonFac(n - k));
+  // Tolerances are measured, not chosen: the worst relative gap over every reachable state is tracked
+  // and required to sit at least 50x inside its bound at the end of the block.
+  // Measured, not picked. The worst relative gap over every reachable state is moment 3.24e-14,
+  // dead 1.73e-14, shifted 2.81e-14, band 9.44e-13 (the band's exact route sums a binomial series,
+  // so it is the loosest), keep 1.76e-15. Each bound below keeps at least 100x slack, and the tail
+  // of this block re-measures them and fails if any has drifted within 50x -- a tolerance nobody
+  // measured is either a disguised equality or a disguised pass.
+  const BON_TOL = { moment: 5e-12, dead: 2e-12, shifted: 5e-12, band: 1e-10, keep: 1e-12 };
+  const bonWorst = { moment: 0, dead: 0, shifted: 0, band: 0, keep: 0 };
+  const bonGap = (name, value) => { bonWorst[name] = Math.max(bonWorst[name], value); return value > BON_TOL[name]; };
+  const bonRel = (got, want) => (want === 0 ? Math.abs(got) : Math.abs(got - want) / Math.abs(want));
+
+  for (const prior of bonApi.BON_PRIORS) {
+    const { a, b } = prior;
+    for (let m = 0; m <= 64; m++) {
+      if (bonGap("moment", bonRel(bonApi.bonMomentQ(a, b, m), bonNum(bonQexact(a, b, m)))))
+        bonFail(`${prior.key}: E[(1-p)^${m}] is ${bonApi.bonMomentQ(a, b, m)}, exact arithmetic gives ${bonNum(bonQexact(a, b, m))}`);
+      if (bonGap("moment", bonRel(bonApi.bonMomentP(a, b, m), bonNum(bonPexact(a, b, m)))))
+        bonFail(`${prior.key}: E[p^${m}] is ${bonApi.bonMomentP(a, b, m)}, exact arithmetic gives ${bonNum(bonPexact(a, b, m))}`);
+    }
+    // the moments are a distribution's moments: m = 0 is one, and both sequences fall monotonically
+    if (bonApi.bonMomentQ(a, b, 0) !== 1 || bonApi.bonMomentP(a, b, 0) !== 1) bonFail(`${prior.key}: the zeroth moment is not one`);
+    for (let m = 1; m <= 64; m++) {
+      if (!(bonApi.bonMomentQ(a, b, m) < bonApi.bonMomentQ(a, b, m - 1))) bonFail(`${prior.key}: E[(1-p)^m] does not fall from m = ${m - 1} to ${m}`);
+      if (!(bonApi.bonMomentP(a, b, m) < bonApi.bonMomentP(a, b, m - 1))) bonFail(`${prior.key}: E[p^m] does not fall from m = ${m - 1} to ${m}`);
+    }
+    bonChecks += 3;
+  }
+
+  // --- the filter is Bayes, and the posterior is checked by its own moments ----------------------------
+  // Keeping with (1-p)^n and calling the result Beta(a, b+n) is a claim: the posterior's own moment
+  // E_post[(1-p)^m] must equal E_prior[(1-p)^(n+m)] / E_prior[(1-p)^n]. Checked exactly, so a wrong
+  // posterior cannot hide behind a float.
+  for (const prior of bonApi.BON_PRIORS) for (const n of bonApi.BON_NS) {
+    const post = bonApi.bonPosterior(prior, n);
+    if (post.a !== prior.a || post.b !== prior.b + n) bonFail(`${prior.key}, n = ${n}: the posterior is Beta(${post.a}; ${post.b}) instead of Beta(${prior.a}; ${prior.b + n})`);
+    if (bonGap("keep", bonRel(bonApi.bonKeepRate(prior.a, prior.b, n), bonNum(bonQexact(prior.a, prior.b, n)))))
+      bonFail(`${prior.key}, n = ${n}: the keep rate is not E[(1-p)^n]`);
+    for (const m of [1, 4, 8, 16]) {
+      const viaPost = bonApi.bonMomentQ(post.a, post.b, m);
+      const viaBayes = bonNum(bonMul(bonQexact(prior.a, prior.b, n + m), bonRat(bonQexact(prior.a, prior.b, n).d, bonQexact(prior.a, prior.b, n).n)));
+      if (bonGap("moment", bonRel(viaPost, viaBayes)))
+        bonFail(`${prior.key}, n = ${n}, m = ${m}: the posterior moment ${viaPost} is not the prior's conditional ${viaBayes}, so "Bayes with a conjugate prior" is false`);
+      bonChecks += 1;
+    }
+    bonChecks += 2;
+  }
+
+  // --- the identity, and the fact that it is not vacuous ----------------------------------------------
+  // At k = G, pass@G + P(all G wrong) = 1 exactly. The second direction matters just as much: for every
+  // k < G the same sum must NOT be one, or the lab could be reading any k and the identity would say
+  // nothing about G.
+  for (const prior of bonApi.BON_PRIORS) for (const G of bonApi.BON_GS) {
+    const { a, b } = prior;
+    const wrong = bonApi.bonAllWrong(a, b, G);
+    const passG = 1 - bonApi.bonMomentQ(a, b, G);
+    if (Math.abs(passG + wrong - 1) > 1e-15) bonFail(`${prior.key}, G = ${G}: pass@G plus the all-wrong share is ${passG + wrong}, not one`);
+    if (bonGap("moment", bonRel(wrong, bonNum(bonQexact(a, b, G))))) bonFail(`${prior.key}, G = ${G}: the all-wrong share is not E[(1-p)^G]`);
+    for (const k of bonApi.bonPassKs(G)) if (k !== G) {
+      if (Math.abs((1 - bonApi.bonMomentQ(a, b, k)) + wrong - 1) < 1e-9)
+        bonFail(`${prior.key}, G = ${G}: pass@${k} closes the identity too, so the lab's claim does not single out k = G`);
+    }
+    // the dead share is the identity's lower half plus the all-correct half, and the upper half is
+    // exactly what no pass@k can report
+    const dead = bonApi.bonDead(a, b, G);
+    if (bonGap("dead", bonRel(dead, bonNum(bonAdd(bonQexact(a, b, G), bonPexact(a, b, G))))))
+      bonFail(`${prior.key}, G = ${G}: the dead share is not E[p^G] + E[(1-p)^G]`);
+    if (!(dead >= wrong)) bonFail(`${prior.key}, G = ${G}: the dead share is below the all-wrong share, so 1 - pass@G is not a lower bound`);
+    if (!(dead > wrong)) bonFail(`${prior.key}, G = ${G}: the dead share equals the all-wrong share, so the lab's "lower bound only" has nothing to be about`);
+    bonChecks += 5;
+  }
+  // and the blind half has to be genuinely blind somewhere: under the symmetric priors the two halves
+  // are numerically equal, so an anchor taken there cannot tell them apart. At least one offered prior
+  // must separate them by a wide margin, and the lab's prose says which.
+  const bonSeparating = bonApi.BON_PRIORS.filter(prior => bonApi.bonAllWrong(prior.a, prior.b, BON_SRC.group) > 10 * bonApi.bonMomentP(prior.a, prior.b, BON_SRC.group));
+  if (!bonSeparating.length) bonFail("no offered prior separates the all-wrong from the all-correct half, so no render anchor can tell the two apart");
+  const bonSymmetric = bonApi.BON_PRIORS.filter(prior => prior.a === prior.b);
+  for (const prior of bonSymmetric)
+    if (Math.abs(bonApi.bonAllWrong(prior.a, prior.b, BON_SRC.group) - bonApi.bonMomentP(prior.a, prior.b, BON_SRC.group)) > 1e-15)
+      bonFail(`${prior.key} is symmetric in a and b, so its two halves have to come out equal`);
+  if (!bonSymmetric.length) bonFail("no symmetric prior is offered, although the lab's prose tells the reader the two halves coincide under one");
+  bonChecks += 3;
+
+  // --- the headline, in both directions, over every reachable state -----------------------------------
+  // Direction: at s = 0 the filtered set always has MORE silent groups. Magnitude: never claimed to be
+  // prior-independent, and the lab prints the span over the offered priors instead of a typed range.
+  let bonRaises = 0;
+  for (const prior of bonApi.BON_PRIORS) for (const n of bonApi.BON_NS) for (const G of bonApi.BON_GS) {
+    const post = bonApi.bonPosterior(prior, n);
+    const before = bonApi.bonDead(prior.a, prior.b, G), after = bonApi.bonDead(post.a, post.b, G);
+    if (!(after > before)) bonFail(`${prior.key}, n = ${n}, G = ${G}: the filter does not raise the silent share (${before} -> ${after}), which is the lab's headline`);
+    bonRaises++;
+    // and the band the filter throws away: the signal band must shrink, by a second route for the cdf
+    const bandBefore = bonApi.bonBandMass(prior.a, prior.b), bandAfter = bonApi.bonBandMass(post.a, post.b);
+    if (!(bandAfter < bandBefore)) bonFail(`${prior.key}, n = ${n}: the signal band does not shrink under the filter`);
+    bonChecks += 2;
+  }
+  if (bonRaises !== bonApi.BON_PRIORS.length * bonApi.BON_NS.length * bonApi.BON_GS.length) bonFail("the direction sweep did not cover every reachable combination");
+  // the minimum of p^G + (1-p)^G sits at p = 1/2 and is 2*(1/2)^G -- the floor the filter view prints
+  for (const G of bonApi.BON_GS) {
+    const floor = 2 * Math.pow(0.5, G);
+    for (const p of [0.1, 0.25, 0.4, 0.45, 0.5, 0.55, 0.6, 0.75, 0.9]) {
+      const value = Math.pow(p, G) + Math.pow(1 - p, G);
+      if (value < floor - 1e-18) bonFail(`G = ${G}: p = ${p} gives ${value}, below the floor ${floor} the view calls the smallest possible`);
+    }
+    if (Math.abs(Math.pow(0.5, G) + Math.pow(0.5, G) - floor) > 1e-18) bonFail(`G = ${G}: the floor is not attained at p = 1/2`);
+    bonChecks += 2;
+  }
+  // the band's cdf on a second route: for whole a and b the Beta integral over [x1, x2] is exact
+  for (const prior of bonApi.BON_PRIORS) for (const n of [0, ...bonApi.BON_NS]) {
+    const a = prior.a, b = prior.b + n;
+    // I_x(a,b) = sum_{j=a}^{a+b-1} C(a+b-1, j) x^j (1-x)^{a+b-1-j}, with x = 3/10 and 7/10 exact
+    const cdfExact = (num10, den10) => {
+      const nTop = a + b - 1; let acc = bonRat(0n, 1n);
+      for (let j = a; j <= nTop; j++)
+        acc = bonAdd(acc, bonMul(bonBinExact(nTop, j), bonMul(
+          bonRat(BigInt(num10) ** BigInt(j), BigInt(den10) ** BigInt(j)),
+          bonRat(BigInt(den10 - num10) ** BigInt(nTop - j), BigInt(den10) ** BigInt(nTop - j)))));
+      return acc;
+    };
+    const want = bonNum(bonAdd(cdfExact(7, 10), bonMul(bonRat(-1n, 1n), cdfExact(3, 10))));
+    const got = bonApi.bonBandMass(a, b);
+    if (bonGap("band", bonRel(got, want))) bonFail(`Beta(${a}; ${b}): the band mass is ${got}, exact integration gives ${want}`);
+    bonChecks += 1;
+  }
+
+  // --- the shifted set: every reachable state against exact arithmetic, and inside [0,1] --------------
+  // This is the check the first draft needed: expanding (1-(1-s)(1-p))^G in moments of (1-p) alternates
+  // and cancels, and at G = 64 it returned 4.66 as a probability. The lab now expands p' = s + (1-s)p,
+  // all terms positive. A float-only check would have printed 466 % and passed.
+  const bonShiftExact = (a, b, G, s20) => {
+    // s is a multiple of 1/20 on the lab's ladder, so t = 1 - s is exact too
+    const s = bonRat(BigInt(s20), 20n), t = bonRat(BigInt(20 - s20), 20n);
+    const pw = (r, k) => bonRat(r.n ** BigInt(k), r.d ** BigInt(k));
+    let acc = bonRat(0n, 1n);
+    for (let j = 0; j <= G; j++)
+      acc = bonAdd(acc, bonMul(bonBinExact(G, j), bonMul(pw(s, G - j), bonMul(pw(t, j), bonPexact(a, b, j)))));
+    return bonAdd(acc, bonMul(pw(t, G), bonQexact(a, b, G)));
+  };
+  for (const prior of bonApi.BON_PRIORS) for (const n of [0, ...bonApi.BON_NS]) for (const G of bonApi.BON_GS) {
+    const a = prior.a, b = prior.b + n;
+    for (const s of bonApi.BON_SHIFTS) {
+      const s20 = Math.round(s * 20);
+      if (Math.abs(s20 / 20 - s) > 1e-15) bonFail(`the shift ${s} is not a multiple of 1/20, so the exact second route cannot represent it`);
+      const got = bonApi.bonShiftedDead(a, b, G, s), want = bonNum(bonShiftExact(a, b, G, s20));
+      if (!(got >= 0 && got <= 1)) bonFail(`Beta(${a}; ${b}), G = ${G}, s = ${s}: the shifted silent share is ${got}, which is not a probability`);
+      if (bonGap("shifted", bonRel(got, want)))
+        bonFail(`Beta(${a}; ${b}), G = ${G}, s = ${s}: the shifted share is ${got}, exact arithmetic gives ${want}`);
+      bonChecks += 2;
+    }
+    // s = 0 has to reproduce the unshifted value exactly, or the shift is not a shift
+    if (bonRel(bonApi.bonShiftedDead(a, b, G, 0), bonApi.bonDead(a, b, G)) > 1e-12)
+      bonFail(`Beta(${a}; ${b}), G = ${G}: s = 0 does not reproduce the unshifted silent share`);
+    bonChecks += 1;
+  }
+
+  // --- the crossover: bracketed, not asserted ---------------------------------------------------------
+  // The two curves meet again at s = 1, where every task is solved and every group falls silent from
+  // the other side. A test on the right end therefore sees equality rather than a crossover, and the
+  // lab's first draft returned "no crossover" for exactly that reason. Here the sign change is bracketed.
+  for (const prior of bonApi.BON_PRIORS) for (const n of bonApi.BON_NS) for (const G of bonApi.BON_GS) {
+    const post = bonApi.bonPosterior(prior, n);
+    const gap = s => bonApi.bonShiftedDead(post.a, post.b, G, s) - bonApi.bonShiftedDead(prior.a, prior.b, G, s);
+    const star = bonApi.bonCrossover(prior, n, G);
+    if (star === null) bonFail(`${prior.key}, n = ${n}, G = ${G}: the lab reports no crossover although the filtered set starts above`);
+    if (!(star > 0 && star < 1)) bonFail(`${prior.key}, n = ${n}, G = ${G}: the crossover ${star} is outside (0, 1)`);
+    if (!(gap(0) > 0)) bonFail(`${prior.key}, n = ${n}, G = ${G}: the filtered set does not start above, so there is nothing to cross`);
+    const eps = 1e-6;
+    if (!(gap(Math.max(0, star - eps)) > 0)) bonFail(`${prior.key}, n = ${n}, G = ${G}: just below s* the filtered set is already better, so s* is not the crossover`);
+    if (!(gap(Math.min(1, star + eps)) < 0)) bonFail(`${prior.key}, n = ${n}, G = ${G}: just above s* the filtered set is still worse, so s* is not the crossover`);
+    // and the two curves really do meet again at the right end -- the reason the naive test fails
+    if (Math.abs(gap(1)) > 1e-12) bonFail(`${prior.key}, n = ${n}, G = ${G}: at s = 1 the two sets differ, although every task is solved there`);
+    bonChecks += 6;
+  }
+  // the reference figure the prose and the transfer answer quote
+  const bonRef = bonApi.BON_PRIORS.find(prior => prior.key === "uniform");
+  if (!bonRef) bonFail("the uniform prior the prose quotes by name is gone");
+  const bonStar = bonApi.bonCrossover(bonRef, BON_SRC.filterN, BON_SRC.group);
+  if (Math.abs(bonStar - 0.1370775873) > 5e-9) bonFail(`the reference crossover is ${bonStar}; the prose and the transfer answer quote 0.137078`);
+  const bonDeadRef = bonApi.bonDead(bonRef.a, bonRef.b + BON_SRC.filterN, BON_SRC.group);
+  const bonDeadPlain = bonApi.bonDead(bonRef.a, bonRef.b, BON_SRC.group);
+  if (bonRel(bonDeadRef, bonNum(bonAdd(bonQexact(1, 9, 8), bonPexact(1, 9, 8)))) > 1e-14) bonFail("the reference silent share is not the exact 9/17 + 9*B(9,9)");
+  bonChecks += 3;
+
+  // --- the lever: harmonic, not exponential -----------------------------------------------------------
+  // "9/(G + 9) for the part from below, and the part from above is vanishing beside it." Both halves,
+  // and the word harmonic: doubling G may not halve the share, or the callout's point is false.
+  let bonLeverWorst = Infinity, bonAllWorst = Infinity;
+  for (const G of bonApi.BON_GS) {
+    const below = bonApi.bonMomentQ(bonRef.a, bonRef.b + BON_SRC.filterN, G);
+    const above = bonApi.bonMomentP(bonRef.a, bonRef.b + BON_SRC.filterN, G);
+    const harmonic = 9 / (G + 9);
+    if (bonRel(below, harmonic) > 1e-14) bonFail(`G = ${G}: the part from below is ${below}, the callout's 9/(G + 9) is ${harmonic}`);
+    // "vanishing beside it" is the lever callout's phrase, and the callout shows BON_LEVER, so the
+    // strong bound is required there. Over the whole control the separation is weaker but still
+    // decisive; both thresholds are measured, not picked: the worst ratio over BON_GS is 495 (at
+    // G = 4) and the worst over the lever rungs is 12,870 (at G = 8), so each bound keeps slack.
+    if (!(above < below / 100)) bonFail(`G = ${G}: the part from above is ${above} against ${below} from below, only a factor ${below / above}`);
+    if (bonApi.BON_LEVER.includes(G) && !(above < below / 1000))
+      bonFail(`G = ${G} is a lever rung, where the part from above is ${above} against ${below}, not "vanishing beside it"`);
+    bonLeverWorst = Math.min(bonLeverWorst, bonApi.BON_LEVER.includes(G) ? below / above : bonLeverWorst);
+    bonAllWorst = Math.min(bonAllWorst, below / above);
+    bonChecks += 2;
+  }
+  if (!(bonAllWorst > 100 * 4)) bonFail(`the weak separation bound 100 is not slack: the measured worst ratio is ${bonAllWorst}`);
+  if (!(bonLeverWorst > 1000 * 10)) bonFail(`the strong separation bound 1000 is not slack: the measured worst ratio on the lever rungs is ${bonLeverWorst}`);
+  bonChecks += 2;
+  for (const G of bonApi.BON_GS) {
+    const half = G / 2;
+    if (!bonApi.BON_GS.includes(half)) continue;
+    const ratio = bonApi.bonDead(bonRef.a, bonRef.b + BON_SRC.filterN, G) / bonApi.bonDead(bonRef.a, bonRef.b + BON_SRC.filterN, half);
+    if (!(ratio > 0.5)) bonFail(`doubling G from ${half} to ${G} multiplies the silent share by ${ratio}, which is at least a halving -- the callout calls the decay harmonic rather than exponential`);
+    if (!(ratio < 1)) bonFail(`doubling G from ${half} to ${G} does not lower the silent share at all`);
+    bonChecks += 2;
+  }
+  // and the prompt count the right-hand column pays with
+  for (const G of bonApi.BON_LEVER) {
+    if (!bonApi.BON_GS.includes(G)) bonFail(`the lever table shows G = ${G}, which the group-size control does not offer`);
+    bonChecks += 1;
+  }
+  if (bonApi.BON_LEVER.some((G, i) => i && G <= bonApi.BON_LEVER[i - 1])) bonFail("the lever rungs are not increasing");
+  // The transfer answer quotes the lever at G = 8, 16 and 64 and the four prompts left at G = 64; the
+  // table a reader checks those against is the lever table, so every quoted size has to be a rung.
+  // The pins further down are computed at these same sizes, so the quote and the rung move together.
+  const BON_QUOTED_G = [BON_SRC.group, 16, 64];
+  for (const G of BON_QUOTED_G) if (!bonApi.BON_LEVER.includes(G)) bonFail(`the transfer answer quotes the lever at G = ${G}, but the lever table has no such row`);
+  // and its sentence "the standard error of the share grows" is a direction claim on the filtered set
+  // from G = 8 to G = 64 -- measured here, because under the middle-heavy prior the unfiltered SE falls
+  const bonSeFiltered = g => { const q = bonNum(bonQexact(bonRef.a, bonRef.b + BON_SRC.filterN, g)); return Math.sqrt(q * (1 - q) / (BON_SRC.responses / g)); };
+  if (!(bonSeFiltered(64) > bonSeFiltered(BON_SRC.group))) bonFail("the transfer answer says the standard error grows from G = 8 to G = 64 on the filtered set, and it does not");
+  bonChecks += BON_QUOTED_G.length + 1;
+
+  for (const [name, tol] of Object.entries(BON_TOL))
+    if (!(bonWorst[name] * 50 < tol)) bonFail(`the ${name} tolerance ${tol} is not slack: the measured worst gap is ${bonWorst[name]}, closer than the 50x this block claims`);
+  bonChecks += Object.keys(BON_TOL).length;
+
+  // --- the panel: the controls, and the two it hides where they do nothing ----------------------------
+  const bonPanel = source.slice(source.indexOf('if(id==="bon-difficulty-filter") return'), source.indexOf('if(id==="moe-batch-drop") return'));
+  if (bonPanel.length < 2000) bonFail("the lab's panel markup cannot be located");
+  const bonAccepted = { bonCheckSame: "identity", bonCheckBlind: "allright", bonCheckEffect: "raises", bonCheckBet: "shift" };
+  const bonPresets = source.slice(source.indexOf("const presets={"), source.indexOf("const presets={") + 9000);
+  if (!bonPresets.includes(`"bon-difficulty-filter":{${Object.entries(bonAccepted).map(([k, v]) => `${k}:"${v}"`).join(",")}}`))
+    bonFail("the revealed solution no longer matches the four answers this block proves");
+  const bonChecker = source.slice(source.indexOf("function checkBonDifficultyFilter"), source.indexOf("function checkBonDifficultyFilter") + 2200);
+  if (!bonChecker.includes('same==="identity"&&blind==="allright"&&effect==="raises"&&bet==="shift"'))
+    bonFail("the lab's own checker accepts a different combination than the revealed solution");
+  for (const [field, value] of Object.entries(bonAccepted)) {
+    const select = bonPanel.slice(bonPanel.indexOf(`id="${field}"`));
+    const options = [...select.slice(0, select.indexOf("</select>")).matchAll(/<option value="([^"]*)"/g)].map(hit => hit[1]);
+    if (options.length !== 4) bonFail(`${field} offers ${options.length - 1} answers besides the empty one, the block expects three`);
+    if (!options.includes(value)) bonFail(`${field} no longer offers the answer the solution names`);
+    bonChecks += 2;
+  }
+  // The filter width is inert in the first view, where nothing is filtered, and the jump is inert
+  // outside the third. A dial that does nothing where it is shown teaches that it does nothing, so the
+  // hiding is part of the lab. Both the markup's initial state and the update are checked.
+  if (!bonPanel.includes('id="bonNField"')) bonFail("the filter-width control has no wrapper to hide");
+  if (!bonPanel.includes('id="bonShiftField"')) bonFail("the jump control has no wrapper to hide");
+  const bonUpdate = source.slice(source.indexOf("function updateBonDifficultyFilter"), source.indexOf("function updateBonDifficultyFilter") + 500);
+  if (!bonUpdate.includes('document.getElementById("bonNField").hidden=view.key==="batch"'))
+    bonFail("the update no longer hides the filter width in the view that does not filter");
+  if (!bonUpdate.includes('document.getElementById("bonShiftField").hidden=view.key!=="bet"'))
+    bonFail("the update no longer hides the jump outside its own view");
+  // and the opposite: prior and group size are live in all three views, so neither may sit in a hidden block
+  for (const id of ['id="bonPrior"', 'id="bonG"'])
+    if (bonPanel.slice(Math.max(0, bonPanel.indexOf(id) - 400), bonPanel.indexOf(id)).includes("hidden"))
+      bonFail(`${id} sits inside a hidden block, although all three views use it`);
+  bonChecks += 6;
+
+  // --- the render: every printed anchor read back against the model ------------------------------------
+  const bonRender = (state, want) => {
+    const html = renderApi(bonNames, {}).bonStageMarkup(state);
+    for (const [attr, value] of Object.entries(want)) {
+      const hits = [...html.matchAll(new RegExp(`data-bon-${attr}="([^"]*)"`, "g"))].map(hit => hit[1]);
+      if (!hits.length) bonFail(`${JSON.stringify(state)}: the render prints no data-bon-${attr}`);
+      if (!hits.includes(String(value))) bonFail(`${JSON.stringify(state)}: data-bon-${attr} is ${JSON.stringify(hits)}, the model gives ${value}`);
+      bonChecks += 1;
+    }
+    return html;
+  };
+  const bonK = value => String(Math.round(value * 1e6) / 1e6);
+  for (const prior of bonApi.BON_PRIORS) for (const G of bonApi.BON_GS) {
+    const { a, b } = prior;
+    const wrong = bonApi.bonAllWrong(a, b, G), right = bonApi.bonMomentP(a, b, G);
+    // the standard error of the measured all-wrong share, from the exact share and A5's own count of
+    // prompts -- the warning callout prints it, and nothing else in the view would notice it moving
+    const q = bonNum(bonQexact(a, b, G)), prompts = BON_SRC.responses / G;
+    const html = bonRender({ bonView: "batch", bonPrior: prior.key, bonN: "8", bonG: String(G), bonShift: "0" }, {
+      g: String(G), prompts: String(bonApi.BON_RESPONSES / G), allwrong: bonK(wrong), allright: bonK(right),
+      dead: bonK(wrong + right), live: bonK(1 - wrong - right), identity: "1", blind: bonK(right),
+      se: bonK(Math.sqrt(q * (1 - q) / prompts))
+    });
+    // every pass@k row, from exact arithmetic, and exactly one row per rung of the ladder
+    const passRows = [...html.matchAll(/data-bon-pass="([^"]*)" data-bon-passk="([^"]*)"/g)];
+    if (passRows.length !== Math.log2(G) + 1) bonFail(`${prior.key}, G = ${G}: the pass@k table prints ${passRows.length} rows`);
+    for (const [, value, k] of passRows)
+      if (value !== bonK(1 - bonNum(bonQexact(a, b, Number(k))))) bonFail(`${prior.key}, G = ${G}: pass@${k} prints ${value}, exact arithmetic gives ${bonK(1 - bonNum(bonQexact(a, b, Number(k))))}`);
+    if (passRows[passRows.length - 1][2] !== String(G)) bonFail(`${prior.key}, G = ${G}: the last pass@k row is not k = G, so the identity line reads the wrong row`);
+    bonChecks += passRows.length + 2;
+  }
+  for (const prior of bonApi.BON_PRIORS) for (const n of bonApi.BON_NS) {
+    const post = bonApi.bonPosterior(prior, n);
+    bonRender({ bonView: "filter", bonPrior: prior.key, bonN: String(n), bonG: "8", bonShift: "0" }, {
+      n: String(n), keep: bonK(bonApi.bonKeepRate(prior.a, prior.b, n)),
+      post: `${post.a};${post.b}`, postmean: bonK(post.a / (post.a + post.b)),
+      deadbefore: bonK(bonApi.bonDead(prior.a, prior.b, 8)), deadafter: bonK(bonApi.bonDead(post.a, post.b, 8)),
+      bandbefore: bonK(bonApi.bonBandMass(prior.a, prior.b)), bandafter: bonK(bonApi.bonBandMass(post.a, post.b))
+    });
+  }
+  // The filter view's two derived callouts, at every reachable (n, G): the floor is the dead share's
+  // own formula evaluated at p = 1/2 rather than a typed 2 · 0.5^G, and the factor span is taken over
+  // the offered priors in exact arithmetic at exactly the n and G on screen. The callout says the
+  // filter raises the share, so the span has to sit above one -- an inverted ratio would print a span
+  // below one under the same words.
+  for (const n of bonApi.BON_NS) for (const G of bonApi.BON_GS) {
+    const deadExact = (a, b) => bonNum(bonAdd(bonQexact(a, b, G), bonPexact(a, b, G)));
+    const factors = bonApi.BON_PRIORS.map(prior => deadExact(prior.a, prior.b + n) / deadExact(prior.a, prior.b));
+    const lo = Math.min(...factors), hi = Math.max(...factors);
+    if (!(lo > 1)) bonFail(`n = ${n}, G = ${G}: the smallest factor over the priors is ${lo}, so the callout's "raises" is false`);
+    bonRender({ bonView: "filter", bonPrior: "uniform", bonN: String(n), bonG: String(G), bonShift: "0" }, {
+      floor: bonK(Math.pow(0.5, G) + Math.pow(1 - 0.5, G)), lo: bonK(lo), hi: bonK(hi)
+    });
+    bonChecks += 1;
+  }
+  for (const prior of bonApi.BON_PRIORS) for (const s of bonApi.BON_SHIFTS) {
+    const post = bonApi.bonPosterior(prior, BON_SRC.filterN);
+    const f = bonApi.bonShiftedDead(post.a, post.b, BON_SRC.group, s);
+    const u = bonApi.bonShiftedDead(prior.a, prior.b, BON_SRC.group, s);
+    bonRender({ bonView: "bet", bonPrior: prior.key, bonN: "8", bonG: "8", bonShift: String(s) }, {
+      shift: bonK(s), deadf: bonK(f), deadu: bonK(u), verdict: f < u ? "filter" : "plain",
+      cross: bonK(bonApi.bonCrossover(prior, BON_SRC.filterN, BON_SRC.group))
+    });
+  }
+  // the verdict column of the table has to agree with the crossover row by row, in both directions
+  for (const prior of bonApi.BON_PRIORS) {
+    const star = bonApi.bonCrossover(prior, BON_SRC.filterN, BON_SRC.group);
+    const html = renderApi(bonNames, {}).bonStageMarkup({ bonView: "bet", bonPrior: prior.key, bonN: "8", bonG: "8", bonShift: "0" });
+    const rows = [...html.matchAll(/data-bon-row="([^"]*)"[\s\S]*?data-bon-rowverdict="([^"]*)"/g)].map(hit => [Number(hit[1]), hit[2]]);
+    if (rows.length !== bonApi.BON_SHIFTS.length) bonFail(`${prior.key}: the table prints ${rows.length} rows for ${bonApi.BON_SHIFTS.length} shifts`);
+    let filterRows = 0, plainRows = 0;
+    for (const [s, verdict] of rows) {
+      const expect = s > star ? "filter" : "plain";
+      if (verdict !== expect) bonFail(`${prior.key}, s = ${s}: the row says "${verdict}" while s* = ${star} demands "${expect}"`);
+      if (verdict === "filter") filterRows++; else plainRows++;
+      bonChecks += 1;
+    }
+    if (!filterRows || !plainRows) bonFail(`${prior.key}: the table's verdict column never changes, so the ladder shows no turn`);
+    bonChecks += 1;
+  }
+  // the lever column, and the standard-error direction the first view states rather than assumes
+  for (const prior of bonApi.BON_PRIORS) {
+    const post = bonApi.bonPosterior(prior, BON_SRC.filterN);
+    const html = renderApi(bonNames, {}).bonStageMarkup({ bonView: "bet", bonPrior: prior.key, bonN: "8", bonG: "8", bonShift: "0" });
+    for (const G of bonApi.BON_LEVER) {
+      const cell = bonK(bonApi.bonDead(post.a, post.b, G));
+      if (!html.includes(`data-bon-leverdead="${cell}" data-bon-leverg="${G}"`))
+        bonFail(`${prior.key}: the lever row for G = ${G} does not print ${cell}`);
+      if (!html.includes(`data-bon-leverprompts="${bonApi.BON_RESPONSES / G}"`))
+        bonFail(`${prior.key}: the lever row for G = ${G} does not print ${bonApi.BON_RESPONSES / G} prompts`);
+      bonChecks += 2;
+    }
+    const seAt = g => { const q = bonApi.bonMomentQ(prior.a, prior.b, g); return Math.sqrt(q * (1 - q) / (bonApi.BON_RESPONSES / g)); };
+    const rises = seAt(bonApi.BON_GS[bonApi.BON_GS.length - 1]) > seAt(bonApi.BON_GS[0]);
+    bonRender({ bonView: "batch", bonPrior: prior.key, bonN: "8", bonG: "8", bonShift: "0" }, { sedir: rises ? "rises" : "falls" });
+  }
+  // The direction of the standard error over G is not a property of G: under the middle-heavy prior it
+  // falls while under the other two it rises, which is why the first view measures it instead of
+  // claiming it. At least one prior of each kind must stay reachable, or the sentence is decoration.
+  const bonSeDirs = bonApi.BON_PRIORS.map(prior => {
+    const seAt = g => { const q = bonApi.bonMomentQ(prior.a, prior.b, g); return Math.sqrt(q * (1 - q) / (bonApi.BON_RESPONSES / g)); };
+    return seAt(bonApi.BON_GS[bonApi.BON_GS.length - 1]) > seAt(bonApi.BON_GS[0]);
+  });
+  if (!bonSeDirs.includes(true) || !bonSeDirs.includes(false))
+    bonFail("every offered prior sends the standard error the same way over G, so the view's claim that it hangs on the prior is unfalsifiable here");
+  bonChecks += 1;
+
+  // --- the texts: the quoted sentences verbatim, every derived figure, both languages ----------------
+  // The stage's own prose counts as text the reader sees, so the sentence checks below read the union
+  // of the card/lab fields and the stage's translated literals -- two of the three quoted sentences
+  // stand in the stage, not in a card field, and a check confined to the fields would pass by
+  // saying nothing about them.
+  const bonCode = source.slice(source.indexOf("    // bon-difficulty-filter (v189)"), source.indexOf("    // lsh-bands: lecture 14"));
+  if (bonCode.length < 4000) bonFail("the lab's code block cannot be located");
+  const bonLiterals = [...bonCode.matchAll(/tr\("((?:[^"\\]|\\.)*)"\)/g)].map(hit => hit[1]).filter(value => /[a-zäöüß]{3,}/i.test(value));
+  if (bonLiterals.length < 50) bonFail(`only ${bonLiterals.length} translated literals found in the lab's code`);
+  const bonLab = base.labs.find(item => item.id === "bon-difficulty-filter"), bonLabEn = pack.labs["bon-difficulty-filter"];
+  if (!bonLab || !bonLabEn || !labAnswers["bon-difficulty-filter"] || !bonLabEn.transferAnswer) bonFail("the lab, its English twin or a transfer answer is missing");
+  const bonDataStrings = bonApi.BON_VIEWS.map(v => v.label).concat(bonApi.BON_PRIORS.map(v => v.label));
+  const bonTexts = locale => {
+    const card = locale === "de" ? bonCard : bonEn;
+    const lab = locale === "de" ? { ...bonLab, transferAnswer: labAnswers["bon-difficulty-filter"] } : bonLabEn;
+    const ui = value => (locale === "de" ? value : pack.ui[value]);
+    const texts = { read: card.read, purpose: card.purpose, dims: card.dims, vars: card.vars.map(pair => pair.join(" — ")).join(" | "),
+      intuition: card.intuition, pitfall: card.pitfall, example: card.example, check: card.check, answer: card.answer };
+    for (const field of ["desc", "mental", "formula", "observe", "misconception", "transferQuestion", "transferAnswer"]) texts[`lab.${field}`] = lab[field];
+    bonDataStrings.forEach((value, index) => { texts[`data.${index}`] = ui(value); });
+    return texts;
+  };
+  const bonFigures = (text, lang) => (String(text).match(/\d+(?:[.,]\d+)*/g) || [])
+    .map(token => (lang === "de" ? token.replace(/\.(?=\d{3}\b)/g, "").replace(",", ".") : token.replace(/,(?=\d{3}\b)/g, "")));
+  const bonFmt = (value, digits, locale) => Number(value).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const BD = (v, d) => bonFmt(v, d, "de-DE");
+  const BE = (v, d) => bonFmt(v, d, "en-US");
+  // Every pin is built out of a value this block computed, so rewriting the computation breaks the text.
+  const bonBandRef = bonApi.bonBandMass(bonRef.a, bonRef.b + BON_SRC.filterN);
+  const bonShift04 = { f: bonApi.bonShiftedDead(bonRef.a, bonRef.b + BON_SRC.filterN, BON_SRC.group, 0.4), u: bonApi.bonShiftedDead(bonRef.a, bonRef.b, BON_SRC.group, 0.4) };
+  const BON_PINS = {
+    "lab.transferAnswer": [BD(100 * bonDeadRef, 4), BD(bonStar, 6), `${BD(100 * bonShift04.f, 4)} %`, `${BD(100 * bonShift04.u, 4)} %`,
+      `${BD(100 * bonBandRef, 4)} %`, ...BON_QUOTED_G.slice(1).map(G => BD(100 * bonApi.bonDead(bonRef.a, bonRef.b + BON_SRC.filterN, G), 4))],
+    example: [`${BD(0.75, 2)}⁸`, `${BD(0.25, 2)}⁸`, BD(32, 0)]
+  };
+  const BON_PINS_EN = {
+    "lab.transferAnswer": [BE(100 * bonDeadRef, 4), BE(bonStar, 6), `${BE(100 * bonShift04.f, 4)} %`, `${BE(100 * bonShift04.u, 4)} %`],
+    example: [`${BE(0.75, 2)}⁸`, `${BE(0.25, 2)}⁸`]
+  };
+  const bonBound = (text, token) => (String(text).match(new RegExp(`(?<![\\d.,])${token.replace(/[.,()·+\-−/×⌈⌉%⁸]/g, "\\$&")}(?![\\d])`, "g")) || []).length;
+  for (const [field, pins] of Object.entries(BON_PINS))
+    for (const pin of pins) if (!bonBound(bonTexts("de")[field], pin)) bonFail(`card/${field}: "${pin}" is not in the German text, so the text no longer prints the derived figure`);
+  for (const [field, pins] of Object.entries(BON_PINS_EN))
+    for (const pin of pins) if (!bonBound(bonTexts("en")[field], pin)) bonFail(`card/${field}: "${pin}" is not in the English text`);
+  const bonDe = bonTexts("de"), bonEnTexts = bonTexts("en");
+  for (const field of Object.keys(bonDe)) {
+    if (typeof bonEnTexts[field] !== "string" || !bonEnTexts[field]) bonFail(`card/${field}: no English twin`);
+    if (bonFigures(bonDe[field], "de").join("|") !== bonFigures(bonEnTexts[field], "en").join("|")) bonFail(`card/${field}: the two languages print different figures or a different order`);
+  }
+  // the sentences the whole lab exists for, quoted verbatim where the sources print them, in both languages
+  const bonAllDe = Object.values(bonDe).concat(bonLiterals).join(" ");
+  const bonAllEn = Object.values(bonEnTexts).concat(bonLiterals.map(value => pack.ui[value] || "")).join(" ");
+  for (const sentence of [BON_SRC.kimiSentence, BON_SRC.qwenSentence]) {
+    if (!bonAllDe.includes(sentence)) bonFail(`the lab no longer quotes "${sentence}" verbatim in German`);
+    if (!bonAllEn.includes(sentence)) bonFail(`the lab no longer quotes "${sentence}" verbatim in English`);
+    bonChecks += 2;
+  }
+  if (!bonAllDe.includes(BON_SRC.a5PassK) || !bonAllEn.includes(BON_SRC.a5PassK)) bonFail("the lab no longer quotes A5's own pass@k wording in both languages");
+  bonChecks += Object.values(BON_PINS).flat().length + Object.values(BON_PINS_EN).flat().length + Object.keys(bonDe).length + 1;
+
+  // --- the limit of the model, required in prose in both languages, with both directions -------------
+  const bonLimitDe = bonLiterals.find(value => /unabhängig/.test(value) && /Prior/.test(value) && /Nach unten/.test(value) && /Nach oben/.test(value));
+  if (!bonLimitDe) bonFail("no sentence in the lab states the model's limit with its assumptions and both directions");
+  const bonLimitEn = pack.ui[bonLimitDe];
+  if (!bonLimitEn || !/independen/.test(bonLimitEn) || !/prior/.test(bonLimitEn) || !/Downwards/.test(bonLimitEn) || !/Upwards/.test(bonLimitEn))
+    bonFail("the English twin of the limit sentence does not carry the assumptions and both directions");
+  // the lab also has to say that independence is the RIGHT assumption here, unlike the MoE case -- the
+  // contrast is the point: v188's lab had to warn that independence was wrong, this one may not inherit
+  // that warning blindly
+  if (!/Temperatur|sampling_temperature/.test(bonLimitDe)) bonFail("the limit sentence does not name the sampling setting that makes independence correct here");
+  bonChecks += 4;
+
+  // --- the panel's localized strings: no German text node escapes localizedUi --------------------------
+  const bonPanelStrings = [...bonPanel.matchAll(/localizedUi\("((?:[^"\\]|\\.)*)"\)/g)].map(hit => hit[1]).filter(value => /[a-zäöüß]{3,}/i.test(value));
+  if (bonPanelStrings.length < 20) bonFail(`only ${bonPanelStrings.length} localized strings found in the panel, so this check is reading the wrong thing`);
+  const bonStrip = text => { let out = "", depth = 0; for (let i = 0; i < text.length; i++) { if (!depth && text[i] === "$" && text[i + 1] === "{") { depth = 1; i++; continue; } if (depth) { if (text[i] === "{") depth++; else if (text[i] === "}") depth--; continue; } out += text[i]; } return out; };
+  for (const node of bonStrip(bonPanel.slice(bonPanel.indexOf("`") + 1)).split(/<[^>]*>/))
+    if (/[a-zäöüß]{4,}/.test(node.trim())) bonFail(`a German text node escapes localizedUi in the panel: "${node.trim().slice(0, 60)}"`);
+  // and every localized string of panel and stage has an English entry
+  for (const value of bonPanelStrings.concat(bonLiterals)) if (!pack.ui[value]) bonFail(`the panel or stage string "${value.slice(0, 60)}" has no English entry`);
+  bonChecks += 2 + bonPanelStrings.length + bonLiterals.length;
+
+  console.log(`card bon dead group OK: ${bonChecks} checks, lecture 16's best-of-n difficulty filtering made computable -- the filter's "fails on best-of-n" and GRPO's silent group are one event, so A5's optional pass@G log is exactly the all-wrong share (identity closed to 1 at every prior and group size, and shown NOT to close at any k < G) and only a lower bound on the silent share, the half no pass@k can see. The filter is Bayes with a conjugate prior, verified by the posterior's own moments against the prior's conditional in exact rational arithmetic, and it raises the silent share in all ${bonApi.BON_PRIORS.length * bonApi.BON_NS.length * bonApi.BON_GS.length} reachable combinations while shrinking the signal band -- direction robust, magnitude printed from the offered priors rather than typed. Every float of every reachable state is held against exact BigInt rationals, which is what the shifted moment needed: expanding it in moments of (1-p) alternates and returned 4.66 as a probability at G = 64, so the lab expands p' = s + (1-s)p with only positive terms and the guard requires every value inside [0,1]. The verdict turns at a bracketed crossover (s* = ${BD(bonStar, 6)} at the uniform prior, sign change held just either side, and the two curves required to meet again at s = 1 -- the reason a test on the right end reports no crossover at all), the row verdicts agree with s* in both directions, and the group-size lever is 9/(G + 9) from below with the half from above vanishing beside it: harmonic, since doubling G may never halve the share. The standard error's direction over G is measured per prior, not claimed, because one offered prior sends it the other way`);
 }

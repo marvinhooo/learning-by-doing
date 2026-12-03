@@ -1,6 +1,81 @@
 # Activity
 
-Iteration Counter: 67
+Iteration Counter: 70
+
+## v189 - 2026-12-01/03 - Die zwei Achten: Best-of-8-Filter gegen Gruppe von 8
+
+- Status: abgeschlossen in drei geplanten Laeufen, Zaehler 67 -> 68 (01.12.), 68 -> 69 (02.12.) und 69 -> 70
+  (03.12.); ein vierter Lauf (02.12., 07:14, Worktree `festive-newton-76e4d4`) hinterliess weder Dateien noch
+  Commits und ist nicht gezaehlt, weil nichts belegt, was er tat.
+  **Lauf 1 (01.12.)** baute auf dem Kettenkopf v188 (`e2ba065`) in einem Scratchpad-Worktree (`wt189`,
+  Branch `claude/deep-review-v189`; der zugewiesene Worktree `jolly-thompson-2a0912` stand auf v136) und
+  endete mitten im Mutationstest ohne Commit. **Lauf 2 (02.12.)** fand ihn ueber das bekannte Signal - neue
+  Versionsnummer auf alter SHA -, sah drei `.mutbak`-Sicherungen inhaltsgleich mit den Arbeitsdateien (also
+  kein mutierter Stand), mtimes seit 24 h ruhend, und schloss ihn an Ort und Stelle ab. Ahnenpruefung ueber
+  `refs/heads` und `refs/remotes`: keine Spitze ausserhalb von v188. Der Haupt-Checkout traegt weiter
+  uncommittete Codex-Arbeit (mtimes Oktober) und wurde nicht angefasst. **Auch Lauf 2 committete nicht:** er
+  endete nach dem zweiten Mutationstest mit einem Report-Entwurf voller Platzhalter (`MUTRESULT`, `SUITE`) in
+  seinem Scratchpad, und ohne diesen `activity.md`-Eintrag schlug die volle Suite an `cache version` fehl
+  (sw.js nannte v165, `activity.md` kein `Cache-Bump auf v165`) - die Suite konnte also nie gruen werden,
+  solange die Doku fehlte. **Lauf 3 (03.12.)** uebernahm beide Entwuerfe, trug den Eintrag ein, fuhr die
+  volle Suite im fremden Worktree und committete dort, wie bei v177.
+- **Befund: Lecture 16 nennt Best-of-n-Schwierigkeitsfilterung dreimal und rechnet sie nie.** S. 52 fuehrt
+  „Dataset construction (difficulty filtering)" als einen von drei „Key steps" von Kimis Long-CoT-Strategie,
+  S. 53 gibt die Regel wortwoertlich („Select only examples that models fail on best-of-8"), S. 63 wiederholt
+  sie fuer Qwen 3 („Filtering for difficulty (by best-of-n, like kimi)", danach „RL with GRPO on only 3995
+  examples"); Seitenzahlen gegen `pdftotext` nachgeprueft. In der App: `best-of` null Treffer,
+  `Schwierigkeitsfilter`/`difficulty filter` null Treffer. Das Konzept `rlvr-systems` nannte die Kimi- und
+  Qwen-Rezepte nur als „konfundierte Fallstudien" - qualitative Aussage ohne Rechnung.
+- **Die Bruecke, die der Kurs nicht schlaegt: A5s optionales Log ist die Gradientendiagnose.** A5 §6.4 faehrt
+  GRPO mit `group_size = 8` und bietet „pass@k for k between 1 and group_size" als Nice-to-have an. Bei k = G
+  ist 1 − pass@G **exakt** der Anteil der Prompts, deren Gruppe lauter gleiche Rewards hat und keinen
+  Gradienten traegt - und nur eine **untere** Schranke, weil kein pass@k die vollstaendig geloesten Gruppen
+  melden kann.
+- **Zwei verschiedene Achten.** Filterbreite n und Gruppengroesse G sind unabhaengig; im Lab zwei Regler.
+- **Was der Filter tut:** gleichverteilter Prior, Keep-Rate 1/9, Posterior Beta(1; 9), stille Gruppen
+  22,2222 % -> 52,9453 % (Faktor 2,3825), Signalband um p = 0,5 von 40 % auf 4,0334 %. Richtung in allen 60
+  Kombinationen, Hoehe eine Aussage ueber den Prior. **Warum er trotzdem richtig sein kann:** mit
+  p′ = p + s·(1 − p) dreht das Urteil bei s* = 0,137078; bei s = 0,4 steht es 1,2162 % gegen 18,7003 %.
+  Die Gruppengroesse ist der teure Hebel (harmonisch, 9/(G + 9) von unten; bei G = 64 vier Prompts).
+- Formelkarte `bon-dead-group` (DE/EN), Lecture 16 hinter `rollout-cost-split`, im Konzept `rlvr-systems`.
+  134 -> 135 Formeln. Lab `bon-difficulty-filter` (Modul `rlvr`, drei Ansichten). 71 -> 72 Labs.
+  Angeschlossen statt wiederholt: `rlvr-system-transfer` rechnet p⁸ + (1−p)⁸ fuer ein eingestelltes p.
+- Guard-Block `card bon dead group` (144 -> 145 Bloecke, 2.788 Pruefungen): jeder Float jedes erreichbaren
+  Zustands gegen exakte BigInt-Brueche; der erste Entwurf des verschobenen Moments alternierte und lieferte
+  4,66 als Wahrscheinlichkeit bei G = 64, deshalb zusaetzlich jede Groesse gegen ihr Bild [0,1].
+- **Abschluss am 02.12.: der Harness war kaputt.** Nach einer Guard-Mutation stellte `restore()` die Datei
+  wieder her, baute die Schlankfassung aber nicht neu; die zwei HTML-Kontrollen hinter den Guard-Mutationen
+  liefen gegen den mutierten Guard und meldeten „gefangen" - mit der Meldung der Vormutation
+  (`9/(G + 9) is 0.75`). Dazu drei mehrdeutige Muster (Konzept/Lecture-Liste, dreifaches Kimi-Zitat,
+  typografische Anfuehrungszeichen im Englischen). Repariert: Neubau nach jedem `restore()`, Zitat-Mutationen
+  ersetzen alle Vorkommen.
+- **Acht entkommene Mutationen, fuenf echte Luecken:** Standardfehler, Boden 2·0,5^G und Faktorspanne hatten
+  keinen Render-Anker (jetzt aus exakten Bruechen an allen 15 bzw. 20 erreichbaren Zustaenden, die Spanne
+  zusaetzlich > 1, weil der Kasten „hebt" sagt); die Hebel-Sprossen waren nicht an die Transferantwort
+  gebunden, die G = 8, 16 und 64 zitiert (`BON_QUOTED_G`); und ein Prior Beta(2; 3) unter dem Label
+  Beta(2; 2) ging durch, weil die Symmetrie-Pruefung nur „es gibt einen symmetrischen Prior" verlangte
+  (jetzt muss jedes Label DE/EN seine Parameter tragen). **Drei inert:** zwei durch toten Code in
+  `bonPassKs` (die Rueckfallzeile war unerreichbar, weil jedes G 256 teilt und Zweierpotenz ist) - geloescht,
+  der Guard verlangt jetzt die Leiter 1, 2, 4 … G und rendert jede pass@k-Zeile gegen exakte Brueche; eine
+  beweisbar (`gap(0) <= 0` gegen `< 0`: der Guard verlangt gap(0) > 0 ueberall, exaktes Minimum 0,0015547
+  bei mittellastig, n = 2, G = 64). Dazu gemessen statt behauptet: der Satz der Transferantwort, der
+  Standardfehler wachse von G = 8 auf 64 (gefilterter Satz 0,0882 -> 0,1644).
+- **Mutationstest (Lauf 2, zweiter Durchgang):** 64 Mutationen, **60 gefangen, 0 echte Luecke entkommen**,
+  1 beweisbar inert (`gap(0) <= 0` gegen `< 0` - der Guard verlangt gap(0) > 0 in allen 60 Zustaenden, das
+  exakte Minimum ist 0,0015547), 3 gruene Kontrollen, Kontrolle vor und nach gruen.
+- **Kein Browsertest** (geplanter Lauf). Ersatz aus Lauf 1: headless Renders aller Zustaende in DE und EN.
+- Cache-Bump auf **v165** (sw.js zweimal, index.html, README; README-Zaehlungen 135 Formeln, 72 Labs).
+- **Was die volle Suite in Lauf 3 noch fand - zwei Luecken, die hinter dem Doku-Fehler lagen.** Lauf 2 sah
+  die Suite nur bis `cache version` laufen. Dahinter standen zwei echte Fehler: (1) `accordion route` - der
+  Quellkommentar ueber dem Akkordeon-Ausgang nannte noch 134 Detailseiten, 415 Instanzen (134/130/151) und
+  420; die Daten sagen jetzt 135, 418 (135/131/152) und 423. (2) `formula field fallthrough` - die Karte
+  `bon-dead-group` hatte **keine englische `expr`**, also stand auf der englischen Karte „P(alle G falsch)
+  … P(Gruppe ohne Signal) … Filter behaelt mit"; dasselbe galt fuer `latex` („Copy LaTeX"). Beide
+  englischen Felder nachgetragen. Lehre: ein Doku-Fehler vorne in der Suite verdeckt Inhaltsfehler
+  hinten - „scheitert nur an der Doku" war eine Vermutung ueber alle folgenden Bloecke, und sie war falsch.
+- Volle Suite gruen (Lauf 3): **145 OK-Zeilen, exit 0**, 7:58 min. Render-Sweep 1.798 Renders ueber 72 von 72
+  Labs. Commits im Worktree `wt189`, Branch `claude/deep-review-v189`.
+- Der Iteration Counter wurde erhoeht, da alle drei gezaehlten Laeufe ueber einen Scheduled Task starteten.
 
 ## v188 - 2026-11-30 - Token Dropping: der Batch entscheidet, nicht deine Sequenz
 
