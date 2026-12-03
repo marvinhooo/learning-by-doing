@@ -1,6 +1,99 @@
 # Activity
 
-Iteration Counter: 70
+Iteration Counter: 71
+
+## v191 - 2026-12-03 - zwei Rewardstufen lassen Best-of-n nichts mehr zu verbessern
+
+- Status: abgeschlossen. Geplanter Lauf, Zaehler 70 -> 71. Der zugewiesene Worktree
+  `upbeat-swirles-e3a345` stand auf v136 (`781cdad`); gebaut auf dem Kettenkopf v190 (`601e08c`,
+  Branch `claude/quirky-mclaren-77cc05`) in einem neuen Worktree per `git worktree add -b` im
+  Scratchpad, Branch `claude/deep-review-v191`. Ahnenpruefung ueber `refs/heads` und
+  `refs/remotes`: **keine** Spitze ausserhalb der Kette - `origin/main` (`dce0496`) ist seit dem
+  v136-Merge Vorfahre. Haupt-Checkout seit dem 29. Juli auf `1461c41` mit uncommitteter
+  Codex-Arbeit, nur per `git status` angesehen und nicht angefasst.
+- **Der Hebel, den v190 selbst notiert hat, umgesetzt: das Lab zu `bon-kl-budget`.** Die Karte
+  druckte drei Zahlen fuer n = 1024 und nannte die eigentliche Frage nur als Fallstrick. Vor dem
+  Bauen nachgemessen statt geglaubt: die anderen notierten Hebel (L11 S. 48, Lingle Tab. 7) sind
+  abgedeckt - `RMSNorm-Gain` hat 33 Treffer im Markup, Lingle Tab. 6 und 7 werden beide zitiert.
+  Offen war allein das Lab.
+- **Befund, der die Karte praezisiert statt sie zu wiederholen: wovon haengt die Ausnutzung ab?**
+  Nicht von n, sondern von der **Form** des Rewards. Bei einem **binaeren Verifier** - dem Fall von
+  Lecture 16 und A5 - ist Best-of-n nicht nahe an der Optimalpolicy von S. 56, sondern **exakt
+  dieselbe Verteilung**: ein zweistufiger Reward hat nur eine Kennzahl zu verschieben, die
+  Trefferrate, und der Tilt `pi_ref*exp(r/beta)` verschiebt genau die und laesst die Verhaeltnisse
+  innerhalb beider Klassen unberuehrt. Zu jedem n gehoert ein beta mit e^(1/beta) =
+  q(1-p)/((1-q)p); bei p = 0,5 ist das exakt 2^n - 1. Die Ausnutzung ist dort bei **jedem** p und
+  **jedem** n genau 100 %, nicht fast. Die 5,6990 Prozentpunkte des stetigen Falls sind damit keine
+  Aussage ueber Best-of-n.
+- **Die Gegenrichtung gemessen, nicht behauptet:** auf einer gleichverteilten Leiter mit L Stufen
+  (Rewards 0 .. L-1, Gewinn ueber dem Referenzmittel) ist die Ausnutzung bei L = 2 exakt 1 und bei
+  jedem L > 2 echt darunter - bei L = 16 und n = 2 sind es 94,9672 %. Sie ist schon bei n = 64 nicht
+  mehr von 100 % zu unterscheiden, weil die Leiter nach oben beschraenkt ist; der stetige
+  normalverteilte Fall ist es nicht und liegt bei n = 4096 noch 5,2179 Prozentpunkte darunter
+  (90,7749 % bei n = 2 bis 94,7821 % bei n = 4096). Die Zahl der Stufen ist der Regler, die
+  Beschraenktheit der Flanke die Geschwindigkeit.
+- **Zwei eigene Ueberclaims gefunden und korrigiert, beide in der Prosa der Kaesten.** (1) Die erste
+  Fassung sagte, Best-of-n erreiche die Grenze „nie". Falsch: E[max von n] ~ sqrt(2 ln n) und
+  sqrt(2 KL) = sqrt(2 ln n - 2 + 2/n) teilen ihren fuehrenden Term, die Ausnutzung laeuft gegen eins,
+  nur sehr langsam. Der Satz wurde eine Aussage ueber die **Rate**: bei jeder angebotenen Breite
+  unter eins, Vierfachschritt 1024 -> 4096 bringt 0,4811 Prozentpunkte, der naechste nur 0,4012.
+  (2) Die erste Korrektur nannte „97,5371 % bei n ~ 10^12" - auch die musste raus, weil der Guard
+  meldete, dass die beiden Integrationswege bei n = 2^40 um 2,5 Prozentpunkte auseinanderliegen
+  (97,54 gegen 99,99); bis n = 10^6 stimmen sie auf acht Stellen, deshalb ist 16.384 belastbar und
+  der Block prueft diese Uebereinstimmung jetzt statt sie zu unterstellen. **Eine Zahl, die zwei
+  Wege verschieden ausrechnen, darf nicht gedruckt werden, auch wenn beide plausibel aussehen.**
+- **Und der zweite Preis:** fuer denselben Gewinn braucht der Tilt bei n = 1024 nur Gewinn²/2 =
+  5,275530 statt 5,932448 Nats, also **11,0733 % weniger Budget** - und eine Generierung statt
+  1024. Im Verifier-Fall faellt die erste Haelfte weg und nur die zweite bleibt: GRPO kauft dort
+  nicht Reward je Nat, sondern den Zeitpunkt der Zahlung.
+- **Fund beim Bauen, in der Arithmetik statt im Modell.** Die erste Fassung rechnete die Odds als
+  Verhaeltnis und meldete bei p = 0,5 und n >= 1024 einen **entarteten** Tilt. Das war ein
+  Gleitkomma-Artefakt: die Fehlwahrscheinlichkeit 5,56e-309 ist darstellbar, ihr Kehrwert nicht, und
+  das Verhaeltnis lief auf `Infinity`. In Logs gerechnet (ln((1-p)^n) = n*ln(1-p)) ist beta an
+  **jeder** Einstellung endlich und positiv - bei p = 0,5 und n = 4096 ganz gewoehnliche 0,000352.
+  Der entartete Zweig ist geloescht; wo e^(1/beta) den Double-Bereich verlaesst, druckt das Lab die
+  Potenz von e statt des Wortes „unbeschraenkt". Der Guard verlangt jetzt die **staerkere** Aussage
+  (endliches positives beta ueberall), die vorher falsch war, und verbietet den alten Zweig.
+- Lab `bon-kl-ledger` (Modul `alignment`, drei Ansichten: Budget, was es kauft, die Grenze), DE/EN,
+  mit Transfer-Kurzcheck und Antwortschluessel. **72 -> 73 Labs.** Kuratiert in Lecture 15 und im
+  Alignment-Modul (Stage A5) - dieselbe Verdrahtung, die `bon-difficulty-filter` hat; die
+  `missions`-Listen fuehren keine Labs. Der erste Entwurf des Guards verlangte einen Eintrag in
+  `ASSIGNMENTS`, und das war die falsche Konstante: `alignment` ist eine **Modul**-ID, die
+  Assignments heissen a1 bis a5.
+- Guard-Block `lab bon kl ledger` (146 -> 147 Bloecke, **983 Pruefungen**): die Kartenformel gegen
+  die Beta(n,1)-Erwartung, die sie abkuerzt; E[max] gegen die geschlossenen Formen n = 2..5 und
+  gegen ein zweites (Tail-)Integral; der K-Atom-KL gegen eine **exakte BigInt-Zaehlung aller K^n
+  Zugtupel**, deren Rangzaehlung selbst fuer K <= 4 brute-force geprueft ist; die Trefferrate gegen
+  eine Aufzaehlung aller 2^n Zugfolgen (in BigInt, weil die Float-Summe bei p = 0,3 und n = 6 1,1e-15
+  daneben lag - mehr als die geschlossene Form selbst); die Identitaet **vorwaerts** ueber den Tilt
+  statt ueber die Umkehrung, sonst waere sie zirkulaer; die Leiter mit der Forderung, dass der
+  bisektierte Tilt das gematchte Budget wirklich traegt und dass sein KL in theta monoton ist.
+  Decken werden als **erreicht** verlangt, nicht nur als respektiert. Jede Toleranz mindestens
+  50-fach ueber ihrem gemessenen Abstand - der Block misst das selbst und faellt sonst; eine erste
+  Fassung war bei `routes` nur 9-fach.
+- **Beide Zahl-Locales gerendert**, nach dem Muster von `dhDeApi`: `renderApi` verdrahtet `en-US`
+  fest, also sieht ein darauf gebauter Guard den deutschen Render nie - und Deutsch schreibt
+  0,040656, wo Englisch 0.040656 schreibt. Der Block baut einen zweiten Kontext mit getauschtem
+  Locale-Stub und verlangt, dass die beiden Renders **verschieden** sind, sonst waere „beide
+  Locales" ein zweimal gezaehlter Render. Nebenbefund dabei: `data-`Anker aus `fixedNum` sind
+  locale-abhaengig (1024 -> „1.024" im Deutschen); die sieben ganzzahligen Anker des Labs sind
+  jetzt locale-frei.
+- Registriert in `renderLabs` mit `controls`, also haelt der Render-Sweep die Regel aus
+  [[cs336-mutation-test-blind-spots]]: Das Rewardmodell gehoert nur zur Budget-Ansicht, K nur zum
+  Atom-Modell, p nur dorthin, wo ein Verifier gerechnet wird - und was nichts bewegt, wird
+  ausgeblendet. 416 statt 1.800 Zustaende, weil jeder abhaengige Regler ausserhalb seiner Ansicht
+  zwei Werte anbietet.
+- **Mutationstest:** 40 Mutationen, **40 gefangen, 0 entkommen, 0 inert**, drei gruene Kontrollen,
+  Kontrolle vor und nach dem Lauf gruen; an einer Kopie gefahren, Schlankfassung nach jeder Mutation
+  neu gebaut. Sechs der Mutationen treffen den Guard selbst (geschlossene Form, exakte Rangzaehlung,
+  Nenner der Zugfolgen, vorwaerts gebauter Tilt, beide Render-Kontexte auf Englisch, die
+  Toleranz-Selbstpruefung) - die Gegenprobe ist also selbst geprueft.
+- **Volle Suite:** Der Lauf vor der Anker-Korrektur lief 4:19 min und meldete genau einen Fehler, den
+  die Korrektur behebt (`JSON.stringify` ist einfuegereihenfolge-sensitiv, die Ankerliterale des
+  Render-Sweeps muessen die Schluesselreihenfolge von `options` haben). Die Schlankfassung ist danach
+  mit 983 Pruefungen gruen, `node --check` sauber. **Ein bestaetigender voller Lauf steht noch aus.**
+- Cache-Bump auf **v167** (sw.js zweimal, index.html, README; README-Zaehlung 73 Labs).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v190 - 2026-12-03 - Best-of-1024 als Policy: was Lecture 15 S. 54 in KL kostet
 

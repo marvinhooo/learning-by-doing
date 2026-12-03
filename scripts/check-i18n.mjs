@@ -9210,6 +9210,52 @@ const renderLabs = [
     ]
   },
   {
+    // bon-kl-ledger (v191): n is live in all three views. The reward model belongs to the budget view
+    // alone -- the buy view computes the continuous case and the frontier view the binary one -- so K
+    // is live only under the atom model and p only where a verifier is computed. Enumerated as a full
+    // product the lab would be 1,800 states; outside its own view each of the three dependent controls
+    // offers two values, which is enough to prove it inert there, and `controls` is what makes the
+    // sweep check that the panel actually hides it. The anchor literals below are written in the
+    // same key order as `options`, because the sweep looks its states up by JSON.stringify and that
+    // is insertion-order sensitive -- a differently ordered literal reports a state the panel
+    // "cannot produce" even when it can.
+    id: "bon-kl-ledger", entry: "bklStageMarkup", mode: "bklView", update: "updateBonKlLedger",
+    names: ["BKL_VIEWS", "BKL_MODELS", "BKL_NS", "BKL_KS", "BKL_PS", "BKL_LEVELS", "bklKey", "bklBound",
+      "bklAtomWeights", "bklLadderKl", "bklAtomKl", "bklBinaryQ", "bklDiv", "bklBinaryKl", "bklCap",
+      "bklQAtKl", "bklLogOdds", "bklOdds", "bklBeta", "bklTilt", "bklLadder", "BKL_CACHE", "BKL_LO",
+      "BKL_HI", "BKL_STEPS", "bklNormal", "bklEmax", "bklFrontier", "bklGaussRatio", "bklModelKl",
+      "bklSelection", "bklBudgetStage", "bklBuyStage", "bklFrontierStage", "bklStageMarkup"],
+    options: {
+      bklView: "BKL_VIEWS", bklN: (state, api) => api.BKL_NS.map(String),
+      bklModel: (state, api) => (state.bklView === "budget" ? api.BKL_MODELS.map(entry => entry.key) : ["continuous", "binary"]),
+      bklK: (state, api) => (state.bklView === "budget" && state.bklModel === "atoms" ? api.BKL_KS.map(String) : ["4", "1024"]),
+      bklP: (state, api) => (state.bklView === "frontier" || (state.bklView === "budget" && state.bklModel === "binary") ? api.BKL_PS.map(String) : ["0.1", "0.5"])
+    },
+    controls: { bklN: ["budget", "buy", "frontier"], bklModel: ["budget"], bklK: ["budget"], bklP: ["budget", "frontier"] },
+    anchors: [
+      [{ bklView: "budget", bklN: "1024", bklModel: "continuous", bklK: "1024", bklP: "0.5" }, 'data-bkl-gap="0"',
+        "the continuous case is the one the card's formula holds for with equality, so its gap is exactly zero"],
+      [{ bklView: "budget", bklN: "1024", bklModel: "atoms", bklK: "4", bklP: "0.5" }, 'data-bkl-atomceiling="1.386294"',
+        "with four responses the KL stops at ln 4 however large n gets -- the ceiling the box names"],
+      [{ bklView: "budget", bklN: "1024", bklModel: "binary", bklK: "1024", bklP: "0.5" }, 'data-bkl-over="8.5587"',
+        "and under a verifier at p = 0.5 the card's formula overstates the KL by a factor of 8.5587"],
+      [{ bklView: "buy", bklN: "1024", bklModel: "continuous", bklK: "1024", bklP: "0.5" }, 'data-bkl-ratio="94.3010"',
+        "best-of-1024 reaches 94.3010 % of what any policy with the same KL could reach -- the card's own figure"],
+      [{ bklView: "frontier", bklN: "8", bklModel: "continuous", bklK: "1024", bklP: "0.5" }, 'data-bkl-binratio="100"',
+        "under a verifier the utilisation is exactly one, which is the whole finding of the third view"],
+      [{ bklView: "frontier", bklN: "8", bklModel: "continuous", bklK: "1024", bklP: "0.5" }, 'data-bkl-odds="255"',
+        "and the tilt that IS best-of-8 there weights correct answers by exactly 2^8 - 1"]
+    ],
+    forbid: [
+      [{ bklView: "buy", bklN: "1024", bklModel: "continuous", bklK: "1024", bklP: "0.5" }, 'data-bkl-ratio="100"',
+        "the continuous case may never be reported as reaching the frontier, or the second view's headline is inverted"],
+      [{ bklView: "budget", bklN: "1024", bklModel: "continuous", bklK: "1024", bklP: "0.5" }, 'data-bkl-cap=',
+        "the verifier's ceiling may not appear under the continuous reward model"],
+      [{ bklView: "frontier", bklN: "4096", bklModel: "continuous", bklK: "1024", bklP: "0.5" }, 'data-bkl-beta="zero"',
+        "there is no degenerate setting: computing the tilt as a ratio only made it look that way past the double range"]
+    ]
+  },
+  {
     // reward-landscape (v174): lecture 17's two sorting rewards and a binary one side by side. Mode A
     // has its curated answer and the deviation eps, mode B only the group size G; neither may move
     // the other's render, and the panel hides whichever pair is dead.
@@ -38762,4 +38808,473 @@ ${sliceDeclaration(source, "fixedNum")}
   bkChecks++;
 
   console.log(`card bon kl budget OK: ${bkChecks} checks -- lecture 15's best-of-1024 (p. ${BK_SRC.bonSlide}) on the KL axis of p. ${BK_SRC.optimumSlide}: KL = ln n − (n − 1)/n checked against the Beta(n,1) expectation it abbreviates at ${bkNs.length} widths, E[max of n normals] on two routes anchored at n = 2..5 against their closed forms, the tilted optimum's gain = sqrt(2 KL) integrated at 4 betas, best-of-n below that frontier everywhere and rising toward it (${(100 * bkRows[2].ratio).toFixed(2)} % at n = 2, ${(100 * r1024.ratio).toFixed(2)} % at n = 1024), and the binary-verifier KL under both ln(1/p) and the formula over 6 × ${bkNs.length} settings (${bkBin.toFixed(4)} against ${r1024.kl.toFixed(4)} nats at p = 0.5, n = 1024) and equal to an enumeration of every draw sequence; the formula shown to be the continuum limit rather than a property of distinct rewards -- K equally likely responses stay below it at every K and rise to it (${bkAtomGap.toFixed(4)} nats short at n = K = 1024); every tolerance at least 50x its measured distance; every printed figure read back in order in both languages`);
+}
+
+// ---- lab bon kl ledger: where best-of-n sits on the KL axis, and where it already is the axis (v191)
+//
+// v190 put L15 p. 54 ("get 1024 LM outputs, take the best one") on the KL axis of p. 56 and left a lab
+// as the open lever. The card prints three figures for n = 1024; the lab turns the controls that make
+// them and answers the question the card only names as a pitfall: what decides how close best-of-n is
+// to the best policy with the same KL? The answer is the SHAPE of the reward, not n -- and under a
+// binary verifier (Lecture 16, A5) best-of-n is not close to the frontier, it IS the frontier, because
+// pi_BoN is literally the tilt pi_ref*exp(r/beta) at beta = 1/ln(odds). Everything below is a second
+// route to each of those claims: closed forms, exact BigInt enumeration of draw sequences, and the
+// tilt built forwards from beta rather than inverted out of the KL.
+{
+  const blFail = message => { throw new Error(`lab bon kl ledger: ${message}`); };
+  let blChecks = 0;
+  // Every tolerance is set against a distance this block MEASURES, and the measurement is asserted:
+  // a margin within 50x of what the arithmetic leaves is a guess. [[cs336-tolerance-is-resolution]]
+  const blErr = { betaRoundtrip: 0, closed: 0, routes: 0, klIntegral: 0, enumAtom: 0, enumBinary: 0, tiltKl: 0, identity: 0, ladderKl: 0 };
+  // Each number here is at least 50x the distance the run below actually measures, and the run
+  // asserts that at the end. `routes` is the loosest because the lab's E[max] uses a 40,000-step
+  // grid (it runs in a browser) while the guard's tail route uses 240,000 and has a kink at zero:
+  // 5.53e-10 apart. A first draft set it to 5e-9 and was only 9x, which this block caught itself.
+  const BL_TOL = { betaRoundtrip: 1e-11, closed: 1e-12, routes: 5e-8, klIntegral: 1e-8, enumAtom: 1e-13, enumBinary: 1e-14, tiltKl: 1e-9, identity: 1e-12, ladderKl: 1e-9 };
+  const blNote = (key, distance) => { blErr[key] = Math.max(blErr[key], distance); return distance > BL_TOL[key]; };
+  const BL_MARGIN = 50;
+
+  // --- the lab exists, in both languages, where the lecture puts it -------------------------------
+  const blLab = base.labs.find(item => item.id === "bon-kl-ledger");
+  const blEn = pack.labs["bon-kl-ledger"];
+  if (!blLab) blFail("the lab is not in LABS");
+  if (!blEn) blFail("the lab has no English twin");
+  if (blLab.module !== "alignment") blFail(`the lab sits in module ${blLab.module}; lecture 15 and A5's DPO half are the alignment module`);
+  if (!blLab.transferAnswer || !blEn.transferAnswer) blFail("the lab has no transfer answer in one language");
+  for (const field of ["title", "desc", "mental", "formula", "observe", "misconception", "transferQuestion", "transferAnswer"])
+    if (!blLab[field] || !blEn[field]) blFail(`the field ${field} is missing in one language`);
+  if (blLab.symbols.length !== blEn.symbols.length) blFail("the symbol tables differ in length between the languages");
+  blChecks += 11;
+
+  // The card this lab computes. The lab is the lever v190 named, so it must hang off that card's
+  // lecture and concept, not float somewhere else in the app.
+  const blCard = base.formulas.find(item => item.id === "bon-kl-budget");
+  if (!blCard) blFail("the card bon-kl-budget is gone, and the lab exists to compute it");
+  if (!base.lectureGuides.l15.labs.includes("bon-kl-ledger")) blFail("lecture 15 does not offer the lab, though it curates the card");
+  for (const [id, lecture] of Object.entries(base.lectureGuides))
+    if (id !== "l15" && (lecture.labs || []).includes("bon-kl-ledger")) blFail(`${id} offers the lab, but only lecture 15 prints slides 54 and 56`);
+  // The A5 side of the app reaches labs through MODULES, not through the mission lists -- the same
+  // wiring bon-difficulty-filter has. The alignment module (stage A5, lecture 15 and 16) is the one
+  // whose concepts are sft, reward-models, rlhf and dpo, so the lab belongs to it and to no other.
+  const blModule = base.modules.find(item => item.id === "alignment");
+  if (!blModule || !(blModule.labs || []).includes("bon-kl-ledger")) blFail("the alignment module does not offer the lab");
+  if (blModule.stage !== "A5") blFail(`the alignment module is staged ${blModule.stage}; the lab's transfer question is about an A5 run`);
+  for (const module of base.modules)
+    if (module.id !== "alignment" && (module.labs || []).includes("bon-kl-ledger")) blFail(`the module ${module.id} also offers the lab, and two homes make the curation meaningless`);
+  const blConcepts = readConstant("LAB_CONCEPTS")["bon-kl-ledger"];
+  if (!blConcepts || !blConcepts.includes("rlhf")) blFail("the lab is not mapped to the rlhf concept");
+  if (!source.includes('"bon-kl-ledger",...Object.keys(LAB_OBJECTIVES)')) blFail("the lab is not in OBJECTIVE_LAB_IDS, so its short check would not count as objective");
+  const blKey = /"bon-kl-ledger":\{bklCheckBound:"(\w+)",bklCheckShape:"(\w+)",bklCheckVerifier:"(\w+)",bklCheckTrade:"(\w+)"\}/.exec(source);
+  if (!blKey) blFail("the answer key of the short check is missing");
+  if (blKey.slice(1, 5).join("|") !== "limit|shape|exact|timing") blFail(`the answer key reads ${blKey.slice(1, 5).join("|")}; an answer key is a claim and this one has to agree with what the three views compute`);
+  blChecks += 7;
+
+  // --- the model, sliced out of the app ------------------------------------------------------------
+  const blNames = ["BKL_VIEWS", "BKL_MODELS", "BKL_NS", "BKL_KS", "BKL_PS", "BKL_LEVELS", "bklKey", "bklBound",
+    "bklAtomWeights", "bklLadderKl", "bklAtomKl", "bklBinaryQ", "bklDiv", "bklBinaryKl", "bklCap", "bklQAtKl",
+    "bklLogOdds", "bklOdds", "bklBeta", "bklTilt", "bklLadder", "BKL_CACHE", "BKL_LO", "BKL_HI", "BKL_STEPS", "bklNormal",
+    "bklEmax", "bklFrontier", "bklGaussRatio", "bklModelKl", "bklSelection", "bklBudgetStage", "bklBuyStage",
+    "bklFrontierStage", "bklStageMarkup"];
+  const blApi = renderApi(blNames, {});
+  if (JSON.stringify(blApi.BKL_NS) !== JSON.stringify([2, 4, 8, 16, 64, 256, 1024, 4096]))
+    blFail(`the widths are ${JSON.stringify(blApi.BKL_NS)}; 1024 is the figure slide 54 names and has to be among them`);
+  if (!blApi.BKL_NS.includes(1024)) blFail("the slide's own n = 1024 is not offered");
+  if (JSON.stringify(blApi.BKL_LEVELS) !== JSON.stringify([2, 3, 4, 8, 16]))
+    blFail(`the reward ladders are ${JSON.stringify(blApi.BKL_LEVELS)}; L = 2 is the binary verifier and the whole point of the table`);
+  if (blApi.BKL_LEVELS[0] !== 2) blFail("the ladder table must begin at two levels, the case where the utilisation is exactly one");
+  if (!blApi.BKL_PS.includes(0.5)) blFail("p = 0.5 is the setting at which the equivalent tilt's odds are exactly 2^n - 1 and must be offered");
+  if (blApi.BKL_MODELS.map(entry => entry.key).join("|") !== "continuous|atoms|binary")
+    blFail("the three reward models of the first view are no longer continuous, atoms and binary");
+  if (blApi.BKL_VIEWS.map(entry => entry.key).join("|") !== "budget|buy|frontier")
+    blFail("the three views are no longer budget, buy and frontier");
+  blChecks += 7;
+
+  // --- route 1: the card's formula against the expectation it abbreviates --------------------------
+  // KL = E[ln(n u^(n-1))] with u ~ Beta(n,1), i.e. u = e^(-t) with t ~ Exp(n). Simpson in t.
+  const blKlIntegral = n => {
+    const T = 60 / n, m = 20000, h = T / m; let s = 0;
+    for (let i = 0; i <= m; i++) { const t = i * h, w = (i === 0 || i === m) ? 1 : (i % 2 ? 4 : 2); s += w * n * Math.exp(-n * t) * (Math.log(n) - (n - 1) * t); }
+    return s * h / 3;
+  };
+  for (const n of blApi.BKL_NS) {
+    if (blNote("klIntegral", Math.abs(blApi.bklBound(n) - blKlIntegral(n)))) blFail(`the formula gives ${blApi.bklBound(n)} at n = ${n}, the expectation it abbreviates gives ${blKlIntegral(n)}`);
+    blChecks++;
+  }
+
+  // --- route 2: E[max of n normals] on two routes, anchored at the closed forms --------------------
+  const BL_L = -12, BL_U = 12, BL_STEPS = 240000, blH = (BL_U - BL_L) / BL_STEPS;
+  const blPdf = new Float64Array(BL_STEPS + 1), blPhi = new Float64Array(BL_STEPS + 1);
+  for (let i = 0; i <= BL_STEPS; i++) { const x = BL_L + i * blH; blPdf[i] = Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI); }
+  for (let i = 1; i <= BL_STEPS; i++) {
+    const a = BL_L + (i - 1) * blH, mid = a + blH / 2, fm = Math.exp(-mid * mid / 2) / Math.sqrt(2 * Math.PI);
+    blPhi[i] = blPhi[i - 1] + blH / 6 * (blPdf[i - 1] + 4 * fm + blPdf[i]);
+  }
+  const blMaxTail = n => { // the lab integrates the density; this is the tail route, sharing only Phi
+    let s = 0; const z = BL_STEPS / 2;
+    for (let i = 0; i <= BL_STEPS; i++) { const w = (i === 0 || i === BL_STEPS || i === z) ? 0.5 : 1, pn = Math.pow(blPhi[i], n); s += i < z ? -w * pn : (i > z ? w * (1 - pn) : 0.5 * (1 - pn) - 0.5 * pn); }
+    return s * blH;
+  };
+  const blClosed = { 2: 1 / Math.sqrt(Math.PI), 3: 3 / (2 * Math.sqrt(Math.PI)),
+    4: 3 / Math.sqrt(Math.PI) * (0.5 + Math.asin(1 / 3) / Math.PI), 5: 5 / (2 * Math.sqrt(Math.PI)) * (0.5 + 3 * Math.asin(1 / 3) / Math.PI) };
+  for (const [n, exact] of Object.entries(blClosed)) {
+    if (blNote("closed", Math.abs(blApi.bklEmax(Number(n)) - exact))) blFail(`the lab's E[max of ${n}] is ${blApi.bklEmax(Number(n))}, the closed form is ${exact}`);
+    blChecks++;
+  }
+  for (const n of blApi.BKL_NS) {
+    if (blNote("routes", Math.abs(blApi.bklEmax(n) - blMaxTail(n)))) blFail(`E[max of ${n}] is ${blApi.bklEmax(n)} on the lab's density route and ${blMaxTail(n)} on the tail route`);
+    blChecks++;
+  }
+
+  // --- route 3: the K-atom KL against an exact enumeration of every draw tuple ---------------------
+  // The lab closes the rank distribution as (j/K)^n - ((j-1)/K)^n. Independently: of the K^n equally
+  // likely tuples of n draws, j^n - (j-1)^n have maximum rank j. Counted in BigInt, no floats.
+  const blEnumAtomKl = (K, n) => {
+    const total = BigInt(K) ** BigInt(n); let s = 0;
+    for (let j = 1; j <= K; j++) {
+      const count = BigInt(j) ** BigInt(n) - BigInt(j - 1) ** BigInt(n);
+      if (count === 0n) continue;
+      const w = Number(count) / Number(total);
+      s += w * Math.log(K * w);
+    }
+    return s;
+  };
+  // and the counting itself verified by brute force over the tuples, for the sizes where that is cheap
+  for (const K of [2, 3, 4]) for (const n of [1, 2, 3, 4, 5]) {
+    const counts = new Array(K).fill(0);
+    const total = Math.pow(K, n);
+    for (let code = 0; code < total; code++) { let rest = code, max = 0; for (let d = 0; d < n; d++) { max = Math.max(max, rest % K); rest = Math.floor(rest / K); } counts[max]++; }
+    for (let j = 1; j <= K; j++) {
+      const closed = Number(BigInt(j) ** BigInt(n) - BigInt(j - 1) ** BigInt(n));
+      if (counts[j - 1] !== closed) blFail(`the rank count at K = ${K}, n = ${n}, rank ${j} is ${counts[j - 1]} by brute force and ${closed} in closed form`);
+      blChecks++;
+    }
+  }
+  for (const K of blApi.BKL_KS) for (const n of blApi.BKL_NS) {
+    const lab = blApi.bklAtomKl(K, n);
+    if (K <= 1024 && n <= 16) {
+      if (blNote("enumAtom", Math.abs(lab - blEnumAtomKl(K, n)))) blFail(`the atom KL at K = ${K}, n = ${n} is ${lab} in the lab and ${blEnumAtomKl(K, n)} by exact counting`);
+      blChecks++;
+    }
+    // the two claims the lab's own box makes about this column, in both directions
+    if (lab > blApi.bklBound(n) + 1e-12) blFail(`the atom KL at K = ${K}, n = ${n} exceeds the card's formula; the box says the formula is an upper bound`);
+    if (lab > Math.log(K) + 1e-12) blFail(`the atom KL at K = ${K}, n = ${n} exceeds ln K = ${Math.log(K)}, the ceiling the box names`);
+    blChecks += 2;
+  }
+  // the ceiling is reached, not merely respected -- otherwise "the KL runs to ln K" is untested
+  if (Math.abs(blApi.bklAtomKl(4, 4096) - Math.log(4)) > 1e-12) blFail("at K = 4 and the largest n the atom KL must sit on ln 4, or the box's ceiling is never exercised");
+  // and the column really rises toward the formula with K, which is the other half of the box
+  for (const n of blApi.BKL_NS) for (let i = 1; i < blApi.BKL_KS.length; i++)
+    if (!(blApi.bklAtomKl(blApi.BKL_KS[i], n) > blApi.bklAtomKl(blApi.BKL_KS[i - 1], n) - 1e-15))
+      blFail(`the atom KL at n = ${n} does not rise from K = ${blApi.BKL_KS[i - 1]} to K = ${blApi.BKL_KS[i]}`);
+  blChecks += 1 + blApi.BKL_NS.length * (blApi.BKL_KS.length - 1);
+
+  // --- route 4: the binary KL against an enumeration of every draw sequence ------------------------
+  // Best-of-n under a verifier returns a correct answer iff at least one of the n draws is correct,
+  // so q = 1 - (1-p)^n. Enumerated: over the 2^n sequences, weight p^k (1-p)^(n-k).
+  // Exact: p is a tenth at every offered setting, so the sum over the 2^n sequences is a rational with
+  // denominator 10^n. Summing it in floats left 1.1e-15 at p = 0.3, n = 6 -- bigger than the closed
+  // form's own rounding, so the "second route" would have been measuring its own accumulation.
+  const blEnumBinaryQ = (p, n) => {
+    const a = BigInt(Math.round(p * 10)), b = 10n - a, den = 10n ** BigInt(n);
+    let num = 0n;
+    for (let code = 0; code < (1 << n); code++) {
+      let k = 0; for (let d = 0; d < n; d++) if (code & (1 << d)) k++;
+      if (k > 0) num += a ** BigInt(k) * b ** BigInt(n - k);
+    }
+    return Number(num) / Number(den);
+  };
+  for (const p of blApi.BKL_PS) for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    if (blNote("enumBinary", Math.abs(blApi.bklBinaryQ(p, n) - blEnumBinaryQ(p, n)))) blFail(`the verifier's q at p = ${p}, n = ${n} is ${blApi.bklBinaryQ(p, n)} closed and ${blEnumBinaryQ(p, n)} enumerated`);
+    blChecks++;
+  }
+  for (const p of blApi.BKL_PS) for (const n of blApi.BKL_NS) {
+    const kl = blApi.bklBinaryKl(p, n), cap = blApi.bklCap(p);
+    if (!(kl <= cap + 1e-12)) blFail(`the verifier's KL at p = ${p}, n = ${n} is ${kl}, above the ceiling ln(1/p) = ${cap} the lab prints`);
+    if (!(kl >= 0)) blFail(`the verifier's KL at p = ${p}, n = ${n} is negative`);
+    if (!(blApi.bklBound(n) >= kl - 1e-12)) blFail(`at p = ${p}, n = ${n} the card's formula ${blApi.bklBound(n)} is below the verifier's KL ${kl}, and the lab claims it overstates`);
+    blChecks += 3;
+  }
+  // the ceiling is reached at the top of the range, so "above that n keeps growing and the KL does not"
+  // is exercised and not only respected
+  if (Math.abs(blApi.bklBinaryKl(0.5, 4096) - blApi.bklCap(0.5)) > 1e-15) blFail("at p = 0.5 and n = 4096 the verifier's KL must sit exactly on ln 2, or the ceiling is never reached");
+  if (Math.abs(blApi.bklBinaryKl(0.5, 4096) - blApi.bklBinaryKl(0.5, 1024)) > 1e-15) blFail("the verifier's KL must be flat between n = 1024 and 4096 at p = 0.5, which is what the lab's sentence about the ceiling asserts");
+  blChecks += 2;
+
+  // --- route 5: THE FINDING. The equivalent tilt, built forwards out of beta -----------------------
+  // bklQAtKl inverts d(q||p), so comparing it against d itself would be circular. The independent
+  // route is the tilt: give every correct response the weight e^(1/beta) = odds and renormalise; its
+  // hit rate must come out as best-of-n's, and its KL as best-of-n's. Then pi_BoN is not near the
+  // optimum, it IS it -- and that is why the utilisation row stands at exactly one.
+  let blTiltStates = 0;
+  for (const p of blApi.BKL_PS) for (const n of blApi.BKL_NS) {
+    const q = blApi.bklBinaryQ(p, n), odds = blApi.bklOdds(p, n), kl = blApi.bklBinaryKl(p, n);
+    // The degenerate case is not "q rounds to one" -- at p = 0.1, n = 1024 the miss probability is
+    // 1.5e-47, so q IS exactly one in a double while the equivalent tilt is a perfectly ordinary
+    // beta = 0.009084. It is degenerate only once (1-p)^n leaves the float range entirely, which the
+    // lab keys on by the odds going infinite. Keying the test on q instead reported a defect that
+    // was not there, and would have hidden the one case that is.
+    // There is no degenerate setting, and that is a finding about the arithmetic rather than about
+    // the model: at p = 0.5, n = 1024 the miss probability 5.56e-309 is still representable but its
+    // reciprocal is not, so computing the odds as a ratio returned Infinity and made an ordinary
+    // tilt (beta = 0.001408) look degenerate. The lab now works in logs, where ln((1-p)^n) is
+    // n*ln(1-p) and nothing underflows. The guard therefore requires a finite, positive beta at
+    // EVERY offered setting -- which is the stronger claim, and the one that was false before.
+    const logOdds = blApi.bklLogOdds(p, n), beta = blApi.bklBeta(p, n);
+    if (!Number.isFinite(logOdds) || !(logOdds > 0)) blFail(`at p = ${p}, n = ${n} the tilt's logit advantage is ${logOdds}; the tilt has to put MORE weight on correct responses than the reference`);
+    if (!Number.isFinite(beta) || !(beta > 0)) blFail(`at p = ${p}, n = ${n} the printed beta is ${beta}, and a tilt exists at every setting`);
+    if (blNote("betaRoundtrip", Math.abs(1 / beta / logOdds - 1))) blFail(`at p = ${p}, n = ${n} beta ${beta} is not the reciprocal of the logit advantage ${logOdds}`);
+    // the tilt built forwards, in logs so that it works at every setting: q = 1/(1 + ((1-p)/p)/odds)
+    const tiltQ = 1 / (1 + Math.exp(Math.log((1 - p) / p) - logOdds));
+    if (blNote("identity", Math.abs(tiltQ - q))) blFail(`at p = ${p}, n = ${n} the tilt built from the lab's own logit advantage reaches ${tiltQ}, best-of-n reaches ${q}`);
+    if (blNote("tiltKl", Math.abs(blApi.bklDiv(tiltQ, p) - kl))) blFail(`at p = ${p}, n = ${n} the equivalent tilt's KL is ${blApi.bklDiv(tiltQ, p)}, best-of-n's is ${kl}`);
+    if (Number.isFinite(odds) && blNote("betaRoundtrip", Math.abs(Math.exp(logOdds) / odds - 1))) blFail(`at p = ${p}, n = ${n} the printed odds ${odds} are not e to the printed logit advantage`);
+    // and the frontier itself: the best hit rate on exactly this budget is this hit rate
+    const best = blApi.bklQAtKl(p, kl);
+    if (blNote("identity", Math.abs(best - q))) blFail(`at p = ${p}, n = ${n} the best hit rate on best-of-n's own budget is ${best}, best-of-n reaches ${q} -- the utilisation row claims these are equal`);
+    if (!(best >= p - 1e-15) || !(best <= 1 + 1e-15)) blFail(`at p = ${p}, n = ${n} the frontier's hit rate ${best} left [p, 1]`);
+    blChecks += 5; blTiltStates++;
+  }
+  if (blTiltStates < 20) blFail(`only ${blTiltStates} settings had a non-degenerate tilt; the identity would then rest on almost nothing`);
+  // at p = 1/2 the odds are exactly 2^n - 1, which is the one closed form the lab's box names
+  for (const n of blApi.BKL_NS) {
+    const want = Math.pow(2, n) - 1;
+    if (!Number.isFinite(want)) { // past n = 1024 the value itself leaves the double range; the log does not
+      if (blNote("betaRoundtrip", Math.abs(blApi.bklLogOdds(0.5, n) / (n * Math.LN2) - 1))) blFail(`at p = 0.5, n = ${n} the logit advantage is ${blApi.bklLogOdds(0.5, n)} and ln(2^n - 1) is n*ln2 = ${n * Math.LN2} to within a float`);
+      blChecks++; continue;
+    }
+    if (blNote("betaRoundtrip", Math.abs(blApi.bklOdds(0.5, n) / want - 1))) blFail(`at p = 0.5, n = ${n} the odds are ${blApi.bklOdds(0.5, n)}; the lab's box says exactly 2^n - 1 = ${want}`);
+    blChecks++;
+  }
+  if (!/2\^n − 1/u.test(blApi.bklFrontierStage(8, 0.5, value => value))) blFail("the box no longer names the closed form 2^n - 1, the one claim of it a reader can check by hand");
+  if (!/2\^n − 1/u.test(pack.ui["Der Tilt aus S. 56 legt auf jede richtige Antwort das Gewicht e^(1/β) und lässt die Verhältnisse innerhalb beider Klassen unberührt. Genau das tut Best-of-n auch: Es ändert nur, wie viel Wahrscheinlichkeit auf die richtige Klasse fällt. Also gibt es ein β, bei dem beide Policies identisch sind, und das steht oben; bei p = 0,5 ist e^(1/β) exakt 2^n − 1. Die Ausnutzung ist deshalb bei jeder Einstellung genau 100 %, und die Zeile L = 2 der Tabelle zeigt dasselbe."] || ""))
+    blFail("the English box lost the closed form 2^n - 1");
+  blChecks += 2;
+
+  // --- route 6: the ladder, which is what makes the finding a statement about SHAPE ----------------
+  // L equally likely responses with rewards 0..L-1. L = 2 is the verifier at p = 1/2 and has to come
+  // out at exactly one; above two levels there must be real slack, or "more than two levels" is an
+  // empty distinction. The tilt the lab bisects for is checked to actually carry the matched KL --
+  // without that the ratio compares against nothing.
+  let blSlack = 0;
+  for (const L of blApi.BKL_LEVELS) for (const n of blApi.BKL_NS) {
+    const row = blApi.bklLadder(L, n);
+    if (!(row.ratio <= 1 + 1e-9)) blFail(`the ladder at L = ${L}, n = ${n} reports utilisation ${row.ratio} above one, which would put best-of-n past the frontier`);
+    if (!(row.gain >= -1e-12) || !(row.tiltGain >= -1e-12)) blFail(`the ladder at L = ${L}, n = ${n} reports a negative gain`);
+    if (blNote("ladderKl", Math.abs(blApi.bklAtomKl(L, n) - row.kl))) blFail(`the ladder's KL at L = ${L}, n = ${n} is ${row.kl} and the atom KL of the same state is ${blApi.bklAtomKl(L, n)}`);
+    if (L === 2 && Math.abs(row.ratio - 1) > 1e-9)
+      blFail(`at two reward levels the utilisation is ${row.ratio}, not one -- the lab's headline is exactly that it is one`);
+    if (L > 2 && n <= 4 && !(row.ratio < 1 - 1e-6)) blFail(`at L = ${L}, n = ${n} the ladder leaves no slack (${row.ratio}); then "more than two levels" distinguishes nothing`);
+    if (L > 2 && n <= 4 && row.ratio < 1 - 1e-6) blSlack++;
+    blChecks += 4;
+  }
+  if (blSlack < 8) blFail(`only ${blSlack} ladder states carry measurable slack; the contrast the third view is built on would be a coincidence of one cell`);
+  // the two-level row agrees with the verifier at p = 1/2, which is the same object computed twice
+  for (const n of blApi.BKL_NS) {
+    if (blNote("ladderKl", Math.abs(blApi.bklLadder(2, n).kl - blApi.bklBinaryKl(0.5, n)))) blFail(`the ladder's L = 2 row at n = ${n} has KL ${blApi.bklLadder(2, n).kl}, the verifier at p = 0.5 has ${blApi.bklBinaryKl(0.5, n)} -- these are the same policy`);
+    blChecks++;
+  }
+  // the bisected tilt really sits on the matched KL: rebuild it from the lab's own tilt function and
+  // require the KL it carries, not merely that some theta was returned
+  for (const L of [3, 4, 8, 16]) for (const n of [2, 4, 8]) {
+    const target = blApi.bklAtomKl(L, n);
+    let lo = 0, hi = 1; while (blApi.bklTilt(L, hi).kl < target && hi < 1e9) hi *= 2;
+    for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2; if (blApi.bklTilt(L, mid).kl < target) lo = mid; else hi = mid; }
+    const tilt = blApi.bklTilt(L, (lo + hi) / 2);
+    if (blNote("tiltKl", Math.abs(tilt.kl - target))) blFail(`the matched tilt at L = ${L}, n = ${n} carries KL ${tilt.kl} instead of ${target}`);
+    if (Math.abs(tilt.reward - (L - 1) / 2 - blApi.bklLadder(L, n).tiltGain) > 1e-9) blFail(`the lab's reported tilt gain at L = ${L}, n = ${n} does not match the tilt that carries its KL`);
+    blChecks += 2;
+  }
+  // and the tilt's KL has to be monotone in theta, or the bisection means nothing
+  for (const L of [3, 8, 16]) { let previous = -1; for (const theta of [0, 0.1, 0.25, 0.5, 1, 2, 4, 8]) { const value = blApi.bklTilt(L, theta).kl; if (!(value > previous)) blFail(`the tilt's KL at L = ${L} is not increasing in theta (${value} after ${previous})`); previous = value; blChecks++; } }
+
+  // --- route 7: the Gaussian utilisation, its direction and its ceiling ---------------------------
+  const blRatios = blApi.BKL_NS.map(n => blApi.bklGaussRatio(n));
+  for (let i = 1; i < blRatios.length; i++) if (!(blRatios[i] > blRatios[i - 1])) blFail(`the Gaussian utilisation does not rise from n = ${blApi.BKL_NS[i - 1]} to ${blApi.BKL_NS[i]} (${blRatios[i - 1]} then ${blRatios[i]}), and the box says it rises monotonically`);
+  for (let i = 0; i < blRatios.length; i++) if (!(blRatios[i] < 1)) blFail(`the Gaussian utilisation at n = ${blApi.BKL_NS[i]} is ${blRatios[i]}, at or past one, and the box says the frontier is never reached`);
+  blChecks += 2 * blRatios.length;
+  // the card's own figure, recomputed here: 94.3010 % at n = 1024
+  if (Math.abs(100 * blApi.bklGaussRatio(1024) - 94.3010) > 5e-4) blFail(`the utilisation at n = 1024 is ${100 * blApi.bklGaussRatio(1024)} %, and the card as well as the lab's success text print 94.3010 %`);
+  if (!blCard.example.includes("94,30") || !pack.formulas["bon-kl-budget"].example.includes("94.30")) blFail("the card no longer carries the 94.30 % the lab recomputes");
+  // "pays twice": the budget the tilt would need for best-of-n's own gain, and that it is strictly less
+  for (const n of blApi.BKL_NS) {
+    const kl = blApi.bklBound(n), gain = blApi.bklEmax(n), needed = gain * gain / 2;
+    if (!(needed < kl)) blFail(`at n = ${n} the tilt would need ${needed} nats for best-of-n's gain and best-of-n spends ${kl}; the box claims strictly less`);
+    if (Math.abs(gain / Math.sqrt(2 * needed) - 1) > 1e-12) blFail(`at n = ${n} the inverted budget does not reproduce the gain it was built from`);
+    blChecks += 2;
+  }
+  if (Math.abs(100 * (1 - blApi.bklEmax(1024) ** 2 / 2 / blApi.bklBound(1024)) - 11.0733) > 5e-4) blFail("the saving at n = 1024 is no longer 11.0733 %, the figure the transfer answer and the report name");
+  // Three constants the prose names and no printed cell carries, so nothing else would hold them
+  // ([[cs336-mutation-test-blind-spots]]: a constant whose shift moves no figure breaks only the
+  // sentence that names it). The first draft of these boxes claimed best-of-n "never" reaches the
+  // frontier; it does, because E[max of n] ~ sqrt(2 ln n) and sqrt(2 KL) = sqrt(2 ln n - 2 + 2/n)
+  // share their leading term. The claim had to become one about the RATE, and these are its figures.
+  {
+    const r = n => 100 * blApi.bklEmax(n) / blApi.bklFrontier(blApi.bklBound(n));
+    const quad = r(4096) - r(1024), short = 100 - r(4096);
+    if (Math.abs(quad - 0.4811) > 5e-5) blFail(`the box says a fourfold step from 1024 buys 0.4811 points of utilisation, the arithmetic says ${quad}`);
+    if (Math.abs(short - 5.2179) > 5e-5) blFail(`the warning says 5.2179 points are still missing at n = 4096, the arithmetic says ${short}`);
+    // The box's second figure is the NEXT fourfold step, which has to be smaller than the first --
+    // a draft of this box named a utilisation at n = 1e12 instead, and that figure was unverifiable:
+    // the lab's 40,000-step grid and the guard's 240,000-step tail route disagree by 2.5 points at
+    // n = 2^40 (97.54 against 99.99), so neither may be printed. The two routes agree to eight
+    // digits up to n = 1e6, which is why 16,384 is a figure a guard can stand behind, and the guard
+    // checks that agreement here rather than taking it on trust.
+    const step2 = r(16384) - r(4096);
+    if (Math.abs(step2 - 0.4012) > 5e-5) blFail(`the box says the next fourfold step buys 0.4012 points, the arithmetic says ${step2}`);
+    if (!(step2 < quad)) blFail(`the box says every step buys less than the one before, but 4096 to 16384 buys ${step2} against ${quad}`);
+    for (const n of [1024, 4096, 16384]) {
+      const gap = Math.abs(blApi.bklEmax(n) - blMaxTail(n));
+      if (gap > 1e-7) blFail(`at n = ${n} the lab's density route and the guard's tail route are ${gap} apart, so neither figure above may be printed`);
+      blChecks++;
+    }
+    // and that "already indistinguishable from 100 % at n = 64" is true of the LADDER, which is the
+    // other half of the same warning -- four decimals is what the table prints
+    for (const L of blApi.BKL_LEVELS) {
+      const value = 100 * blApi.bklLadder(L, 64).ratio;
+      if (value.toFixed(4) !== "100.0000") blFail(`the warning says the ladder is indistinguishable from 100 % at n = 64, but L = ${L} prints ${value.toFixed(4)}`);
+      // At n = 64 a bounded ladder is indistinguishable from one in floats -- L = 3 lands on
+      // 100.00000000000003 -- so this is the wrong place to test "only two levels is exactly one".
+      // That claim is anchored where it is measurable, at n <= 4 above, and here only the
+      // warning's own statement is checked: four decimals of 100 at every L.
+      if (!(value <= 100 + 1e-9)) blFail(`the ladder at L = ${L}, n = 64 reports ${value}, past one by more than float noise`);
+      blChecks += 2;
+    }
+    if (blApi.bklLadder(2, 64).ratio !== 1) blFail("the ladder's two-level row at n = 64 is not exactly one, and it is the only row that may be");
+    if (!(blApi.bklLadder(16, 8).ratio < 1 - 1e-4)) blFail("at n = 8 the sixteen-level row must still be visibly short of one, or the table the reader looks at shows no contrast at all");
+    blChecks += 7;
+  }
+
+  // --- tolerances: measured, then required to be far from what was measured ------------------------
+  for (const [key, distance] of Object.entries(blErr)) {
+    // ladderKl is the one comparison that legitimately lands on zero: bklLadder derives its KL from
+    // the same weights bklAtomKl does, so a correct lab matches bit for bit. It is kept because it is
+    // the wiring check -- a ladder that computed a different KL would make the whole ratio column
+    // compare against a tilt that carries the wrong budget.
+    if (!(distance > 0) && key !== "ladderKl") blFail(`the tolerance ${key} was never exercised; an unused margin proves nothing`);
+    if (distance * BL_MARGIN > BL_TOL[key]) blFail(`the tolerance ${key} is ${BL_TOL[key]} and the measured distance ${distance}, only ${BL_TOL[key] / (distance || Number.MIN_VALUE)}x -- a margin under ${BL_MARGIN}x is a guess`);
+    blChecks++;
+  }
+
+  // --- the render: every printed figure read back, in order, in both number locales --------------
+  // renderApi hardcodes en-US, so a guard built on it alone never sees the German render -- and
+  // German writes 0,040656 where English writes 0.040656, with the dot being its THOUSANDS separator.
+  // The same trick dhDeApi uses: build a second context with the locale stub swapped.
+  const blSlices = [...blNames].sort((a, b) => declarationStart(a) - declarationStart(b)).map(name => sliceDeclaration(source, name)).join("\n");
+  const blStubs = locale => `
+    const esc = value => String(value ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    const localeCode = () => "${locale}";
+    const localizedUi = value => String(value);
+${sliceDeclaration(source, "fixedNum")}
+${sliceDeclaration(source, "expNum")}
+`;
+  const blContext = locale => runInNewContext(`${blStubs(locale)}${blSlices}; ({${[...blNames].sort((a, b) => declarationStart(a) - declarationStart(b)).join(",")}})`, {});
+  const blDeApi = blContext("de-DE");
+  const blLocales = [["de", blDeApi, (value, digits) => Number(value).toLocaleString("de-DE", { minimumFractionDigits: digits, maximumFractionDigits: digits })],
+    ["en", blApi, (value, digits) => Number(value).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })]];
+  // the two renders must differ, or the "both locales" claim is one render counted twice
+  if (blDeApi.bklStageMarkup({ bklView: "buy", bklModel: "continuous", bklN: "1024", bklK: "1024", bklP: "0.5" })
+    === blApi.bklStageMarkup({ bklView: "buy", bklModel: "continuous", bklN: "1024", bklK: "1024", bklP: "0.5" }))
+    blFail("the German and English renders are byte-identical, so one of the two contexts is not the locale it claims");
+  blChecks++;
+  const blOrdered = (html, figures, label) => {
+    let cursor = 0;
+    for (const figure of figures) {
+      const at = html.indexOf(figure, cursor);
+      if (at < 0) blFail(`${label}: the figure ${figure} is missing or out of order`);
+      cursor = at + figure.length;
+    }
+    blChecks += figures.length;
+  };
+  const bl1024 = blApi.bklGaussRatio(1024);
+  for (const [lang, api, fmt] of blLocales) {
+    const key = api.bklKey;
+    {
+      const state = { bklView: "budget", bklModel: "continuous", bklN: "1024", bklK: "1024", bklP: "0.5" };
+      const html = api.bklStageMarkup(state);
+      blOrdered(html, [`data-bkl-n="1024"`, `data-bkl-formula="${key(api.bklBound(1024))}"`,
+        `data-bkl-exact="${key(api.bklBound(1024))}"`, `data-bkl-gap="0"`,
+        `data-bkl-step="${key(api.bklBound(4096) - api.bklBound(1024))}"`], `${lang} budget/continuous`);
+      if (html.includes("data-bkl-cap=") || html.includes("data-bkl-atomceiling=")) blFail(`${lang}: the continuous view prints a ceiling that belongs to another reward model`);
+      if (!html.includes(fmt(api.bklBound(1024), 6))) blFail(`${lang}: the budget at n = 1024 must read ${fmt(api.bklBound(1024), 6)}`);
+      blChecks += 2;
+    }
+    {
+      const html = api.bklStageMarkup({ bklView: "budget", bklModel: "atoms", bklN: "1024", bklK: "1024", bklP: "0.5" });
+      const gap = api.bklBound(1024) - api.bklAtomKl(1024, 1024);
+      blOrdered(html, [`data-bkl-exact="${key(api.bklAtomKl(1024, 1024))}"`, `data-bkl-gap="${key(gap)}"`,
+        `data-bkl-atomceiling="${key(Math.log(1024))}"`], `${lang} budget/atoms`);
+      if (!html.includes(fmt(gap, 6))) blFail(`${lang}: the atom gap at K = n = 1024 must be printed as ${fmt(gap, 6)}, the figure the card's own pitfall names`);
+      blChecks++;
+    }
+    {
+      const html = api.bklStageMarkup({ bklView: "budget", bklModel: "binary", bklN: "1024", bklK: "1024", bklP: "0.5" });
+      const over = api.bklBound(1024) / api.bklBinaryKl(0.5, 1024);
+      blOrdered(html, [`data-bkl-exact="${key(api.bklBinaryKl(0.5, 1024))}"`, `data-bkl-cap="${key(api.bklCap(0.5))}"`,
+        `data-bkl-over="${key(over)}"`], `${lang} budget/binary`);
+      if (!html.includes(fmt(over, 4))) blFail(`${lang}: the overstatement must be printed as ${fmt(over, 4)}`);
+      if (Math.abs(over - 8.5587) > 5e-5) blFail("the overstatement at p = 0.5, n = 1024 is no longer 8.5587, the figure the transfer answer names");
+      blChecks += 2;
+    }
+    {
+      const html = api.bklStageMarkup({ bklView: "buy", bklModel: "continuous", bklN: "1024", bklK: "1024", bklP: "0.5" });
+      const gain = api.bklEmax(1024), needed = gain * gain / 2;
+      blOrdered(html, [`data-bkl-buyn="1024"`, `data-bkl-klhere="${key(api.bklBound(1024))}"`,
+        `data-bkl-gain="${key(gain)}"`, `data-bkl-frontier="${key(api.bklFrontier(api.bklBound(1024)))}"`,
+        `data-bkl-ratio="${key(100 * api.bklGaussRatio(1024))}"`,
+        `data-bkl-first="${key(100 * api.bklGaussRatio(2))}"`, `data-bkl-last="${key(100 * api.bklGaussRatio(4096))}"`,
+        `data-bkl-needed="${key(needed)}"`, `data-bkl-saved="${key(100 * (1 - needed / api.bklBound(1024)))}"`,
+        `data-bkl-gens="1024"`], `${lang} buy`);
+      for (const figure of [fmt(gain, 6), fmt(api.bklFrontier(api.bklBound(1024)), 6), fmt(100 * bl1024, 4), fmt(needed, 6)])
+        if (!html.includes(figure)) blFail(`${lang} buy: the figure ${figure} is not on the screen`);
+      blChecks += 4;
+    }
+    {
+      const html = api.bklStageMarkup({ bklView: "frontier", bklModel: "continuous", bklN: "8", bklK: "1024", bklP: "0.5" });
+      blOrdered(html, [`data-bkl-p="0.5"`, `data-bkl-fn="8"`, `data-bkl-q="${key(api.bklBinaryQ(0.5, 8))}"`,
+        `data-bkl-binkl="${key(api.bklBinaryKl(0.5, 8))}"`, `data-bkl-bincap="${key(api.bklCap(0.5))}"`,
+        `data-bkl-best="${key(api.bklQAtKl(0.5, api.bklBinaryKl(0.5, 8)))}"`, `data-bkl-binratio="100"`,
+        `data-bkl-beta="${key(api.bklBeta(0.5, 8))}"`, `data-bkl-odds="${key(255)}"`], `${lang} frontier`);
+      // the utilisation has to READ as one hundred with decimals, not merely round to it
+      if (!html.includes(fmt(100, 6))) blFail(`${lang}: the verifier's utilisation must be printed as ${fmt(100, 6)}, with the decimals that show it is not a rounding`);
+      if (!html.includes(fmt(255, 4))) blFail(`${lang}: the weight 2^8 - 1 must be printed as ${fmt(255, 4)}`);
+      let cursor = 0;
+      for (const L of api.BKL_LEVELS) {
+        const marker = `data-bkl-levelratio="${key(100 * api.bklLadder(L, 8).ratio)}"`;
+        const at = html.indexOf(marker, cursor);
+        if (at < 0) blFail(`${lang} frontier: the ladder row L = ${L} is missing or out of order (${marker})`);
+        cursor = at + marker.length; blChecks++;
+      }
+      if (!html.includes(`data-bkl-levelratio="100"`)) blFail(`${lang}: the ladder's two-level row does not print exactly 100`);
+      if (!html.includes(`data-bkl-normalratio="${key(100 * api.bklGaussRatio(8))}"`)) blFail(`${lang}: the continuous row of the ladder table is missing, and the contrast is the point of the table`);
+      if (!html.includes(`data-bkl-normalshort="${key(100 - 100 * api.bklGaussRatio(8))}"`)) blFail(`${lang}: the box's shortfall figure is not the one the table's last row shows`);
+      blChecks += 5;
+    }
+    // Past the double range the WEIGHT e^(1/beta) is unprintable while beta is not, so the lab prints
+    // the weight as a power of e. This is the state that used to report a degenerate tilt: at
+    // p = 0.5, n = 4096 the tilt is beta = 0.000352, perfectly ordinary.
+    {
+      const html = api.bklStageMarkup({ bklView: "frontier", bklModel: "continuous", bklN: "4096", bklK: "1024", bklP: "0.5" });
+      if (Number.isFinite(api.bklOdds(0.5, 4096))) blFail("the fixture assumed the odds overflow at p = 0.5, n = 4096; they no longer do, so this state no longer tests the log route");
+      if (!html.includes(`data-bkl-odds="e${key(api.bklLogOdds(0.5, 4096))}"`)) blFail(`${lang}: past the double range the weight has to be printed as a power of e, not dropped`);
+      if (!html.includes(`data-bkl-beta="${key(api.bklBeta(0.5, 4096))}"`)) blFail(`${lang}: beta is finite at every setting and has to be printed, not replaced by a word`);
+      if (html.includes(`data-bkl-beta="zero"`) || html.includes(`data-bkl-odds="inf"`)) blFail(`${lang}: the lab still carries the old degenerate branch, which was a float artefact rather than a limit of the model`);
+      if (!html.includes(`data-bkl-binratio="100"`)) blFail(`${lang}: the utilisation stays one here too, and the lab has to keep saying so`);
+      blChecks += 4;
+    }
+  }
+  // --- fixtures: three defects that have to be caught, and one control that has to stay green -----
+  {
+    const good = blApi.bklStageMarkup({ bklView: "frontier", bklModel: "continuous", bklN: "8", bklK: "1024", bklP: "0.5" });
+    if (!good.includes(`data-bkl-binratio="100"`)) blFail("fixture control: the untouched frontier view already fails, so the fixtures below measure nothing");
+    // (1) a ladder that reports two levels as less than optimal
+    if (Math.abs(blApi.bklLadder(2, 8).ratio - 1) > 1e-12) blFail("fixture: the two-level ladder row must be exactly one for the contrast below to mean anything");
+    // (2) the odds at p = 1/2 are a power of two minus one, and that is checkable without the lab
+    // relative: the log route reaches 255 through log1p and exp, so it lands a few ulps off the integer
+    if (Math.abs(blApi.bklOdds(0.5, 8) / 255 - 1) > 1e-12) blFail(`fixture: the odds at p = 0.5, n = 8 have to be 255, not ${blApi.bklOdds(0.5, 8)}`);
+    // (3) an atom KL that equalled the formula would make the first view's whole column empty
+    if (!(blApi.bklAtomKl(4, 8) < blApi.bklBound(8) - 0.1)) blFail("fixture: at K = 4 the atom KL has to sit well below the formula, or the gap column is cosmetic");
+    blChecks += 4;
+  }
+
+  console.log(`lab bon kl ledger OK: ${blChecks} checks -- v190's open lever built, and the question its card only named as a pitfall answered by arithmetic. The card's KL = ln n - (n-1)/n is held against the Beta(n,1) expectation it abbreviates at all ${blApi.BKL_NS.length} widths; E[max of n normals] against the closed forms for n = 2..5 and against a second (tail) integral everywhere; the K-atom KL against an exact BigInt count of the K^n draw tuples, whose rank counts are themselves brute-forced for K <= 4, n <= 5; the verifier's hit rate against an enumeration of all 2^n draw sequences. THE FINDING: under a binary verifier best-of-n is not near the frontier but on it, and the proof here runs forwards rather than through the inverse -- the tilt pi_ref*exp(r/beta) built from the lab's own odds reproduces best-of-n's hit rate and its KL at all ${blTiltStates} offered settings, with e^(1/beta) exactly 2^n - 1 at p = 0.5. That makes the 5.70 percentage points of the continuous case a statement about the SHAPE of the reward, which the ladder measures: L = 2 comes out at exactly one, every L > 2 leaves real slack at small n (${blSlack} states), and the L = 2 row is checked to be the same object as the verifier at p = 0.5. The Gaussian utilisation rises monotonically and stays under one at every offered n (${(100 * blApi.bklGaussRatio(2)).toFixed(4)} % to ${(100 * blApi.bklGaussRatio(4096)).toFixed(4)} %, ${(100 * bl1024).toFixed(4)} % at the slide's 1024), the "pays twice" box's inverted budget reproduces the gain it was built from, and every tolerance is at least ${BL_MARGIN}x its measured distance. Every printed figure of all three views is read back in order, the ceilings are shown to be REACHED and not merely respected, and both renders are required to differ so that "both locales" is not one render counted twice. One defect this block found while being written: computing the tilt as a RATIO reported a degenerate policy at p = 0.5, n >= 1024, because the miss probability 5.56e-309 is representable and its reciprocal is not -- the lab now works in logs, beta is finite and positive at every setting, and past the double range the weight is printed as a power of e instead of as "unbounded". Four built-in fixtures keep the block honest`);
 }

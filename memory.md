@@ -2136,3 +2136,50 @@
   Sprung im Integranden; die Trapezregel verliert dort ihre spektrale Genauigkeit und liegt 3,77·10⁻¹⁰
   neben dem Dichte-Weg. Die zuerst gesetzte Toleranz 10⁻⁹ waere nur 2,65-fach gewesen; der Guard misst
   jetzt jeden Abstand und verlangt Faktor 50.
+
+## Zwei Rewardstufen lassen Best-of-n nichts zu verbessern (v191)
+
+- **Die Ausnutzung von Best-of-n haengt an der Form des Rewards, nicht an n.** v190 hat KL, Gewinn und
+  Grenze fuer n = 1024 hingestellt; die offene Frage war, wovon die 94,3010 % abhaengen. Antwort: von der
+  Zahl der Rewardstufen und davon, ob die obere Flanke beschraenkt ist.
+- **Bei einem binaeren Verifier ist Best-of-n die Optimalpolicy - exakt dieselbe Verteilung, nicht fast.**
+  Ein zweistufiger Reward hat genau eine Kennzahl zu verschieben, die Trefferrate; der Tilt
+  π_ref·exp(r/β) verschiebt genau die und laesst die Verhaeltnisse innerhalb beider Klassen unberuehrt.
+  Zu jedem n gehoert ein β mit e^(1/β) = q(1−p)/((1−q)p), bei p = 0,5 exakt 2^n − 1. Ausnutzung bei jedem
+  p und jedem n genau 100 %. **Folge fuer A5:** in der RLVR-Haelfte kauft GRPO nicht Reward je Nat, sondern
+  den Zeitpunkt der Zahlung - einmal im Training statt n Generierungen je Anfrage. In der DPO-Haelfte
+  (gelerntes Reward-Modell, Flanke) gilt dagegen die Rechnung von v190.
+- **Die Gegenrichtung: die Zahl der Stufen ist der Regler, die Beschraenktheit der Flanke das Vorzeichen.**
+  Gleichverteilte Leiter mit L Stufen, Gewinn ueber dem Referenzmittel: L = 2 exakt 1; L = 16 bei n = 2
+  94,9672 %; jede Leiter laeuft mit wachsendem n gegen 100 %, weil Best-of-n irgendwann sicher die beste
+  Antwort zieht. Der stetige normalverteilte Fall ist nach oben unbeschraenkt und liegt bei n = 4096 noch
+  5,2179 Prozentpunkte darunter (90,7749 % bei n = 2 bis 94,7821 % bei n = 4096). **Nicht** „erreicht die
+  Grenze nie": E[max von n] ~ sqrt(2 ln n) und sqrt(2 KL) = sqrt(2 ln n - 2 + 2/n) teilen ihren fuehrenden
+  Term, die Ausnutzung laeuft gegen eins - nur logarithmisch langsam (Vierfachschritt 1024 -> 4096:
+  0,4811 Punkte, der naechste 0,4012). Das war ein eigener Ueberclaim in der ersten Fassung.
+- **Eine Zahl, die zwei Rechenwege verschieden ausrechnen, darf nicht gedruckt werden.** Bei n = 2^40
+  liegen Dichte- und Tail-Integral fuer E[max] 2,5 Prozentpunkte auseinander (97,54 gegen 99,99), weil
+  Phi^(n-1) dort an der Gleitkommaauflaesung von Phi nahe eins haengt; bis n = 10^6 stimmen sie auf acht
+  Stellen. Die Grenze der Rechnung gehoert in den Guard, der die Uebereinstimmung an den gedruckten n
+  selbst prueft.
+- **Best-of-n zahlt zweimal.** Fuer denselben Gewinn braucht der Tilt bei n = 1024 nur Gewinn²/2 =
+  5,275530 statt 5,932448 Nats, also 11,0733 % weniger Budget - und eine Generierung statt 1024.
+- **Root Cause, die zweimal getaeuscht hat: ein Verhaeltnis kann ueberlaufen, wo sein Logarithmus endlich
+  bleibt.** Die Odds als `(1−w)(1−p)/(w·p)` gerechnet liefen bei p = 0,5 und n ≥ 1024 auf `Infinity`, weil
+  w = 5,56·10⁻³⁰⁹ darstellbar ist und 1/w nicht - und liessen einen voellig gewoehnlichen Tilt
+  (β = 0,000352 bei n = 4096) wie einen entarteten aussehen. In Logs gerechnet, ln((1−p)^n) = n·ln(1−p),
+  ist β an jeder Einstellung endlich und positiv. **Und die erste Guard-Fassung verzweigte auf `q >= 1`
+  statt auf die Ueberlauf-Bedingung** und meldete damit einen Defekt dort, wo keiner war (p = 0,1,
+  n = 1024: w = 1,5·10⁻⁴⁷, q in einem Double exakt eins, β = 0,009084 normal) - die falsche Verzweigung
+  haette genau den einen Fall verdeckt, der wirklich kaputt war. Lehre: die Abbruchbedingung einer
+  Pruefung auf die Groesse pruefen, die wirklich ueberlaeuft, nicht auf die, die danach auffaellig wird.
+- **Eine Aufzaehlung als „zweite Route" muss exakt sein, sonst misst sie ihre eigene Akkumulation.** Die
+  Summe ueber alle 2^n Zugfolgen in Floats lag bei p = 0,3 und n = 6 um 1,1·10⁻¹⁵ neben der geschlossenen
+  Form - mehr als deren eigene Rundung. In BigInt mit Nenner 10^n ist sie es nicht.
+- **`renderApi` verdrahtet `en-US` fest, also sieht ein darauf gebauter Guard den deutschen Render nie.**
+  Zweiten Kontext mit getauschtem Locale-Stub bauen (Muster `dhDeApi`) und verlangen, dass die beiden
+  Renders verschieden sind - sonst ist „beide Locales" ein zweimal gezaehlter Render. Dazu: `data-`Anker
+  aus `fixedNum` sind locale-abhaengig (1024 → „1.024" im Deutschen), ganzzahlige Anker gehoeren
+  locale-frei geschrieben.
+- **`alignment` ist eine Modul-ID, keine Assignment-ID.** Labs erreichen die A5-Seite ueber `MODULES`,
+  nicht ueber `ASSIGNMENTS` (a1 bis a5) und nicht ueber deren `missions`-Listen.
