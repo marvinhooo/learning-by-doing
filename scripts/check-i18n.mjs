@@ -38542,3 +38542,224 @@ ${sliceDeclaration(source, "fixedNum")}
 
   console.log(`card bon dead group OK: ${bonChecks} checks, lecture 16's best-of-n difficulty filtering made computable -- the filter's "fails on best-of-n" and GRPO's silent group are one event, so A5's optional pass@G log is exactly the all-wrong share (identity closed to 1 at every prior and group size, and shown NOT to close at any k < G) and only a lower bound on the silent share, the half no pass@k can see. The filter is Bayes with a conjugate prior, verified by the posterior's own moments against the prior's conditional in exact rational arithmetic, and it raises the silent share in all ${bonApi.BON_PRIORS.length * bonApi.BON_NS.length * bonApi.BON_GS.length} reachable combinations while shrinking the signal band -- direction robust, magnitude printed from the offered priors rather than typed. Every float of every reachable state is held against exact BigInt rationals, which is what the shifted moment needed: expanding it in moments of (1-p) alternates and returned 4.66 as a probability at G = 64, so the lab expands p' = s + (1-s)p with only positive terms and the guard requires every value inside [0,1]. The verdict turns at a bracketed crossover (s* = ${BD(bonStar, 6)} at the uniform prior, sign change held just either side, and the two curves required to meet again at s = 1 -- the reason a test on the right end reports no crossover at all), the row verdicts agree with s* in both directions, and the group-size lever is 9/(G + 9) from below with the half from above vanishing beside it: harmonic, since doubling G may never halve the share. The standard error's direction over G is measured per prior, not claimed, because one offered prior sends it the other way`);
 }
+
+// ---- card bon kl budget: what lecture 15's best-of-1024 costs in KL (v190) -------------------------
+//
+// L15 p. 54 lists, among the "reasonable stuff people thought about" before DPO, "Train a reward
+// model, get 1024 LM outputs, take the best one." It computes nothing about it. P. 56 gives the
+// closed-form maximizer of E[r] - beta*KL, and p. 63-64 warn about overoptimization. The app had the
+// objective, the KL card and the derivation, and named overoptimization only as a self-check question
+// -- a qualitative statement without a number. The card puts best-of-n on the KL axis the objective
+// is written in: KL = ln n - (n - 1)/n (exact for distinct rewards, an upper bound otherwise), the gain
+// sigma*E[max of n normals], and the frontier sigma*sqrt(2 KL) that the tilted optimum reaches when the
+// reward is normal under the reference.
+{
+  const bkFail = message => { throw new Error(`card bon kl budget: ${message}`); };
+  let bkChecks = 0;
+  // Every tolerance below is set against a measured distance and the measurement is held here: a
+  // tolerance within 50x of what the arithmetic actually leaves is a guess, not a margin.
+  const bkErr = { phi: 0, closed: 0, klIntegral: 0, routes: 0, tilt: 0, enum: 0 };
+  const BK_TOL = { phi: 5e-12, closed: 1e-10, klIntegral: 1e-9, routes: 5e-8, tilt: 1e-10, enum: 1e-12 };
+  const bkNote = (key, distance) => { bkErr[key] = Math.max(bkErr[key], distance); return distance > BK_TOL[key]; };
+
+  // --- the slide sentence, typed from the source ------------------------------------------------------
+  const BK_SRC = { bonSlide: 54, optimumSlide: 56, overoptSlide: 64, n: 1024,
+    sentence: "get 1024 LM outputs, take the best one" };
+
+  const bkCard = base.formulas.find(item => item.id === "bon-kl-budget");
+  const bkEn = englishFormulas["bon-kl-budget"];
+  if (!bkCard) bkFail("the card is not in FORMULAS");
+  if (!bkEn) bkFail("the card has no English twin");
+  if (!bkCard.answer || !bkEn.answer) bkFail("the card has no answer key in one language");
+  if (JSON.stringify(bkCard.sources) !== JSON.stringify(["l15"])) bkFail(`the card cites ${JSON.stringify(bkCard.sources)} instead of lecture 15 alone`);
+  bkChecks += 4;
+
+  // --- where the card is reachable from ----------------------------------------------------------------
+  const bkL15 = base.lectureGuides.l15.formulas;
+  // The card needs the tilt pi_ref * exp(r/beta) that dpo-derivation introduces, and the chain
+  // rlhf-objective -> dpo-derivation -> dpo is held closed by the dpo derivation block. So it goes
+  // directly after dpo, where slides 63-64 (overoptimization) also sit in the lecture.
+  if (bkL15.indexOf("bon-kl-budget") < 0 || bkL15.indexOf("bon-kl-budget") !== bkL15.indexOf("dpo") + 1 || bkL15.indexOf("dpo-derivation") > bkL15.indexOf("bon-kl-budget"))
+    bkFail("lecture 15 must print the card directly after dpo, behind the derivation whose tilt it uses");
+  for (const [id, lecture] of Object.entries(base.lectureGuides))
+    if (id !== "l15" && (lecture.formulas || []).includes("bon-kl-budget")) bkFail(`${id} curates the card, but only lecture 15 prints slide 54`);
+  const bkConcept = base.concepts.find(item => item.id === "rlhf");
+  if (!bkConcept || !bkConcept.formulas.includes("bon-kl-budget")) bkFail("the rlhf concept does not carry the card");
+  if (bkConcept.formulas[0] === "bon-kl-budget") bkFail("the card became the concept's first formula, which changes what uncurating lectures print");
+  if (base.formulaRefs.bon_kl_budget !== "L15 S. 54, 56, 63–64" || !englishSource.includes(`"bon_kl_budget": "L15 p. 54, 56, 63–64"`))
+    bkFail("the page reference is missing or wrong in one language");
+  bkChecks += 5;
+
+  // --- the slide sentence is quoted, verbatim, in both languages ------------------------------------
+  for (const [lang, card] of [["de", bkCard], ["en", bkEn]]) {
+    if (!card.purpose.includes(`„${BK_SRC.sentence}“`) && !card.purpose.includes(`“${BK_SRC.sentence}”`))
+      bkFail(`${lang}: the purpose no longer quotes slide ${BK_SRC.bonSlide} verbatim`);
+    const slide = lang === "de" ? "S." : "p.";
+    for (const page of [BK_SRC.bonSlide, BK_SRC.optimumSlide, BK_SRC.overoptSlide])
+      if (!new RegExp(`${slide.replace(".", "\\.")} ${page}\\b`).test([card.purpose, card.pitfall, card.example, card.vars.map(v => v[1]).join(" ")].join(" ")))
+        bkFail(`${lang}: the card no longer names slide ${page}`);
+    bkChecks += 4;
+  }
+
+  // --- second route for every number the card prints ---------------------------------------------------
+  // Phi by cumulative Simpson on a fine grid (no Math.erf in JS); E[max] on two routes that share only
+  // Phi, and Phi itself anchored at n = 2..5 against the closed forms of the first order statistics.
+  const BK_L = -12, BK_U = 12, BK_STEPS = 240000, bkH = (BK_U - BK_L) / BK_STEPS;
+  const bkPhi = new Float64Array(BK_STEPS + 1), bkPdf = new Float64Array(BK_STEPS + 1);
+  for (let i = 0; i <= BK_STEPS; i++) { const x = BK_L + i * bkH; bkPdf[i] = Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI); }
+  bkPhi[0] = 0;
+  for (let i = 1; i <= BK_STEPS; i++) {
+    const a = BK_L + (i - 1) * bkH, mid = a + bkH / 2;
+    const fm = Math.exp(-mid * mid / 2) / Math.sqrt(2 * Math.PI);
+    bkPhi[i] = bkPhi[i - 1] + bkH / 6 * (bkPdf[i - 1] + 4 * fm + bkPdf[i]);
+  }
+  if (bkNote("phi", Math.abs(bkPhi[BK_STEPS] - 1)) || bkNote("phi", Math.abs(bkPhi[BK_STEPS / 2] - 0.5))) bkFail(`the CDF table does not close: Phi(12) = ${bkPhi[BK_STEPS]}, Phi(0) = ${bkPhi[BK_STEPS / 2]}`);
+  bkChecks += 2;
+  const bkMaxDensity = n => { // route 1: E[max] = ∫ x · n φ Φ^(n-1) dx, trapezoid
+    let s = 0; for (let i = 0; i <= BK_STEPS; i++) { const x = BK_L + i * bkH, w = (i === 0 || i === BK_STEPS) ? 0.5 : 1; s += w * x * n * bkPdf[i] * Math.pow(bkPhi[i], n - 1); } return s * bkH;
+  };
+  const bkMaxTail = n => { // route 2: E[max] = ∫_0^∞ (1 − Φ^n) − ∫_{−∞}^0 Φ^n, trapezoid
+    let s = 0; const z = BK_STEPS / 2;
+    for (let i = 0; i <= BK_STEPS; i++) { const w = (i === 0 || i === BK_STEPS || i === z) ? 0.5 : 1, pn = Math.pow(bkPhi[i], n); s += i < z ? -w * pn : (i > z ? w * (1 - pn) : 0.5 * (1 - pn) - 0.5 * pn); }
+    return s * bkH;
+  };
+  const bkClosed = { 2: 1 / Math.sqrt(Math.PI), 3: 3 / (2 * Math.sqrt(Math.PI)),
+    4: 3 / Math.sqrt(Math.PI) * (0.5 + Math.asin(1 / 3) / Math.PI), 5: 5 / (2 * Math.sqrt(Math.PI)) * (0.5 + 3 * Math.asin(1 / 3) / Math.PI) };
+  for (const [n, exact] of Object.entries(bkClosed)) {
+    for (const [route, value] of [["density", bkMaxDensity(Number(n))], ["tail", bkMaxTail(Number(n))]])
+      if (bkNote("closed", Math.abs(value - exact))) bkFail(`E[max of ${n}] on the ${route} route is ${value}, the closed form is ${exact}`);
+    bkChecks += 2;
+  }
+  const bkKl = n => Math.log(n) - (n - 1) / n;
+  const bkKlIntegral = n => { // E over Beta(n,1) of ln(n u^(n-1)), with u = e^(-t), t ~ Exp(n): Simpson on [0, 60/n]
+    const T = 60 / n, m = 20000, h = T / m; let s = 0;
+    for (let i = 0; i <= m; i++) { const t = i * h, w = (i === 0 || i === m) ? 1 : (i % 2 ? 4 : 2); s += w * n * Math.exp(-n * t) * (Math.log(n) - (n - 1) * t); }
+    return s * h / 3;
+  };
+  const bkRows = {};
+  for (const n of [2, 4, 8, 16, 64, 256, 1024, 4096]) {
+    const kl = bkKl(n), d = bkMaxDensity(n), t = bkMaxTail(n);
+    if (bkNote("klIntegral", Math.abs(kl - bkKlIntegral(n)))) bkFail(`n = ${n}: ln n − (n − 1)/n = ${kl} disagrees with the expectation it abbreviates (${bkKlIntegral(n)})`);
+    if (bkNote("routes", Math.abs(d - t))) bkFail(`n = ${n}: the two routes to E[max] disagree (${d} against ${t})`);
+    const opt = Math.sqrt(2 * kl);
+    if (!(d < opt)) bkFail(`n = ${n}: best-of-n beats the frontier (${d} against ${opt}), so the frontier is wrong`);
+    bkRows[n] = { kl, gain: d, opt, ratio: d / opt };
+    bkChecks += 3;
+  }
+  const bkNs = Object.keys(bkRows).map(Number);
+  for (let i = 1; i < bkNs.length; i++)
+    if (!(bkRows[bkNs[i]].ratio > bkRows[bkNs[i - 1]].ratio)) bkFail(`the efficiency falls from n = ${bkNs[i - 1]} to n = ${bkNs[i]}`);
+  bkChecks += bkNs.length - 1;
+
+  // The frontier itself: tilt N(0,1) by exp(r/beta) and integrate -- mean 1/beta, KL 1/(2 beta^2).
+  for (const beta of [0.25, 0.5, 1, 2]) {
+    let z = 0, m1 = 0, kl = 0;
+    for (let i = 0; i <= BK_STEPS; i++) { const x = BK_L + i * bkH, w = (i === 0 || i === BK_STEPS) ? 0.5 : 1, q = bkPdf[i] * Math.exp(x / beta); z += w * q; m1 += w * q * x; }
+    z *= bkH; m1 = m1 * bkH / z;
+    for (let i = 0; i <= BK_STEPS; i++) { const x = BK_L + i * bkH, w = (i === 0 || i === BK_STEPS) ? 0.5 : 1, q = bkPdf[i] * Math.exp(x / beta) / z; kl += w * q * Math.log(q / bkPdf[i]); }
+    kl *= bkH;
+    if (bkNote("tilt", Math.abs(m1 - 1 / beta)) || bkNote("tilt", Math.abs(kl - 1 / (2 * beta * beta))) || bkNote("tilt", Math.abs(m1 - Math.sqrt(2 * kl))))
+      bkFail(`beta = ${beta}: the tilted optimum has mean ${m1} and KL ${kl}, not 1/beta and 1/(2 beta^2), so gain = sqrt(2 KL) does not hold`);
+    bkChecks += 1;
+  }
+
+  // Binary verifier: ties everywhere, the formula is only a bound, the true KL is capped at ln(1/p).
+  const bkKlBinary = (p, n) => { const q = 1 - p, a = 1 - Math.pow(q, n), b = Math.pow(q, n); return a * Math.log(a / p) + (b > 0 ? b * Math.log(b / q) : 0); };
+  for (const p of [0.01, 0.1, 0.25, 0.5, 0.75, 0.9])
+    for (const n of bkNs) {
+      const k = bkKlBinary(p, n);
+      if (!(k <= bkKl(n) + 1e-12)) bkFail(`binary p = ${p}, n = ${n}: KL ${k} exceeds the distinct-reward formula ${bkKl(n)}, so the bound the pitfall states is false`);
+      if (!(k <= Math.log(1 / p) + 1e-12)) bkFail(`binary p = ${p}, n = ${n}: KL ${k} exceeds ln(1/p) = ${Math.log(1 / p)}`);
+      bkChecks += 2;
+    }
+
+  // Second route for the binary KL: enumerate every ordered n-tuple of draws from a small support,
+  // output the first correct draw (the first draw if none is correct), and take the KL of what comes
+  // out. The closed form a·ln(a/p) + b·ln(b/q) has to match it, including its second term, which the
+  // bounds above see only where it happens to push the value over the formula.
+  const bkEnum = (probs, correct, n) => {
+    const out = probs.map(() => 0);
+    const walk = (depth, prob, first, firstCorrect) => {
+      if (depth === n) { out[firstCorrect >= 0 ? firstCorrect : first] += prob; return; }
+      for (let i = 0; i < probs.length; i++)
+        walk(depth + 1, prob * probs[i], depth === 0 ? i : first, firstCorrect >= 0 ? firstCorrect : (correct[i] ? i : -1));
+    };
+    walk(0, 1, -1, -1);
+    return out.reduce((sum, q, i) => sum + (q > 0 ? q * Math.log(q / probs[i]) : 0), 0);
+  };
+  const BK_TOY = [0.2, 0.3, 0.1, 0.4];
+  for (const correct of [[1, 1, 0, 0], [1, 0, 0, 0], [0, 1, 1, 1]]) {
+    const p = BK_TOY.reduce((sum, q, i) => sum + (correct[i] ? q : 0), 0);
+    for (let n = 1; n <= 6; n++) {
+      const direct = bkEnum(BK_TOY, correct, n), closed = bkKlBinary(p, n);
+      if (bkNote("enum", Math.abs(direct - closed))) bkFail(`binary p = ${p}, n = ${n}: enumeration gives KL ${direct}, the closed form ${closed}`);
+      bkChecks++;
+    }
+  }
+  // K equally likely responses with distinct rewards: best-of-n outputs the i-th best with
+  // (i/K)^n − ((i − 1)/K)^n. The KL lies strictly below ln n − (n − 1)/n at every K and rises to it --
+  // the formula is the continuum limit, not a property of distinct rewards. K = 2 is the binary
+  // verifier at p = 1/2, a third route to bkKlBinary.
+  const bkKlAtoms = (n, K) => { let sum = 0; for (let i = 1; i <= K; i++) { const q = Math.pow(i / K, n) - Math.pow((i - 1) / K, n); if (q > 0) sum += q * Math.log(K * q); } return sum; };
+  const BK_KS = [2, 8, 64, 1024, 4096, 32768];
+  for (const n of [8, 1024]) {
+    let previous = -Infinity;
+    for (const K of BK_KS) {
+      const value = bkKlAtoms(n, K);
+      if (!(value < bkKl(n))) bkFail(`n = ${n}, K = ${K}: the discrete KL ${value} reaches the formula ${bkKl(n)}, so it is not the bound the pitfall calls it`);
+      if (!(value > previous)) bkFail(`n = ${n}: the discrete KL does not rise from K = ${BK_KS[BK_KS.indexOf(K) - 1]} to K = ${K}`);
+      previous = value; bkChecks += 2;
+    }
+    if (!(bkKl(n) - previous < 1e-4)) bkFail(`n = ${n}: at K = ${BK_KS[BK_KS.length - 1]} the discrete KL is still ${bkKl(n) - previous} below the formula, so the limit is not shown`);
+    bkChecks++;
+  }
+  for (const n of bkNs) {
+    if (bkNote("enum", Math.abs(bkKlAtoms(n, 2) - bkKlBinary(0.5, n)))) bkFail(`n = ${n}: two equally likely responses and the binary verifier at p = 1/2 disagree`);
+    bkChecks++;
+  }
+  const bkAtomGap = bkKl(1024) - bkKlAtoms(1024, 1024);
+
+  for (const key of Object.keys(BK_TOL)) {
+    if (!(bkErr[key] > 0)) bkFail(`the ${key} distance measured exactly zero, so that comparison never ran`);
+    if (bkErr[key] * 50 > BK_TOL[key]) bkFail(`the ${key} tolerance ${BK_TOL[key]} is within 50x of the measured distance ${bkErr[key]}`);
+    bkChecks += 2;
+  }
+
+  // --- the printed numbers, read back out of both languages, in order ---------------------------------
+  const r1024 = bkRows[1024], r4096 = bkRows[4096];
+  const bkBin = bkKlBinary(0.5, 1024);
+  const step = bkKl(4096) - bkKl(1024);
+  const BK_PRINTED = {
+    example: [["ln 1024", null], ["1023/1024", null], [Math.log(1024), 6], [1023 / 1024, 6], [r1024.kl, 6], [r1024.gain, 6], [r1024.gain, 4], [r1024.kl, 6], [r1024.opt, 6], [r1024.opt, 4], [r1024.gain, 6], [r1024.opt, 6], [100 * r1024.ratio, 2]],
+    answer: [[Math.log(4), 6], [3 / 4096, 6], [step, 4], [r1024.gain, 4], [r4096.gain, 4]],
+    pitfall: [[bkAtomGap, 4], [bkBin, 4], [r1024.kl, 4], [100 * r1024.ratio, 2]],
+    check: [[step, 4]]
+  };
+  const bkFmt = (value, digits, lang) => { const s = value.toFixed(digits); return lang === "de" ? s.replace(".", ",") : s; };
+  for (const [field, expected] of Object.entries(BK_PRINTED)) {
+    for (const [lang, card] of [["de", bkCard], ["en", bkEn]]) {
+      let at = 0; const text = card[field];
+      for (const [value, digits] of expected) {
+        const token = digits === null ? value : bkFmt(value, digits, lang);
+        const found = text.indexOf(token, at);
+        if (found < 0) bkFail(`${lang} ${field}: "${token}" is missing or out of order (searched from character ${at})`);
+        at = found + token.length; bkChecks++;
+      }
+    }
+  }
+  // the two figures the vars row quotes
+  for (const [lang, card] of [["de", bkCard], ["en", bkEn]]) {
+    const row = card.vars.find(v => v[0].startsWith("E[max"));
+    if (!row) bkFail(`${lang}: the vars no longer explain E[max]`);
+    for (const token of [bkFmt(bkRows[2].gain, 4, lang), bkFmt(r1024.gain, 4, lang)])
+      if (!row[1].includes(token)) bkFail(`${lang}: the vars row no longer quotes ${token}`);
+    bkChecks += 3;
+  }
+  // The rounding the prose relies on must not be a coincidence of the last digit: 94,30 % has to be
+  // the two-digit rounding of a ratio that is not within 1e-4 of a rounding boundary.
+  const bkFrac = 100 * r1024.ratio * 100 % 1;
+  if (Math.abs(bkFrac - 0.5) < 0.01) bkFail(`the printed 94.30 % sits on a rounding boundary (${100 * r1024.ratio})`);
+  bkChecks++;
+
+  console.log(`card bon kl budget OK: ${bkChecks} checks -- lecture 15's best-of-1024 (p. ${BK_SRC.bonSlide}) on the KL axis of p. ${BK_SRC.optimumSlide}: KL = ln n − (n − 1)/n checked against the Beta(n,1) expectation it abbreviates at ${bkNs.length} widths, E[max of n normals] on two routes anchored at n = 2..5 against their closed forms, the tilted optimum's gain = sqrt(2 KL) integrated at 4 betas, best-of-n below that frontier everywhere and rising toward it (${(100 * bkRows[2].ratio).toFixed(2)} % at n = 2, ${(100 * r1024.ratio).toFixed(2)} % at n = 1024), and the binary-verifier KL under both ln(1/p) and the formula over 6 × ${bkNs.length} settings (${bkBin.toFixed(4)} against ${r1024.kl.toFixed(4)} nats at p = 0.5, n = 1024) and equal to an enumeration of every draw sequence; the formula shown to be the continuum limit rather than a property of distinct rewards -- K equally likely responses stay below it at every K and rise to it (${bkAtomGap.toFixed(4)} nats short at n = K = 1024); every tolerance at least 50x its measured distance; every printed figure read back in order in both languages`);
+}

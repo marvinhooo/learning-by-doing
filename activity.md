@@ -2,6 +2,54 @@
 
 Iteration Counter: 70
 
+## v190 - 2026-12-03 - Best-of-1024 als Policy: was Lecture 15 S. 54 in KL kostet
+
+- Status: abgeschlossen, im selben geplanten Lauf wie der Abschluss von v189 (Zaehler dort mitgezaehlt).
+  Gebaut im zugewiesenen Worktree `quirky-mclaren-77cc05` nach `git merge --ff-only` auf v189; der
+  Kettenkopf heisst danach `claude/quirky-mclaren-77cc05`.
+- **Befund: Lecture 15 S. 54 nennt Best-of-n als Policy und rechnet sie nie.** Unter „Some reasonable stuff
+  people thought about" steht „Train a reward model, get 1024 LM outputs, take the best one." S. 56 gibt die
+  geschlossene Optimalpolicy von max E[r] − β·KL, S. 63–64 warnen vor Overoptimization. Die App hatte das
+  Ziel (`rlhf-objective`), die KL-Karte und die DPO-Herleitung, nannte Overoptimization aber nur als
+  Selbstcheck-Frage („Woran wuerdest du Reward Overoptimization … erkennen?") - qualitative Aussage ohne
+  Zahl. `1024 LM`, `ln n − (n−1)/n`, KL eines Best-of-n: null Treffer.
+- **Was die Karte rechnet.** KL(π_BoN ‖ π_ref) ≤ ln n − (n − 1)/n, bei n = 1024 also 5,932448 Nats; der
+  Gewinn bei normalverteiltem Reward ist σ·E[max von n Standardnormalen] = 3,2482·σ; die beste Policy mit
+  derselben KL - der Tilt π_ref·exp(r/β) von S. 56 - holt σ·√(2·KL) = 3,4445·σ. Best-of-1024 erreicht
+  also **94,30 %** der Grenze (90,77 % bei n = 2, steigend). Jede Vervierfachung von n kostet nur
+  ln 4 − 3/(4n) Nats (1,3856 bei n = 1024), aber viermal so viel Inferenz bei jeder Anfrage: Best-of-n ist
+  die ehrliche Baseline eines RLHF-Laufs und selten das Produkt.
+- **Fund beim Bauen der Gegenprobe: mein eigener erster Satz war falsch.** Der Entwurf sagte, die Formel sei
+  „exakt, wenn verschiedene Antworten verschiedene Rewards haben". Fuer endlich viele Antworten stimmt das
+  nicht: bei K gleich wahrscheinlichen Antworten mit verschiedenen Rewards liegt der KL bei jedem K
+  darunter (n = K = 1024: 0,0407 Nats) und naehert sich der Formel erst im Grenzfall. Die Formel ist der
+  stetige Grenzwert, keine Eigenschaft verschiedener Rewards. Bei einem binaeren Verifier ist sie eine
+  schlechte Schranke: dort ist der KL hoechstens ln(1/p), bei p = 0,5 und n = 1024 also 0,6931 statt 5,9324.
+  Karte (Zeile, Lesart, Beispiel, Fallstrick) und `expr` (jetzt ≤) entsprechend geaendert.
+- Formelkarte `bon-kl-budget` (DE/EN), Lecture 15 direkt hinter `dpo`, im Konzept `rlhf`, Seitenverweis
+  „L15 S. 54, 56, 63–64". 135 -> 136 Formeln. Der erste Platz - zwischen `rlhf-objective` und
+  `dpo-derivation`, nach Folienreihenfolge 54 vor 56 - brach die Pruefung `card dpo derivation`, die die
+  Kette Ziel -> Herleitung -> DPO-Loss geschlossen haelt. Das war die richtige Ablehnung: die Karte braucht
+  den Tilt von S. 56, den erst `dpo-derivation` einfuehrt, und hinter `dpo` steht sie dort, wo die Lecture
+  mit S. 63–64 (Overoptimization) weitergeht. Dazu fand die Suite eine deutsche Alias-Liste
+  („ueberoptimierung") ohne englisches Gegenstueck - jetzt mit eigenem englischen `aliases`.
+- Guard-Block `card bon kl budget` (145 -> 146 Bloecke, 275 Pruefungen): KL-Formel gegen den
+  Erwartungswert, den sie abkuerzt; E[max] auf zwei Wegen, verankert an den geschlossenen Formen fuer
+  n = 2 … 5; der Tilt numerisch integriert (Mittel 1/β, KL 1/(2β²)); der binaere KL gegen eine Aufzaehlung
+  aller Ziehungsfolgen; die K-Atome als Grenzwertnachweis; jede Toleranz mindestens 50-fach ueber ihrem
+  gemessenen Abstand; jede gedruckte Zahl in Reihenfolge in beiden Sprachen.
+- **Mutationstest:** 41 Mutationen, **37 vom neuen Block gefangen, 0 entkommen**, 1 von einer vorhandenen
+  Pruefung gefangen (abgeloester deutscher Antwortschluessel - `explanation is too shallow`), 3 gruene
+  Kontrollen, Kontrolle vor und nach gruen; einmal an einer Kopie, dann unveraendert im echten Worktree.
+  Darunter sechs Mutationen am Guard selbst (geschlossene Form, Tilt, KL-Formel, Toleranz ohne Messung,
+  getippter Foliensatz, Knick der Tail-Route) - die Gegenprobe ist also selbst geprueft.
+- **Kein Browsertest** (geplanter Lauf); die Karte hat kein Lab, der eingebaute Render-Sweep und
+  `formula field fallthrough` pruefen die englische Karte.
+- Cache-Bump auf **v166** (sw.js zweimal, index.html, README; README-Zaehlungen 136 Formeln, 72 Labs).
+- Volle Suite gruen: **146 OK-Zeilen, exit 0**, 7:57 min. Commits: siehe den naechsten Absatz in `memory.md`/Bericht;
+  Branch `claude/quirky-mclaren-77cc05` auf v189 (`8566b01`).
+- Der Iteration Counter wurde nicht erneut erhoeht: v190 entstand im selben geplanten Lauf, der bei v189 gezaehlt ist.
+
 ## v189 - 2026-12-01/03 - Die zwei Achten: Best-of-8-Filter gegen Gruppe von 8
 
 - Status: abgeschlossen in drei geplanten Laeufen, Zaehler 67 -> 68 (01.12.), 68 -> 69 (02.12.) und 69 -> 70

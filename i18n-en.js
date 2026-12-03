@@ -6037,6 +6037,47 @@ window.CS336_EN = Object.freeze({
       "check": "Which risk increases with too small β?",
       "answer": "With too small β, the binding to the reference policy is weak, allowing the policy to aggressively exploit the reward proxy. This increases risks such as reward hacking, loss of language quality, mode collapse, and strong distributional drift."
     },
+    "bon-kl-budget": {
+      "cat": "Alignment",
+      "title": "Best-of-n as a policy: what 1024 samples cost in KL",
+      "expr": "KL(π_BoN ‖ π_ref) ≤ ln n − (n − 1)/n   ·   gain_BoN = σ·E[max(Z₁, …, Z_n)]   ·   gain_opt = σ·√(2·KL)",
+      "latex": "\\mathrm{KL}(\\pi_{BoN}\\Vert\\pi_{ref})\\le\\ln n-\\frac{n-1}{n}\\qquad \\text{gain}_{BoN}=\\sigma\\,\\mathbb E[\\max(Z_1,\\dots,Z_n)]\\qquad \\text{gain}_{opt}=\\sigma\\sqrt{2\\,\\mathrm{KL}}",
+      "read": "The first line says how far the best-of-n policy can at most move away from the policy that samples the candidates, measured in nats: it grows only logarithmically in n, and equality holds when no single response carries appreciable probability. The second says how much reward it collects for that, in units of the reward's spread σ. The third is the ceiling that no policy with the same KL can exceed when the reward is normally distributed under the reference.",
+      "purpose": "Lecture 15 p. 54 names “get 1024 LM outputs, take the best one” as one of the routes before DPO and does not compute it; p. 56 gives the closed-form optimal policy of the KL-regularized objective. The card puts both on the same axis: what does best-of-n cost in KL, what does it buy in reward, and how close does it sit to the best policy with the same KL?",
+      "dims": "KL in nats (natural logarithm). n is a count. Gain and σ carry the unit of the reward; E[max(Z₁, …, Z_n)] and √(2·KL) are dimensionless.",
+      "vars": [
+        [
+          "n",
+          "number of candidates per prompt; Lecture 15 p. 54 names 1024"
+        ],
+        [
+          "π_ref",
+          "policy that samples the candidates, for example the SFT model"
+        ],
+        [
+          "π_BoN",
+          "policy that draws n responses and outputs the one with the highest reward; its weights are those of π_ref"
+        ],
+        [
+          "KL",
+          "Kullback-Leibler distance from π_BoN to π_ref, in nats"
+        ],
+        [
+          "σ",
+          "spread of the reward under π_ref"
+        ],
+        [
+          "E[max(Z₁, …, Z_n)]",
+          "expected maximum of n independent standard normals: 0.5642 at n = 2, 3.2482 at n = 1024"
+        ]
+      ],
+      "intuition": "Best-of-n changes not a single weight and is still a new policy: for a continuous reward, a response whose reward lies above a share u of all responses has its probability multiplied by n·u^(n−1) — more often when u is close to one, less often otherwise. The KL is the expected logarithm of that factor, and it comes to ln n − (n − 1)/n. Because n sits inside the logarithm, every quadrupling of n costs only ln 4 − 3/(4n) more nats — but four times the inference, on every request.",
+      "pitfall": "ln n − (n − 1)/n is an upper bound, exact only in the limit where every single response carries a vanishing probability and no two share a reward — nearly met by long responses and a continuous reward model. With only K equally likely responses the KL lies below it, at n = 1024 and K = 1024 by 0.0407 nats. With a binary verifier the bound is poor: best-of-n then outputs a correct response as soon as one is among the candidates, and can never move further from π_ref than ln(1/p) — at p = 0.5 and n = 1024 that is 0.6931 nats instead of 5.9324. And the 94.30 % against the optimum hold for a normally distributed reward; the KL formula does not need that assumption. In both cases what is measured is the reward model's reward, not true quality — the gap between the two is what p. 64 calls overoptimization.",
+      "example": "Take n = 1024 as on p. 54. (1) For a continuous reward equality holds: KL = ln 1024 − 1023/1024 = 6.931472 − 0.999023 = 5.932448 nats. (2) The expected maximum of 1024 standard normals is 3.248240, so the gain is 3.2482·σ. (3) The best policy with the same KL gets √(2·5.932448) = 3.444546, so 3.4445·σ. (4) Ratio 3.248240/3.444546 = 94.30 %. Best-of-1024 therefore sits almost on the frontier — and pays 1024 generations per prompt for it, on every request.",
+      "aliases": "best-of-n best of 1024 kl budget rejection sampling overoptimization reward model nats",
+    "check": "Why does the step from best-of-1024 to best-of-4096 cost only 1.3856 more nats of KL but four times the inference — and what follows for the choice between sampling and training?",
+      "answer": "Because n sits inside the logarithm: KL(4n) − KL(n) = ln 4 − 3/(4n), so at n = 1024 it is 1.386294 − 0.000732 = 1.3856 nats. The gain only grows from 3.2482·σ to 3.6261·σ. Best-of-n therefore gets almost the best that can be had for that KL, but pays on every single request. A trained policy (PPO, DPO) pays once in training and then samples once. That makes best-of-n the honest baseline an RLHF run has to be measured against, and rarely the product."
+    },
     "dpo-derivation": {
       "cat": "Alignment",
       "title": "Where DPO comes from: derivation from the RLHF objective",
@@ -6610,6 +6651,7 @@ window.CS336_EN = Object.freeze({
     "gspo_ratio": "A5 p. 32–35 · L16 p. 30–36",
     "ppo_clip": "A5 p. 34–35",
     "bon_dead_group": "L16 p. 52–53, 63 · A5 §5, §6.4",
+    "bon_kl_budget": "L15 p. 54, 56, 63–64",
     "bradley_terry": "A5 Supplement p. 15",
     "dpo": "A5 Supplement p. 15–17 · L15 p. 55–58"
   },
