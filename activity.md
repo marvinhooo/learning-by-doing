@@ -46,7 +46,7 @@ Iteration Counter: 70
 - **Kein Browsertest** (geplanter Lauf); die Karte hat kein Lab, der eingebaute Render-Sweep und
   `formula field fallthrough` pruefen die englische Karte.
 - Cache-Bump auf **v166** (sw.js zweimal, index.html, README; README-Zaehlungen 136 Formeln, 72 Labs).
-- Volle Suite gruen: **146 OK-Zeilen, exit 0**, 7:57 min. Commits: siehe den naechsten Absatz in `memory.md`/Bericht;
+- Volle Suite gruen: **146 OK-Zeilen, exit 0**, 7:57 min. Commits: `283f531` (feat), danach der Bericht;
   Branch `claude/quirky-mclaren-77cc05` auf v189 (`8566b01`).
 - Der Iteration Counter wurde nicht erneut erhoeht: v190 entstand im selben geplanten Lauf, der bei v189 gezaehlt ist.
 
@@ -122,7 +122,7 @@ Iteration Counter: 70
   englischen Felder nachgetragen. Lehre: ein Doku-Fehler vorne in der Suite verdeckt Inhaltsfehler
   hinten - „scheitert nur an der Doku" war eine Vermutung ueber alle folgenden Bloecke, und sie war falsch.
 - Volle Suite gruen (Lauf 3): **145 OK-Zeilen, exit 0**, 7:58 min. Render-Sweep 1.798 Renders ueber 72 von 72
-  Labs. Commits im Worktree `wt189`, Branch `claude/deep-review-v189`.
+  Labs. Commits `a7e2106` (feat) und `8566b01` (Bericht) im Worktree `wt189`, Branch `claude/deep-review-v189`.
 - Der Iteration Counter wurde erhoeht, da alle drei gezaehlten Laeufe ueber einen Scheduled Task starteten.
 
 ## v188 - 2026-11-30 - Token Dropping: der Batch entscheidet, nicht deine Sequenz

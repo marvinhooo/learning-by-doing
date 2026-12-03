@@ -2112,3 +2112,27 @@
   Detailseiten statt 135 und eine Karte ohne englische `expr`, also deutsche Formelzeile im Englischen. Wer
   einen Lauf birgt, muss die Suite **bis zum Ende** gruen sehen; „scheitert nur an der Doku" ist eine
   Vermutung ueber alles, was danach kommt.
+
+## Best-of-n als Policy: KL-Budget und Grenze (v190)
+
+- **Lecture 15 S. 54 nennt „get 1024 LM outputs, take the best one" und rechnet es nie.** Best-of-n ist die
+  eine Policy, deren Abstand zur Referenz man ohne Training kennt: KL(π_BoN ‖ π_ref) ≤ ln n − (n − 1)/n,
+  bei n = 1024 also 5,932448 Nats. Der Gewinn bei normalverteiltem Reward ist σ·E[max von n
+  Standardnormalen] (3,2482·σ bei n = 1024).
+- **Die Grenze ist S. 56.** Der Tilt π_ref·exp(r/β) kostet bei normalverteiltem Reward σ²/(2β²) Nats und
+  holt σ²/β, also Gewinn = σ·√(2·KL). Best-of-n erreicht davon 90,77 % (n = 2) bis 94,30 % (n = 1024),
+  steigend. Jede Vervierfachung von n kostet ln 4 − 3/(4n) Nats, aber viermal so viel Inferenz bei
+  jeder Anfrage - Best-of-n ist die ehrliche Baseline eines RLHF-Laufs, selten das Produkt.
+- **Die Formel ist der stetige Grenzwert, keine Eigenschaft verschiedener Rewards.** Mit K gleich
+  wahrscheinlichen Antworten, alle mit verschiedenem Reward, liegt der KL bei jedem K darunter
+  (n = K = 1024: 0,0407 Nats) und erreicht die Formel erst im Grenzfall. Bei einem binaeren Verifier ist
+  der KL hoechstens ln(1/p) - bei p = 0,5 und n = 1024 0,6931 statt 5,9324, Faktor 8,56. K = 2 ist genau
+  der binaere Verifier bei p = ½.
+- **Lehre fuer die Arbeit: der erste Satz eines Fallstricks ist eine Behauptung wie jede Zahl.** „Exakt,
+  wenn verschiedene Antworten verschiedene Rewards haben" klang wie Lehrbuch und war falsch; gefunden erst,
+  als der Guard eine zweite, diskrete Rechnung neben die stetige stellte. Eine Gegenprobe, die nur die
+  Zahlen des Beispiels nachrechnet, haette den Satz bestaetigt.
+- **Ein Integral mit Knick braucht eine gemessene Toleranz.** Der Tail-Weg zu E[max] hat bei x = 0 einen
+  Sprung im Integranden; die Trapezregel verliert dort ihre spektrale Genauigkeit und liegt 3,77·10⁻¹⁰
+  neben dem Dichte-Weg. Die zuerst gesetzte Toleranz 10⁻⁹ waere nur 2,65-fach gewesen; der Guard misst
+  jetzt jeden Abstand und verlangt Faktor 50.
