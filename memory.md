@@ -2021,3 +2021,94 @@
   Math.round(1,25) = 1. Ein von der Prosa zitierter Zwischenwert ist damit unerreichbar. Selects werden
   vollstaendig durchgezaehlt — fuer eine kleine, diskrete Wertemenge ist ein Select deshalb nicht nur
   die bessere Bedienung, sondern die pruefbare Variante.
+
+## Die zwei Achten: Best-of-8-Filter gegen Gruppe von 8 (v189)
+
+- **Lecture 16 nennt Best-of-n-Schwierigkeitsfilterung dreimal und rechnet sie nie** (S. 52 als
+  einen von drei „Key steps", S. 53 Kimis „Select only examples that models fail on best-of-8",
+  S. 63 Qwens „Filtering for difficulty (by best-of-n, like kimi)" samt „RL with GRPO on only
+  3995 examples"). Die Bruecke in die Assignments: A5 §6.4 faehrt `group_size = 8` und bietet
+  „pass@k for k between 1 and group_size" als **optionales** Log an.
+- **Die Identitaet:** bei k = G ist 1 − pass@G exakt der Anteil der Prompts, deren Gruppe lauter
+  gleiche Rewards hat und keinen Gradienten traegt. Keine Naeherung. Das als Nice-to-have
+  angebotene Log ist damit die einzige Zahl, die sagt, welcher Teil des Gradientenbatches leer war
+  - und nur eine **untere** Schranke, weil kein pass@k die vollstaendig geloesten Gruppen melden
+  kann (jedes pass@k ist eins, sobald eine Antwort stimmt).
+- **Der Filter waehlt nach genau dem Ereignis aus, das den Gradienten loescht.** Gleichverteilter
+  Prior: Keep-Rate 1/9, Posterior Beta(1; 9) (Bayes, konjugiert), stille Gruppen 22,2222 % ->
+  52,9453 % (Faktor 2,3825), Signalband um p = 0,5 von 40 % auf 4,0334 % (Faktor 9,9172). Richtung
+  in allen 60 Kombinationen gleich, Hoehe eine Aussage ueber den Prior.
+- **Das Vorzeichen des Befunds haengt an einer Zahl, die niemand loggt.** Mit p′ = p + s·(1 − p)
+  dreht das Urteil bei s* = 0,137078; bei s = 0,4 ist der gefilterte Satz mit 1,2162 % gegen
+  18,7003 % um Faktor 15,3761 besser. Die Filterregel ist eine Wette auf die SFT-Stufe dazwischen,
+  nicht eine Aussage ueber die aktuelle Policy.
+- **Zwei Achten sind nicht eine.** n (Filterbreite) und G (Gruppengroesse) sind unabhaengig; dass
+  der Kurs beide auf 8 setzt, macht den Befund konkret und ist keine Rechenregel. Ein Regler fuer
+  beide war der erste Entwurf und verbarg, dass die Zahlen unterschiedlich an ihnen haengen.
+- **Stille Gruppen haben zwei Quellen, und ein Faehigkeitssprung bedient beide** - deshalb ist die
+  Kurve des ungefilterten Satzes nicht monoton: der Sprung schiebt leichte Aufgaben nach p = 1.
+- **Die Gruppengroesse ist der teure Hebel:** der Anteil faellt harmonisch (gleichverteilt exakt
+  9/(G + 9) von unten), die Generierung kostet linear in G, und bei festen 256 Antworten je Batch
+  bleiben bei G = 64 genau vier Prompts - G kauft Signal und nimmt Ablesepunkte.
+- Siehe [[cs336-two-denominators-two-indices]] fuer die beiden Indizes, an denen GRPOs Biases
+  haengen, und [[cs336-group-mean-own-reward]] fuer das Gruppenmittel selbst.
+
+- **Eine alternierende Entwicklung ist ein Inhaltsfehler, den kein Float-Vergleich findet.**
+  E[p'^G] als Entwicklung von (1−(1−s)(1−p))^G in Momenten von (1−p) loescht sich bei G = 64
+  vollstaendig aus (C(64,32) ~ 1,8e18) und lieferte 4,66 als „Wahrscheinlichkeit". Zwei Regeln
+  daraus: eine Groesse mit bekanntem Bild gehoert **gegen ihr Bild** geprueft (hier [0,1], nicht
+  nur gegen eine zweite Formel), und wo eine Umformung alle Summanden positiv macht
+  (p' = s + (1−s)p), ist sie der richtige Weg - nicht die naheliegende.
+- **Eine Toleranz wird gemessen, nicht gesetzt - und die Messung gehoert in den Guard.** 1e-12
+  sah grosszuegig aus und war nur 30,8-fach vom gemessenen Abstand entfernt; die 50-fach-Schranke
+  des eigenen Blocks hat das gemeldet. Erst messen (moment 3,24e-14, band 9,44e-13), dann die
+  Toleranz darauf setzen.
+- **Eine Schwelle in einem Guard ist eine Behauptung ueber den Geltungsbereich.** „Der Teil von
+  oben verschwindet daneben" gilt auf den Lever-Sprossen (12.870-fach bei G = 8), aber nicht bei
+  G = 4 (495-fach). Die Prosa meinte die Sprossen; der Guard prueft jetzt beide Bereiche mit je
+  eigener, gemessener Schranke, statt die eine Schranke ueberall zu verlangen.
+- **Ein symmetrischer Prior macht zwei verschiedene Groessen numerisch gleich und damit jeden
+  Anker zwischen ihnen blind.** Bei Beta(1; 1) sind „alle falsch" und „alle richtig" beide
+  11,1111 %. Der Guard verlangt deshalb, dass mindestens ein angebotener Prior sie um Faktor 10
+  trennt, verankert den Render **dort**, und verlangt umgekehrt, dass ein symmetrischer Prior sie
+  exakt gleich macht - beide Richtungen.
+- **Eine Richtungsaussage ueber eine Groesse, die von zwei fallenden Faktoren haengt, ist keine
+  Eigenschaft des Reglers.** Der Standardfehler ueber G faellt beim mittellastigen Prior und
+  steigt bei den beiden anderen (256/G und q fallen gleichzeitig). Die Prosa behauptete zuerst
+  die Richtung; jetzt misst das Lab sie an den Reglerraendern und der Guard verlangt, dass
+  **beide** Richtungen erreichbar bleiben, sonst waere der Satz unfalsifizierbar.
+- **Ein Wechsel zweier Kurven, die sich am Rand wieder treffen, darf nicht am Rand getestet
+  werden.** Bei s = 1 ist jede Aufgabe geloest und beide Saetze liegen bei eins; eine Pruefung
+  dort sieht Gleichheit und meldete „kein Wechsel", obwohl der Wechsel bei 0,137078 liegt.
+  Richtig ist Rastersuche nach dem Vorzeichenwechsel, dann Halbierung - und der Guard verlangt
+  zusaetzlich, dass die Kurven sich am Rand treffen, also genau den Grund, aus dem der naive
+  Test versagt.
+- **Zitierte Saetze stehen oft in der Stage, nicht in den Kartenfeldern.** Ein Satzcheck ueber
+  `bonTexts` allein war fuer zwei der drei woertlichen Zitate stumm; er muss die Vereinigung aus
+  Kartenfeldern und uebersetzten Stage-Literalen lesen, denn das ist, was der Leser sieht.
+- **Eine Wortstellung aendert die Ziffernreihenfolge.** „group_size = 8 in Assignment 5 §6.4"
+  gegen „in Assignment 5 §6.4 group_size = 8" ergibt 8|5|6.4 gegen 5|6.4|8 - die
+  Sprachparitaetspruefung der Zahlen faengt das, und die Uebersetzung muss der Reihenfolge des
+  Originals folgen.
+- **Der eigene Guard findet fehlende Registrierungen, die die volle Suite nicht nennt.** Das Lab
+  fehlte in der `labs`-Liste des Moduls `rlvr`; keine andere Pruefung verlangte das. Ein neuer
+  Block sollte jede Stelle, an der sein Artefakt erreichbar sein soll, ausdruecklich aufzaehlen.
+- **Eine Schlankfassung ist ein Artefakt des Guards und veraltet mit ihm** (Lauf 2). Nach einer
+  Guard-Mutation stellte `restore()` die Datei wieder her, baute `_slim.mjs` aber nicht neu; die
+  zwei folgenden HTML-Kontrollen liefen gegen den mutierten Guard und meldeten „gefangen" - mit der
+  Meldung der *vorigen* Mutation (`9/(G + 9) is 0.75`). Eine fremde Fehlermeldung an einer Kontrolle
+  ist das Erkennungszeichen; nach **jedem** `restore()` neu bauen.
+- **Toter Code macht Mutationen inert, und die Antwort ist Loeschen.** Die Rueckfallzeile in
+  `bonPassKs` war durch eine andere Guard-Regel (G teilt 256, Zweierpotenz) unerreichbar und machte
+  zwei Mutationen unfangbar. Geloescht: eine ist jetzt gefangen, die andere existiert nicht mehr.
+- **Ein Label ist eine zweite Angabe derselben Parameter.** Die Pruefung „es gibt einen
+  symmetrischen Prior" war blind, sobald es zwei gab und einer kippte (Beta(2; 3) unter dem Label
+  Beta(2; 2)). Der Leser liest die Parameter aus dem Label; jedes Label traegt jetzt `Beta(a; b)`.
+- **Ein Zitat-Mutant muss alle Vorkommen ersetzen** - ein Satz, der dreimal im HTML steht, ist gegen
+  eine Einzelmutation blind, und „nicht mehr zitiert" ist eine Aussage ueber alle Stellen.
+- **Ein Doku-Fehler vorne in der Suite verdeckt einen Inhaltsfehler hinten** (Lauf 3). Weil der
+  `activity.md`-Eintrag fehlte, scheiterte die Suite in Lauf 2 an `cache version` und erreichte
+  `accordion route` und `formula field fallthrough` nie - dort standen der Quellkommentar noch auf 134
+  Detailseiten statt 135 und eine Karte ohne englische `expr`, also deutsche Formelzeile im Englischen. Wer
+  einen Lauf birgt, muss die Suite **bis zum Ende** gruen sehen; „scheitert nur an der Doku" ist eine
+  Vermutung ueber alles, was danach kommt.
