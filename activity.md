@@ -1,6 +1,112 @@
 # Activity
 
-Iteration Counter: 71
+Iteration Counter: 72
+
+## v192 - 2026-12-04 - der Boden, den kein Zukauf an GPUs senkt
+
+- Status: abgeschlossen. Geplanter Lauf, Zaehler 71 -> 72. Der zugewiesene Worktree
+  `exciting-khayyam-697f35` stand auf v136 (`781cdad`); gebaut auf dem Kettenkopf v191 (`4f32f62`,
+  Branch `claude/deep-review-v191`) in einem neuen Worktree per `git worktree add -b` im Scratchpad,
+  Branch `claude/deep-review-v192`. Ahnenpruefung ueber alle Spitzen von `refs/heads`: **keine**
+  Spitze ausserhalb der Kette. Der v191-Worktree `wt191` ist clean, nichts Uncommittetes verloren.
+- **Cache-Bump auf v168** (sw.js zweimal, index.html, README; README-Zaehlung 137 Formeln).
+- **Zuerst die offene Stelle aus v191 geschlossen: der bestaetigende volle Lauf war rot, und zwar
+  schon auf dem unveraenderten Kettenkopf.** Zur Sicherheit auf einer reinen Kopie von `4f32f62`
+  nachgefahren (`git archive`): identische Meldung, exit 1. Zwei Ankerliterale des Render-Sweeps von
+  `bon-kl-ledger` waren von der **Anzeige** abgeschrieben statt vom **Attribut**: `bklKey` schreibt
+  `String(Math.round(v*1e6)/1e6)`, also sechs Dezimalen **ohne nachlaufende Null**, waehrend der Kasten
+  `fixedNum(v,4)` anzeigt. `data-bkl-over="8.5587"` ist in Wahrheit `8.558714`, und
+  `data-bkl-ratio="94.3010"` ist `94.300952` - letzteres war schon durch die nachlaufende Null
+  unerreichbar, denn `String` druckt keine. Beide Literale korrigiert, der Grund im Code notiert. Die
+  Fehlermeldung des Sweeps lautet „is missing from the render", was wie ein Zustand aussieht, den das
+  Panel nicht erzeugen kann - der Zustand war in Ordnung, das Literal war vertippt.
+- **Der neue Hebel: Lecture 7 Folien 40-45, der einzige Block des Decks, den die App zweimal
+  versprach und nie rechnete.** `LECTURE_PAGES.l07` nennt „7-45", und das Concept
+  `model-parallelism` heisst „Tensor-, Pipeline- & Sequenzparallelismus" und sagte ueber Sequence
+  Parallelism nur, es shardet punktweise Operationen „um Aktivierungsspeicher zu sparen" - eine
+  qualitative Aussage ohne Zahl, gestuetzt von genau **einer** Formel, und die war
+  `pipeline-efficiency`. Gegen den Kettenkopf gegrept: `s·b·h` null Treffer, `Korthikanti` null,
+  `sbh` null. Der erste Verdacht (L7 habe nur einen Seitenverweis) war falsch - `zero-stage-ceiling`
+  deckt Folie 25 ab und zitiert sie als „Folie 25" statt „L7 S. 25"; die Treffermessung nach
+  Lecture-Praefix ist kein Abdeckungsmass.
+- **Befund, der die Folien praezisiert statt sie zu wiederholen: die absolute Ersparnis des Sequence
+  Parallelism ist konfigurationsfrei, die der Rekomputation nicht - deshalb kreuzen sich die beiden
+  Massnahmen.** A_TP(t) − A_TP+SP(t) = 10·s·b·h·(1 − 1/t) enthaelt **kein** a und **kein** s/d_head;
+  was Folie 42 per Rekomputation spart, ist 5·a·s/(h·t) und waechst mit der Sequenz. Gleich sind sie
+  bei s* = (10/5)·d_head·(t − 1) = 1.792 bei t = 8 und d_head = 128. **Ohne Dropout** heisst das
+  Buch 32 + 2·a·s/h mit Boden 8 (die geteilten 24 bleiben 24), und s* wandert auf
+  (8/2)·d_head·(t − 1) = 3.584. Die Sequenzlaenge des Kurses, A2s eigene 2.048, liegt **zwischen den
+  beiden Schwellen** - also entscheidet eine Architekturentscheidung, die Folie 42 nicht nennt,
+  welche der beiden Massnahmen der groessere Hebel ist. GPT-3 hat Dropout, A1s Modell nicht (das Wort
+  kommt im Handout **null Mal** vor, und Lecture 3 Folie 50 fuehrt LLaMA, PaLM und T5 v1.1 mit 0).
+- **Und die Umkehrung, die der Name verdeckt:** Sequence Parallelism hilft dort am wenigsten, wo die
+  Sequenz am laengsten ist, weil der Posten, der mit der Sequenz waechst, derjenige ist, den Tensor
+  Parallelism schon teilt. Das Verhaeltnis A_TP/A_TP+SP ist bei t = 8 gleich 1,6140 bei s = 2.048 und
+  nur 1,1977 bei s = 8.192 - nach der Rekomputation dagegen 3,0588, und dort kommen s, h und a
+  ueberhaupt nicht mehr vor. Drei Zahlen fuer eine Massnahme, weil sich der Nenner bewegt. Dazu der
+  Boden als Rechnung statt als Faustregel: 43,4783 % des Postens bei t = 8, deshalb kauft eine
+  Verdopplung auf t = 16 nur 28,2609 % statt 50,0000 %.
+- Formelkarte `activation-parallel-floor` (DE/EN), Kategorie Parallelismus, kuratiert in Lecture 7
+  (**angehaengt**, nicht vorangestellt - die Reihenfolge in `CONCEPTS[].formulas` ist tragend) und im
+  Concept `model-parallelism`, dort als **zweite** Formel. **136 -> 137 Formeln.** Seitenverweis
+  „L7 S. 40-45, 52 · L3 S. 43, 45, 50 · A2 S. 11-12"; `l03` als Quelle des Concepts nachgetragen.
+  Die Konfiguration des Beispiels ist vollstaendig aus dem Kurs geholt: Lecture 3 Folie 43 gibt
+  96 Koepfe, Kopfbreite 128 und d_model 12.288, Folie 45 das Verhaeltnis d_model/n_layer = 128 (also
+  96 Schichten), A2 die Sequenzlaenge 2.048.
+- **Die 34 steht auf keiner Folie, und die Karte sagt das.** Das Deck druckt nur die 10 und ihre
+  Zerlegung 4 + 2 + 4 und nennt seine Quelle (Korthikanti et al. 2022, Folie 41). Der Guard leitet
+  alle vier Koeffizienten aus einem **15-zeiligen Posten-Ledger** her, was eine Schicht aufhebt, und
+  verankert das Ledger an genau den vier Zahlen, die die Folien drucken: 4 + 2 + 4 = 10 von Folie 43
+  und die 5 von Folie 42. Erst daraus 34 = 4 (LayerNorms) + 11 (Attention) + 19 (MLP) und 24 = 8 + 16.
+- Guard-Block `card activation parallel floor` (147 -> 148 Bloecke, **10.648 Pruefungen**): ueber 504
+  Konfigurationen in **exakter Bruchrechnung** (BigInt-Zaehler und -Nenner, also **keine Toleranz zu
+  begruenden**) - A_TP+SP ist exakt A_1/t, A_TP erreicht den Boden nie, die Ersparnis ist exakt
+  10(1 − 1/t); das Verhaeltnis **faellt** mit s und **steigt** mit t; die Schwelle s* mit
+  Vorzeichenprobe auf **beiden** Seiten an jeder Einstellung; beide Ledger ranken die zwei Massnahmen
+  bei s = 2.048 **verschieden**. Dazu jede gedruckte Zahl in Reihenfolge in beiden Sprachen, mit
+  festgeschriebener Fundstellenzahl, wo eine zweimal steht, und mit **Verbot der Schreibweise der
+  anderen Sprache** - 25.165.824 steht auch in `adamw-peak-memory` und 8,75 in den muP-Exponenten,
+  deshalb zaehlt die Pruefung nur innerhalb der Karte.
+- **Mutationstest:** 79 Mutationen, **76 gefangen, 0 entkommen, 0 inert**, 3 gruene Kontrollen,
+  Kontrolle vor und nach dem Lauf gruen; an einer Kopie gefahren, Schlankfassung nach jeder Mutation
+  neu gebaut, Fang nur bei `^Error: card activation parallel floor:`. Darunter alle 15 Ledger-Zeilen
+  einzeln (Koeffizient, Punktweise-Flagge, Blockzuordnung, Dropout-Flagge) und **acht Mutationen am
+  Guard selbst** (die vier von den Folien abgeschriebenen Zahlen, beide Rechenwege, die
+  Kreuzungsformel ohne ihr (t − 1), die invertierte Bruchvergleichsfunktion, beide Sprachen deutsch
+  formatiert, das auf eine Sequenzlaenge geschrumpfte Gitter) - die Gegenprobe ist also selbst
+  geprueft. Ein erster Anlauf meldete 17 Mutationen als mehrdeutig statt als gefangen: die
+  Suchstrings waren im File nicht eindeutig, und eine mehrdeutige Mutation ist **keine** bestandene.
+  Praezisiert und nachgefahren.
+- **Drei weitere vorbestehende Suite-Defekte, alle von derselben Bauart, und alle erst sichtbar,
+  nachdem der Anker-Fehler vorne weg war** (Lehre: ein Fehler in Block 32 verdeckt alles ab 33).
+  (1) `card depth residual scaling` baute `new RegExp(\`s:\\s*${declared[0]}...\`)` mit
+  **unmaskiertem Punkt**, also „beliebiges Zeichen": `s: 1.4` traf damit die drei Ziffern von
+  „s: 114/8" in der neuen Karte und meldete eine zweite Deklaration von MiniCPMs 1,4. Punkt
+  maskiert. (2) Vier Quelltext-Slices endeten an einem Marker, der **damals** der naechste war:
+  `speculative-sampling` -> `lsh-bands` umspannte seit v185 fuenf spaeter gebaute Labs (410 statt 46
+  `tr()`-Literale), ebenso `mla-cache`, `moe-batch-drop` und `bon-difficulty-filter`. Jeder Block
+  beurteilte damit die Uebersetzungen fremder Labs nach **seiner eigenen** Regel - hier: gleiche
+  Zahlen in gleicher **Reihenfolge** -, und genau daran fiel ein korrekter v191-Satz („schon bei
+  n = 64 nicht mehr von 100 % zu unterscheiden" gegen „indistinguishable from 100 % at n = 64").
+  Alle vier Slices enden jetzt am Marker des Labs, das wirklich folgt, und jeder Block prueft
+  zusaetzlich, dass er nicht wieder darueber hinausreicht. (3) Dieselbe Bauart im Panel-Slice von
+  `card bon dead group`: v191 schob seinen Panel-Zweig zwischen `bon-difficulty-filter` und
+  `moe-batch-drop`, der Slice wuchs von 31 auf 62 `localizedUi`-Strings, und der Block meldete einen
+  deutschen Textknoten des **anderen** Panels. **Lehre, die in die Memory gehoert: ein Slice von
+  „meinem Marker" bis „dem naechsten Marker" ist eine Wette darauf, dass niemand dazwischen baut -
+  und in diesem Repo baut jede Version dazwischen.**
+- **Kein Browsertest** (geplanter Lauf); die Karte hat kein Lab. Ersatz: `accordion route` rendert
+  jede Karte in beiden Sprachen (jetzt 424 Akkordeon-Instanzen, 137 Tafelwerk-Seiten), und
+  `formula field fallthrough`, `card numerals`, `card comma lists` und `english numerals` pruefen
+  die englische Karte und ihre Zahlformate. `card numerals` hat dabei selbst gefangen, dass „T5
+  v1.1" in der deutschen Prosa als Dezimalpunkt gelesen wird - die Modellnamen stehen jetzt ohne
+  Versionsnummer da, in beiden Sprachen.
+- **Volle Suite gruen: 148 OK-Zeilen, exit 0, 8:41 min** - der erste gruene volle Lauf seit v188.
+- Weiter offen: ein **Lab** zu dieser Karte (die drei Zeilen mit Reglern fuer t, s, Dropout und
+  Rekomputation waeren der naechste Hebel); `moe-capacity` zitiert L4 S. 34 fuer eine Gleichung, die
+  dort nur als Grafikbeschriftung steht; der repo-weite `toFixed`-Hebel aus
+  [[cs336-german-decimal-sweep]].
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v191 - 2026-12-03 - zwei Rewardstufen lassen Best-of-n nichts mehr zu verbessern
 

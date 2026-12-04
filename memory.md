@@ -2183,3 +2183,50 @@
   locale-frei geschrieben.
 - **`alignment` ist eine Modul-ID, keine Assignment-ID.** Labs erreichen die A5-Seite ueber `MODULES`,
   nicht ueber `ASSIGNMENTS` (a1 bis a5) und nicht ueber deren `missions`-Listen.
+
+## Der Boden, den kein Zukauf an GPUs senkt (v192)
+
+- **Aktivierungsspeicher je Transformer-Schicht, Lecture 7 Folien 40-45 (Korthikanti et al. 2022,
+  auf Folie 41 zitiert), in Bytes je Element des s·b·h-Gitters:** ohne Parallelismus 34 + 5·a·s/h;
+  unter Tensor-Parallelismus vom Grad t `10 + 24/t + 5·a·s/(h·t)`; mit Sequence-Parallelismus dazu
+  exakt `(34 + 5·a·s/h)/t`. Die 10 lassen sich nicht sharden (Folie 43: LayerNorm 4, Dropout 2,
+  Blockeingaenge 4 - alles punktweise), die 24 schon (8 im Attention-Block, 16 im MLP). **Die 34
+  steht auf keiner Folie**; sie ist 4 (zwei LayerNorms) + 11 (Attention) + 19 (MLP).
+- **Die absolute Ersparnis des Sequence-Parallelismus ist konfigurationsfrei, die der Rekomputation
+  nicht - deshalb kreuzen sich die beiden Massnahmen.** A_TP − A_TP+SP = 10·s·b·h·(1 − 1/t) enthaelt
+  kein a und kein s/d_head; was Folie 42 per Rekomputation spart, ist 5·a·s/(h·t). Gleich sind sie
+  bei **s\* = (Boden/Quadratkoeffizient)·d_head·(t − 1)**, also 1.792 mit Dropout und 3.584 ohne
+  (t = 8, d_head = 128). Die Sequenzlaenge des Kurses, A2s 2.048, liegt **zwischen** beiden: welche
+  Massnahme der groessere Hebel ist, haengt an einer Architekturentscheidung, die Folie 42 nicht
+  nennt. **GPT-3 hat Dropout, A1s Modell nicht** - das Wort kommt im A1-Handout null Mal vor, und
+  L3 S. 50 fuehrt LLaMA und PaLM mit 0. Ohne Dropout: 32 + 2·a·s/h, Boden 8, geteilt weiter 24.
+- **Sequence-Parallelismus hilft dort am wenigsten, wo die Sequenz am laengsten ist** - der Posten,
+  der mit der Sequenz waechst, ist derjenige, den Tensor-Parallelismus schon teilt. Verhaeltnis bei
+  t = 8: 1,6140 bei s = 2.048, 1,1977 bei s = 8.192, aber 3,0588 nach der Rekomputation (und dort
+  kommen s, h und a nicht mehr vor). **Drei Zahlen fuer eine Massnahme, weil sich der Nenner bewegt;
+  nur die absolute Ersparnis ist eine Eigenschaft.** Der Boden als Rechnung statt als Faustregel:
+  43,4783 % des Postens bei t = 8, deshalb kauft t = 8 → 16 nur 28,2609 % statt 50,0000 %.
+- **Lehre fuer die Guard-Suite, die vier Defekte auf einmal erklaert: ein Quelltext-Slice von
+  „meinem Marker" bis „dem naechsten Marker" ist eine Wette darauf, dass niemand dazwischen baut -
+  und in diesem Repo baut jede Version dazwischen.** `speculative-sampling` → `lsh-bands` umspannte
+  seit v185 fuenf spaeter gebaute Labs (410 statt 46 `tr()`-Literale), ebenso `mla-cache`,
+  `moe-batch-drop` und `bon-difficulty-filter`; der Panel-Slice von `card bon dead group` wuchs von
+  31 auf 62 `localizedUi`-Strings, weil v191 seinen Panel-Zweig dazwischen schob. Jeder Block
+  beurteilte so fremde Labs nach **seiner eigenen** Regel. Jeder Slice endet jetzt am Marker des
+  Labs, das wirklich folgt, **und jeder Block prueft selbst, dass er nicht wieder darueber
+  hinausreicht.**
+- **Ein Ankerliteral ist das Attribut, nicht die Anzeige.** `bklKey` schreibt
+  `String(Math.round(v*1e6)/1e6)`, also sechs Dezimalen **ohne nachlaufende Null**, waehrend der
+  Kasten `fixedNum(v,4)` zeigt. Von der Anzeige abgeschrieben waren `data-bkl-over="8.5587"`
+  (richtig 8.558714) und `data-bkl-ratio="94.3010"` (richtig 94.300952) - letzteres durch die
+  nachlaufende Null **nie** erreichbar. Die Fehlermeldung des Render-Sweeps lautet „is missing from
+  the render at {state}" und sieht wie ein unerzeugbarer Zustand aus; der Zustand war in Ordnung.
+- **Ein unmaskierter Punkt in einem `new RegExp` aus einer Konstante ist „beliebiges Zeichen".**
+  `s:\s*1.4` traf die drei Ziffern von „s: 114/8" in einer anderen Karte und meldete eine zweite
+  Deklaration von MiniCPMs 1,4.
+- **Ein Fehler in Block 32 verdeckt alles ab Block 33.** v191s Kettenkopf war rot, und erst nachdem
+  der Anker-Fehler weg war, kamen drei weitere vorbestehende Defekte zum Vorschein. Ein
+  „bestaetigender voller Lauf" ist deshalb kein Formalismus; er ist die einzige Messung.
+- **Exakte Bruchrechnung statt Toleranz.** Wo die Karte nur rationale Arithmetik druckt (BigInt
+  Zaehler und Nenner), gibt es keine Toleranzkonstante zu begruenden - und damit auch keine
+  ungepruefte. 504 Konfigurationen, jede Identitaet exakt.

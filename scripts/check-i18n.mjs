@@ -9237,9 +9237,13 @@ const renderLabs = [
         "the continuous case is the one the card's formula holds for with equality, so its gap is exactly zero"],
       [{ bklView: "budget", bklN: "1024", bklModel: "atoms", bklK: "4", bklP: "0.5" }, 'data-bkl-atomceiling="1.386294"',
         "with four responses the KL stops at ln 4 however large n gets -- the ceiling the box names"],
-      [{ bklView: "budget", bklN: "1024", bklModel: "binary", bklK: "1024", bklP: "0.5" }, 'data-bkl-over="8.5587"',
-        "and under a verifier at p = 0.5 the card's formula overstates the KL by a factor of 8.5587"],
-      [{ bklView: "buy", bklN: "1024", bklModel: "continuous", bklK: "1024", bklP: "0.5" }, 'data-bkl-ratio="94.3010"',
+      // The anchor literal is the ATTRIBUTE, which bklKey writes with six decimals and without a
+      // trailing zero -- not the four-decimal figure the box displays. Written from the display, both
+      // this literal (8.5587 for 8.558714) and the one below (94.3010 for 94.300952) were unreachable,
+      // and the sweep reported a state the panel "cannot produce" for an anchor that was simply mistyped.
+      [{ bklView: "budget", bklN: "1024", bklModel: "binary", bklK: "1024", bklP: "0.5" }, 'data-bkl-over="8.558714"',
+        "and under a verifier at p = 0.5 the card's formula overstates the KL by a factor of 8.5587 (displayed), 8.558714 in the anchor"],
+      [{ bklView: "buy", bklN: "1024", bklModel: "continuous", bklK: "1024", bklP: "0.5" }, 'data-bkl-ratio="94.300952"',
         "best-of-1024 reaches 94.3010 % of what any policy with the same KL could reach -- the card's own figure"],
       [{ bklView: "frontier", bklN: "8", bklModel: "continuous", bklK: "1024", bklP: "0.5" }, 'data-bkl-binratio="100"',
         "under a verifier the utilisation is exactly one, which is the whole finding of the third view"],
@@ -10849,7 +10853,14 @@ console.log(`english render OK: ${englishStates} states across ${englishLabs} la
   // a decision on record instead of a hole.
   const fsProseBacked = new Map([
     ["linear-map:l03", 'Lecture 3: "Linear layers (and layernorm) have no bias" and "More generally: dropping bias terms"'],
-    ["compute-optimal-predictions:l09", 'Lecture 9 is the compute-optimal lecture itself ("Picking optimal data mixture", "selecting the optimal batch")']
+    ["compute-optimal-predictions:l09", 'Lecture 9 is the compute-optimal lecture itself ("Picking optimal data mixture", "selecting the optimal batch")'],
+    // v192: the card teaches lecture 7's slides 40-45 and only lecture 7 may curate it, but its whole
+    // example configuration and its third pitfall are read off two tables of lecture 3: slide 43
+    // ("Num heads / Head dim / Model dim" -- GPT3 96 / 128 / 12288) and slide 45 ("d_model/n_layer" --
+    // GPT3 128, hence 96 layers), and the dropout table on slide 50 ("Model / Dropout* / Weight decay"
+    // -- LLaMA 0, PaLM 0, T5 v1.1 0, with the footnote "On open models, this closely matches not doing
+    // dropout"), which is what decides whether the floor is 10 or 8.
+    ["activation-parallel-floor:l03", 'Lecture 3: slide 43 ("Num heads / Head dim / Model dim": GPT3 96 / 128 / 12288), slide 45 ("d_model/n_layer": GPT3 128) and slide 50 ("Dropout*": LLaMA 0, PaLM 0, T5 v1.1 0)']
   ]);
   let fsBacked = 0, fsProse = 0, fsCited = 0;
   const fsUnbacked = [];
@@ -29845,8 +29856,11 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
     drChecks++;
   }
   // the s values are declared once each, so the ladder cannot be edited behind the card's back
+  // The dot is escaped (v192). Unescaped it is "any character", so `s: 1.4` also matched the
+  // three digits of "s: 114/8" in another card's worked example -- a constant this guard never
+  // declared, reported as a second declaration of MiniCPM's 1.4.
   for (const declared of [["1.4", 1], ["0.7", 1]]) {
-    const hits = [...drSourceMinus.matchAll(new RegExp(`s:\\s*${declared[0]}(?![\\d.])`, "gu"))].length;
+    const hits = [...drSourceMinus.matchAll(new RegExp(`s:\\s*${declared[0].replace(".", "\\.")}(?![\\d.])`, "gu"))].length;
     if (hits !== declared[1])
       drFail(`s: ${declared[0]} is declared ${hits} times, expected ${declared[1]}`);
     drChecks++;
@@ -36760,9 +36774,18 @@ ${sliceDeclaration(source, "fixedNum")}
     ssChecks++;
   }
   // the stage's own fixed strings: every tr("...") literal, translated with the same figures
-  const ssCode = source.slice(source.indexOf("    // speculative-sampling (v184)"), source.indexOf("    // lsh-bands: lecture 14"));
+  // The slice ends at the NEXT lab's own marker (v192). Reaching to lsh-bands made it span five
+  // labs added after v184 -- moe-granularity, mla-cache, moe-batch-drop, bon-difficulty-filter and
+  // bon-kl-ledger, 410 literals instead of 46 -- so this block silently judged their translations
+  // too, by a rule that is this lab's own: identical figures in identical ORDER. It passed for four
+  // versions because those translations happened to keep the order, and failed on one sentence of
+  // bon-kl-ledger that says "schon bei n = 64 nicht mehr von 100 % zu unterscheiden" where English
+  // says "indistinguishable from 100 % at n = 64". Same figures, other order, correct translation.
+  const ssCode = source.slice(source.indexOf("    // speculative-sampling (v184)"), source.indexOf("    // moe-granularity (v185)"));
   const ssLiterals = [...ssCode.matchAll(/tr\("((?:[^"\\]|\\.)*)"\)/g)].map(hit => hit[1]).filter(value => /[a-zäöüß]{3,}/i.test(value));
   if (ssLiterals.length < 40) ssFail(`only ${ssLiterals.length} translated literals found in the lab's code`);
+  if (ssCode.includes("// moe-granularity") || ssCode.includes("// mla-cache") || ssCode.includes("// bon-kl-ledger"))
+    ssFail("the slice reaches past this lab again, so another lab's translations are being judged by this lab's rule");
   for (const value of ssLiterals) {
     if (!pack.ui[value]) ssFail(`the stage text "${value.slice(0, 60)}" has no English entry`);
     if (ssFigures(value, "de").join("|") !== ssFigures(pack.ui[value], "en").join("|")) ssFail(`the stage text "${value.slice(0, 60)}" prints different figures in English`);
@@ -37551,10 +37574,11 @@ ${sliceDeclaration(source, "fixedNum")}
     if (mlaFigures(node, "de").join("|") !== mlaFigures(en, "en").join("|")) mlaFail(`the panel text "${node.slice(0, 60)}" prints different figures in English`);
     mlaChecks++;
   }
-  const mlaCode = source.slice(source.indexOf("    // mla-cache (v187)"), source.indexOf("    // lsh-bands: lecture 14"));
+  const mlaCode = source.slice(source.indexOf("    // mla-cache (v187)"), source.indexOf("    // moe-batch-drop (v188)")) /* v192: ends at the NEXT lab's marker. Reaching to lsh-bands made this slice span every lab added after it, so this block judged their translations by its own rule. */;
   if (mlaCode.length < 2000) mlaFail("the lab's code block cannot be located");
   const mlaLiterals = [...mlaCode.matchAll(/tr\("((?:[^"\\]|\\.)*)"\)/g)].map(hit => hit[1]).filter(value => /[a-zäöüß]{3,}/i.test(value));
   if (mlaLiterals.length < 60) mlaFail(`only ${mlaLiterals.length} translated literals found in the lab's code`);
+  if (mlaCode.includes("// moe-batch-drop")) mlaFail("the slice reaches past this lab again, so another lab's translations are being judged by this lab's rule");
   for (const value of mlaLiterals) {
     if (!pack.ui[value]) mlaFail(`the stage text "${value.slice(0, 60)}" has no English entry`);
     if (mlaFigures(value, "de").join("|") !== mlaFigures(pack.ui[value], "en").join("|")) mlaFail(`the stage text "${value.slice(0, 60)}" prints different figures in English`);
@@ -37924,10 +37948,11 @@ ${sliceDeclaration(source, "fixedNum")}
   bdrChecks += Object.values(BDR_PINS).flat().length + Object.values(BDR_PINS_EN).flat().length + Object.keys(bdrTexts("de")).length + 1;
 
   // --- the limit of the model, required in prose in both languages -------------------------------------
-  const bdrCode = source.slice(source.indexOf("    // moe-batch-drop (v188)"), source.indexOf("    // lsh-bands: lecture 14"));
+  const bdrCode = source.slice(source.indexOf("    // moe-batch-drop (v188)"), source.indexOf("    // bon-difficulty-filter (v189)")) /* v192: ends at the NEXT lab's marker. Reaching to lsh-bands made this slice span every lab added after it, so this block judged their translations by its own rule. */;
   if (bdrCode.length < 4000) bdrFail("the lab's code block cannot be located");
   const bdrLiterals = [...bdrCode.matchAll(/tr\("((?:[^"\\]|\\.)*)"\)/g)].map(hit => hit[1]).filter(value => /[a-zäöüß]{3,}/i.test(value));
   if (bdrLiterals.length < 50) bdrFail(`only ${bdrLiterals.length} translated literals found in the lab's code`);
+  if (bdrCode.includes("// bon-difficulty-filter")) bdrFail("the slice reaches past this lab again, so another lab's translations are being judged by this lab's rule");
   const bdrLimitDe = bdrLiterals.find(value => /unabhängig/.test(value) && /untere Schranke/.test(value) && /korreliert/.test(value));
   if (!bdrLimitDe) bdrFail("no sentence in the lab states all three parts of the model's limit: independence, lower bound, correlation");
   const bdrLimitEn = pack.ui[bdrLimitDe];
@@ -38365,7 +38390,10 @@ ${sliceDeclaration(source, "fixedNum")}
   bonChecks += Object.keys(BON_TOL).length;
 
   // --- the panel: the controls, and the two it hides where they do nothing ----------------------------
-  const bonPanel = source.slice(source.indexOf('if(id==="bon-difficulty-filter") return'), source.indexOf('if(id==="moe-batch-drop") return'));
+  // Ends at the panel that NOW follows (v192). The panels sit on consecutive lines, and v191
+  // inserted bon-kl-ledger's between this one and moe-batch-drop's, so the slice grew from 31
+  // localizedUi strings to 62 and this block reported a German text node of the OTHER lab's panel.
+  const bonPanel = source.slice(source.indexOf('if(id==="bon-difficulty-filter") return'), source.indexOf('if(id==="bon-kl-ledger") return'));
   if (bonPanel.length < 2000) bonFail("the lab's panel markup cannot be located");
   const bonAccepted = { bonCheckSame: "identity", bonCheckBlind: "allright", bonCheckEffect: "raises", bonCheckBet: "shift" };
   const bonPresets = source.slice(source.indexOf("const presets={"), source.indexOf("const presets={") + 9000);
@@ -38509,10 +38537,11 @@ ${sliceDeclaration(source, "fixedNum")}
   // of the card/lab fields and the stage's translated literals -- two of the three quoted sentences
   // stand in the stage, not in a card field, and a check confined to the fields would pass by
   // saying nothing about them.
-  const bonCode = source.slice(source.indexOf("    // bon-difficulty-filter (v189)"), source.indexOf("    // lsh-bands: lecture 14"));
+  const bonCode = source.slice(source.indexOf("    // bon-difficulty-filter (v189)"), source.indexOf("    // bon-kl-ledger (v191)")) /* v192: ends at the NEXT lab's marker. Reaching to lsh-bands made this slice span every lab added after it, so this block judged their translations by its own rule. */;
   if (bonCode.length < 4000) bonFail("the lab's code block cannot be located");
   const bonLiterals = [...bonCode.matchAll(/tr\("((?:[^"\\]|\\.)*)"\)/g)].map(hit => hit[1]).filter(value => /[a-zäöüß]{3,}/i.test(value));
   if (bonLiterals.length < 50) bonFail(`only ${bonLiterals.length} translated literals found in the lab's code`);
+  if (bonCode.includes("// bon-kl-ledger")) bonFail("the slice reaches past this lab again, so another lab's translations are being judged by this lab's rule");
   const bonLab = base.labs.find(item => item.id === "bon-difficulty-filter"), bonLabEn = pack.labs["bon-difficulty-filter"];
   if (!bonLab || !bonLabEn || !labAnswers["bon-difficulty-filter"] || !bonLabEn.transferAnswer) bonFail("the lab, its English twin or a transfer answer is missing");
   const bonDataStrings = bonApi.BON_VIEWS.map(v => v.label).concat(bonApi.BON_PRIORS.map(v => v.label));
@@ -38579,6 +38608,7 @@ ${sliceDeclaration(source, "fixedNum")}
   // --- the panel's localized strings: no German text node escapes localizedUi --------------------------
   const bonPanelStrings = [...bonPanel.matchAll(/localizedUi\("((?:[^"\\]|\\.)*)"\)/g)].map(hit => hit[1]).filter(value => /[a-zäöüß]{3,}/i.test(value));
   if (bonPanelStrings.length < 20) bonFail(`only ${bonPanelStrings.length} localized strings found in the panel, so this check is reading the wrong thing`);
+  if (bonPanel.split('if(id==="').length - 1 !== 1) bonFail("the panel slice reaches into the next lab's panel again");
   const bonStrip = text => { let out = "", depth = 0; for (let i = 0; i < text.length; i++) { if (!depth && text[i] === "$" && text[i + 1] === "{") { depth = 1; i++; continue; } if (depth) { if (text[i] === "{") depth++; else if (text[i] === "}") depth--; continue; } out += text[i]; } return out; };
   for (const node of bonStrip(bonPanel.slice(bonPanel.indexOf("`") + 1)).split(/<[^>]*>/))
     if (/[a-zäöüß]{4,}/.test(node.trim())) bonFail(`a German text node escapes localizedUi in the panel: "${node.trim().slice(0, 60)}"`);
@@ -39277,4 +39307,340 @@ ${sliceDeclaration(source, "expNum")}
   }
 
   console.log(`lab bon kl ledger OK: ${blChecks} checks -- v190's open lever built, and the question its card only named as a pitfall answered by arithmetic. The card's KL = ln n - (n-1)/n is held against the Beta(n,1) expectation it abbreviates at all ${blApi.BKL_NS.length} widths; E[max of n normals] against the closed forms for n = 2..5 and against a second (tail) integral everywhere; the K-atom KL against an exact BigInt count of the K^n draw tuples, whose rank counts are themselves brute-forced for K <= 4, n <= 5; the verifier's hit rate against an enumeration of all 2^n draw sequences. THE FINDING: under a binary verifier best-of-n is not near the frontier but on it, and the proof here runs forwards rather than through the inverse -- the tilt pi_ref*exp(r/beta) built from the lab's own odds reproduces best-of-n's hit rate and its KL at all ${blTiltStates} offered settings, with e^(1/beta) exactly 2^n - 1 at p = 0.5. That makes the 5.70 percentage points of the continuous case a statement about the SHAPE of the reward, which the ladder measures: L = 2 comes out at exactly one, every L > 2 leaves real slack at small n (${blSlack} states), and the L = 2 row is checked to be the same object as the verifier at p = 0.5. The Gaussian utilisation rises monotonically and stays under one at every offered n (${(100 * blApi.bklGaussRatio(2)).toFixed(4)} % to ${(100 * blApi.bklGaussRatio(4096)).toFixed(4)} %, ${(100 * bl1024).toFixed(4)} % at the slide's 1024), the "pays twice" box's inverted budget reproduces the gain it was built from, and every tolerance is at least ${BL_MARGIN}x its measured distance. Every printed figure of all three views is read back in order, the ceilings are shown to be REACHED and not merely respected, and both renders are required to differ so that "both locales" is not one render counted twice. One defect this block found while being written: computing the tilt as a RATIO reported a degenerate policy at p = 0.5, n >= 1024, because the miss probability 5.56e-309 is representable and its reciprocal is not -- the lab now works in logs, beta is finite and positive at every setting, and past the double range the weight is printed as a power of e instead of as "unbounded". Four built-in fixtures keep the block honest`);
+}
+
+// ---- card activation parallel floor: what lecture 7's slides 40-45 cost per layer (v192) ----------
+//
+// L7 slide 40 changes subject ("memory isn't just the static bits, but also activations"), 41-45 work
+// activation memory out per layer for GPT-3-style layers and name their source ([Korthikanti et al
+// 2022] on slide 41), 43 says which 10 bytes per element tensor parallelism does NOT touch and breaks
+// them down ("LayerNorm (4sbh), Dropout (2sbh), and inputs to the attention and MLP (4sbh)"), 42 says
+// the quadratic term can be dropped by recomputation, and 44 makes memory "truly linear" by having
+// sequence parallelism split those 10 as well. The app promised the block twice and computed none of
+// it: LECTURE_PAGES.l07 is "7-45", and the concept model-parallelism -- literally "Tensor-, Pipeline-
+// & Sequenzparallelismus" -- said sequence parallelism shards pointwise ops "um Aktivierungsspeicher
+// zu sparen" and carried exactly one formula, pipeline-efficiency. `s·b·h`: 0 hits. `Korthikanti`: 0.
+{
+  const apFail = message => { throw new Error(`card activation parallel floor: ${message}`); };
+  let apChecks = 0;
+
+  // --- what the slides themselves print, typed from the deck --------------------------------------
+  // Only these four numbers are read off the slides. Everything else below is derived from them or
+  // from the itemised ledger, and the ledger is held against exactly these four.
+  const AP_SRC = {
+    topicSlide: 40, sourceSlide: 41, recomputeSlide: 42, tpSlide: 43, spSlide: 44, linearSlide: 45,
+    nodeSlide: 38, optimumSlide: 52,
+    layerNorm: 4, dropout: 2, blockInputs: 4,   // slide 43: "LayerNorm (4sbh), Dropout (2sbh), and inputs to the attention and MLP (4sbh)"
+    quadratic: 5,                                // slide 42: "The 5 as/h terms come from the quadratic attention terms incl dropout"
+    spHeading: "truly linear"                    // slide 44's own heading
+  };
+
+  // --- second route for the four coefficients: an itemised ledger of what one layer stores ---------
+  // [name, bytes per element of s*b*h, bytes per element of a*s^2*b, pointwise over the sequence?,
+  //  exists only because of dropout?]. 2 bytes per element, 1 byte per dropout mask.
+  const AP_LEDGER = [
+    ["ln1 input",            2, 0, true,  false, "ln"],
+    ["ln2 input",            2, 0, true,  false, "ln"],
+    ["qkv input",            2, 0, true,  false, "attn"],
+    ["q",                    2, 0, false, false, "attn"],
+    ["k",                    2, 0, false, false, "attn"],
+    ["v",                    2, 0, false, false, "attn"],
+    ["softmax output",       0, 2, false, false, "attn"],
+    ["softmax dropout mask", 0, 1, false, true,  "attn"],
+    ["attn dropout output",  0, 2, false, true,  "attn"],
+    ["attn-v output",        2, 0, false, false, "attn"],
+    ["attn dropout mask",    1, 0, true,  true,  "attn"],
+    ["mlp input",            2, 0, true,  false, "mlp"],
+    ["mlp up output",        8, 0, false, false, "mlp"],
+    ["mlp activation input", 8, 0, false, false, "mlp"],
+    ["mlp dropout mask",     1, 0, true,  true,  "mlp"]
+  ];
+  const apSum = (rows, pick) => rows.reduce((total, row) => total + pick(row), 0);
+  const apCoeffs = withDropout => {
+    const rows = AP_LEDGER.filter(row => withDropout || !row[4]);
+    const total = apSum(rows, r => r[1]), quad = apSum(rows, r => r[2]);
+    const point = apSum(rows, r => r[3] ? r[1] : 0);
+    return { total, quad, point, split: total - point,
+      ln: apSum(rows, r => r[5] === "ln" ? r[1] : 0),
+      attn: apSum(rows, r => r[5] === "attn" ? r[1] : 0),
+      mlp: apSum(rows, r => r[5] === "mlp" ? r[1] : 0) };
+  };
+  const apWith = apCoeffs(true), apWithout = apCoeffs(false);
+
+  // The ledger is anchored on the slides, not the other way round: the three parts of slide 43's own
+  // breakdown and slide 42's 5 have to come back out of it, item by item.
+  if (apSum(AP_LEDGER, r => r[5] === "ln" ? r[1] : 0) !== AP_SRC.layerNorm) apFail(`the ledger's LayerNorm part is ${apWith.ln}, slide ${AP_SRC.tpSlide} prints ${AP_SRC.layerNorm}`);
+  if (apSum(AP_LEDGER, r => r[4] && r[3] ? r[1] : 0) !== AP_SRC.dropout) apFail(`the ledger's pointwise dropout part is not slide ${AP_SRC.tpSlide}'s ${AP_SRC.dropout}`);
+  if (apSum(AP_LEDGER, r => (r[0] === "qkv input" || r[0] === "mlp input") ? r[1] : 0) !== AP_SRC.blockInputs) apFail(`the ledger's block inputs are not slide ${AP_SRC.tpSlide}'s ${AP_SRC.blockInputs}`);
+  if (apWith.quad !== AP_SRC.quadratic) apFail(`the ledger's quadratic coefficient is ${apWith.quad}, slide ${AP_SRC.recomputeSlide} prints ${AP_SRC.quadratic}`);
+  if (apWith.point !== AP_SRC.layerNorm + AP_SRC.dropout + AP_SRC.blockInputs) apFail(`slide ${AP_SRC.tpSlide}'s three parts do not add up to the pointwise total ${apWith.point}`);
+  apChecks += 5;
+
+  // Only now are the derived numbers allowed to be named: 34 is on no slide, and the card says so.
+  if (apWith.total !== 34 || apWith.point !== 10 || apWith.split !== 24) apFail(`the ledger gives ${apWith.total}/${apWith.point}/${apWith.split} instead of 34/10/24`);
+  if (apWith.ln !== 4 || apWith.attn !== 11 || apWith.mlp !== 19) apFail(`the card's derivation 34 = 4 + 11 + 19 does not hold: the ledger gives ${apWith.ln} + ${apWith.attn} + ${apWith.mlp}`);
+  if (apWith.ln + apWith.attn + apWith.mlp !== apWith.total) apFail("the three block subtotals do not add up to the total");
+  if (apWithout.total !== 32 || apWithout.point !== 8 || apWithout.quad !== 2) apFail(`without dropout the ledger gives ${apWithout.total}/${apWithout.point}/${apWithout.quad} instead of 32/8/2`);
+  if (apWithout.split !== apWith.split) apFail(`the split part changes with dropout (${apWith.split} against ${apWithout.split}), so the card's "diese Differenz ist mit und ohne Dropout dieselbe" is false`);
+  apChecks += 5;
+
+  // --- exact rational arithmetic: no tolerance to justify ------------------------------------------
+  const apGcd = (x, y) => { x = x < 0n ? -x : x; y = y < 0n ? -y : y; while (y) { const r = x % y; x = y; y = r; } return x; };
+  const Q = (n, d = 1n) => { n = BigInt(n); d = BigInt(d); if (d < 0n) { n = -n; d = -d; } const g = apGcd(n, d) || 1n; return { n: n / g, d: d / g }; };
+  const qAdd = (x, y) => Q(x.n * y.d + y.n * x.d, x.d * y.d);
+  const qSub = (x, y) => Q(x.n * y.d - y.n * x.d, x.d * y.d);
+  const qMul = (x, y) => Q(x.n * y.n, x.d * y.d);
+  const qDiv = (x, y) => Q(x.n * y.d, x.d * y.n);
+  const qCmp = (x, y) => { const l = x.n * y.d, r = y.n * x.d; return l < r ? -1 : (l > r ? 1 : 0); };
+  const qEq = (x, y) => qCmp(x, y) === 0;
+  const qNum = x => Number(x.n) / Number(x.d);
+
+  // The three rows, in bytes per element of s*b*h, as exact rationals. c = {total, quad, point, split}.
+  const apQuadTerm = (c, s, h, a, recompute) => recompute ? Q(0) : Q(c.quad * a * s, h);
+  const apNone = (c, s, h, a, recompute) => qAdd(Q(recompute ? c.total - c.quad * 0 : c.total), apQuadTerm(c, s, h, a, recompute));
+  const apTp = (c, s, h, a, t, recompute) => qAdd(qAdd(Q(c.point), Q(c.split, t)), qDiv(apQuadTerm(c, s, h, a, recompute), Q(t)));
+  const apSp = (c, s, h, a, t, recompute) => qDiv(apNone(c, s, h, a, recompute), Q(t));
+
+  const AP_GRID = [];
+  for (const h of [12288, 4096, 2560, 8192])
+    for (const a of [96, 32, 16, 64])
+      for (const s of [128, 512, 1792, 2048, 3584, 8192, 32768])
+        for (const t of [1, 2, 4, 8, 16, 64])
+          if (h % a === 0) AP_GRID.push({ h, a, s, t, dh: h / a });
+  if (AP_GRID.length < 400) apFail(`the grid has only ${AP_GRID.length} settings`);
+
+  for (const c of [apWith, apWithout]) {
+    for (const { h, a, s, t } of AP_GRID) {
+      for (const recompute of [false, true]) {
+        const one = apNone(c, s, h, a, recompute), tp = apTp(c, s, h, a, t, recompute), sp = apSp(c, s, h, a, t, recompute);
+        // (1) sequence parallel is exactly 1/t, at every setting -- slide 44's heading, as an identity
+        if (!qEq(qMul(sp, Q(t)), one)) apFail(`s=${s} h=${h} a=${a} t=${t}: A_TP+SP is not exactly A_1/t`);
+        // (2) tensor parallel alone never reaches the floor, and equals A_1 at t = 1
+        if (qCmp(tp, Q(c.point)) <= 0) apFail(`s=${s} h=${h} a=${a} t=${t}: A_TP reached or passed the floor ${c.point}`);
+        if (t === 1 && !qEq(tp, one)) apFail(`s=${s}: at t = 1 tensor parallel is not the unparallel row`);
+        // (3) the absolute saving is exactly point*(1 - 1/t) -- no a, no s, no h in it
+        if (!qEq(qSub(tp, sp), qMul(Q(c.point), qSub(Q(1), Q(1, t))))) apFail(`s=${s} h=${h} a=${a} t=${t}: the saving is not ${c.point}(1 - 1/t)`);
+        apChecks += 3;
+      }
+      // (4) after recomputation the ratio depends on t alone: it must equal the h/a/s-free value
+      const rr = qDiv(apTp(c, s, h, a, t, true), apSp(c, s, h, a, t, true));
+      const bare = qDiv(qAdd(Q(c.point), Q(c.split, t)), Q(c.total, t));
+      if (!qEq(rr, bare)) apFail(`s=${s} h=${h} a=${a} t=${t}: the recomputed ratio still depends on the configuration`);
+      apChecks++;
+    }
+  }
+
+  // (5) the name misleads: the ratio falls as s grows, strictly, at every t > 1
+  for (const c of [apWith, apWithout])
+    for (const { h, a, t } of [{ h: 12288, a: 96, t: 2 }, { h: 12288, a: 96, t: 8 }, { h: 12288, a: 96, t: 64 }, { h: 4096, a: 32, t: 8 }]) {
+      let previous = null;
+      for (const s of [128, 512, 2048, 8192, 32768]) {
+        const ratio = qDiv(apTp(c, s, h, a, t, false), apSp(c, s, h, a, t, false));
+        if (previous && qCmp(ratio, previous) >= 0) apFail(`h=${h} a=${a} t=${t}: the ratio does not fall from the shorter sequence to s = ${s}`);
+        previous = ratio; apChecks++;
+      }
+    }
+  // and it rises with t, so the gap widens rather than narrows -- the answer's second half
+  for (const c of [apWith, apWithout]) {
+    let previous = null;
+    for (const t of [2, 4, 8, 16, 64]) {
+      const ratio = qDiv(apTp(c, 2048, 12288, 96, t, false), apSp(c, 2048, 12288, 96, t, false));
+      if (previous && qCmp(ratio, previous) <= 0) apFail(`the ratio does not rise from the smaller degree to t = ${t}`);
+      previous = ratio; apChecks++;
+    }
+  }
+
+  // (6) the crossover s* = (point/quad) * d_head * (t - 1), and the sign of the comparison on both
+  // sides of it. With dropout point/quad = 10/5 = 2; without, 8/2 = 4. The card prints both.
+  const apStar = (c, dh, t) => Q(c.point * (t - 1) * dh, c.quad);
+  for (const c of [apWith, apWithout])
+    for (const { h, a, t, dh } of AP_GRID.filter(g => g.t > 1)) {
+      const star = apStar(c, dh, t);
+      if (star.d !== 1n) continue;
+      const sStar = Number(star.n);
+      const recompSaves = s => qDiv(Q(c.quad * a * s, h), Q(t));         // what dropping the quadratic term buys
+      const spSaves = qMul(Q(c.point), qSub(Q(1), Q(1, t)));             // what sequence parallel buys
+      if (!qEq(recompSaves(sStar), spSaves)) apFail(`h=${h} a=${a} t=${t}: the two measures are not equal at s* = ${sStar}`);
+      if (qCmp(recompSaves(sStar * 2), spSaves) <= 0) apFail(`h=${h} a=${a} t=${t}: above s* recomputation does not lead`);
+      if (sStar >= 2 && qCmp(recompSaves(Math.floor(sStar / 2)), spSaves) >= 0) apFail(`h=${h} a=${a} t=${t}: below s* sequence parallel does not lead`);
+      apChecks += 3;
+    }
+  const apStarWith = Number(apStar(apWith, 128, 8).n), apStarWithout = Number(apStar(apWithout, 128, 8).n);
+  if (apStarWith !== 1792 || apStarWithout !== 3584) apFail(`the two thresholds are ${apStarWith} and ${apStarWithout}, not 1792 and 3584`);
+  // THE FINDING: the example's own sequence length lies between them, so the ranking flips with dropout
+  if (!(apStarWith < 2048 && 2048 < apStarWithout)) apFail("s = 2048 no longer lies between the two thresholds, so the card's flip is not a flip");
+  {
+    const dropSaves = qDiv(Q(apWith.quad * 96 * 2048, 12288), Q(8)), dropSp = qMul(Q(apWith.point), qSub(Q(1), Q(1, 8)));
+    const noneSaves = qDiv(Q(apWithout.quad * 96 * 2048, 12288), Q(8)), noneSp = qMul(Q(apWithout.point), qSub(Q(1), Q(1, 8)));
+    if (qCmp(dropSaves, dropSp) <= 0) apFail("with dropout recomputation does not lead at s = 2048, t = 8");
+    if (qCmp(noneSp, noneSaves) <= 0) apFail("without dropout sequence parallel does not lead at s = 2048, t = 8");
+    if (!qEq(dropSaves, Q(10)) || !qEq(dropSp, Q(35, 4)) || !qEq(noneSaves, Q(4)) || !qEq(noneSp, Q(7))) apFail("the four savings the card and its answer print are not 10, 8.75, 4 and 7");
+    apChecks += 3;
+  }
+
+  // --- wiring --------------------------------------------------------------------------------------
+  const apCard = base.formulas.find(item => item.id === "activation-parallel-floor");
+  const apEn = englishFormulas["activation-parallel-floor"];
+  if (!apCard) apFail("the card is not in FORMULAS");
+  if (!apEn) apFail("the card has no English twin");
+  if (!apCard.answer || !apEn.answer) apFail("the card has no answer key in one language");
+  if (JSON.stringify(apCard.sources) !== JSON.stringify(["l07", "l03", "a2"])) apFail(`the card cites ${JSON.stringify(apCard.sources)} instead of lecture 7, lecture 3 and A2`);
+  const apL7 = base.lectureGuides.l07.formulas;
+  if (!apL7.includes("activation-parallel-floor")) apFail("lecture 7 does not print the card");
+  if (apL7.indexOf("activation-parallel-floor") !== apL7.length - 1) apFail("the card is not last in lecture 7's list, so it was inserted rather than appended");
+  for (const [id, lecture] of Object.entries(base.lectureGuides))
+    if (id !== "l07" && (lecture.formulas || []).includes("activation-parallel-floor")) apFail(`${id} curates the card, but only lecture 7 prints slides 40-45`);
+  const apConcept = base.concepts.find(item => item.id === "model-parallelism");
+  if (!apConcept || !apConcept.formulas.includes("activation-parallel-floor")) apFail("the model-parallelism concept does not carry the card");
+  if (apConcept.formulas[0] === "activation-parallel-floor") apFail("the card became the concept's first formula, which changes what an uncurating lecture prints");
+  if (!apConcept.sources.includes("l03")) apFail("the concept now cites lecture 3's dropout table through the card but does not list l03 as a source");
+  if (base.formulaRefs.activation_parallel_floor !== "L7 S. 40–45, 52 · L3 S. 43, 45, 50 · A2 S. 11–12"
+      || !englishSource.includes(`"activation_parallel_floor": "L7 p. 40–45, 52 · L3 p. 43, 45, 50 · A2 p. 11–12"`))
+    apFail("the page reference is missing or wrong in one language");
+  if (apCard.cat !== "Parallelismus" || apEn.cat !== "Parallelism") apFail("the card is not in the parallelism category in both languages");
+  apChecks += 11;
+
+  // The card's own claim about what the app lacked has to stay true of everything that is NOT it:
+  // no other German formula may start computing s*b*h behind its back without this card noticing.
+  {
+    const others = base.formulas.filter(item => item.id !== "activation-parallel-floor");
+    const carriers = others.filter(item => ["expr", "read", "purpose", "example", "pitfall"].some(field => (item[field] || "").includes("s·b·h")));
+    if (carriers.length) apFail(`${carriers.map(c => c.id).join(", ")} now computes s·b·h too, so the card's "kam null Mal vor" needs rewriting`);
+    apChecks++;
+  }
+
+  // --- the slides the card leans on, named in both languages ---------------------------------------
+  for (const [lang, card] of [["de", apCard], ["en", apEn]]) {
+    const word = lang === "de" ? "Folie" : "slide";
+    const all = [card.purpose, card.dims, card.pitfall, card.example, card.check, card.answer, card.intuition, card.vars.map(v => v[1]).join(" ")].join(" ");
+    for (const page of [AP_SRC.topicSlide, AP_SRC.recomputeSlide, AP_SRC.tpSlide, AP_SRC.spSlide, AP_SRC.nodeSlide, AP_SRC.optimumSlide])
+      if (!new RegExp(`${word} ${page}\\b`, "i").test(all)) apFail(`${lang}: the card no longer names slide ${page}`);
+    // the source the deck itself credits, and the heading the card quotes
+    if (!card.purpose.includes("Korthikanti et al. 2022")) apFail(`${lang}: the purpose no longer credits the source the deck names on slide ${AP_SRC.sourceSlide}`);
+    if (!card.purpose.includes(AP_SRC.spHeading)) apFail(`${lang}: the purpose no longer quotes slide ${AP_SRC.spSlide}'s own heading "${AP_SRC.spHeading}"`);
+    // and the honest note that 34 is NOT on a slide, together with its derivation
+    if (!card.dims.includes("34 = 4") || !card.dims.includes("+ 11") || !card.dims.includes("+ 19"))
+      apFail(`${lang}: the dims no longer derive 34 = 4 + 11 + 19, which is the only place the card may get a 34 from`);
+    // slide 43's breakdown, in the vars row that explains the floor
+    const floorRow = card.vars.find(v => v[0] === "10");
+    if (!floorRow) apFail(`${lang}: there is no vars row for the floor`);
+    for (const part of [AP_SRC.layerNorm, AP_SRC.dropout, AP_SRC.blockInputs])
+      if (!new RegExp(`\\b${part}\\b`).test(floorRow[1])) apFail(`${lang}: the floor's vars row no longer carries slide ${AP_SRC.tpSlide}'s ${part}`);
+    // the quadratic row has to say it is 5*s/d_head, or the pitfall's "no a in it" is unsupported
+    const quadRow = card.vars.find(v => v[0] === "5·a·s/h");
+    if (!quadRow || !quadRow[1].includes("5·s/d_head")) apFail(`${lang}: the quadratic vars row no longer says the item is 5·s/d_head`);
+    // lecture 3 is cited for the configuration and for dropout, not just mentioned
+    if (!/lecture 3 (folie|slide) 43/i.test(card.example)) apFail(`${lang}: the example no longer sources its configuration from lecture 3 slide 43`);
+    if (!/lecture 3 (folie|slide) 50/i.test(card.dims)) apFail(`${lang}: the dims no longer source the dropout table from lecture 3 slide 50`);
+    apChecks += 13;
+  }
+
+  // --- the printed numbers, read back out of both languages, in order ------------------------------
+  // Pairs are [german, english]; a single string is required in both.
+  const AP_PRINTED = {
+    example: ["25.165.824|25,165,824", "24,0000|24.0000", "5·2.048/128 = 80|5·2,048/128 = 80", "34 + 80 = 114",
+      "2.736|2,736", "10 + 24/8 + 80/8 = 10 + 3 + 10 = 23", "552", "114/8 = 14,25|114/8 = 14.25", "342",
+      "38,0435|38.0435", "240", "43,4783|43.4783", "28,2609|28.2609", "23 auf 16,5|23 to 16.5",
+      "50,0000|50.0000", "14,25 auf 7,125|14.25 to 7.125", "10 + 3 = 13", "34/8 = 4,25|34/8 = 4.25",
+      "3,0588|3.0588", "67,3077|67.3077", "38,0435|38.0435"],
+    pitfall: ["1,6140|1.6140", "8.192|8,192", "1,1977|1.1977", "3,0588|3.0588",
+      "10·s·b·h·(1 − 1/t)|10·s·b·h·(1 - 1/t)", "22,5000|22.5000", "5·a·s/(h·t) = 10", "8,75|8.75",
+      "2·d_head·(t − 1) = 1.792|2·d_head·(t - 1) = 1,792", "14,2857|14.2857",
+      "4·d_head·(t − 1) = 3.584|4·d_head·(t - 1) = 3,584"],
+    answer: ["2·a·s²·b", "32 + 2·a·s/h", "10 auf 8|10 to 8", "24 bleiben 24|24 stays 24",
+      "2·2.048/128 = 32|2·2,048/128 = 32", "32/8 = 4", "8·(1 − 1/8) = 7|8·(1 - 1/8) = 7",
+      "20,0000|20.0000", "60,0000|60.0000", "1.792|1,792", "3.584|3,584",
+      "16,5 gegen 7,125|16.5 against 7.125", "2,3158|2.3158", "1,6140|1.6140"]
+  };
+  for (const [field, tokens] of Object.entries(AP_PRINTED))
+    for (const [index, card] of [[0, apCard], [1, apEn]]) {
+      let at = 0;
+      for (const spec of tokens) {
+        const token = spec.includes("|") ? spec.split("|")[index] : spec;
+        const found = card[field].indexOf(token, at);
+        if (found < 0) apFail(`${index ? "en" : "de"} ${field}: "${token}" is missing or out of order (searched from character ${at})`);
+        at = found + token.length; apChecks++;
+      }
+    }
+
+  // Presence is not enough where a figure stands twice: fix the number of hits, so corrupting one
+  // occurrence cannot hide behind the other.
+  const apHits = (text, token) => text.split(token).length - 1;
+  for (const [index, card] of [[0, apCard], [1, apEn]]) {
+    const whole = [card.read, card.purpose, card.dims, card.vars.map(v => v[1]).join(" "), card.intuition, card.pitfall, card.example, card.check, card.answer].join(" ");
+    for (const [spec, times] of [["38,0435|38.0435", 2], ["3,0588|3.0588", 2], ["1,6140|1.6140", 2],
+      ["43,4783|43.4783", 1], ["28,2609|28.2609", 2], ["67,3077|67.3077", 1], ["14,2857|14.2857", 1],
+      ["22,5000|22.5000", 1], ["1,1977|1.1977", 1], ["2,3158|2.3158", 1], ["20,0000|20.0000", 1], ["60,0000|60.0000", 1]]) {
+      const token = spec.split("|")[index];
+      const count = apHits(whole, token);
+      if (count !== times) apFail(`${index ? "en" : "de"}: "${token}" appears ${count} times, not ${times}`);
+      apChecks++;
+    }
+    // and the other language's spelling of the same figure may not appear: a decimal point in the
+    // German card (or a decimal comma in the English one) is the collision this project keeps finding.
+    for (const spec of ["1,6140|1.6140", "38,0435|38.0435", "22,5000|22.5000", "3,0588|3.0588", "43,4783|43.4783"]) {
+      const foreign = spec.split("|")[1 - index];
+      if (whole.includes(foreign)) apFail(`${index ? "en" : "de"}: carries the other language's spelling "${foreign}"`);
+      apChecks++;
+    }
+  }
+
+  // --- every printed figure is what the exact arithmetic gives -------------------------------------
+  // Not a retyped constant: each is computed here from the ledger and the configuration, then
+  // required in the text in the language's own spelling.
+  const AP_CFG = { h: 12288, a: 96, s: 2048, t: 8, dh: 128, layers: 96, grid: 2048 * 12288 };
+  const apFmt = (q, digits, index) => { const s = qNum(q).toFixed(digits); return index ? s : s.replace(".", ","); };
+  {
+    const c = apWith, { h, a, s, t } = AP_CFG;
+    const one = apNone(c, s, h, a, false), tp = apTp(c, s, h, a, t, false), sp = apSp(c, s, h, a, t, false);
+    const tp16 = apTp(c, s, h, a, 16, false), sp16 = apSp(c, s, h, a, 16, false);
+    const figures = [
+      [qDiv(tp, sp), 4, "1,6140|1.6140"],
+      [qDiv(apTp(c, 8192, h, a, t, false), apSp(c, 8192, h, a, t, false)), 4, "1,1977|1.1977"],
+      [qDiv(apTp(c, s, h, a, t, true), apSp(c, s, h, a, t, true)), 4, "3,0588|3.0588"],
+      [qMul(qSub(Q(1), qDiv(sp, tp)), Q(100)), 4, "38,0435|38.0435"],
+      [qMul(qDiv(Q(c.point), tp), Q(100)), 4, "43,4783|43.4783"],
+      [qMul(qSub(Q(1), qDiv(tp16, tp)), Q(100)), 4, "28,2609|28.2609"],
+      [qMul(qSub(Q(1), qDiv(sp16, sp)), Q(100)), 4, "50,0000|50.0000"],
+      [qMul(qSub(Q(1), qDiv(apSp(c, s, h, a, t, true), apTp(c, s, h, a, t, true))), Q(100)), 4, "67,3077|67.3077"],
+      [qMul(qSub(qDiv(Q(s), Q(apStarWith)), Q(1)), Q(100)), 4, "14,2857|14.2857"],
+      [qDiv(tp16, sp16), 4, "2,3158|2.3158"],
+      [one, 2, "114,00|114.00"], [tp, 2, "23,00|23.00"], [sp, 2, "14,25|14.25"], [tp16, 1, "16,5|16.5"], [sp16, 3, "7,125|7.125"],
+      [apTp(c, s, h, a, t, true), 2, "13,00|13.00"], [apSp(c, s, h, a, t, true), 2, "4,25|4.25"],
+      [qMul(Q(c.point), qSub(Q(1), Q(1, t))), 2, "8,75|8.75"]
+    ];
+    for (const [value, digits, spec] of figures)
+      for (const index of [0, 1]) {
+        const want = spec.split("|")[index], got = apFmt(value, digits, index);
+        if (want !== got) apFail(`${index ? "en" : "de"}: the arithmetic gives ${got} where the card prints ${want}`);
+        apChecks++;
+      }
+    // the byte figures, in MiB, derived rather than typed
+    const mib = q => qNum(qDiv(qMul(q, Q(AP_CFG.grid)), Q(1048576)));
+    for (const [value, want] of [[one, 2736], [tp, 552], [sp, 342], [Q(c.point), 240]]) {
+      if (Math.abs(mib(value) - want) > 0) apFail(`the MiB figure for a row is ${mib(value)}, the card prints ${want}`);
+      apChecks++;
+    }
+    if (AP_CFG.grid !== 25165824) apFail("the grid size the card prints is not s*b*h");
+    if (qNum(qDiv(Q(AP_CFG.grid), Q(1048576))) !== 24) apFail("one byte per element is not 24 MiB");
+    if (qNum(qDiv(qMul(Q(c.point * AP_CFG.layers), Q(AP_CFG.grid)), Q(1073741824))) !== 22.5) apFail("the floor over all layers is not 22.5 GiB");
+    apChecks += 3;
+  }
+
+  // --- built-in fixtures: the block has to be able to see a defect, and to stay green without one --
+  {
+    // control: the untouched ledger is the one the card describes
+    if (apWith.total !== 34 || apWithout.total !== 32) apFail("fixture control: the two ledgers already disagree with the card, so the fixtures below measure nothing");
+    // (1) a ledger that forgets the two dropout masks must NOT produce the card's 34/10
+    const broken = apCoeffs(true), noMasks = AP_LEDGER.filter(r => !r[0].includes("dropout mask"));
+    if (apSum(noMasks, r => r[1]) === broken.total) apFail("fixture: dropping the two dropout masks has to change the total, or the ledger is not reading them");
+    // (2) the two thresholds must differ, or pitfall (3) compares a number with itself
+    if (apStarWith === apStarWithout) apFail("fixture: the two thresholds are equal, so the flip the answer explains cannot exist");
+    // (3) and the flip has to be a flip: at s = 2048 the two ledgers must rank the measures differently
+    const rank = c => qCmp(qDiv(Q(c.quad * 96 * 2048, 12288), Q(8)), qMul(Q(c.point), qSub(Q(1), Q(1, 8))));
+    if (rank(apWith) === rank(apWithout)) apFail("fixture: both ledgers rank the two measures the same way at s = 2048");
+    apChecks += 4;
+  }
+
+  console.log(`card activation parallel floor OK: ${apChecks} checks -- lecture 7's slides ${AP_SRC.topicSlide}-${AP_SRC.linearSlide}, the only block of the deck the app promised (LECTURE_PAGES.l07 = "${base.lecturePages.l07}") and never computed: s·b·h had 0 hits and Korthikanti 0, and the concept literally called "Tensor-, Pipeline- & Sequenzparallelismus" carried one formula, pipeline-efficiency. All four coefficients come out of an itemised 15-row ledger of what a layer stores, and the ledger itself is anchored on the only numbers the slides print -- slide ${AP_SRC.tpSlide}'s ${AP_SRC.layerNorm} + ${AP_SRC.dropout} + ${AP_SRC.blockInputs} = ${apWith.point} and slide ${AP_SRC.recomputeSlide}'s ${AP_SRC.quadratic} -- so 34 = ${apWith.ln} + ${apWith.attn} + ${apWith.mlp} is derived, as the card says, and not read off a slide that never prints it. Over ${AP_GRID.length} configurations in exact rational arithmetic (no tolerance to justify): A_TP+SP is exactly A_1/t everywhere, A_TP never reaches the floor ${apWith.point}·s·b·h, and the saving of sequence parallelism is exactly ${apWith.point}(1 - 1/t) with no a and no s in it. THE FINDING: because that saving is configuration-free while the quadratic term is not, the two measures of slides ${AP_SRC.recomputeSlide} and ${AP_SRC.spSlide} cross at s* = (point/quad)·d_head·(t - 1), and the sign is checked on both sides at every setting -- ${apStarWith} with dropout against ${apStarWithout} without it, with the course's own s = ${AP_CFG.s} lying between them. So which measure is the bigger lever flips on whether the architecture has dropout: GPT-3 does and A1's model does not (0 hits in the handout, and lecture 3 slide 50 lists LLaMA, PaLM and T5 v1.1 at 0). The ratio is also shown to FALL as the sequence grows and RISE with t, which is the inversion the name "sequence parallel" hides. Every printed figure is read back in order in both languages, with a fixed hit count where one stands twice and the other language's spelling forbidden, and four fixtures keep the block honest`);
 }
