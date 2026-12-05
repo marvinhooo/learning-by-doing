@@ -1,6 +1,69 @@
 # Activity
 
-Iteration Counter: 72
+Iteration Counter: 73
+
+## v193 (Analyse) - 2026-12-05 - die Metrik, die unterhalb des Ratens nichts meldet
+
+- Status: **Analyselauf ohne Build.** Geplanter Lauf, Zaehler 72 -> 73. `AGENTS.md` setzt fuer den
+  05.12.2026 eine einmalige Ruhezeit von 03:00 bis 11:00 Uhr (Europe/Berlin), ausdruecklich auch fuer
+  delegierte und automatische Aufgaben. Der Lauf startete um 07:15 CET, also im Fenster: **keine volle
+  Suite (8:41 min), kein Mutationstest, kein Headless-Render, kein `localsub`**. Eine Version ohne
+  diese Pruefungen zu committen haette die Disziplin der Kette gebrochen, deshalb liefert der Lauf die
+  Analysehaelfte und einen verifizierten Kandidaten fuer den Lauf ab 11:00.
+- Kettenkopf v192 (`70e1bdc`). Der zugewiesene Worktree `agitated-engelbart-03d473` stand auf v136
+  (`781cdad`, Vorfahre). Analysiert in einem neuen Worktree per `git worktree add -b` im Scratchpad,
+  Branch `claude/deep-review-v193`. Ahnenpruefung ueber alle Spitzen von `refs/heads`: **keine** Spitze
+  ausserhalb der Kette. Keine aktive Codex-Session im CS336-Repo; Haupt-Checkout unberuehrt auf
+  `1461c41`.
+- **Abdeckung gemessen statt geschaetzt:** 17 Lectures, 75 Konzepte, 137 Formeln, 73 Labs (davon 57
+  objektiv auswertbar), **124 Handout-Probleme mit 0 fehlenden Konzeptzuordnungen**, Schnellpfad mit 17
+  Stationen, Diagnose 36 Fragen ueber 12 Gebiete. Der Prerequisite-Pfad existiert und ist lebendig
+  verdrahtet: Modul `foundations` (`n: "00"`, `stage: "Prerequisite Sprint"`, 330 Minuten, 10 Konzepte,
+  6 Labs), sechs Lesestellen im Code. Auf der Prerequisite-Achse ist keine Luecke zu finden.
+- **Der neue Hebel: Lecture 12 ist mit 2 Konzepten / 3 Formeln / 4 Labs die duennste Lecture der App**,
+  bei 22 Seiten Quellumfang. Anders als die uebrigen Trace-PDFs druckt sie **alle elf Abschnittskoerper**
+  (die "nur ~3 Koerper"-Regel aus [[cs336-lecture-toc-from-traces]] greift hier nicht) und enthaelt
+  **kein `assert` und keine Arithmetik**. Ihre eine rechenbare Stelle ist Zeile 121: "Smoother than
+  downstream task accuracy (for fitting scaling laws)" - eine **qualitative Aussage ohne Zahl**, und
+  zugleich die Begruendung fuer A3s Entscheidung, den Scaling-Law-Fit auf Loss statt auf Accuracy zu
+  legen. Die App hat beide Haelften (`perplexity`, `accuracy-se`) und verbindet sie nicht. Gegen den
+  Kettenkopf gegrept, alle **null** Treffer: `chance level`, `Zufallsniveau`, `Rateniveau`, `Ratestufe`,
+  `emergen`, `smoother`, `discontinuous metric`.
+- **Befund, der die Folie praezisiert statt sie zu wiederholen: die naheliegende Erklaerung ist falsch
+  gewichtet.** Nicht die Stufigkeit von k/n bindet, sondern das Rauschen. Verhaeltnis von Rauschband zu
+  Aufloesungsschritt ist 2*SE/(1/n) = **2*sqrt(n*p*(1-p))**; gleich waeren sie bei n* = 1/(4p(1-p)),
+  also **1,3333** bei p = 0,25 und **2,7778** bei p = 0,10. Fuer jedes realistische n ist die Stufigkeit
+  damit **nie** die bindende Schranke, und sie wird mit wachsendem n relativ unwichtiger. An L12s
+  eigenen gedruckten Zahlen: MMLU 4 Antworten (Z. 156) bei n = 100 -> 8,660254; MMLU-Pro 10 Antworten
+  bei n = 100 -> 6,000000; Humanity's Last Exam mit **2.500 Fragen** (Z. 173) bei p = 0,10 -> **exakt
+  30**, denn 2*sqrt(2500*0,09) = 2*15.
+- **Und die Umkehrung, die der Name "Emergenz" verdeckt:** Accuracy hat einen Boden, den kein Skalieren
+  senkt. Unterhalb der Schwelle traegt sie null Information ueber Skalierung, waehrend der Loss
+  weiterfaellt. Bei MMLU und n = 100 muss die wahre Accuracy erst ueber 0,25 + 2*0,043301 = **0,336603**
+  steigen (**34,6410 %** relativ ueber dem Rateniveau), bevor ein Sweep-Punkt vom Raten unterscheidbar
+  ist - der Sweep zeigt davor **Steigung exakt null** und danach einen scheinbaren Sprung. Dazu die
+  Designentscheidung, die die Lecture nur halb begruendet: MMLU-Pros 4 -> 10 Antworten (Z. 156) wird mit
+  Saettigung begruendet, senkt aber **auch** das Rauschen am Boden von 0,433013 auf 0,300000, Faktor
+  **0,692820** (= 0,4*sqrt(3)). Gegenproben aus derselben Lecture: GPQA (Z. 166-168) gibt GPT-4 14
+  Prozentpunkte ueber dem Raten, unterscheidbar erst ab **n >= 49**; die einzige Perplexity-Paarung
+  (Z. 112, 1BW 51,3 -> 30,0) ist in Loss ein Schritt von **0,536493** Nats/Token.
+- **`moe-capacity` zitiert L4 S. 34 - Verdacht aus v192 bestaetigt und belegt.** Das Wort "capacity"
+  kommt im extrahierbaren Text **aller 48 Seiten** von Lecture 4 **null Mal** vor. Seite 34 gerendert und
+  angesehen: Die Folie heisst "Fun side issue - stochasticity of MoE models"; `capacity_factor=1` und
+  "Drop tokens that exceed expert capacity." stehen **ausschliesslich als Beschriftungen innerhalb der
+  eingebetteten Grafik**. Die eigene Zeile der Folie ist der Batch-Level-Satz, also ist
+  `moe_drop_ledger: "L4 S. 34"` **korrekt** und `moe_capacity: "L4 S. 34"` **ueberzogen**.
+- **Status eines offenen Punkts korrigiert: der repo-weite `toFixed`-Sweep ist erledigt.** In
+  `index.html` verbleiben genau **2** Vorkommen - ein Kommentar (Z. 6284) und `rcSame` (Z. 12961), ein
+  Vergleich auf 12 Dezimalen, keine Anzeige; in `i18n-en.js` **0**. Der Punkt faellt aus der Liste.
+- Weiter offen, Reihenfolge fuer den Lauf ab 11:00: (1) Formelkarte **`eval-metric-floor`** plus Lab mit
+  Reglern fuer Antwortzahl, n und wahre Accuracy - groesster inhaltlicher Hebel und das einzige Lab, das
+  die **Wahl** der Metrik statt ihrer Mechanik uebt; (2) das von v192 benannte **Lab zu
+  `activation-parallel-floor`** (Karte liegt bereit, Lab fehlt - gegen alle 73 Labs geprueft); (3) das
+  `moe-capacity`-Zitat. Die Zahlen aus diesem Lauf sind **gerechnet, aber nicht guard-geprueft** und
+  muessen wie ueblich auf zwei Wegen nachgerechnet werden.
+- Report: `tmp/deep-review-2026-12-05-claude.md`.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v192 - 2026-12-04 - der Boden, den kein Zukauf an GPUs senkt
 

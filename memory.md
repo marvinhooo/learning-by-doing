@@ -182,6 +182,32 @@
   obwohl sie nie stattfand. Eine entkommene Mutation zuerst daraufhin pruefen, ob sie ueberhaupt
   etwas veraendert hat.
 
+## Rauschen bindet vor Aufloesung (v193, gerechnet, noch nicht guard-geprueft)
+
+- Bei einer Accuracy aus n Aufgaben sind Stufigkeit und Rauschen zwei verschiedene Schranken, und die
+  Stufigkeit ist **nie** die bindende. Verhaeltnis Rauschband zu Aufloesungsschritt ist
+  `2*SE/(1/n) = 2*sqrt(n*p*(1-p))`; gleich waeren beide erst bei `n* = 1/(4p(1-p))`, also 1,3333 bei
+  p = 0,25 und 2,7778 bei p = 0,10. Das Verhaeltnis waechst wie sqrt(n), die Stufigkeit wird also mit
+  mehr Aufgaben relativ unwichtiger. Die richtige Diagnose lautet nicht "Accuracy ist grob", sondern
+  "Accuracy mittelt ueber **Items**, Loss ueber **Tokens**". Gegenstueck mit umgekehrtem Vorzeichen zu
+  [[cs336-tolerance-is-resolution]].
+- Accuracy hat zusaetzlich einen Boden, den kein Skalieren senkt (das Rateniveau 1/C). Unterhalb der
+  Unterscheidbarkeitsschwelle traegt sie null Information ueber Skalierung, waehrend der Loss
+  weiterfaellt - ein IsoFLOPs-Sweep auf Accuracy zeigt dort Steigung exakt null und danach einen
+  scheinbaren Sprung. Teil dessen, was "Emergenz" heisst, ist deshalb eine Eigenschaft der Metrik.
+  Zusammen mit [[cs336-extrapolation-lever-arm]] ist das kein kosmetischer Schaden: Ein Steigungsfehler
+  geht mal Dekaden in die Extrapolation ein.
+
+## Lecture 4 druckt "capacity" nirgends (v193, am Rendering belegt)
+
+- Das Wort "capacity" kommt im extrahierbaren Text **aller 48 Seiten** von `2025 Lecture 4 - MoEs.pdf`
+  **null Mal** vor. Auf Seite 34 ("Fun side issue - stochasticity of MoE models") stehen
+  `capacity_factor=1` und "Drop tokens that exceed expert capacity." ausschliesslich als Beschriftungen
+  **innerhalb der eingebetteten Grafik**; die eigene Zeile der Folie ist der Batch-Level-Satz aus
+  [[cs336-batch-drop-routing-group]]. Ein Seitenverweis auf S. 34 ist damit fuer das Drop-Ledger
+  korrekt und fuer die Kapazitaetsgleichung ueberzogen. **Lehre: eine Volltextsuche im Foliendeck
+  findet keine Grafikbeschriftung - wer eine Gleichung zitiert, muss die Seite ansehen, nicht greppen.**
+
 ## Die Kartenflaeche und die Komma-Kollision (v121)
 
 - **Halb konvertiert ist schlimmer als gar nicht.** Auf Deutsch ist das Komma Dezimal- *und*
