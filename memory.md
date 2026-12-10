@@ -182,7 +182,7 @@
   obwohl sie nie stattfand. Eine entkommene Mutation zuerst daraufhin pruefen, ob sie ueberhaupt
   etwas veraendert hat.
 
-## Rauschen bindet vor Aufloesung (v193, gerechnet, noch nicht guard-geprueft)
+## Rauschen bindet vor Aufloesung (v193 gerechnet, v194 als Karte `eval-metric-floor` guard-geprueft)
 
 - Bei einer Accuracy aus n Aufgaben sind Stufigkeit und Rauschen zwei verschiedene Schranken, und die
   Stufigkeit ist **nie** die bindende. Verhaeltnis Rauschband zu Aufloesungsschritt ist
@@ -197,6 +197,23 @@
   scheinbaren Sprung. Teil dessen, was "Emergenz" heisst, ist deshalb eine Eigenschaft der Metrik.
   Zusammen mit [[cs336-extrapolation-lever-arm]] ist das kein kosmetischer Schaden: Ein Steigungsfehler
   geht mal Dekaden in die Extrapolation ein.
+- **v194, der staerkere Befund:** Im Kopfraum 1 - 1/C gemessen ist das Band am Boden exakt
+  `2/sqrt((C-1)*n)` - C und n stehen nur als Produkt darin. Deshalb wirkt MMLU-Pros Wechsel von 4 auf 10
+  Antworten (L12 Z. 156) am Boden wie eine **Verdreifachung von n** (9/3 = 3), was Z. 158 (nur
+  Saettigung) nicht sagt. Und der naheliegende Nenner "relativ zum Rateniveau" (`2*sqrt((C-1)/n)`, steigt
+  in C) rankt **jedes** Paar von Optionszahlen bei **jedem** n falsch herum: bei n = 100 34,6410 % gegen
+  60,0000 %, im Kopfraum richtig 0,115470 gegen 0,066667. Ein binaerer Test braucht 900 Aufgaben, um so
+  genau zu sein wie MMLU-Pro mit 100.
+- **v194, Korrekturen an v193:** Die "exakt 30" bei HLE hing an p = 0,10, das fuer HLE nirgends steht (HLE
+  mischt laut Z. 173 Multiple-Choice und Kurzantwort) - ersetzt durch die verankerte **32** aus A5 §4.3
+  (S. 24, "at least 1024 validation examples"): Verhaeltnis hoechstens sqrt(n), exakt bei p = 0,5. Die
+  GPQA-Gegenprobe fiel weg (vier Optionen nicht in L12, und v193 nahm den SE bei 0,39 statt beim Boden).
+  "Steigung exakt null" gilt nur bei wahrer Accuracy genau 1/C; die Karte sagt "von null nicht zu
+  unterscheiden".
+- **Anker, die v193 nicht hatte:** Lecture 1 S. 3 ist die Emergenz-Grafik von Wei et al. 2022 - Panel (G)
+  Multi-task NLU (MMLU) auf der Random-Linie bei 25 %, (H) bei 50 %, und in (F) liegen Modelle **unter**
+  der Linie: der Boden ist ein Niveau, keine untere Schranke. L12 Z. 123 nennt bedingte Perplexity auf der
+  Aufgabe als Ausweg.
 
 ## Lecture 4 druckt "capacity" nirgends (v193, am Rendering belegt)
 

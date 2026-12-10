@@ -1,6 +1,68 @@
 # Activity
 
-Iteration Counter: 73
+Iteration Counter: 74
+
+## v194 - 2026-12-10 - der Boden, unter dem eine Accuracy nichts meldet
+
+- Status: abgeschlossen. Geplanter Lauf, Zaehler 73 -> 74. Kettenkopf v193 (`c52fd08`); der zugewiesene
+  Worktree `infallible-kilby-9ee553` stand auf v136 (`781cdad`, Vorfahre) und wurde per
+  `git merge --ff-only` auf den Kopf gezogen. Branch `claude/deep-review-v194` stand leer auf der
+  v193-SHA, sein Scratchpad-Worktree `wt194` ist geloescht - ein leerer Abbruch, nichts zu bergen.
+- **Cache-Bump auf v169** (sw.js zweimal, index.html, README; README-Zaehlung 138 Formeln).
+- **Gebaut: der von v193 vorbereitete Kandidat, nach Gegenlesen gegen die Quellen.** Lecture 12 ist die
+  duennste Lecture der App, und ihre eine rechenbare Aussage - Z. 121 auf S. 6, Perplexity sei
+  "Smoother than downstream task accuracy (for fitting scaling laws)" - stand ohne Zahl. Zwei Zahlen
+  aus v193 hielten nicht: die **"exakt 30" bei Humanity's Last Exam** hing an p = 0,10, das fuer HLE
+  nirgends steht (HLE mischt laut Z. 173 Multiple-Choice und Kurzantwort); die **GPQA-Gegenprobe**
+  brauchte eine Optionszahl, die L12 nicht druckt, und rechnete den SE bei 0,39 statt am Boden. Beide
+  raus.
+- **Drei Anker, die v193 nicht hatte.** (1) **Lecture 1 S. 3** ist die Emergenz-Grafik von Wei et al.
+  2022, gerendert und angesehen: Panel (G) "Multi-task NLU" (MMLU) auf der gestrichelten
+  "Random"-Linie bei 25 %, (H) bei 50 %, und in (F) liegen Modelle **unter** der Linie - der Boden ist
+  ein Niveau und keine untere Schranke. (2) **L12 Z. 123** nennt bedingte Perplexity auf der Aufgabe
+  als Ausweg; die Karte rechnet ihn an einer Frage (q 0,20 -> 0,24, Accuracy bleibt 0, -ln q faellt um
+  0,182322 Nats). (3) **A5 §4.3 (S. 24)** verlangt mindestens 1.024 Validierungsbeispiele, "as CoT/RL
+  evaluations can be noisy"; GSM8K hat keinen Boden 1/C, und das Verhaeltnis von Rauschband zu Stufe ist
+  dort hoechstens sqrt(n) = **32**, exakt bei p = 0,5 - die verankerte Zahl ersetzt die unverankerte 30.
+- **Befund, der die Folie praezisiert:** Im Kopfraum 1 - 1/C gemessen ist das Band am Boden exakt
+  **2/sqrt((C-1)*n)**. Daraus: MMLU-Pros Wechsel von 4 auf 10 Antworten (Z. 156) wirkt am Boden wie
+  eine **Verdreifachung von n** (9/3 = 3), was Z. 158 (nur Saettigung) nicht sagt; und der naheliegende
+  Nenner "relativ zum Rateniveau" rankt **jedes** Paar von Optionszahlen bei **jedem** n falsch herum
+  (n = 100: 34,6410 % gegen 60,0000 %, im Kopfraum 0,115470 gegen 0,066667). Die Stufigkeit bindet nie
+  (n* = 4/3 bzw. 25/9). Die Uebung hat eine exakte Grenze: 0,30 bei vier Optionen braucht n > 300, also
+  301.
+- Formelkarte **`eval-metric-floor`** (DE/EN), Kategorie Evaluation, in Lecture 12 **angehaengt** und im
+  Konzept `perplexity-eval` als dritte Formel (dessen Detailtext behauptete schon "glatt", ohne Zahl).
+  Seitenverweis "L12 S. 6-9 · L1 S. 3 · A5 S. 24 · A3 S. 1-2". **137 -> 138 Formeln.**
+- Guard-Block `card eval metric floor` (**148 -> 149 Bloecke, 1.917 Pruefungen**): exakte Bruchrechnung
+  (BigInt) ueber 9 Optionszahlen x 12 Aufgabenzahlen fuer die Identitaet der vierten Zeile, die
+  Verdreifachung, die Rangumkehr der beiden Nenner, n* und die sqrt(n)-Schranke; die Uebung strikt und
+  nicht strikt (301 gegen 300); jede gedruckte Zahl auf zwei Rechenwegen und in Reihenfolge in beiden
+  Sprachen, mit festgeschriebener Fundstellenzahl und verbotener Schreibweise der anderen Sprache; Zeilen,
+  Seiten, Panels und beide Zitate in beiden Sprachen; die Behauptung "null Mal im Markup" als Invariante
+  (die Woerter des Bodens duerfen nur in der Karte stehen); vier eingebaute Fixtures.
+- **Mutationstest:** 64 Mutationen an einer Kopie, Schlankfassung je Mutation neu gebaut, Fang nur bei
+  `^Error: card eval metric floor:` - **62 gefangen, 0 entkommen, 0 inert, 2 gruene Kontrollen**,
+  Kontrolle vor und nach gruen; darunter 13 Mutationen am Guard-Modell selbst. Ein erster Durchlauf
+  meldete eine Mutation als inert: falscher Suchstring des Treibers, keine Luecke.
+- **Kein Browsertest** (geplanter Lauf). Die volle Suite rendert die Karte in `accordion route` und prueft
+  sie in `formula field fallthrough`, `card numerals` und `card comma lists`.
+- Ein erster voller Suite-Lauf wurde durch eine Unterbrechung der Sitzung nach 31 gruenen Bloecken
+  abgebrochen. Der zweite war **rot an Block 44, `formula sources`**: die Karte nennt `l01` als Quelle,
+  Lecture 1 kuratiert sie aber nicht - derselbe Fall wie `activation-parallel-floor:l03` in v192. Die
+  Karte gehoert zu Lecture 12 (dort steht Z. 121); Lecture 1 liefert nur das Bild. Deshalb nicht L1
+  kuratieren lassen, sondern die Ausnahme `eval-metric-floor:l01` mit dem woertlichen Beleg (S. 3, Z. 86
+  "emergence of behavior with scale [Wei+ 2022]", Panels G, H, F) in die gefuehrte Liste eingetragen.
+  Der dritte war **rot an Block 71, `accordion route`**: der Quellkommentar ueber `formulaAccordion` muss
+  die Zaehlungen der Daten nennen - jetzt 138 Detailseiten gegen 427 Akkordeon-Instanzen (138 Tafelwerk,
+  134 in den 17 Lectures, 155 auf Konzeptseiten) und 432 im Maximum, mit der Logik des Blocks selbst
+  nachgerechnet statt geschaetzt.
+- **Volle Suite gruen: 149 OK-Zeilen, exit 0, 9:50 min** (der vierte Lauf; Block `card eval metric floor`
+  1.917 Pruefungen, `formula sources` 146 Lecture-Zitate ueber 138 Karten, `accordion route` 2.290).
+- Weiter offen: Lab zu `eval-metric-floor` (Praefix `emf` ist frei), Lab zu `activation-parallel-floor`,
+  das `moe-capacity`-Zitat.
+- Report: `tmp/deep-review-2026-12-10-claude.md`.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v193 (Analyse) - 2026-12-05 - die Metrik, die unterhalb des Ratens nichts meldet
 
