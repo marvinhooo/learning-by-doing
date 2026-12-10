@@ -10860,7 +10860,13 @@ console.log(`english render OK: ${englishStates} states across ${englishLabs} la
     // GPT3 128, hence 96 layers), and the dropout table on slide 50 ("Model / Dropout* / Weight decay"
     // -- LLaMA 0, PaLM 0, T5 v1.1 0, with the footnote "On open models, this closely matches not doing
     // dropout"), which is what decides whether the floor is 10 or 8.
-    ["activation-parallel-floor:l03", 'Lecture 3: slide 43 ("Num heads / Head dim / Model dim": GPT3 96 / 128 / 12288), slide 45 ("d_model/n_layer": GPT3 128) and slide 50 ("Dropout*": LLaMA 0, PaLM 0, T5 v1.1 0)']
+    ["activation-parallel-floor:l03", 'Lecture 3: slide 43 ("Num heads / Head dim / Model dim": GPT3 96 / 128 / 12288), slide 45 ("d_model/n_layer": GPT3 128) and slide 50 ("Dropout*": LLaMA 0, PaLM 0, T5 v1.1 0)'],
+    // v194: the card computes lecture 12 line 121 and only lecture 12 may curate it, but the picture
+    // its purpose, dims and exercise (b) read the floor off is lecture 1's: p. 3, line 86 "Example 2:
+    // emergence of behavior with scale [Wei+ 2022]", whose figure draws the dashed "Random" line at
+    // 25 % in panel (G) "Multi-task NLU", at 50 % in panel (H) "Word in context", and has models
+    // below it in panel (F) "Grounded mappings" -- the evidence that the floor is a level, not a bound.
+    ["eval-metric-floor:l01", 'Lecture 1 p. 3, line 86: "emergence of behavior with scale [Wei+ 2022]", figure panels (G) "Multi-task NLU" at Random 25 %, (H) "Word in context" at 50 %, (F) "Grounded mappings" below Random']
   ]);
   let fsBacked = 0, fsProse = 0, fsCited = 0;
   const fsUnbacked = [];
@@ -39643,4 +39649,283 @@ ${sliceDeclaration(source, "expNum")}
   }
 
   console.log(`card activation parallel floor OK: ${apChecks} checks -- lecture 7's slides ${AP_SRC.topicSlide}-${AP_SRC.linearSlide}, the only block of the deck the app promised (LECTURE_PAGES.l07 = "${base.lecturePages.l07}") and never computed: s·b·h had 0 hits and Korthikanti 0, and the concept literally called "Tensor-, Pipeline- & Sequenzparallelismus" carried one formula, pipeline-efficiency. All four coefficients come out of an itemised 15-row ledger of what a layer stores, and the ledger itself is anchored on the only numbers the slides print -- slide ${AP_SRC.tpSlide}'s ${AP_SRC.layerNorm} + ${AP_SRC.dropout} + ${AP_SRC.blockInputs} = ${apWith.point} and slide ${AP_SRC.recomputeSlide}'s ${AP_SRC.quadratic} -- so 34 = ${apWith.ln} + ${apWith.attn} + ${apWith.mlp} is derived, as the card says, and not read off a slide that never prints it. Over ${AP_GRID.length} configurations in exact rational arithmetic (no tolerance to justify): A_TP+SP is exactly A_1/t everywhere, A_TP never reaches the floor ${apWith.point}·s·b·h, and the saving of sequence parallelism is exactly ${apWith.point}(1 - 1/t) with no a and no s in it. THE FINDING: because that saving is configuration-free while the quadratic term is not, the two measures of slides ${AP_SRC.recomputeSlide} and ${AP_SRC.spSlide} cross at s* = (point/quad)·d_head·(t - 1), and the sign is checked on both sides at every setting -- ${apStarWith} with dropout against ${apStarWithout} without it, with the course's own s = ${AP_CFG.s} lying between them. So which measure is the bigger lever flips on whether the architecture has dropout: GPT-3 does and A1's model does not (0 hits in the handout, and lecture 3 slide 50 lists LLaMA, PaLM and T5 v1.1 at 0). The ratio is also shown to FALL as the sequence grows and RISE with t, which is the inversion the name "sequence parallel" hides. Every printed figure is read back in order in both languages, with a fixed hit count where one stands twice and the other language's spelling forbidden, and four fixtures keep the block honest`);
+}
+
+// ---- card eval metric floor: what lecture 12's "smoother" means, and the floor accuracy reports nothing below (v194)
+//
+// Lecture 12 line 121 (p. 6) gives the reason perplexity is still used after the shift to downstream
+// accuracy -- "Smoother than downstream task accuracy (for fitting scaling laws)" -- and prints no
+// number. Lecture 1 p. 3 shows the picture: Wei et al. 2022's emergence figure, panel (G) "Multi-task
+// NLU" (MMLU) sitting on the dashed "Random" line at 25 % before it leaves it. A3 fits on loss. The app
+// had perplexity, accuracy-se and validation-noise, but not the floor between them: "Rateniveau",
+// "Rateboden" and "Emergenz" had 0 hits in the whole markup. The card's finding, held here in exact
+// arithmetic: the step 1/n is never what binds (the band is 2*sqrt(n*p*(1-p)) steps wide), and in
+// headroom units the band at the floor is 2/sqrt((C-1)*n) -- so MMLU-Pro's 4 -> 10 answers acts like
+// tripling n, a reason lecture 12 line 158 does not give, and the obvious "relative to guessing"
+// measure ranks the two tests the wrong way round at every n.
+{
+  const emFail = message => { throw new Error(`card eval metric floor: ${message}`); };
+  let emChecks = 0;
+
+  // --- what the sources print, typed from the traces and handouts ----------------------------------
+  // Only these are read off the sources; every figure below is computed from them, plus the one value
+  // the card sets itself (n = 100), and the card says that it sets it.
+  const EM_SRC = {
+    smoothLine: 121, conditionalLine: 123, subjectsLine: 146, choicesLine: 156, saturationLine: 158, hleLine: 173,
+    smoothPage: 6, l01Page: 3,
+    mmluChoices: 4, proChoices: 10, subjects: 57, hleItems: 2500, a5Val: 1024,
+    panelG: 25, panelH: 50,
+    smoothQuote: "Smoother than downstream task accuracy (for fitting scaling laws)",
+    a5Quote: "as CoT/RL evaluations can be noisy"
+  };
+  const EM_N = 100;
+  // the floors the figure draws have to be the floors 1/C gives: 4 options -> 25 %, binary -> 50 %
+  if (100 / EM_SRC.mmluChoices !== EM_SRC.panelG || 100 / 2 !== EM_SRC.panelH) emFail("panel (G) and (H)'s dashed lines are not 1/C for four and two options");
+  emChecks++;
+
+  // --- exact rational arithmetic -------------------------------------------------------------------
+  const emGcd = (x, y) => { x = x < 0n ? -x : x; y = y < 0n ? -y : y; while (y) { const r = x % y; x = y; y = r; } return x; };
+  const Q = (n, d = 1n) => { n = BigInt(n); d = BigInt(d); if (d < 0n) { n = -n; d = -d; } const g = emGcd(n, d) || 1n; return { n: n / g, d: d / g }; };
+  const qAdd = (x, y) => Q(x.n * y.d + y.n * x.d, x.d * y.d);
+  const qSub = (x, y) => Q(x.n * y.d - y.n * x.d, x.d * y.d);
+  const qMul = (x, y) => Q(x.n * y.n, x.d * y.d);
+  const qDiv = (x, y) => Q(x.n * y.d, x.d * y.n);
+  const qCmp = (x, y) => { const l = x.n * y.d, r = y.n * x.d; return l < r ? -1 : (l > r ? 1 : 0); };
+  const qEq = (x, y) => qCmp(x, y) === 0;
+  const qNum = x => Number(x.n) / Number(x.d);
+  const qSqrtExact = x => { // the rational square root, or null if there is none
+    const root = v => { if (v < 0n) return null; let r = BigInt(Math.round(Math.sqrt(Number(v)))); while (r * r > v) r--; while ((r + 1n) * (r + 1n) <= v) r++; return r * r === v ? r : null; };
+    const a = root(x.n), b = root(x.d); return a === null || b === null ? null : Q(a, b);
+  };
+
+  // Squared quantities, all exact. p = 1/C at the floor.
+  const seSq = (p, n) => qDiv(qMul(p, qSub(Q(1), p)), Q(n));                       // SE^2
+  const ratioSq = (p, n) => qMul(Q(4 * n), qMul(p, qSub(Q(1), p)));                 // (2*SE / (1/n))^2
+  const headSq = (C, n) => qDiv(qMul(Q(4), seSq(Q(1, C), n)), qMul(qSub(Q(1), Q(1, C)), qSub(Q(1), Q(1, C)))); // (2*SE / (1 - 1/C))^2
+  const relSq = (C, n) => qDiv(qMul(Q(4), seSq(Q(1, C), n)), Q(1, C * C));          // (2*SE / (1/C))^2
+
+  // (1) the closed form of the fourth line, exactly, over a grid: (2*SE/(1-1/C))^2 = 4/((C-1)n)
+  const EM_CS = [2, 3, 4, 5, 6, 8, 10, 12, 26], EM_NS = [1, 2, 3, 7, 25, 100, 300, 301, 900, 1024, 2500, 14042];
+  for (const C of EM_CS) for (const n of EM_NS) {
+    if (!qEq(headSq(C, n), Q(4, (C - 1) * n))) emFail(`C=${C} n=${n}: the headroom band is not 2/sqrt((C-1)n)`);
+    if (!qEq(relSq(C, n), Q(4 * (C - 1), n))) emFail(`C=${C} n=${n}: the band relative to the floor is not 2*sqrt((C-1)/n)`);
+    if (!qEq(ratioSq(Q(1, C), n), qMul(Q(n * n), qMul(Q(4), seSq(Q(1, C), n))))) emFail(`C=${C} n=${n}: the step ratio is not 2*SE*n`);
+    emChecks += 3;
+  }
+  // (2) pitfall (3) as a statement about every n: relative-to-floor and headroom rank any two option
+  // counts in OPPOSITE order, so the obvious denominator is wrong everywhere, not just at n = 100
+  for (const n of EM_NS) for (const C1 of EM_CS) for (const C2 of EM_CS) if (C1 < C2) {
+    if (qCmp(relSq(C1, n), relSq(C2, n)) >= 0) emFail(`n=${n}: relative to the floor, ${C1} options do not look better than ${C2}`);
+    if (qCmp(headSq(C1, n), headSq(C2, n)) <= 0) emFail(`n=${n}: in headroom, ${C2} options are not the more precise test against ${C1}`);
+    emChecks += 2;
+  }
+  // (3) tripling: four options with 3n items match ten options with n items exactly, at every n
+  for (const n of EM_NS) {
+    if (!qEq(headSq(EM_SRC.mmluChoices, 3 * n), headSq(EM_SRC.proChoices, n))) emFail(`n=${n}: four options at 3n do not match ten options at n`);
+    if (qEq(headSq(EM_SRC.mmluChoices, 2 * n), headSq(EM_SRC.proChoices, n))) emFail(`n=${n}: a factor 2 matches too, so "dreimal" is not the factor`);
+    emChecks += 2;
+  }
+  // (4) noise binds before resolution: the ratio is >= 1 exactly from n* = 1/(4p(1-p)) on, n* is 4/3 at
+  // p = 1/4 and 25/9 at p = 1/10 -- so already at n = 2 resp. 3 -- and the ratio grows like sqrt(n)
+  const nStar = p => qDiv(Q(1), qMul(Q(4), qMul(p, qSub(Q(1), p))));
+  if (!qEq(nStar(Q(1, 4)), Q(4, 3)) || !qEq(nStar(Q(1, 10)), Q(25, 9)) || !qEq(nStar(Q(1, 2)), Q(1))) emFail("n* is not 4/3, 25/9 and 1 at p = 1/4, 1/10, 1/2");
+  for (const C of EM_CS) for (const n of EM_NS) {
+    const binds = qCmp(ratioSq(Q(1, C), n), Q(1)) >= 0, past = qCmp(Q(n), nStar(Q(1, C))) >= 0;
+    if (binds !== past) emFail(`C=${C} n=${n}: whether noise binds does not switch exactly at n*`);
+    if (!qEq(ratioSq(Q(1, C), 2 * n), qMul(Q(2), ratioSq(Q(1, C), n)))) emFail(`C=${C} n=${n}: doubling n does not multiply the ratio by sqrt(2)`);
+    emChecks += 2;
+  }
+  // the ratio is at most sqrt(n), reached exactly at p = 1/2: A5's 1024 gives exactly 32
+  for (const n of EM_NS) for (const p of [Q(1, 2), Q(1, 3), Q(1, 4), Q(1, 10), Q(2, 5), Q(3, 5), Q(9, 10)]) {
+    const cmp = qCmp(ratioSq(p, n), Q(n));
+    if (cmp > 0 || (cmp === 0) !== qEq(p, Q(1, 2))) emFail(`n=${n} p=${qNum(p)}: the ratio is not bounded by sqrt(n) with equality only at p = 1/2`);
+    emChecks++;
+  }
+  { const r = qSqrtExact(ratioSq(Q(1, 2), EM_SRC.a5Val)); if (!r || !qEq(r, Q(32))) emFail("A5's 1024 does not give the exact ratio 32 at p = 0.5"); emChecks++; }
+  // (5) the 4 -> 10 factors: band at the floor squared 0.09/0.1875 = 0.48 = (0.4*sqrt(3))^2, headroom 6/5
+  const floorBandSq = C => qMul(Q(1, C), qSub(Q(1), Q(1, C)));
+  if (!qEq(qDiv(floorBandSq(EM_SRC.proChoices), floorBandSq(EM_SRC.mmluChoices)), qMul(Q(16, 100), Q(3)))) emFail("the floor band does not fall by exactly 0.4*sqrt(3)");
+  if (!qEq(qDiv(qSub(Q(1), Q(1, EM_SRC.proChoices)), qSub(Q(1), Q(1, EM_SRC.mmluChoices))), Q(6, 5))) emFail("the headroom does not grow by exactly 1.2");
+  if (!qEq(qDiv(headSq(EM_SRC.proChoices, EM_N), headSq(EM_SRC.mmluChoices, EM_N)), Q(1, 3))) emFail("in headroom the two tests do not differ by exactly 1/sqrt(3)");
+  emChecks += 3;
+  // (6) the exercise, exactly: smallest n with 4*p0(1-p0)/n < d^2 -- strict, so the equality at 300 fails
+  const emNeed = (C, d, strict) => { for (let n = 1; n < 100000; n++) { const c = qCmp(qMul(Q(4), seSq(Q(1, C), n)), qMul(d, d)); if (strict ? c < 0 : c <= 0) return n; } return null; };
+  const needA = emNeed(4, Q(1, 20), true), needLoose = emNeed(4, Q(1, 20), false), needB = emNeed(4, Q(1, 10), true);
+  if (needA !== 301 || needLoose !== 300 || needB !== 76) emFail(`the exercise gives ${needA} (strict), ${needLoose} (non-strict) and ${needB}, not 301, 300 and 76`);
+  if (!qEq(qMul(Q(4), seSq(Q(1, 4), 300)), Q(1, 400))) emFail("at n = 300 the threshold does not lie exactly on 0.30");
+  // binary at the floor, as precise in headroom as ten options at 100: (2-1)*n = 9*100
+  let emBinary = null; for (let n = 1; n < 100000; n++) if (qEq(headSq(2, n), headSq(EM_SRC.proChoices, EM_N))) { emBinary = n; break; }
+  if (emBinary !== 900) emFail(`the binary test needs ${emBinary} items, not 900`);
+  if (!qEq(floorBandSq(2), Q(1, 4)) || !qEq(qSub(Q(1), Q(1, 2)), Q(1, 2))) emFail("the binary floor is not band 0.5 and headroom 0.5");
+  for (const C of EM_CS) if (C > 2 && qCmp(floorBandSq(C), floorBandSq(2)) >= 0) emFail(`C=${C} has a band at the floor as wide as the binary one`);
+  emChecks += 4 + EM_CS.length;
+  // (7) the loss example: q 0.20 -> 0.24 with the rest spread evenly, the argmax stays wrong and flips
+  // exactly at q = 1/C; -ln q falls by ln(1.2)
+  const wrongShare = (q, C) => qDiv(qSub(Q(1), q), Q(C - 1));
+  for (const q of [Q(1, 5), Q(6, 25)]) if (qCmp(wrongShare(q, 4), q) <= 0) emFail(`at q = ${qNum(q)} the right answer already leads`);
+  if (!qEq(wrongShare(Q(1, 4), 4), Q(1, 4)) || qCmp(wrongShare(Q(26, 100), 4), Q(26, 100)) >= 0) emFail("the argmax does not flip exactly at q = 1/C");
+  for (const C of EM_CS) if (!qEq(wrongShare(Q(1, C), C), Q(1, C))) emFail(`C=${C}: an even spread does not tie exactly at 1/C`);
+  emChecks += 3 + EM_CS.length;
+
+  // --- the printed figures, each computed here on two routes ---------------------------------------
+  const emFmt = (v, digits, index) => { const s = v.toFixed(digits); return index ? s : s.replace(".", ","); };
+  const se = (C, n) => Math.sqrt((1 / C) * (1 - 1 / C) / n);
+  const EM_FIG = [
+    // [route 1, route 2, digits, "de|en"]
+    [se(4, EM_N), Math.sqrt(qNum(seSq(Q(1, 4), EM_N))), 6, "0,043301|0.043301"],
+    [1 / 4 + 2 * se(4, EM_N), qNum(Q(1, 4)) + Math.sqrt(qNum(qMul(Q(4), seSq(Q(1, 4), EM_N)))), 6, "0,336603|0.336603"],
+    [2 * se(4, EM_N), Math.sqrt(qNum(ratioSq(Q(1, 4), EM_N))) / EM_N, 6, "0,086603|0.086603"],
+    [2 * Math.sqrt(EM_N * 0.25 * 0.75), 2 * se(4, EM_N) * EM_N, 6, "8,660254|8.660254"],
+    [se(10, EM_N), Math.sqrt(qNum(seSq(Q(1, 10), EM_N))), 6, "0,030000|0.030000"],
+    [1 / 10 + 2 * se(10, EM_N), qNum(qAdd(Q(1, 10), qMul(Q(2), qSqrtExact(seSq(Q(1, 10), EM_N))))), 6, "0,160000|0.160000"],
+    [2 * Math.sqrt(EM_N * 0.1 * 0.9), qNum(qSqrtExact(ratioSq(Q(1, 10), EM_N))), 6, "6,000000|6.000000"],
+    [se(10, EM_N) / se(4, EM_N), 0.4 * Math.sqrt(3), 6, "0,692820|0.692820"],
+    [2 / Math.sqrt(3 * EM_N), 2 * se(4, EM_N) / 0.75, 6, "0,115470|0.115470"],
+    [2 / Math.sqrt(9 * EM_N), 2 * se(10, EM_N) / 0.9, 6, "0,066667|0.066667"],
+    [1 / 4 + 2 * se(4, EM_SRC.hleItems), 0.25 + 2 * Math.sqrt(0.1875 / EM_SRC.hleItems), 6, "0,267321|0.267321"],
+    [2 * Math.sqrt(EM_SRC.hleItems * 0.1875), 2 * se(4, EM_SRC.hleItems) * EM_SRC.hleItems, 6, "43,301270|43.301270"],
+    [(1 - 0.24) / 3, qNum(wrongShare(Q(6, 25), 4)), 6, "0,253333|0.253333"],
+    [Math.log(0.24 / 0.20), Math.log(1.2), 6, "0,182322|0.182322"],
+    [100 * 2 * se(4, EM_N) / 0.25, 100 * Math.sqrt(qNum(relSq(4, EM_N))), 4, "34,6410|34.6410"],
+    [100 * 2 * se(10, EM_N) / 0.1, 100 * Math.sqrt(qNum(relSq(10, EM_N))), 4, "60,0000|60.0000"],
+    [1 / (4 * 0.25 * 0.75), qNum(nStar(Q(1, 4))), 4, "1,3333|1.3333"],
+    [1 / (4 * 0.1 * 0.9), qNum(nStar(Q(1, 10))), 4, "2,7778|2.7778"],
+    [0.9 / 0.75, qNum(Q(6, 5)), 1, "1,2|1.2"]
+  ];
+  for (const [one, two, digits, spec] of EM_FIG)
+    for (const index of [0, 1]) {
+      const want = spec.split("|")[index], a = emFmt(one, digits, index), b = emFmt(two, digits, index);
+      if (a !== b) emFail(`the two routes disagree for ${spec}: ${a} against ${b}`);
+      if (a !== want) emFail(`${index ? "en" : "de"}: the arithmetic gives ${a} where the card prints ${want}`);
+      emChecks += 2;
+    }
+
+  // --- wiring --------------------------------------------------------------------------------------
+  const emCard = base.formulas.find(item => item.id === "eval-metric-floor");
+  const emEn = englishFormulas["eval-metric-floor"];
+  if (!emCard) emFail("the card is not in FORMULAS");
+  if (!emEn) emFail("the card has no English twin");
+  if (!emCard.answer || !emEn.answer) emFail("the card has no answer key in one language");
+  if (JSON.stringify(emCard.sources) !== JSON.stringify(["l12", "l01", "a3", "a5"])) emFail(`the card cites ${JSON.stringify(emCard.sources)} instead of lecture 12, lecture 1, A3 and A5`);
+  const emL12 = base.lectureGuides.l12.formulas;
+  if (emL12.indexOf("eval-metric-floor") !== emL12.length - 1) emFail("the card is not last in lecture 12's list, so it was inserted rather than appended (or is missing)");
+  for (const [id, lecture] of Object.entries(base.lectureGuides))
+    if (id !== "l12" && (lecture.formulas || []).includes("eval-metric-floor")) emFail(`${id} curates the card, but lecture 12 is where line 121 stands`);
+  const emConcept = base.concepts.find(item => item.id === "perplexity-eval");
+  if (!emConcept || !emConcept.formulas.includes("eval-metric-floor")) emFail("the perplexity-eval concept does not carry the card");
+  if (emConcept.formulas[0] === "eval-metric-floor") emFail("the card became the concept's first formula, which changes what an uncurating lecture prints");
+  if (base.formulaRefs.eval_metric_floor !== "L12 S. 6–9 · L1 S. 3 · A5 S. 24 · A3 S. 1–2"
+      || !englishSource.includes(`"eval_metric_floor": "L12 p. 6–9 · L1 p. 3 · A5 p. 24 · A3 p. 1–2"`))
+    emFail("the page reference is missing or wrong in one language");
+  if (emCard.cat !== "Evaluation" || emEn.cat !== "Evaluation") emFail("the card is not in the evaluation category in both languages");
+  emChecks += 10;
+
+  // The card's own claim about what the app lacked has to stay true of everything that is NOT it: the
+  // words may stand only inside this card and its answer, in either language.
+  {
+    const cardLine = source.split("\n").find(line => line.includes('{id:"eval-metric-floor"'));
+    const answerLine = source.split("\n").find(line => line.includes('"eval-metric-floor": "'));
+    if (!cardLine || !answerLine) emFail("could not locate the card's own lines");
+    const germanWords = /Rateboden|Rateniveau|Emergenz|Zufallsniveau/g;
+    const outside = (source.match(germanWords) || []).length - (cardLine.match(germanWords) || []).length - (answerLine.match(germanWords) || []).length;
+    if (outside !== 0) emFail(`${outside} occurrence(s) of the floor's German words now stand outside the card, so its "null Mal" needs rewriting`);
+    const enBlock = englishSource.slice(englishSource.indexOf('"eval-metric-floor": {'), englishSource.indexOf('"formulaRefs": {'));
+    const englishWords = /guessing floor|guessing level|chance level|emergence/gi;
+    const enOutside = (englishSource.match(englishWords) || []).length - (enBlock.match(englishWords) || []).length;
+    if (enOutside !== 0) emFail(`${enOutside} occurrence(s) of the floor's English words now stand outside the card's English block`);
+    if ((cardLine.match(germanWords) || []).length < 3 || (enBlock.match(englishWords) || []).length < 3) emFail("the card itself no longer names the floor it is about");
+    emChecks += 3;
+  }
+
+  // --- the sources the card leans on, named in both languages --------------------------------------
+  for (const [lang, card] of [["de", emCard], ["en", emEn]]) {
+    const line = lang === "de" ? "Z." : "line", page = lang === "de" ? "S." : "p.", panel = lang === "de" ? "Panel" : "panel";
+    const all = [card.purpose, card.dims, card.pitfall, card.example, card.check, card.answer, card.intuition, card.vars.map(v => v[1]).join(" ")].join(" ");
+    for (const l of [EM_SRC.smoothLine, EM_SRC.conditionalLine, EM_SRC.subjectsLine, EM_SRC.choicesLine, EM_SRC.saturationLine, EM_SRC.hleLine])
+      if (!all.includes(`${line} ${l}`)) emFail(`${lang}: the card no longer names lecture 12 ${line} ${l}`);
+    if (!card.purpose.includes(EM_SRC.smoothQuote) || !card.purpose.includes(`${line} ${EM_SRC.smoothLine} `)) emFail(`${lang}: the purpose no longer quotes and names line ${EM_SRC.smoothLine}`);
+    if (!card.example.includes(EM_SRC.a5Quote)) emFail(`${lang}: the example no longer quotes A5 §4.3's reason`);
+    if (!card.purpose.includes(`${page} ${EM_SRC.smoothPage}`) || !card.purpose.includes(`${page} ${EM_SRC.l01Page}`)) emFail(`${lang}: the purpose no longer names p. 6 of lecture 12 and p. 3 of lecture 1`);
+    if (!card.purpose.includes("Wei et al. 2022")) emFail(`${lang}: the purpose no longer credits the figure`);
+    for (const p of ["(G)", "(H)", "(F)"]) if (!all.includes(`${panel} ${p}`)) emFail(`${lang}: the card no longer names ${panel} ${p}`);
+    if (!/(^|\s)§4\.3\b/.test(card.example) || !card.vars.find(v => v[0] === "n")[1].includes("§4.3")) emFail(`${lang}: A5 §4.3 is no longer named where the 1,024 comes from`);
+    // the one value the card sets itself has to be declared as set, not passed off as read
+    if (!card.example.startsWith(lang === "de" ? "Die Zahlen kommen aus dem Kurs, nur n = 100 ist gesetzt." : "The numbers come from the course; only n = 100 is set.")) emFail(`${lang}: the example no longer says that n = 100 is set rather than read`);
+    // the honest model limit: the floor is a level, not a lower bound
+    if (!card.dims.includes(lang === "de" ? "ein Niveau und keine untere Schranke" : "a level and not a lower bound")) emFail(`${lang}: the dims no longer say the floor is a level and not a bound`);
+    emChecks += 16;
+  }
+
+  // --- every printed figure, read back in order in both languages ----------------------------------
+  const emInOrder = (text, tokens, label, index) => {
+    let at = 0;
+    for (const spec of tokens) {
+      const token = spec.includes("|") ? spec.split("|")[index] : spec;
+      const found = text.indexOf(token, at);
+      if (found < 0) emFail(`${label}: "${token}" is missing or out of order (searched from character ${at})`);
+      at = found + token.length; emChecks++;
+    }
+  };
+  const EM_PRINTED = {
+    example: ["n = 100", "Z. 156|line 156", "1/C = 0,25|1/C = 0.25", "0,10|0.10", "57", "Z. 146|line 146",
+      "SE(0,25) = √(0,25·0,75/100) = 0,043301|SE(0.25) = √(0.25·0.75/100) = 0.043301",
+      "p* = 0,25 + 2·0,043301 = 0,336603|p* = 0.25 + 2·0.043301 = 0.336603", "1/n = 0,01|1/n = 0.01", "0,086603|0.086603",
+      "2·√(100·0,1875) = 8,660254|2·√(100·0.1875) = 8.660254", "SE(0,10) = √(0,10·0,90/100) = 0,030000|SE(0.10) = √(0.10·0.90/100) = 0.030000",
+      "p* = 0,160000|p* = 0.160000", "6,000000|6.000000", "0,692820|0.692820", "0,4·√3|0.4·√3", "0,75 auf 0,90|0.75 to 0.90", "1,2|1.2",
+      "2/√300 = 0,115470|2/√300 = 0.115470", "2/√900 = 0,066667|2/√900 = 0.066667", "9/3 = 3", "Z. 158|line 158",
+      "2.500|2,500", "Z. 173|line 173", "0,267321|0.267321", "43,301270|43.301270", "§4.3", "1.024|1,024", "√n = 32",
+      "p = 0,5|p = 0.5", "2·√(1.024·0,25) = 2·16|2·√(1,024·0.25) = 2·16", "Z. 123|line 123", "0,20 auf 0,24|0.20 to 0.24",
+      "(1 − 0,24)/3 = 0,253333|(1 − 0.24)/3 = 0.253333", "ln(0,24/0,20) = 0,182322|ln(0.24/0.20) = 0.182322"],
+    pitfall: ["n* = 1/(4p(1−p))", "1,3333|1.3333", "2,7778|2.7778", "√n", "`isoflops-extrapolation`", "Z. 121|line 121",
+      "n = 100", "34,6410|34.6410", "60,0000|60.0000", "0,115470|0.115470", "0,066667|0.066667"],
+    answer: ["0,30 > 0,25 + 2·√(0,1875/n)|0.30 > 0.25 + 2·√(0.1875/n)", "√(0,1875/n) < 0,025|√(0.1875/n) < 0.025",
+      "0,1875/n < 0,000625|0.1875/n < 0.000625", "n > 300", "n = 300", "301", "n > 75", "76",
+      "(C − 1)·n = 9·100 = 900", "C − 1 = 1", "900", "√(0,5·0,5) = 0,5|√(0.5·0.5) = 0.5"],
+    check: ["0,30|0.30", "300", "S. 3|p. 3", "(H)", "50 %", "100"]
+  };
+  for (const [field, tokens] of Object.entries(EM_PRINTED))
+    for (const [index, card] of [[0, emCard], [1, emEn]]) emInOrder(card[field], tokens, `${index ? "en" : "de"} ${field}`, index);
+  // the vars rows that carry source numbers
+  for (const [index, card] of [[0, emCard], [1, emEn]]) {
+    const row = key => (card.vars.find(v => v[0] === key) || [null, ""])[1];
+    emInOrder(row("n"), ["2.500|2,500", "1.024|1,024"], `${index ? "en" : "de"} vars n`, index);
+    emInOrder(row("C"), ["156", `${EM_SRC.mmluChoices}`, `${EM_SRC.proChoices}`], `${index ? "en" : "de"} vars C`, index);
+    emInOrder(row("1/C"), ["S. 3|p. 3", `${EM_SRC.panelG} %`, "(G)", `${EM_SRC.panelH} %`, "(H)"], `${index ? "en" : "de"} vars 1/C`, index);
+  }
+
+  // Presence is not enough where a figure stands twice: fix the hit count, and forbid the other
+  // language's spelling of the same figure.
+  for (const [index, card] of [[0, emCard], [1, emEn]]) {
+    const whole = [card.read, card.purpose, card.dims, card.vars.map(v => v[1]).join(" "), card.intuition, card.pitfall, card.example, card.check, card.answer].join(" ");
+    for (const [spec, times] of [["0,115470|0.115470", 2], ["0,066667|0.066667", 2], ["0,043301|0.043301", 2], ["0,336603|0.336603", 1],
+      ["0,086603|0.086603", 1], ["8,660254|8.660254", 1], ["34,6410|34.6410", 1], ["60,0000|60.0000", 1], ["0,692820|0.692820", 1],
+      ["0,267321|0.267321", 1], ["43,301270|43.301270", 1], ["0,253333|0.253333", 1], ["0,182322|0.182322", 1], ["1,3333|1.3333", 1], ["2,7778|2.7778", 1]]) {
+      const token = spec.split("|")[index], count = whole.split(token).length - 1;
+      if (count !== times) emFail(`${index ? "en" : "de"}: "${token}" appears ${count} times, not ${times}`);
+      emChecks++;
+      const foreign = spec.split("|")[1 - index];
+      if (whole.includes(foreign)) emFail(`${index ? "en" : "de"}: carries the other language's spelling "${foreign}"`);
+      emChecks++;
+    }
+  }
+
+  // --- built-in fixtures: the block has to see a defect, and stay green without one ----------------
+  {
+    // (1) the threshold written with ONE standard error (0.293301) must be caught by the order check
+    const broken = emCard.example.replace("= 0,336603", "= 0,293301");
+    if (broken === emCard.example) emFail("fixture: the threshold to corrupt is not in the example");
+    let caught = false;
+    try { emInOrder(broken, EM_PRINTED.example, "fixture", 0); } catch { caught = true; }
+    if (!caught) emFail("fixture: a one-SE threshold in the German example went unnoticed");
+    // (2) the inversion is real at the card's own setting: relative-to-floor ranks MMLU-Pro worse,
+    // headroom ranks it better -- if both agreed, pitfall (3) would describe nothing
+    if (qCmp(relSq(10, EM_N), relSq(4, EM_N)) <= 0 || qCmp(headSq(10, EM_N), headSq(4, EM_N)) >= 0) emFail("fixture: the two denominators agree at n = 100");
+    // (3) strictness matters: if < and <= gave the same n, "Warum nicht 300?" would have no answer
+    if (needA === needLoose) emFail("fixture: strict and non-strict give the same n");
+    // (4) control: the untouched example passes
+    emInOrder(emCard.example, EM_PRINTED.example, "fixture control", 0);
+    emChecks += 4;
+  }
+
+  console.log(`card eval metric floor OK: ${emChecks} checks -- lecture 12 line ${EM_SRC.smoothLine} ("${EM_SRC.smoothQuote}") printed no number, lecture 1 p. ${EM_SRC.l01Page} shows MMLU on its ${EM_SRC.panelG} % guessing line, and the floor had 0 hits in the app. Held in exact rational arithmetic over ${EM_CS.length} option counts and ${EM_NS.length} item counts: the band at the floor in headroom units is exactly 2/sqrt((C-1)n), so ${EM_SRC.mmluChoices} options at 3n equal ${EM_SRC.proChoices} at n at every n (MMLU-Pro's change acts like tripling n, which line ${EM_SRC.saturationLine} does not say); the band relative to the floor ranks every pair of option counts the OTHER way round at every n, which is pitfall (3); noise binds from n* = 1/(4p(1-p)) on (4/3 and 25/9), the step ratio is at most sqrt(n) with equality only at p = 1/2 (A5's ${EM_SRC.a5Val} gives exactly 32), and the exercise is ${needA} because the inequality is strict (${needLoose} with <=). Every printed figure comes out of two routes and is read back in order in both languages with fixed hit counts and the other spelling forbidden; the words of the floor stand nowhere outside this card, and four fixtures keep the block honest`);
 }
