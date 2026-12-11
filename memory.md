@@ -657,6 +657,22 @@
   Richtung = 450 GB/s); gegen 400-Gbit/s-InfiniBand (50 GB/s je Richtung) ist der Abstand 9x, nicht
   18x. Der Guard rechnet deshalb mit 18 * 25e9.
 
+## Eine Sonde sieht nur, was sie bewegt (v195)
+
+- Das Lab `causal-invariance` behauptete bis v194, „nach Softmax maskiert“ sei vollkommen kausal und der
+  Invarianztest finde es nicht; der Guard zertifizierte das. Ursache: Q und K hingen im Spielzeugmodell
+  allein an der Position, also bewegte die Sonde nur den Value. Mit Keys aus dem Token faellt die
+  Variante bei jeder Sondenposition durch, weil der Nenner jeder frueheren Zeile den Score gegen den Key
+  an p enthaelt (kleinster Ausschlag 2,284e-3, groesster 6,92e-2).
+- Stabile Regel fuer Test-Labs: bevor ein Lab sagt "Test X findet Fehler Y nicht", pruefen, ob das
+  Spielzeugmodell die Abhaengigkeit ueberhaupt besitzt, ueber die Y leckt. Eine fehlende Abhaengigkeit im
+  Modell sieht aus wie eine Blindheit des Tests.
+- Seit v195 zeigt das Lab drei Lesarten (woertlich: Token und alle frueheren Positionen; nur Value; nur
+  p - 1): woertlich findet der Test jeden Fehler mit Urteil, jede Verkuerzung verliert einen anderen.
+- Verwandt: ein Aequivalenztest (Prefill + Decode gegen vollen Forward) prueft Konsistenz zweier Wege,
+  nicht Korrektheit - ein gemeinsamer Fehler wie die vergessene Skalierung bleibt unsichtbar
+  (Shortcut-Etappe 1, Loesungsskizze Zeile 5).
+
 ## Kimis Laengenreward (v140)
 
 - Lecture 16 folienweise abgeglichen; damit sind alle acht Folien-PDF-Lectures durch. Die Luecke

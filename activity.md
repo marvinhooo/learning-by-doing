@@ -2,9 +2,9 @@
 
 Iteration Counter: 75
 
-## v195 - 2026-12-11 - Bergung des Shortcuts in die Kette
+## v195 - 2026-12-11 - Bergung des Shortcuts; die kausale Maske, die doch nicht kausal war
 
-- Status: in Arbeit. Geplanter Lauf, Zaehler 74 -> 75. Kettenkopf v194 (`ca119ed`,
+- Status: abgeschlossen. Geplanter Lauf, Zaehler 74 -> 75. Kettenkopf v194 (`ca119ed`,
   `claude/infallible-kilby-9ee553`); der zugewiesene Worktree `eloquent-jennings-fb194b` stand auf v136
   (`781cdad`, Vorfahre) und wurde per `git merge --ff-only` auf den Kopf gezogen, gebaut auf Branch
   `claude/deep-review-v195`. Ahnenpruefung ueber `refs/heads` und `refs/remotes` vor dem Lauf: nichts
@@ -17,7 +17,51 @@ Iteration Counter: 75
   (v169 gegen v170) und die zwei ans Ende von `check-i18n.mjs` angehaengten Guard-Bloecke (beide
   behalten, schliessende Klammer zwischen ihnen eingefuegt).
 - **Cache-Bump auf v171** (sw.js zweimal, index.html, README) - wie der Shortcut-Eintrag es fuer das
-  Zusammenfuehren vorsah: v170 wurde nie ausgeliefert, v169 traegt anderen Inhalt.
+  Zusammenfuehren vorsah: v170 wurde nie ausgeliefert, v169 traegt anderen Inhalt. Volle Suite nach der
+  Bergung gruen (150 Bloecke, 9:20 min), sofort committet (`8fc165f`).
+- **Befund: das A1-Lab `causal-invariance` lehrte einen Satz, den ein echtes Modell widerlegt.** Beim
+  Entwurf eines KV-Cache-Labs fuer Shortcut-Etappe 1 nachgerechnet: Die Variante "nach Softmax
+  maskiert" sei "vollkommen kausal", der von A1s Mission genannte Invarianztest finde sie nicht, und
+  Kurzcheck-Frage 1 verlangte genau diese Begruendung. Das galt nur im Spielzeugmodell des Labs: Q und K
+  hingen dort allein an der Position, die Sonde bewegte also nur den Value. In echter Attention haengt
+  der Key am Token, und der Softmax-Nenner jeder frueheren Zeile enthaelt den Score gegen den Key an p -
+  mit Keys aus dem Token faellt "nach Softmax maskiert" an jeder Sondenposition durch (|Delta| 2,3e-3 bis
+  6,9e-2). Der Guard zertifizierte den Irrtum woertlich ("must pass invariance and fail only the row sum").
+- **Korrektur als Lehrinhalt statt als stille Zahl:** neuer Regler "Was die Sonde aendert" - das Token
+  (Query, Key, Value an p; Standard, wie die Mission es formuliert) oder nur den Value (die Abkuerzung
+  eines Unit-Tests auf `scaled_dot_product_attention`, reproduziert das alte Verhalten bitgenau). Neue
+  Tabelle "Drei Lesarten desselben Tests": woertlich findet der Test alle drei Fehler, die ein Urteil
+  zulassen; die Value-Sonde verliert "nach Softmax maskiert", die enge Tiefe p - 1 ab p = 2 die
+  vergessene Diagonale mit -1e9 - jede Verkuerzung einen anderen. Dazu der Ausschlag des Nenner-Lecks
+  gegen das umgedrehte Dreieck (1,58e-2 gegen 4,51e-1 bei T = 6, p = 5, Faktor 28,6): eine Toleranz
+  muss am kleineren gemessen werden. Kurzcheck-Frage 1, Karte (desc, observe, transferAnswer,
+  transferQuestion), Variantennotiz, Erfolgs- und Hinweistext in DE und EN neu; der Ehrlichkeitskasten
+  nennt die fruehere Fassung und ihren Fehler. Nebenbefund dabei: "mehr als acht Groessenordnungen"
+  zwischen Schwelle und kleinster Verletzung wurde zu "mehr als sechs" (kleinste jetzt 2,284e-3).
+  Die Basissequenz behaelt alle Zahlen: Modus B (Loss) und alle Value-Sonden-Werte sind unveraendert.
+- Shortcut-Etappe 1: fuenfte Zeile der Loesungsskizze - der Aequivalenztest prueft, dass Prefill und
+  Decode dasselbe rechnen, nicht dass es stimmt; ein gemeinsamer Fehler (vergessene Skalierung) bleibt
+  unsichtbar, also einmal gegen `F.scaled_dot_product_attention` halten.
+- Guard `causal-invariance` umgebaut (9.925 Werte): Abdeckung je Sondenart; zweiter Rechenweg fuer beide
+  Sonden (Scores als Skalarprodukte aus der Key-Tabelle, Softmax und Masse neu getippt, |Delta| auf
+  1e-12); Strukturpruefung "die Token-Sonde bewegt Query und Key an p und sonst nichts"; die drei
+  Lesarten Zelle fuer Zelle bei jeder Laenge und Position; Rueckleseprobe der Tabelle und der
+  sondenabhaengigen Spalte vom Bildschirm; Antwortschluessel von Frage 1 aus der gemessenen Menge der
+  Lesarten abgeleitet; die Groessenordnungs-Prosa an die gemessene Marge gebunden; Kartenzahlen an ihre
+  Phrase statt ans nackte Wort ("drei" steht zweimal); der alte Satz verboten ausser im qualifizierten
+  Geschichtssatz. Render-Sweep-Eintrag: neuer Regler, vier neue Anker, alle Zustaende mit `cmKind`.
+- **Mutationstest** (Schlankfassung: Setup + Helfer + Block + Render-Sweep nur dieses Labs, in einer
+  Kopie im Scratchpad, damit die parallele volle Suite unberuehrt bleibt): **32 Mutanten, 32 gefangen,
+  0 entkommen, 0 inert**, Kontrolle vor und nach gruen. Die eine scheinbar inerte war ein Fehler der
+  Mutationsliste (0 Treffer), korrigiert und dann gefangen.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: 1.680 headless Renders (840 Zustaende x 2 Sprachen),
+  153.160 Datenzellen gelesen, 0 Probleme (keine fehlende Uebersetzung, kein Deutsch im englischen
+  Render, kein NaN ausserhalb der -Infinity-Zellen, Tags balanciert); der Scanner schlaegt nachweislich
+  an, sobald eine Uebersetzung entfernt wird.
+- Kein Zaehlerwechsel: 138 Formeln, 73 Labs; 150 Guard-Bloecke.
+- **Volle Suite auf dem Endstand gruen: 150 OK-Zeilen, exit 0, 9:14 min.** Ahnenpruefung nach dem Lauf
+  ueber `refs/heads` und `refs/remotes`: siehe Report.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v194 - 2026-12-10 - der Boden, unter dem eine Accuracy nichts meldet
 
