@@ -7397,10 +7397,10 @@ console.log(`chain-carry OK: ${ccValues} values, A3's four steps joined into the
 // mask that is allowed where j <= i, added to the scores before softmax, and an invariance
 // probe that changes one token and measures the largest movement at earlier positions.
 const cmApi = renderApi(["CM_VOCAB", "CM_HEAD_DIM", "CM_LOGIT_SCALE", "CM_SENTINEL",
-  "CM_SEQUENCE", "CM_LENGTHS", "CM_VARIANTS", "CM_DEPTHS", "cmLengthOf", "cmVariantOf",
-  "cmDepthOf", "cmTokens", "cmQK", "cmRawScores", "cmAllowed", "cmSoftmax", "cmAttention",
+  "CM_SEQUENCE", "CM_LENGTHS", "CM_VARIANTS", "CM_DEPTHS", "CM_PROBES", "cmProbeOf", "cmLengthOf", "cmVariantOf",
+  "cmDepthOf", "cmTokens", "cmOtherVector", "cmQK", "cmRawScores", "cmAllowed", "cmSoftmax", "cmAttention",
   "cmMass", "cmLoss", "cmRowSumDeviation", "cmNaNCount", "cmInvariance", "cmUnmaskedGap",
-  "cmCoverage", "cmProbeSweep", "cmNum", "cmSci", "cmRead",
+  "cmCoverage", "cmProbeSweep", "cmReadings", "cmNum", "cmSci", "cmRead",
   "renderCausalInvarianceTests", "renderCausalInvarianceLoss", "cmStageMarkup"], {});
 let cmValues = 0, cmMarginLow = 0;
 
@@ -7462,16 +7462,16 @@ for (const length of cmApi.CM_LENGTHS.map(entry => entry.length)) {
 // --- the coverage matrix: the claim the lab is built on --------------------------------
 // Each cell is asserted by name. A lab that quietly re-labels one of these is a lab that
 // teaches the wrong debugging rule, and no arithmetic guard above would notice.
-const cmVerdicts = (length, depth, probe) => Object.fromEntries(cmApi.cmCoverage(length, depth, probe)
+const cmVerdicts = (length, depth, probe, kind) => Object.fromEntries(cmApi.cmCoverage(length, depth, probe, kind)
   .map(entry => [entry.variant.key, {
     rowSum: entry.rowSum > 1e-9 ? "fail" : "pass",
     finite: entry.nan > 0 ? "fail" : "pass",
     invariance: entry.invariance.verdict,
     loss: entry.loss.mean
   }]));
-for (const { length } of cmApi.CM_LENGTHS) {
+for (const { length } of cmApi.CM_LENGTHS) for (const kind of ["token", "value"]) {
   for (let probe = 1; probe < length; probe++) {
-    const full = cmVerdicts(length, "all", probe);
+    const full = cmVerdicts(length, "all", probe, kind);
     // The correct mask passes all three, always.
     for (const test of ["rowSum", "finite", "invariance"])
       if (full.correct[test] !== "pass")
@@ -7479,10 +7479,15 @@ for (const { length } of cmApi.CM_LENGTHS) {
     // The flipped triangle is the one the named test really catches.
     if (full.flipped.invariance !== "fail")
       throw new Error(`causal-invariance: the flipped triangle has to fail causal invariance at T=${length}, p=${probe}`);
-    // Masking after softmax is perfectly causal and breaks only the row sum. This is the
-    // first of the two the named test misses, and the reason the row sum stands beside it.
-    if (full.after.invariance !== "pass" || full.after.rowSum !== "fail" || full.after.finite !== "pass")
-      throw new Error(`causal-invariance: "masked after softmax" must pass invariance and fail only the row sum at T=${length}, p=${probe}`);
+    // Masking after softmax is NOT causal: every row's denominator holds the score against
+    // the key at p. Up to v194 this block asserted the opposite, because the lab's keys hung
+    // on the position alone, so the probe could only ever move a value -- and the guard
+    // certified the very claim a real model refutes. The verdict now follows what the probe
+    // changes: a token moves the key and the test fires, a value alone leaves the
+    // denominator untouched and the test passes. The row sum fails under both.
+    const afterWant = kind === "token" ? "fail" : "pass";
+    if (full.after.invariance !== afterWant || full.after.rowSum !== "fail" || full.after.finite !== "pass")
+      throw new Error(`causal-invariance: "masked after softmax" has to ${afterWant} the ${kind} probe and fail the row sum at T=${length}, p=${probe}`);
     // The loud sentinel fails on finiteness and has no invariance verdict at all -- a NaN
     // model cannot be probed, and reporting that as a pass would be the worse lie.
     if (full["strict-inf"].finite !== "fail" || full["strict-inf"].invariance !== "none")
@@ -7502,8 +7507,8 @@ for (const { length } of cmApi.CM_LENGTHS) {
 // never again. Both halves are asserted: it must fire at p = 1 and be silent past it, or
 // the narrow test would be either useless or equivalent and the lesson would be empty.
 let cmNarrowBlind = 0, cmWideCaught = 0;
-for (const { length } of cmApi.CM_LENGTHS) {
-  const sweep = cmApi.cmProbeSweep(length, "strict-big");
+for (const { length } of cmApi.CM_LENGTHS) for (const kind of ["token", "value"]) {
+  const sweep = cmApi.cmProbeSweep(length, "strict-big", kind);
   for (const row of sweep) {
     if (row.all.verdict !== "fail")
       throw new Error(`causal-invariance: the full-depth probe has to catch the -1e9 variant at p=${row.probe}, T=${length}`);
@@ -7522,8 +7527,8 @@ for (const { length } of cmApi.CM_LENGTHS) {
 if (!cmNarrowBlind) throw new Error("causal-invariance: the narrow probe is never blind, so the depth split teaches nothing");
 // And the two depths have to agree on the correct mask, or the split would look like noise.
 for (const { length } of cmApi.CM_LENGTHS) for (let probe = 1; probe < length; probe++)
-  for (const depth of ["all", "prev"])
-    if (cmApi.cmInvariance(length, "correct", probe, depth).verdict !== "pass")
+  for (const depth of ["all", "prev"]) for (const kind of ["token", "value"])
+    if (cmApi.cmInvariance(length, "correct", probe, depth, kind).verdict !== "pass")
       throw new Error("causal-invariance: the correct mask has to pass at both depths");
 
 // --- why the 1e-9 threshold is not a tuning knob ------------------------------------------
@@ -7538,8 +7543,8 @@ for (const { length } of cmApi.CM_LENGTHS) for (let probe = 1; probe < length; p
 {
   const violations = [], passes = [];
   for (const { length } of cmApi.CM_LENGTHS) for (const variant of cmApi.CM_VARIANTS)
-    for (let probe = 1; probe < length; probe++) for (const depth of ["all", "prev"]) {
-      const result = cmApi.cmInvariance(length, variant.key, probe, depth);
+    for (let probe = 1; probe < length; probe++) for (const depth of ["all", "prev"]) for (const kind of ["token", "value"]) {
+      const result = cmApi.cmInvariance(length, variant.key, probe, depth, kind);
       if (result.verdict === "fail") violations.push(result.worst);
       else if (result.verdict === "pass") passes.push(result.worst);
     }
@@ -7553,6 +7558,174 @@ for (const { length } of cmApi.CM_LENGTHS) for (let probe = 1; probe < length; p
     throw new Error(`causal-invariance: the smallest real violation is ${smallest}, close enough to the threshold that its value starts to matter`);
   cmValues += violations.length + passes.length;
   cmMarginLow = smallest;
+  // The honest box names the margin in words ("more than six orders of magnitude"). It said
+  // eight until the token probe arrived: the leak through the denominator is the smallest
+  // real violation, and it moved the margin by two decades. Bound to the measurement now.
+  const decades = Math.floor(Math.log10(smallest / 1e-9));
+  const cmDecadeWords = { de: ["null", "eine", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun"],
+    en: ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"] };
+  if (!(decades >= 1 && decades < cmDecadeWords.de.length))
+    throw new Error(`causal-invariance: the margin is ${decades} decades, which the honest box's wording does not cover`);
+  const honestDe = [...source.matchAll(/tr\("(Die Schwelle für „durchgefallen“ ist hier 1e-9[^"]*)"\)/g)].map(hit => hit[1]);
+  if (honestDe.length !== 1) throw new Error(`causal-invariance: expected the honest box once, found ${honestDe.length}`);
+  const honestEn = pack.ui?.[honestDe[0]];
+  if (!honestDe[0].includes(`mehr als ${cmDecadeWords.de[decades]} Größenordnungen`) || typeof honestEn !== "string" || !honestEn.includes(`More than ${cmDecadeWords.en[decades]} orders of magnitude`))
+    throw new Error(`causal-invariance: the honest box has to say the margin is more than ${cmDecadeWords.en[decades]} decades, as measured (${smallest})`);
+  cmValues += 2;
+}
+
+// --- the token probe, re-derived: what a different token at p does to the scores -------------
+// The probe is only as good as the model it runs on. Re-derived from the definition with the
+// app's key table as the only input: the changed sequence moves the query and key at p and
+// nothing else, the value probe scores against the old keys, and the movement at earlier rows
+// is recomputed here -- scores typed as dot products, softmax typed above, mass summed by token.
+{
+  const dot = (a, b) => a.reduce((sum, value, d) => sum + value * b[d], 0);
+  const refMass = (length, variantKey, tokens, scoreTokens) => {
+    const { queries, keys } = cmApi.cmQK(scoreTokens);
+    const rows = [];
+    for (let i = 0; i < length; i++) {
+      const scores = [];
+      for (let j = 0; j < length; j++) scores.push(dot(queries[i], keys[j]) / Math.sqrt(cmApi.CM_HEAD_DIM));
+      const weights = variantKey === "after"
+        ? cmRefSoftmax(scores).map((weight, j) => (j <= i ? weight : 0))
+        : cmRefSoftmax(scores.map((value, j) => cmRefAllowed[variantKey](i, j) ? value
+          : value + (variantKey === "strict-big" ? -1e9 : -Infinity)));
+      const mass = new Array(cmApi.CM_VOCAB).fill(0);
+      for (let j = 0; j < length; j++) mass[tokens[j]] += weights[j];
+      rows.push(mass);
+    }
+    return rows;
+  };
+  const baseQK = cmApi.cmQK();
+  for (const { length } of cmApi.CM_LENGTHS) for (let probe = 1; probe < length; probe++) {
+    const tokens = cmApi.CM_SEQUENCE.slice(0, length), changed = tokens.slice();
+    changed[probe] = (changed[probe] + 1) % cmApi.CM_VOCAB;
+    const moved = cmApi.cmQK(changed);
+    for (let i = 0; i < length; i++) for (const part of ["queries", "keys"]) {
+      const same = moved[part][i].every((value, d) => value === baseQK[part][i][d]);
+      if (same !== (i !== probe))
+        throw new Error(`causal-invariance: changing the token at p=${probe} has to move the ${part} at p and nothing else, position ${i} ${same ? "stayed" : "moved"} (T=${length})`);
+      cmValues++;
+    }
+    for (const variant of cmApi.CM_VARIANTS) {
+      if (variant.key === "strict-inf") continue;
+      const before = refMass(length, variant.key, tokens, tokens);
+      for (const kind of ["token", "value"]) for (const depth of ["all", "prev"]) {
+        const after = refMass(length, variant.key, changed, kind === "token" ? changed : tokens);
+        const looked = depth === "prev" ? [probe - 1] : [...Array(probe).keys()];
+        let worst = 0;
+        for (const i of looked) for (let t = 0; t < cmApi.CM_VOCAB; t++) worst = Math.max(worst, Math.abs(before[i][t] - after[i][t]));
+        const built = cmApi.cmInvariance(length, variant.key, probe, depth, kind);
+        if (Math.abs(built.worst - worst) > 1e-12 || built.verdict !== (worst > 1e-9 ? "fail" : "pass"))
+          throw new Error(`causal-invariance: ${variant.key} under the ${kind} probe at depth ${depth}, p=${probe}, T=${length} reports ${built.worst} (${built.verdict}), the definition gives ${worst}`);
+        cmValues++;
+      }
+    }
+  }
+}
+
+// --- three readings of one test: as written, and two shortcuts that each lose a different error
+// The table the lab now leads with. Asserted cell by cell at every length and probe: the
+// literal reading (token, every earlier position) catches every variant that allows a verdict,
+// the value probe loses exactly "masked after softmax", the p-1 depth loses exactly the silent
+// sentinel -- and only from p = 2 on, since at p = 1 the two depths look at the same row.
+let cmLiteralFinds = -1, cmShortcutsLosing = -1;
+for (const { length } of cmApi.CM_LENGTHS) for (let probe = 1; probe < length; probe++) {
+  const rows = cmApi.cmReadings(length, probe);
+  if (rows.length !== cmApi.CM_VARIANTS.length) throw new Error("causal-invariance: the readings table has to list every variant");
+  const lost = { literal: [], value: [], prev: [] };
+  let finds = 0;
+  for (const row of rows) {
+    for (const reading of ["literal", "value", "prev"]) {
+      const verdict = row[reading].verdict;
+      if (row.variant.key === "strict-inf") {
+        if (verdict !== "none") throw new Error(`causal-invariance: the NaN variant has no ${reading} verdict to give`);
+        continue;
+      }
+      if (row.variant.key === "correct") {
+        if (verdict !== "pass") throw new Error(`causal-invariance: the correct mask has to pass the ${reading} reading at p=${probe}, T=${length}`);
+        continue;
+      }
+      if (verdict === "pass") lost[reading].push(row.variant.key);
+      else if (reading === "literal") finds++;
+    }
+    cmValues += 3;
+  }
+  const want = { literal: [], value: ["after"], prev: probe >= 2 ? ["strict-big"] : [] };
+  for (const reading of ["literal", "value", "prev"])
+    if (JSON.stringify(lost[reading]) !== JSON.stringify(want[reading]))
+      throw new Error(`causal-invariance: the ${reading} reading at p=${probe}, T=${length} loses ${JSON.stringify(lost[reading])}, the lab says ${JSON.stringify(want[reading])}`);
+  if (cmLiteralFinds >= 0 && finds !== cmLiteralFinds) throw new Error("causal-invariance: the literal reading finds a different count at different probes");
+  cmLiteralFinds = finds;
+  if (probe >= 2) cmShortcutsLosing = ["value", "prev"].filter(reading => lost[reading].length === 1).length;
+  // the leak through the denominator is the smaller one, which is what the ledger's ratio says
+  const afterLeak = rows.find(row => row.variant.key === "after").literal.worst;
+  const flippedLeak = rows.find(row => row.variant.key === "flipped").literal.worst;
+  if (!(afterLeak > 1e-9 && flippedLeak > afterLeak))
+    throw new Error(`causal-invariance: the denominator leak (${afterLeak}) has to be real and smaller than the flipped triangle's (${flippedLeak}) at p=${probe}, T=${length}`);
+  cmValues++;
+}
+// the invariance test, read as written, finds the most of the three tests -- the lab note says so
+{
+  const counts = { invariance: 0, rowSum: 0, finite: 0 };
+  for (const entry of cmApi.cmCoverage(6, "all", 5, "token")) {
+    if (entry.variant.key === "correct") continue;
+    if (entry.invariance.verdict === "fail") counts.invariance++;
+    if (entry.rowSum > 1e-9) counts.rowSum++;
+    if (entry.nan > 0) counts.finite++;
+  }
+  if (!(counts.invariance > counts.rowSum && counts.invariance > counts.finite))
+    throw new Error(`causal-invariance: the lab note says the named test finds the most when run as written, measured ${JSON.stringify(counts)}`);
+  cmValues++;
+}
+// --- the readings table and the probe-following column, read back off the screen ----------
+// The arithmetic above is only half of the claim; the other half is that the screen shows it.
+// Every cell of the readings table is rebuilt from cmReadings, and the coverage column has to
+// follow the selected probe -- a renderer that ignored the probe select would print the token
+// verdict under both and still pass every arithmetic check.
+for (const kind of ["token", "value"]) for (const { key: lengthKey, length } of cmApi.CM_LENGTHS) {
+  const probe = length - 1;
+  const html = cmApi.cmStageMarkup({ cmMode: "tests", cmVariant: "after", cmLength: lengthKey, cmProbe: String(probe),
+    cmKind: kind, cmDepth: "all", cmLossLength: lengthKey });
+  const cell = result => (result.verdict === "none" ? "—" : `${cmApi.cmSci(result.worst)} ${result.verdict === "fail" ? "✗" : "✓"}`);
+  for (const row of cmApi.cmReadings(length, probe))
+    for (const [attr, reading] of [["cmreadlit", "literal"], ["cmreadval", "value"], ["cmreadprev", "prev"]]) {
+      const want = `<td data-${attr}="${row.variant.key}">${cell(row[reading])}</td>`;
+      if (!html.includes(want)) throw new Error(`causal-invariance: the readings table at T=${length}, p=${probe} has to print ${want}`);
+      cmValues++;
+    }
+  const covered = cmApi.cmCoverage(length, "all", probe, kind).find(entry => entry.variant.key === "after").invariance.verdict;
+  const wantCov = `<td data-cmcovinv="after">${covered === "fail" ? "✗" : "✓"}</td>`;
+  if (covered !== (kind === "token" ? "fail" : "pass") || !html.includes(wantCov))
+    throw new Error(`causal-invariance: under the ${kind} probe the coverage column has to print ${wantCov} for "masked after softmax" (T=${length})`);
+  cmValues++;
+}
+
+// --- the first Kurzcheck answer, held against the arithmetic --------------------------------
+// Until v194 question 1 asked why "masked after softmax" passes the test, and its key was an
+// explanation the arithmetic of a real model refutes. The key is now derived: the readings
+// under which the variant passes are measured over every length, probe, probe kind and depth,
+// and the keyed option has to be the one that names exactly that set.
+{
+  const fnAt = source.indexOf("function checkCausalInvariance(");
+  const keys = [...source.slice(fnAt, source.indexOf("\n    }", fnAt)).matchAll(/missed==="(\w+)"/g)].map(hit => hit[1]);
+  if (keys.length !== 1) throw new Error(`causal-invariance: checkCausalInvariance compares the first answer ${keys.length} times, expected once`);
+  const key = keys[0];
+  const selectAt = source.indexOf('id="cmCheckMissed"');
+  const options = Object.fromEntries([...source.slice(selectAt, source.indexOf("</select>", selectAt))
+    .matchAll(/<option value="(\w+)">([^<]*)<\/option>/g)].map(hit => [hit[1], hit[2]]));
+  const passing = new Set();
+  for (const { length } of cmApi.CM_LENGTHS) for (let probe = 1; probe < length; probe++)
+    for (const kind of ["token", "value"]) for (const depth of ["all", "prev"])
+      if (cmApi.cmInvariance(length, "after", probe, depth, kind).verdict === "pass") passing.add(`${kind}/${depth}`);
+  const measured = [...passing].sort().join(" ");
+  if (measured !== "value/all value/prev")
+    throw new Error(`causal-invariance: "masked after softmax" passes under ${measured || "nothing"}, which no option of question 1 describes`);
+  if (Object.keys(options).length !== 3) throw new Error(`causal-invariance: question 1 has ${Object.keys(options).length} options, expected 3`);
+  if (key !== "value" || !options[key].startsWith("Nur bei der Value-Sonde"))
+    throw new Error(`causal-invariance: question 1 is keyed to "${key}" (${options[key]?.slice(0, 40)}), the arithmetic says the value probe alone`);
+  cmValues += 3;
 }
 
 // --- why row 0 is broken: shift invariance, derived rather than observed -----------------
@@ -7638,9 +7811,9 @@ cmValues++;
   const cmStates = [];
   for (const mode of ["tests", "loss"]) for (const variant of cmApi.CM_VARIANTS)
     for (const length of cmApi.CM_LENGTHS) for (const depth of cmApi.CM_DEPTHS)
-      for (const probe of ["1", "2", "3"])
+      for (const probe of ["1", "2", "3"]) for (const kind of cmApi.CM_PROBES)
         cmStates.push({ cmMode: mode, cmVariant: variant.key, cmLength: length.key,
-          cmProbe: probe, cmDepth: depth.key, cmLossLength: length.key });
+          cmProbe: probe, cmKind: kind.key, cmDepth: depth.key, cmLossLength: length.key });
   const cmOwner = suffix => (suffix.startsWith("strict-inf") ? "strict-inf" : suffix.split("-")[0]);
   for (const state of cmStates) {
     const html = cmApi.cmStageMarkup(state);
@@ -7672,15 +7845,22 @@ cmValues++;
   const cmWords = { de: ["null", "ein", "zwei", "drei", "vier", "fünf", "sechs"],
     en: ["zero", "one", "two", "three", "four", "five", "six"] };
   const broken = cmApi.CM_VARIANTS.filter(variant => variant.key !== "correct").length;
-  const missed = ["after", "strict-big"].length;
   const lookBetter = cmLooksBetter / cmApi.CM_LENGTHS.length;
-  for (const [count, why] of [[broken, "how many broken variants there are"],
-    [missed, "how many the named test misses"], [lookBetter, "how many look better on loss"]]) {
+  // Each count is bound to the phrase that states it, not to the bare word: "drei" stands in
+  // the German card twice (three found, three looking better), so a word check would let
+  // either sentence drift while the other kept it alive.
+  for (const [count, why, phrase] of [
+    [broken, "how many broken variants there are", { de: w => `die ${w} Fehlerbilder`, en: w => `the ${w} failure modes` }],
+    [cmLiteralFinds, "how many the named test finds when run as written", { de: w => `findet er ${w} davon`, en: w => `it finds ${w} of them` }],
+    [cmShortcutsLosing, "how many shortcuts lose an error", { de: w => `${w} naheliegende Verkürzungen`, en: w => `${w} obvious shortcuts` }],
+    [lookBetter, "how many look better on loss", { de: w => `${w} der vier kaputten Masken`, en: w => `${w} of the four broken masks` }]]) {
     if (!Number.isInteger(count) || count >= cmWords.de.length)
       throw new Error(`causal-invariance: ${why} came out as ${count}, which the card's wording does not cover`);
-    for (const [card, label, lang] of [[germanCard, "German", "de"], [englishCard, "English", "en"]])
-      if (!card.includes(cmWords[lang][count]))
-        throw new Error(`causal-invariance: the ${label} card has to name ${why} as "${cmWords[lang][count]}"`);
+    for (const [card, label, lang] of [[germanCard, "German", "de"], [englishCard, "English", "en"]]) {
+      const want = phrase[lang](cmWords[lang][count]);
+      if (!card.toLowerCase().includes(want.toLowerCase()))
+        throw new Error(`causal-invariance: the ${label} card has to name ${why} as "${want}"`);
+    }
     cmValues += 2;
   }
   // The card's own warning, held against the arithmetic rather than against its wording.
@@ -7716,6 +7896,19 @@ cmValues++;
   }
   if (cmNumericStrings < 8)
     throw new Error(`causal-invariance: only ${cmNumericStrings} numeric strings found, the extraction is not seeing the lab's prose`);
+  // The claim this lab made until v194 may stand in its prose once, as history and qualified;
+  // anywhere else it is the error the token probe was built to refute.
+  let cmHistory = 0;
+  for (const german of germanStrings) {
+    const english = pack.ui?.[german] ?? "";
+    const de = /vollkommen kausal/i.test(german), en = /perfectly causal/i.test(english);
+    if (!de && !en) continue;
+    if (!(de && en && german.includes("vollkommen kausal; das gilt nur für die Value-Sonde")
+      && english.includes("perfectly causal; that holds only for the value probe")))
+      throw new Error(`causal-invariance: "${german.slice(0, 70)}" calls masking after softmax causal without the value-probe qualifier`);
+    cmHistory++;
+  }
+  if (cmHistory !== 1) throw new Error(`causal-invariance: the qualified history sentence has to stand exactly once, found ${cmHistory}`);
 }
 
 // --- registration: the lab has to be reachable where the reader actually is ---------------
@@ -7737,7 +7930,7 @@ cmValues++;
     if ((guide.labs || []).includes("causal-invariance"))
       throw new Error(`causal-invariance: ${lectureId} lists the lab, but no lecture PDF teaches causal-mask -- it belongs to the assignment page`);
 }
-console.log(`causal-invariance OK: ${cmValues} values, A1's own first trace made computable -- the causal-invariance test its mission names catches ${1} of the ${cmApi.CM_VARIANTS.length - 1} wrong masks the concept page lists, passes "masked after softmax" completely (a normalization error, not a causality one) and returns no verdict at all on the -Infinity variant, while the -1e9 twin passes both structural tests and is caught only at full depth -- exactly blind to a p-1 probe in ${cmNarrowBlind} of ${cmWideCaught} probe positions because row 0 alone is broken, and it is broken because softmax(x+c)=softmax(x) hands a fully masked row the unmasked distribution back; and the loss ranks the correct mask last of all ${cmApi.CM_VARIANTS.length} at every length, the leak alone looking ${cmLeakRatio.toFixed(4)}x better; every passing probe reads exactly 0 against a smallest real violation of ${cmMarginLow.toFixed(4)}, so the 1e-9 threshold is a formality rather than a tuned constant`);
+console.log(`causal-invariance OK: ${cmValues} values, A1's own first trace made computable -- the causal-invariance test its mission names, run as written (a different token at p, every earlier position checked), catches ${cmLiteralFinds} of the ${cmApi.CM_VARIANTS.length - 1} wrong masks the concept page lists and returns no verdict at all on the -Infinity variant; each of ${cmShortcutsLosing} shortcuts loses a different one. A probe that moves only the value passes "masked after softmax" completely, because its future leaks in through the softmax denominator alone -- the claim this lab made until v194, when its keys hung on the position alone and the guard certified it; re-derived from the key table, the token probe moves the query and key at p and nothing else. The -1e9 twin passes both structural tests and is caught only at full depth -- exactly blind to a p-1 probe in ${cmNarrowBlind} of ${cmWideCaught} probe positions over both probes because row 0 alone is broken, and it is broken because softmax(x+c)=softmax(x) hands a fully masked row the unmasked distribution back; and the loss ranks the correct mask last of all ${cmApi.CM_VARIANTS.length} at every length, the leak alone looking ${cmLeakRatio.toFixed(4)}x better; every passing probe reads exactly 0 against a smallest real violation of ${cmMarginLow.toFixed(4)}, so the 1e-9 threshold is a formality rather than a tuned constant`);
 
 // ---- English numerals: every figure a German string prints, the English one prints too ---
 // `renderer i18n` proves an English entry exists. `english render` proves no German is left
@@ -8244,20 +8437,20 @@ const renderLabs = [
   {
     id: "causal-invariance", entry: "cmStageMarkup", mode: "cmMode", update: "updateCausalInvariance",
     names: ["CM_VOCAB", "CM_HEAD_DIM", "CM_LOGIT_SCALE", "CM_SENTINEL", "CM_SEQUENCE",
-      "CM_LENGTHS", "CM_VARIANTS", "CM_DEPTHS", "cmLengthOf", "cmVariantOf", "cmDepthOf",
-      "cmTokens", "cmQK", "cmRawScores", "cmAllowed", "cmSoftmax", "cmAttention", "cmMass",
+      "CM_LENGTHS", "CM_VARIANTS", "CM_DEPTHS", "CM_PROBES", "cmProbeOf", "cmLengthOf", "cmVariantOf", "cmDepthOf",
+      "cmTokens", "cmOtherVector", "cmQK", "cmRawScores", "cmAllowed", "cmSoftmax", "cmAttention", "cmMass",
       "cmLoss", "cmRowSumDeviation", "cmNaNCount", "cmInvariance", "cmUnmaskedGap",
-      "cmCoverage", "cmProbeSweep", "cmNum", "cmSci", "cmRead",
+      "cmCoverage", "cmProbeSweep", "cmReadings", "cmNum", "cmSci", "cmRead",
       "renderCausalInvarianceTests", "renderCausalInvarianceLoss", "cmStageMarkup"],
     options: {
       cmMode: ["tests", "loss"], cmVariant: "CM_VARIANTS", cmLength: "CM_LENGTHS",
-      cmProbe: ["1", "2", "3", "4", "5"], cmDepth: "CM_DEPTHS", cmLossLength: "CM_LENGTHS"
+      cmProbe: ["1", "2", "3", "4", "5"], cmKind: "CM_PROBES", cmDepth: "CM_DEPTHS", cmLossLength: "CM_LENGTHS"
     },
     // Mode A probes one implementation; mode B prices all five and has no probe at all.
     // Nothing mode A sets may reach the loss table, or the ranking would quietly depend on
     // the variant the reader happened to leave selected.
     controls: {
-      cmVariant: ["tests"], cmLength: ["tests"], cmProbe: ["tests"], cmDepth: ["tests"],
+      cmVariant: ["tests"], cmLength: ["tests"], cmProbe: ["tests"], cmKind: ["tests"], cmDepth: ["tests"],
       cmLossLength: ["loss"]
     },
     // NaN is a value in this lab, not a fault, and it is on screen in *every* state: both
@@ -8269,48 +8462,68 @@ const renderLabs = [
     anchors: [
       // The finding, read back off the screen: the silent variant is caught at full depth
       // and reports exactly nothing to a p-1 probe at the same position.
-      [{ cmMode: "tests", cmVariant: "strict-big", cmLength: "t6", cmProbe: "5", cmDepth: "prev", cmLossLength: "t6" },
+      [{ cmMode: "tests", cmVariant: "strict-big", cmLength: "t6", cmProbe: "5", cmKind: "token", cmDepth: "prev", cmLossLength: "t6" },
         '<td data-cmsweepprev="5">0.00e+0 ✓</td>',
         "the narrow probe has to print its own blindness, not merely have it"],
-      [{ cmMode: "tests", cmVariant: "strict-big", cmLength: "t6", cmProbe: "5", cmDepth: "prev", cmLossLength: "t6" },
-        '<td data-cmsweepall="5">1.67e-1 ✗</td>',
+      [{ cmMode: "tests", cmVariant: "strict-big", cmLength: "t6", cmProbe: "5", cmKind: "token", cmDepth: "prev", cmLossLength: "t6" },
+        '<td data-cmsweepall="5">2.08e-1 ✗</td>',
         "and the full-depth probe beside it has to show the violation the narrow one missed"],
+      [{ cmMode: "tests", cmVariant: "strict-big", cmLength: "t6", cmProbe: "5", cmKind: "value", cmDepth: "prev", cmLossLength: "t6" },
+        '<td data-cmsweepall="5">1.67e-1 ✗</td>',
+        "under the value probe the same cell moves less, because the key at p stands still"],
+      // The leak through the denominator, measured: the number the tolerance sentence rests on.
+      [{ cmMode: "tests", cmVariant: "after", cmLength: "t6", cmProbe: "5", cmKind: "token", cmDepth: "all", cmLossLength: "t6" },
+        '<strong data-cmleakafter="1">1.58e-2</strong>',
+        "the deflection of the denominator leak has to be on screen, not only its verdict"],
+      [{ cmMode: "tests", cmVariant: "after", cmLength: "t6", cmProbe: "5", cmKind: "token", cmDepth: "all", cmLossLength: "t6" },
+        '<strong data-cmleakratio="1">28.6 ×</strong>',
+        "and the ratio to the flipped triangle, or 'small' is a claim without a figure"],
       // The two structural tests pass for that variant, which is what makes it silent.
-      [{ cmMode: "tests", cmVariant: "strict-big", cmLength: "t6", cmProbe: "5", cmDepth: "all", cmLossLength: "t6" },
+      [{ cmMode: "tests", cmVariant: "strict-big", cmLength: "t6", cmProbe: "5", cmKind: "token", cmDepth: "all", cmLossLength: "t6" },
         '<td data-cmcovsum="strict-big">✓</td>',
         "a silent variant that failed a visible test would not be silent"],
-      [{ cmMode: "tests", cmVariant: "strict-big", cmLength: "t6", cmProbe: "5", cmDepth: "all", cmLossLength: "t6" },
+      [{ cmMode: "tests", cmVariant: "strict-big", cmLength: "t6", cmProbe: "5", cmKind: "token", cmDepth: "all", cmLossLength: "t6" },
         '<td data-cmcovnan="strict-big">✓</td>',
         "and it has to reach the screen as a pass on finiteness too"],
-      // Masking after softmax: the other one the named test misses, and the row that proves
-      // the invariance column and the row-sum column are read together rather than in turn.
-      [{ cmMode: "tests", cmVariant: "after", cmLength: "t6", cmProbe: "5", cmDepth: "all", cmLossLength: "t6" },
+      // Masking after softmax: the named test, run as written, catches it through the
+      // denominator; a probe that moves only the value does not. Until v194 the screen showed
+      // the ✓ alone and called it a miss of the named test.
+      [{ cmMode: "tests", cmVariant: "after", cmLength: "t6", cmProbe: "5", cmKind: "token", cmDepth: "all", cmLossLength: "t6" },
+        '<td data-cmcovinv="after">✗</td>',
+        "run as written, the named test has to catch the leak through the denominator on screen"],
+      [{ cmMode: "tests", cmVariant: "after", cmLength: "t6", cmProbe: "5", cmKind: "value", cmDepth: "all", cmLossLength: "t6" },
         '<td data-cmcovinv="after">✓</td>',
-        "the test A1 names passes a wrong implementation, and the screen has to say so"],
-      [{ cmMode: "tests", cmVariant: "after", cmLength: "t6", cmProbe: "5", cmDepth: "all", cmLossLength: "t6" },
+        "and the value probe beside it has to print its blindness to the same variant"],
+      [{ cmMode: "tests", cmVariant: "after", cmLength: "t6", cmProbe: "5", cmKind: "token", cmDepth: "all", cmLossLength: "t6" },
+        '<td data-cmreadval="after">0.00e+0 ✓</td>',
+        "the readings table has to show which shortcut loses which error, not only the selected reading"],
+      [{ cmMode: "tests", cmVariant: "after", cmLength: "t6", cmProbe: "5", cmKind: "token", cmDepth: "all", cmLossLength: "t6" },
+        '<td data-cmreadprev="strict-big">0.00e+0 ✓</td>',
+        "and the other shortcut loses the other one"],
+      [{ cmMode: "tests", cmVariant: "after", cmLength: "t6", cmProbe: "5", cmKind: "token", cmDepth: "all", cmLossLength: "t6" },
         '<td data-cmcovsum="after">✗</td>',
         "while the row sum beside it fails -- one cell without the other teaches the wrong rule"],
       // The -Infinity twin: no verdict, not a pass. The distinction is the honest part.
-      [{ cmMode: "tests", cmVariant: "strict-inf", cmLength: "t6", cmProbe: "5", cmDepth: "all", cmLossLength: "t6" },
+      [{ cmMode: "tests", cmVariant: "strict-inf", cmLength: "t6", cmProbe: "5", cmKind: "token", cmDepth: "all", cmLossLength: "t6" },
         '<td data-cmcovinv="strict-inf">—</td>',
         "a NaN model cannot be probed, and printing a pass there would be the worse lie"],
       // Row 0 under the finite sentinel really is the unmasked row, on screen.
-      [{ cmMode: "tests", cmVariant: "strict-big", cmLength: "t6", cmProbe: "5", cmDepth: "all", cmLossLength: "t6" },
+      [{ cmMode: "tests", cmVariant: "strict-big", cmLength: "t6", cmProbe: "5", cmKind: "token", cmDepth: "all", cmLossLength: "t6" },
         '<strong data-cmsilentgap="1">1.43e-8</strong>',
         "the gap to the unmasked row is the whole derivation and has to be legible"],
       // Mode B's headline: the correct mask last, and the leak far ahead.
-      [{ cmMode: "loss", cmVariant: "correct", cmLength: "t6", cmProbe: "5", cmDepth: "all", cmLossLength: "t6" },
+      [{ cmMode: "loss", cmVariant: "correct", cmLength: "t6", cmProbe: "5", cmKind: "token", cmDepth: "all", cmLossLength: "t6" },
         '<td data-cmlossmean="correct">3.307207</td>',
         "the number the warning rests on has to be on the screen, not only in the guard"],
-      [{ cmMode: "loss", cmVariant: "correct", cmLength: "t6", cmProbe: "5", cmDepth: "all", cmLossLength: "t6" },
+      [{ cmMode: "loss", cmVariant: "correct", cmLength: "t6", cmProbe: "5", cmKind: "token", cmDepth: "all", cmLossLength: "t6" },
         '<td data-cmlossmean="flipped">1.492323</td>',
         "and the leaking mask's loss beside it, or 'looks better' is a claim without a figure"],
-      [{ cmMode: "loss", cmVariant: "correct", cmLength: "t6", cmProbe: "5", cmDepth: "all", cmLossLength: "t6" },
+      [{ cmMode: "loss", cmVariant: "correct", cmLength: "t6", cmProbe: "5", cmKind: "token", cmDepth: "all", cmLossLength: "t6" },
         '<td data-cmlossbetter="flipped">ja</td>',
         "the verdict column is a selection, which is where a true number can carry a lying label"],
-      [{ cmMode: "loss", cmVariant: "correct", cmLength: "t6", cmProbe: "5", cmDepth: "all", cmLossLength: "t6" },
+      [{ cmMode: "loss", cmVariant: "correct", cmLength: "t6", cmProbe: "5", cmKind: "token", cmDepth: "all", cmLossLength: "t6" },
         '<td data-cmlossbetter="after">ja</td>',
-        "and the second one the named test misses looks better too"]
+        "and the variant only the value probe misses looks better too"]
     ]
   },
   {
