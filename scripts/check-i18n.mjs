@@ -21425,8 +21425,8 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
       qpChecks++;
     }
     const total = locale === "de"
-      ? `trägt der Schnellpfad ${qpSum("corePoints")} von ${qpSum("points")} Punkten (${qpPct(qpSum("corePoints"), qpSum("points"))} %) und braucht ${qpSum("coreGpu")} der ${qpSum("gpu")} GPU-Stunden`
-      : `the quick path carries ${qpSum("corePoints")} of ${qpSum("points")} points (${qpPct(qpSum("corePoints"), qpSum("points"))} %) and needs ${qpSum("coreGpu")} of the ${qpSum("gpu")} GPU hours`;
+      ? `trägt der reguläre Pfad ${qpSum("corePoints")} von ${qpSum("points")} Punkten (${qpPct(qpSum("corePoints"), qpSum("points"))} %) und braucht ${qpSum("coreGpu")} der ${qpSum("gpu")} GPU-Stunden`
+      : `the regular path carries ${qpSum("corePoints")} of ${qpSum("points")} points (${qpPct(qpSum("corePoints"), qpSum("points"))} %) and needs ${qpSum("coreGpu")} of the ${qpSum("gpu")} GPU hours`;
     if (!blank.includes(total)) qpFail(`${locale}: the summary under the table does not read "${total}"`);
     // Every deferred problem is listed under its assignment, and half GPU hours print in the locale.
     for (const key of Object.keys(QP.later)) if (!blank.includes(`<code data-no-i18n>${key.split(":")[1]}</code>`)) qpFail(`${locale}: the deferred problem ${key} is not listed`);
@@ -39928,4 +39928,282 @@ ${sliceDeclaration(source, "expNum")}
   }
 
   console.log(`card eval metric floor OK: ${emChecks} checks -- lecture 12 line ${EM_SRC.smoothLine} ("${EM_SRC.smoothQuote}") printed no number, lecture 1 p. ${EM_SRC.l01Page} shows MMLU on its ${EM_SRC.panelG} % guessing line, and the floor had 0 hits in the app. Held in exact rational arithmetic over ${EM_CS.length} option counts and ${EM_NS.length} item counts: the band at the floor in headroom units is exactly 2/sqrt((C-1)n), so ${EM_SRC.mmluChoices} options at 3n equal ${EM_SRC.proChoices} at n at every n (MMLU-Pro's change acts like tripling n, which line ${EM_SRC.saturationLine} does not say); the band relative to the floor ranks every pair of option counts the OTHER way round at every n, which is pitfall (3); noise binds from n* = 1/(4p(1-p)) on (4/3 and 25/9), the step ratio is at most sqrt(n) with equality only at p = 1/2 (A5's ${EM_SRC.a5Val} gives exactly 32), and the exercise is ${needA} because the inequality is strict (${needLoose} with <=). Every printed figure comes out of two routes and is read back in order in both languages with fixed hit counts and the other spelling forbidden; the words of the floor stand nowhere outside this card, and four fixtures keep the block honest`);
+}
+
+// ---- shortcut path: the third way, four stages for systems and interviews (2026-12-10) ---------
+// The shortcut makes promises a reader cannot check by looking. First, its solution sketches carry
+// the numbers a reader holds a whole sheet of arithmetic against, so a typo there teaches a wrong
+// figure with authority. This block reads the Llama 3 70B configuration and the H100 figures back out
+// of the stage-2 task, in both languages, recomputes every sketch figure by its own route and looks it
+// up, in the locale's spelling, in the sketch of its stage; the qualitative verdicts next to them
+// ("far below 50 ms", "almost a quarter", "a whole H100") are checked as inequalities. Second, the
+// progress shares user.quickPath with the quick path, so a stage id equal to a station id would share
+// a verdict without anyone noticing. Third, the page goes through the real app in both languages, and
+// a stored attempt is called right and wrong where it is.
+{
+  const scFail = message => { throw new Error(`shortcut path: ${message}`); };
+  let scChecks = 0;
+  const SC = readConstant("SHORTCUT_PATH"), scStations = new Set(readConstant("QUICK_PATH").stations.map(station => station.id));
+  const scKnown = { lectures: new Set(Object.keys(base.lectureGuides)), concepts: new Set(base.concepts.map(c => c.id)), formulas: new Set(base.formulas.map(f => f.id)), labs: new Set(base.labs.map(l => l.id)) };
+  const scText = value => ["de", "en"].every(locale => typeof value?.[locale] === "string" && value[locale].trim());
+  const scTranslated = value => scText(value) && value.de !== value.en;
+
+  // --- shape, ids and links ---------------------------------------------------------------------
+  const scAudit = path => {
+    if (path.stages.length !== 4) return `${path.stages.length} stages instead of four`;
+    const [low, high] = path.hours;
+    if (!Number.isInteger(low) || !Number.isInteger(high) || low >= high) return `the hours ${path.hours} are not a range`;
+    const ids = new Set();
+    for (const stage of path.stages) {
+      if (!/^sc-[a-z]+$/.test(stage.id)) return `stage id ${stage.id} does not carry the sc- prefix`;
+      if (ids.has(stage.id)) return `stage id ${stage.id} appears twice`;
+      if (scStations.has(stage.id)) return `stage id ${stage.id} is also a quick-path station, and both would share one record in user.quickPath`;
+      ids.add(stage.id);
+      for (const field of ["title", "gain", "task", "source"]) if (!scTranslated(stage[field])) return `${stage.id}.${field} is missing a language or untranslated`;
+      if (stage.focus.length < 4) return `${stage.id} has ${stage.focus.length} core sentences instead of at least four`;
+      for (const [i, item] of stage.focus.entries()) if (!scText(item.t) || !scTranslated(item.d)) return `${stage.id} core sentence ${i + 1} is missing a language or untranslated`;
+      if (stage.solution.length < 4) return `${stage.id} has a solution sketch of ${stage.solution.length} lines instead of at least four`;
+      for (const [i, line] of stage.solution.entries()) if (!scTranslated(line)) return `${stage.id} solution line ${i + 1} is missing a language or untranslated`;
+      if (stage.checks.length !== 3) return `${stage.id} has ${stage.checks.length} check questions instead of three`;
+      for (const [i, check] of stage.checks.entries()) {
+        if (check.opts.length !== 3) return `${stage.id} question ${i + 1} has ${check.opts.length} options instead of three`;
+        if (!Number.isInteger(check.a) || check.a < 0 || check.a >= check.opts.length) return `${stage.id} question ${i + 1} has no valid answer key`;
+        if (!scTranslated(check.q) || !scTranslated(check.why) || !check.opts.every(scText)) return `${stage.id} question ${i + 1} is missing a language or untranslated`;
+        for (const locale of ["de", "en"]) if (new Set(check.opts.map(o => o[locale])).size !== 3) return `${stage.id} question ${i + 1} repeats an option in ${locale}`;
+      }
+      for (const kind of Object.keys(scKnown)) {
+        if (!stage[kind].length) return `${stage.id} links no ${kind}`;
+        for (const id of stage[kind]) if (!scKnown[kind].has(id)) return `${stage.id} links the unknown ${kind.slice(0, -1)} ${id}`;
+      }
+    }
+    if (new Set(path.stages.flatMap(stage => stage.checks.map(check => check.a))).size < 3) return "the answer key sits in fewer than three positions";
+    if (path.cut.length < 3) return `only ${path.cut.length} cut items`;
+    for (const [i, item] of path.cut.entries()) if (!scText(item.t) || !scTranslated(item.d)) return `cut item ${i + 1} is missing a language or untranslated`;
+    return "";
+  };
+
+  // --- the numbers, recomputed from the configuration the task prints -----------------------------
+  const scSup = digits => String(digits).replace(/\d/g, d => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]);
+  const scFixed = (value, digits, locale) => value.toFixed(digits).replace(".", locale === "de" ? "," : ".");
+  const scInt = (value, locale) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, locale === "de" ? "." : ",");
+  const scSci = (value, digits, locale) => { let e = Math.floor(Math.log10(value)); if (Number((value / 10 ** e).toFixed(digits)) >= 10) e++; return `${scFixed(value / 10 ** e, digits, locale)} · 10${scSup(e)}`; };
+  let scNeedles = 0;
+  const scNumbers = path => {
+    const stage = id => path.stages.find(s => s.id === id);
+    const math = stage("sc-math"), dist = stage("sc-dist"), serve = stage("sc-serve"), arch = stage("sc-arch");
+    if (!math || !dist || !serve || !arch) return "a stage the numbers live in is gone";
+    // the configuration, read out of the task in both spellings; both must name the same model
+    const cfg = {};
+    for (const locale of ["de", "en"]) {
+      const sep = locale === "de" ? "\\." : ",", dec = locale === "de" ? "," : "\\.", n = `\\d{1,3}(?:${sep}\\d{3})*`;
+      const hit = math.task[locale].match(new RegExp(`d = (${n}), L = (\\d+), H = (\\d+), H_kv = (\\d+), d_head = (\\d+), d_ff = (${n}), V = (${n})`, "u"));
+      const hw = math.task[locale].match(new RegExp(`\\((\\d+) TFLOP/s in BF16, (\\d+${dec}\\d+) TB/s, (\\d+) GB\\)`, "u"));
+      const run = math.task[locale].match(locale === "de" ? /D = (\d+) · N auf (\d+) GPUs bei (\d+) % MFU/u : /D = (\d+) · N on (\d+) GPUs at (\d+) % MFU/u);
+      if (!hit || !hw || !run) return `the ${locale} stage-2 task no longer states the configuration in a readable form`;
+      const int = text => Number(text.replace(/[.,]/g, ""));
+      const read = { D: int(hit[1]), L: int(hit[2]), H: int(hit[3]), Hkv: int(hit[4]), dh: int(hit[5]), F: int(hit[6]), V: int(hit[7]), P: Number(hw[1]) * 1e12, BW: Number(hw[2].replace(",", ".")) * 1e12, mem: Number(hw[3]) * 1e9, tpp: Number(run[1]), gpus: Number(run[2]), mfu: Number(run[3]) / 100 };
+      if (locale === "en" && JSON.stringify(read) !== JSON.stringify(cfg)) return "the German and the English stage-2 task name different configurations";
+      Object.assign(cfg, read);
+    }
+    const { D, L, H, Hkv, dh, F, V, P, BW, mem } = cfg;
+    if (D !== H * dh) return `d = ${D} is not H · d_head = ${H * dh}`;
+    // parameters by matrix shape, bytes by format
+    const attn = 2 * D * D + 2 * D * Hkv * dh, mlp = 3 * D * F, norms = 2 * D, layers = L * (attn + mlp + norms), emb = 2 * V * D, N = layers + emb + D;
+    const w16 = 2 * N, kv = 2 * L * Hkv * dh * 2, ctx4 = 4096, ctx32 = 32768, group = H / Hkv;
+    const tokens = cfg.tpp * N, flops = 6 * N * tokens, rate = cfg.gpus * P * cfg.mfu, days = flops / rate / 86400;
+    // the serving targets, read out of the stage-4 task in both spellings
+    const sla = {};
+    for (const locale of ["de", "en"]) {
+      const hit = serve.task[locale].match(locale === "de" ? /TTFT ≤ (\d+) s bei 4k-Prompts und TPOT ≤ (\d+) ms/u : /TTFT ≤ (\d+) s at 4k prompts and TPOT ≤ (\d+) ms/u);
+      if (!hit) return `the ${locale} stage-4 task no longer states its TTFT and TPOT targets in a readable form`;
+      if (locale === "en" && (sla.ttft !== Number(hit[1]) || sla.tpot !== Number(hit[2]) / 1e3)) return "the German and the English stage-4 task name different targets";
+      Object.assign(sla, { ttft: Number(hit[1]), tpot: Number(hit[2]) / 1e3 });
+    }
+    // serving assumptions the sketch states itself: TP = 4, 90 % usable memory, B = 64, 50 % MFU, 400 Gbit/s
+    // Link speeds per direction: NVLink 4 on the H100 is 18 links of 25 GB/s each way (NVIDIA's 900 GB/s
+    // counts both directions), one 400 Gbit/s InfiniBand port carries 50 GB/s each way.
+    const tp = 4, usable = 0.9, batch = 64, serveMfu = 0.5, ib = 400e9 / 8, nvlink = 18 * 25e9;
+    const room = tp * (usable * mem - w16 / tp), tpotW = w16 / (tp * BW), tpotKv = batch * kv * ctx4 / (tp * BW);
+    const prefill = T => ({ lin: 2 * N * T, att: L * 2 * T * T * D }), p4 = prefill(ctx4), p32 = prefill(ctx32);
+    const ttft = p => (p.lin + p.att) / (tp * P * serveMfu);
+    // the verdicts the prose draws from these numbers
+    const verdicts = [
+      [w16 > mem, "the BF16 weights fit on one GPU, but the sketch says they fit on none"],
+      [ctx32 * kv * group > mem, "without GQA one 32k sequence no longer exceeds a whole H100, so the sketch's \"more than a whole H100\" is wrong"],
+      [tpotW + tpotKv < sla.tpot / 2, `the TPOT floor is not far below the ${sla.tpot * 1e3} ms target`],
+      [ttft(p4) < sla.ttft, `a 4k prefill misses the ${sla.ttft} s TTFT target`],
+      [ttft(p32) > sla.ttft, `a 32k prefill meets the ${sla.ttft} s target, so the sketch's call for more prefill GPUs is wrong`],
+      [p32.att / (p32.lin + p32.att) > 0.2 && p32.att / (p32.lin + p32.att) < 0.25, "attention is not almost a quarter of a 32k prefill"],
+      [P / BW > batch, "B = 64 is already compute-bound, so the decode floor would not be a bandwidth floor"],
+      [days > 180, "pretraining on 64 GPUs takes under half a year, which undoes the sketch's verdict"]
+    ];
+    for (const [ok, message] of verdicts) if (!ok) return message;
+    // every figure, in each locale's spelling, in the sketch of its stage
+    const want = locale => {
+      const de = locale === "de", f = (v, d) => scFixed(v, d, locale), i = v => scInt(v, locale), s = (v, d) => scSci(v, d, locale);
+      const bn = de ? " Mrd." : " billion", byte = de ? "Byte" : "bytes";
+      return [
+        [math, `${i(attn)} ${de ? "Attention- und" : "attention and"} ${i(mlp)} MLP`], [math, `${i(norms)} ${de ? "für die Norms" : "for the norms"}`],
+        [math, `${f(layers / 1e9, 2)}${bn}`], [math, `${f(emb / 1e9, 2)}${bn}`], [math, `${de ? "zusammen " : ""}${f(N / 1e9, 2)}${bn}${de ? "" : " in total"}`],
+        [math, `BF16 ${f(w16 / 1e9, 1)} GB, FP8 ${f(N / 1e9, 1)} GB, W4A16 ${f(N / 2e9, 1)} GB`],
+        [math, `16 ${byte} · ${f(N / 1e9, 2)}${bn} = ${f(16 * N / 1e12, 2)} TB`], [math, `${de ? "mindestens" : "at least"} ${Math.ceil(16 * N / mem)} H100`],
+        [math, de ? `auf ${cfg.gpus} GPUs voll geshardet ${f(16 * N / cfg.gpus / 1e9, 1)} GB je GPU` : `fully sharded over ${cfg.gpus} GPUs ${f(16 * N / cfg.gpus / 1e9, 1)} GB per GPU`],
+        [math, `2 · ${L} · ${Hkv} · ${dh} · 2 ${byte} = ${i(kv)} ${byte} = ${kv / 1024} KiB`],
+        [math, `4k ${de ? "Kontext" : "context"} ${f(kv * ctx4 / 2 ** 30, 2)} GiB, 32k ${de ? "Kontext" : "context"} ${kv * ctx32 / 2 ** 30} GiB`],
+        [math, `${de ? "mit" : "with"} ${H} ${de ? "KV-Heads" : "KV heads"}`], [math, `${kv * ctx32 * group / 2 ** 30} GiB`],
+        [math, `${f(w16 / 1e9, 1)} GB / ${f(BW / 1e12, 2)} TB/s = ${f(w16 / BW * 1e3, 1)} ms`],
+        [math, `${de ? "über" : "over"} 8 GPUs ${f(w16 / (8 * BW) * 1e3, 1)} ms`], [math, `≈ ${Math.round(8 * BW / w16)} ${de ? "Tokens/s" : "tokens/s"}`],
+        [math, de ? `ab B ≈ ${Math.round(P / BW)} compute-bound` : `compute-bound from B ≈ ${Math.round(P / BW)}`],
+        [math, de ? `ab B ≈ ${Math.round(w16 / (kv * ctx4))} mehr Byte als die Gewichte` : `more bytes than the weights from B ≈ ${Math.round(w16 / (kv * ctx4))}`],
+        [math, de ? `Intensität ${group} memory-bound` : `memory-bound at intensity ${group}`],
+        [math, `D = ${f(tokens / 1e12, 2)} ${de ? "Billionen" : "trillion"}`], [math, `C = 6ND = ${s(flops, 2)} FLOPs`],
+        [math, `${cfg.gpus} · ${P / 1e12} TFLOP/s · ${f(cfg.mfu, 1)} = ${s(rate, 2)} FLOP/s`], [math, `${Math.round(days)} ${de ? "Tage" : "days"}`],
+        [dist, `${f(16 * N / 1e12, 2)} TB / ${cfg.gpus} = ${f(16 * N / cfg.gpus / 1e9, 1)} GB`],
+        [dist, `4 ${byte} · N / 16 = ${f(4 * N / 16 / 1e9, 1)} GB`], [dist, `12 ${byte} · N / 64 = ${f(12 * N / 64 / 1e9, 1)} GB`],
+        [dist, `${f((4 * N / 16 + 12 * N / 64) / 1e9, 1)} GB`], [dist, `16 ${de ? "Microbatches" : "microbatches"} 1/${16 + 2 - 1} ≈ ${f(100 / (16 + 2 - 1), 1)} %`],
+        [dist, de ? `je Richtung rund ${Math.round(nvlink / ib)}-mal langsamer` : `about ${Math.round(nvlink / ib)} times slower than NVLink per direction`], [dist, `${Math.round(days)} ${de ? "Tage" : "days"}`],
+        [serve, `${de ? "BF16 mit TP" : "BF16 with TP"} = ${tp}: ${f(w16 / tp / 1e9, 1)} GB`], [serve, `${Math.round(usable * 100)} %`], [serve, `${f(room / 1e9, 1)} GB`],
+        [serve, `≈ ${Math.floor(room / (kv * ctx4))} ${de ? "Sequenzen mit 4k oder" : "sequences with 4k or"} ${Math.floor(room / (kv * ctx32))} ${de ? "mit" : "with"} 32k`],
+        [serve, `B = ${batch}`], [serve, `${f(tpotW * 1e3, 1)} ms ${de ? "plus Cache" : "plus cache"} ${f(tpotKv * 1e3, 1)} ms ≈ ${f((tpotW + tpotKv) * 1e3, 1)} ms, ${de ? "weit unter" : "far below"} ${sla.tpot * 1e3} ms`],
+        [serve, `${s(p4.lin + p4.att, 1)} FLOPs`], [serve, `≈ ${Math.round(100 * p4.att / (p4.lin + p4.att))} %`], [serve, `${Math.round(serveMfu * 100)} % MFU`],
+        [serve, `${f(ttft(p4), 2)} s`], [serve, `${f(kv * ctx4 / 1e9, 2)} GB ${de ? "KV-Transfer" : "of KV transfer"}`], [serve, `≈ ${Math.round(kv * ctx4 / ib * 1e3)} ms ${de ? "über" : "over"} ${ib * 8 / 1e9} Gbit/s`],
+        [serve, `${s(p32.lin + p32.att, 1)} FLOPs`], [serve, `${f(ttft(p32), 1)} s ${de ? "auf" : "on"} TP = ${tp}`],
+        [serve, `(${f(tpotW * 1e3, 1)} → ${f(tpotW / 2 * 1e3, 1)} ms)`], [serve, `${f(N / tp / 1e9, 1)} GB ${de ? "mehr" : "more"}`],
+        [arch, `${i(F)} = ${f(F / D, 1)} · ${i(D)}`], [arch, `${H}/${Hkv} = ${group}`], [math, `${P / 1e12}/${f(BW / 1e12, 2)} ≈ ${Math.round(P / BW)}`],
+        [dist, de ? `${nvlink / 1e9} GB/s je Richtung; die oft zitierten ${2 * nvlink / 1e9} GB/s zählen beide Richtungen` : `${nvlink / 1e9} GB/s per direction; the often quoted ${2 * nvlink / 1e9} GB/s counts both directions`],
+        [dist, `≈ ${ib / 1e9} GB/s ${de ? "je Richtung und GPU bei" : "per direction and GPU at"} ${ib * 8 / 1e9} Gbit/s`],
+        [dist, de ? `8N statt 6N FLOPs je Token, ≈ ${Math.round(100 * (8 / 6 - 1))} % mehr Rechenzeit` : `8N instead of 6N FLOPs per token, ≈ ${Math.round(100 * (8 / 6 - 1))} % more compute time`],
+        [math, de ? `mehr als eine ganze H100 (${mem / 1e9} GB = ${f(mem / 2 ** 30, 1)} GiB)` : `more than a whole H100 (${mem / 1e9} GB = ${f(mem / 2 ** 30, 1)} GiB)`],
+        [serve, de ? `mit den ${Math.round(cfg.mfu * 100)} % aus Etappe 2` : `with the ${Math.round(cfg.mfu * 100)} % from stage 2`],
+        [serve, de ? `auf den vier GPUs zusammen ${f(room / 1e9, 1)} GB` : `${f(room / 1e9, 1)} GB remain for the KV cache across the four GPUs`]
+      ];
+    };
+    const body = (s, locale) => [...s.solution.map(line => line[locale]), ...s.focus.map(item => item.d[locale]), ...s.checks.map(check => check.why[locale])].join(" ");
+    scNeedles = 0;
+    for (const locale of ["de", "en"]) {
+      for (const [s, needle] of want(locale)) {
+        if (!body(s, locale).includes(needle)) return `${locale}: ${s.id} does not read "${needle}"`;
+        scNeedles++;
+      }
+    }
+    // a decimal in the other locale's spelling would be a different number to a reader
+    for (const s of path.stages) for (const [locale, wrong] of [["de", /\d\.\d{1,2}(?![\d])\s?(?:GB|TB|ms|s\b|%|GiB| Mrd)/u], ["en", /\d,\d{1,2}(?![\d])\s?(?:GB|TB|ms|s\b|%|GiB| billion)/u]]) {
+      const hit = body(s, locale).match(wrong);
+      if (hit) return `${locale}: ${s.id} spells "${hit[0]}" with the other language's decimal mark`;
+    }
+    return "";
+  };
+
+  // An answer key is a claim, and a shape check certifies a moved one. This table names, independently,
+  // how each keyed option begins in German; the GQA factor is also tied to the configuration.
+  const SC_KEYS = {
+    "sc-arch": ["Um den Faktor 8", "RoPE dreht den neuen Token", "Weil SwiGLU drei statt zwei Matrizen"],
+    "sc-math": ["16: BF16-Gewicht 2", "Für die Attention über den KV-Cache", "Die HBM-Zugriffe"],
+    "sc-dist": ["All-Gather der Gewichte", "Damit die Nichtlinearität lokal wirkt", "Gleiche Bubble"],
+    "sc-serve": ["Die Fragmentierung des KV-Speichers", "Die Ausgabe folgt exakt dem großen Modell", "Prefill-Decode-Disaggregation"]
+  };
+  const scKeys = path => {
+    for (const stage of path.stages) for (const [i, check] of stage.checks.entries()) {
+      const start = SC_KEYS[stage.id]?.[i];
+      if (!start) return `${stage.id} question ${i + 1} has no entry in the independent answer table`;
+      if (!check.opts[check.a].de.startsWith(start)) return `${stage.id} question ${i + 1} keys "${check.opts[check.a].de}" instead of the option starting "${start}"`;
+    }
+    const gqa = path.stages.find(stage => stage.id === "sc-arch").checks[0];
+    if (!/64 Query-Heads und 8 KV-Heads/u.test(gqa.q.de) || gqa.opts[gqa.a].de !== `Um den Faktor ${64 / 8}`) return "the GQA question no longer keys H/H_kv";
+    return "";
+  };
+  const scVerdict = scAudit(SC) || scKeys(SC) || scNumbers(SC);
+  if (scVerdict) scFail(scVerdict);
+  const scSpellings = scNeedles;
+  scChecks += scSpellings + SC.stages.reduce((n, s) => n + s.checks.length + s.focus.length + s.solution.length + s.lectures.length + s.concepts.length + s.formulas.length + s.labs.length, 0);
+
+  // --- the wiring: a nav entry, a section and a renderer ---------------------------------------------
+  if (!base.nav.some(item => item[0] === "shortcut")) scFail("NAV_ITEMS has no shortcut entry");
+  if (!source.includes('<section class="view" id="view-shortcut" data-view="shortcut" hidden></section>')) scFail("index.html has no view-shortcut section");
+  if (!/const renders=\{[^}]*shortcut:renderShortcut/.test(source)) scFail("renderCurrent does not route shortcut to renderShortcut");
+  if (!source.includes('data-go="shortcut"')) scFail("the dashboard no longer offers the shortcut");
+  scChecks += 4;
+
+  // --- the page, through the real app, in both languages ----------------------------------------------
+  const scScript = source.slice(source.indexOf("<script>") + 8, source.lastIndexOf("</script>")).replace(/\n\s*init\(\);\s*$/u, "\n");
+  const scSandbox = language => {
+    const make = id => ({ id, value: "", innerHTML: "", textContent: "", hidden: false, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      addEventListener() {}, removeEventListener() {}, setAttribute() {}, getAttribute: () => null, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, focus() {}, scrollIntoView() {} });
+    const registry = new Map(), store = new Map();
+    const doc = { documentElement: make("html"), body: make("body"), head: make("head"), visibilityState: "visible", title: "", getElementById(id) { if (!registry.has(id)) registry.set(id, make(id)); return registry.get(id); },
+      querySelector: () => make("q"), querySelectorAll: () => [], createElement: tag => make(tag), createTreeWalker: () => ({ nextNode: () => null }), addEventListener() {}, removeEventListener() {} };
+    const storage = { getItem: key => (store.has(key) ? store.get(key) : null), setItem: (key, value) => store.set(key, String(value)), removeItem: key => store.delete(key), clear: () => store.clear(), key: () => null, get length() { return store.size; } };
+    const win = { document: doc, localStorage: storage, sessionStorage: storage, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }),
+      location: { href: "http://localhost/", hash: "", search: "", pathname: "/", origin: "http://localhost", replace() {}, assign() {} }, history: { pushState() {}, replaceState() {}, state: null },
+      navigator: { onLine: true, serviceWorker: { register: () => Promise.resolve() }, clipboard: { writeText: () => Promise.resolve() }, language },
+      requestAnimationFrame: () => 0, cancelAnimationFrame() {}, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+      fetch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({}), text: () => Promise.resolve("") }),
+      MutationObserver: class { observe() {} disconnect() {} }, IntersectionObserver: class { observe() {} disconnect() {} unobserve() {} },
+      Node: { ELEMENT_NODE: 1, TEXT_NODE: 3 }, NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4 }, crypto: { randomUUID: () => "00000000-0000-4000-8000-000000000000", getRandomValues: array => array } };
+    const box = { ...win, window: win, console, TextEncoder, TextDecoder };
+    box.globalThis = box;
+    runInNewContext(englishSource, box, { filename: "i18n-en.js" });
+    runInNewContext(`${scScript}\nglobalThis.__SC={markup:shortcutMarkup,setLanguage:l=>{currentLanguage=l;refreshLanguageResources();},setState:v=>{user.quickPath=v;quickOpenStations.clear();shortcutOpenInitialized=false;}};`, box, { filename: "index.html script" });
+    box.__SC.setLanguage(language);
+    return box.__SC;
+  };
+  const scEsc = text => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const [scFirst, scSecond] = SC.stages, scWrong = (scFirst.checks[1].a + 1) % 3;
+  const scStored = { [scFirst.id]: { answers: scFirst.checks.map((check, i) => (i === 1 ? scWrong : check.a)), status: "known", lastAt: "2026-12-10T00:00:00.000Z" } };
+  for (const locale of ["de", "en"]) {
+    const other = locale === "de" ? "en" : "de", app = scSandbox(locale);
+    app.setState({});
+    const blank = app.markup();
+    if ((blank.match(/data-quick-station="sc-/g) || []).length !== SC.stages.length) scFail(`${locale}: not every stage renders`);
+    if (!blank.includes(`data-quick-station="${scFirst.id}" open`) || (blank.match(/data-quick-station="sc-[a-z]+" open/g) || []).length !== 1) scFail(`${locale}: a blank state does not open exactly the first stage`);
+    for (const [index, stage] of SC.stages.entries()) {
+      const next = SC.stages[index + 1], block = blank.slice(blank.indexOf(`data-quick-station="${stage.id}"`), next ? blank.indexOf(`data-quick-station="${next.id}"`) : blank.indexOf("quick-later"));
+      // Sentences must not leak across languages. The short focus titles are excluded from that half:
+      // they are technical terms ("Continuous Batching") that the English link titles carry as well.
+      const sentences = [stage.title, stage.gain, stage.task, stage.source, ...stage.focus.map(item => item.d), ...stage.solution], texts = [...sentences, ...stage.focus.map(item => item.t)];
+      for (const text of texts) if (!block.includes(scEsc(text[locale]))) scFail(`${locale}: ${stage.id} does not show "${text[locale].slice(0, 60)}"`);
+      for (const text of sentences) if (text[other] !== text[locale] && block.includes(scEsc(text[other]))) scFail(`${locale}: ${stage.id} shows "${text[other].slice(0, 60)}" from the other language`);
+      for (const [i] of stage.checks.entries()) {
+        const values = [...block.matchAll(new RegExp(`name="qp-${stage.id}-${i}" value="(\\d)"`, "g"))].map(hit => Number(hit[1])).sort();
+        if (values.join() !== "0,1,2") scFail(`${locale}: ${stage.id} question ${i + 1} does not render each option exactly once`);
+      }
+      for (const [kind, attr] of [["lectures", "lecture"], ["concepts", "concept"], ["formulas", "formula"], ["labs", "lab"]]) for (const id of stage[kind]) if (!block.includes(`data-open-${attr}="${id}"`)) scFail(`${locale}: ${stage.id} does not link the ${attr} ${id}`);
+      if (!block.includes(locale === "de" ? `Etappe ${index + 1}</span>` : `Stage ${index + 1}</span>`)) scFail(`${locale}: ${stage.id} is not numbered ${index + 1}`);
+      scChecks += texts.length + stage.checks.length + 2;
+    }
+    const hours = locale === "de" ? `≈ ${SC.hours[0]}–${SC.hours[1]} Std.` : `≈ ${SC.hours[0]}–${SC.hours[1]} h`;
+    if (blank.split(hours).length - 1 !== SC.stages.length) scFail(`${locale}: the hours "${hours}" do not stand once per stage`);
+    if (!blank.includes(locale === "de" ? "0 von 4 Etappen" : "0 of 4 stages")) scFail(`${locale}: an empty state does not count zero stages`);
+    for (const item of SC.cut) if (!blank.includes(scEsc(item.d[locale]))) scFail(`${locale}: the cut item "${item.t[locale]}" is not listed`);
+    scChecks += SC.cut.length + 2;
+    // a stored attempt: right is called right, wrong is called wrong, and the reader's verdict shows
+    app.setState(scStored);
+    const tried = app.markup(), firstBlock = tried.slice(tried.indexOf(`data-quick-station="${scFirst.id}"`), tried.indexOf(`data-quick-station="${scSecond.id}"`));
+    const verdicts = [...firstBlock.matchAll(/<div class="feedback (good|bad)">/g)].map(hit => hit[1]).join();
+    if (verdicts !== "good,bad,good") scFail(`${locale}: a stored attempt renders ${verdicts} instead of good,bad,good`);
+    if (!firstBlock.includes(locale === "de" ? "2 von 3 richtig" : "2 of 3 correct")) scFail(`${locale}: the score line of a stored attempt is wrong`);
+    if (!firstBlock.includes('data-status-value="known" aria-pressed="true"') || !firstBlock.includes('data-status-value="learn" aria-pressed="false"')) scFail(`${locale}: the reader's verdict is not shown as pressed`);
+    if (!tried.includes(locale === "de" ? "1 von 4 Etappen" : "1 of 4 stages")) scFail(`${locale}: one stage marked known is not counted`);
+    if (!tried.includes(`data-quick-station="${scSecond.id}" open`) || tried.includes(`data-quick-station="${scFirst.id}" open`)) scFail(`${locale}: the open stage is not the first one the reader has not marked`);
+    scChecks += 5;
+  }
+
+  // --- fixtures: the audit and the number check must see the defects they exist for -------------------
+  const scBust = (mutate, check) => { const copy = JSON.parse(JSON.stringify(SC)); mutate(copy); return check(copy) !== ""; };
+  const scAt = (copy, id) => copy.stages.find(stage => stage.id === id);
+  const scCaught = [
+    scBust(p => { p.stages[0].id = [...scStations][0]; }, scAudit),                                                   // shares a record with a station
+    scBust(p => { p.stages[2].labs.push("no-such-lab"); }, scAudit),                                                  // dead link
+    scBust(p => { p.stages[1].checks[0].a = 3; }, scAudit),                                                           // key out of range
+    scBust(p => { p.stages[3].checks[2].why.en = p.stages[3].checks[2].why.de; }, scAudit),                           // untranslated
+    scBust(p => { const l = scAt(p, "sc-math").solution[0]; l.de = l.de.replace("70,55 Mrd.", "70,56 Mrd."); }, scNumbers), // a typo in a sketch figure
+    scBust(p => { const t = scAt(p, "sc-math").task; t.de = t.de.replace("d_ff = 28.672", "d_ff = 28.674"); t.en = t.en.replace("d_ff = 28,672", "d_ff = 28,674"); }, scNumbers), // config drifts from the sketch
+    scBust(p => { const t = scAt(p, "sc-math").task; t.en = t.en.replace("H_kv = 8", "H_kv = 16"); }, scNumbers),        // the two languages name different models
+    scBust(p => { const l = scAt(p, "sc-serve").solution[1]; l.en = l.en.replace("16.9 ms", "16,9 ms"); }, scNumbers), // the other language's decimal mark
+    scBust(p => { scAt(p, "sc-dist").checks[2].a = 1; }, scKeys),                                                 // a moved answer key
+    scBust(p => { const t = scAt(p, "sc-serve").task; t.de = t.de.replace("TPOT ≤ 50 ms", "TPOT ≤ 20 ms"); t.en = t.en.replace("TPOT ≤ 50 ms", "TPOT ≤ 20 ms"); }, scNumbers) // a target the sketch no longer meets
+  ];
+  if (!scCaught.every(Boolean)) scFail(`fixture(s) ${scCaught.map((c, i) => (c ? "" : i + 1)).filter(Boolean).join(", ")} not caught, so the audit cannot see`);
+  scChecks += scCaught.length;
+  console.log(`shortcut path OK: ${scChecks} checks -- ${SC.stages.length} stages with ids apart from the ${scStations.size} quick-path stations they share user.quickPath with; every figure of the solution sketches (${scSpellings} spellings over both languages) recomputed from the Llama 3 70B configuration the stage-2 task prints (identical in both languages) and read back in each locale's spelling, the qualitative verdicts held as inequalities; the page rendered through the real app in both languages with every text, option, link and the stored-attempt verdicts in place; ${scCaught.length} fixtures caught`);
 }

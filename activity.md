@@ -1,6 +1,23 @@
 # Activity
 
-Iteration Counter: 74
+Iteration Counter: 75
+
+## v195 - 2026-12-11 - Bergung des Shortcuts in die Kette
+
+- Status: in Arbeit. Geplanter Lauf, Zaehler 74 -> 75. Kettenkopf v194 (`ca119ed`,
+  `claude/infallible-kilby-9ee553`); der zugewiesene Worktree `eloquent-jennings-fb194b` stand auf v136
+  (`781cdad`, Vorfahre) und wurde per `git merge --ff-only` auf den Kopf gezogen, gebaut auf Branch
+  `claude/deep-review-v195`. Ahnenpruefung ueber `refs/heads` und `refs/remotes` vor dem Lauf: nichts
+  ausserhalb von v194.
+- **Uncommittete Nutzerarbeit gefunden:** der Worktree `learning-platform-80-20-cbec17` trug den
+  Shortcut und die Umbenennung "Regulaerer Pfad" (mtime 2026-12-10 16:28, eigener Eintrag weiter unten:
+  "gebaut und geprueft, noch nicht committet", Suite gruen auf v193) - beide Arbeitslinien gingen von
+  v193 (`c52fd08`) aus. Geborgen per `git diff c52fd08` aus jenem Worktree und `git apply -3` auf v194;
+  der fremde Worktree bleibt unberuehrt. Vier Konflikte: Cache-Version in README, index.html, sw.js
+  (v169 gegen v170) und die zwei ans Ende von `check-i18n.mjs` angehaengten Guard-Bloecke (beide
+  behalten, schliessende Klammer zwischen ihnen eingefuegt).
+- **Cache-Bump auf v171** (sw.js zweimal, index.html, README) - wie der Shortcut-Eintrag es fuer das
+  Zusammenfuehren vorsah: v170 wurde nie ausgeliefert, v169 traegt anderen Inhalt.
 
 ## v194 - 2026-12-10 - der Boden, unter dem eine Accuracy nichts meldet
 
@@ -63,6 +80,54 @@ Iteration Counter: 74
   das `moe-capacity`-Zitat.
 - Report: `tmp/deep-review-2026-12-10-claude.md`.
 - Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## Shortcut - 2026-12-10 - ein dritter Weg: LLM-Systeme in vier Etappen
+
+- Status: **gebaut und geprueft, noch nicht committet.** Manuelle Nutzeranfrage, Zaehler bleibt bei 73. Gebaut auf v193 (`c52fd08`) im
+  zugewiesenen Worktree `learning-platform-80-20-cbec17` (stand auf v136, per `git merge --ff-only`
+  nachgezogen). Parallel lief ein geplanter v194-Lauf in `infallible-kilby-9ee553` mit Cache-Bump auf
+  v169 (uncommittet, mtime 09:58).
+- **Cache-Bump auf v170** (sw.js zweimal, index.html, README) - bewusst nicht v169, damit zwei Staende mit
+  verschiedenem Inhalt nie dieselbe Cache-Version tragen; beim Zusammenfuehren mit v194 kollidieren die
+  Zeilen sichtbar, statt still identisch zu verschmelzen.
+- Anlass: der Nutzer will einen noch schnelleren Weg und hat einen 4-Wochen-80/20-Plan (Interview- und
+  Praxiswert, 6-8 h je Woche) zur Pruefung und Korrektur gegeben. Kursweg und Schnellpfad bleiben.
+- Korrekturen am Plan: Quelle Woche 1 (A1 hat weder GQA noch KV-Cache, 0 Treffer im Handout) ->
+  Lecture 3 + 10; Shape-Asserts allein fangen den RoPE-Offset im Decode nicht -> Aequivalenztest
+  Prefill + Decode = voller Forward; MoE nur einmal (Etappe 3 statt Woche 1 und 3); fehlende
+  Rechnung 6ND/MFU/Chinchilla in Etappe 2; FlashAttention spart HBM-Verkehr, nicht FLOPs; Megatron
+  braucht zwei All-Reduces je Schicht im Forward, nicht eines; 1F1B hat dieselbe Bubble wie GPipe;
+  Batching hilft beim Decode den Gewichts-GEMMs, nicht der Attention; Disaggregation und Goodput
+  stammen aus dem DistServe-Blog (Hao AI Lab), nicht aus dem vLLM-Blog; Stas Bekman nur zum
+  Nachschlagen; Loesungsskizzen mit Zahlen fuer jede Aufgabe; "Wochen" -> Etappen ohne Termin.
+- Umsetzung: `SHORTCUT_PATH` (4 Etappen, Ids mit Praefix `sc-`, teilt `user.quickPath`), Nav-Eintrag
+  `shortcut`, Knopf auf der Uebersicht; `bindQuick`/`quickRefresh` nehmen Liste und View als Parameter.
+- Neuer Guard `shortcut path` (485 Pruefungen): liest die Llama-3-70B-Konfiguration, die H100-Zahlen und
+  die SLA-Ziele aus den Aufgaben (DE und EN muessen dieselben nennen), rechnet jede Zahl der
+  Loesungsskizzen selbst nach (102 Schreibweisen) und haelt die Urteile als Ungleichungen; Antwortschluessel
+  gegen eine eigene Tabelle; Render ueber die echte App in DE und EN; 10 eingebaute Fixtures.
+- Mutationstest in der schlanken Suite: 34 Mutanten, 32 vom neuen Block gefangen, 2 (Nav-Eintrag entfernt)
+  vom Block `nav`, Kontrolle bleibt gruen; 0 escaped, 0 inert. Vorher entkommen und geschlossen: ein
+  verschobener Antwortschluessel und ein geaendertes TPOT-Ziel.
+- Browser (Port 8347): Kurzcheck, "kann ich", Zaehler, naechste Etappe offen, Schnellpfad unberuehrt,
+  keine Konsolenfehler, 375 px ohne Querscroll. **Volle Suite gruen: 149 Bloecke, 9:35 min.**
+- Beim Zusammenfuehren mit v194 (Cache v169): Cache auf die naechste freie Version (>= v171) heben.
+- **Zweites Review (gleicher Tag, auf Nutzerwunsch) und Umbenennung.** Funde und Korrekturen:
+  NVLink-Vergleich stellte NVIDIAs bidirektionale 900 GB/s gegen 50 GB/s InfiniBand je Richtung ->
+  450 GB/s je Richtung, Abstand rund 9x statt 18x; 80 GiB ohne GQA sind *mehr* als eine H100
+  (80 GB = 74,5 GiB); Pipeline-Bubble sinkt auch durch Zero-Bubble-Schedules, nicht "nur" durch
+  Microbatches und Interleaving; "selektives Checkpointing, sonst sprengen die Aktivierungen 80 GB"
+  ersetzt durch FlashAttention + SP + volles Checkpointing (8N statt 6N, +33 %); MoE kostet je
+  Richtung zwei All-to-All; TPOT (Mittel je Anfrage) gegen ITL (jeder Abstand) getrennt; RoPE-Keys
+  werden gedreht gecacht; KV-Budget "auf den vier GPUs zusammen"; neuer Kernsatz "Langsames
+  Training" (MFU gegen die 40 % aus Etappe 2, Profiler, Abhilfen) mit Links `profiling` und `mfu`.
+  Zweitmeinung per `localsub` brach mit `fetch failed` ab, nicht wiederholt.
+- Umbenennung: Schnellpfad heisst in der Oberflaeche "Regulaerer Pfad" / "Regular path" (Nav,
+  Uebersicht, Kopf, Tabelle, Texte, EN-Pack, README); Ids und Guard-Namen bleiben.
+- Guard `shortcut path` erweitert (503 Pruefungen, 110 Schreibweisen); Mutationstest 40 Mutanten:
+  38 vom neuen Block, 2 vom Block `nav`, Kontrolle gruen, 0 escaped, 0 inert. Browser DE/EN ohne
+  Konsolenfehler (der alte v170-Cache der Vorschau musste geleert werden, ausgeliefert war v170 nie).
+  **Volle Suite gruen: 149 Bloecke, 8:51 min.**
 
 ## v193 (Analyse) - 2026-12-05 - die Metrik, die unterhalb des Ratens nichts meldet
 

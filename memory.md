@@ -637,6 +637,26 @@
 - Invariante, die der Guard `quick path` haelt: jedes der 124 Handout-Probleme ist genau einmal
   Kern oder in `QUICK_PATH.later`; Abdeckungszahlen werden gerechnet, nie getippt.
 
+## Shortcut: dritter Weg fuer Systems und Interview (2026-12-10)
+
+- Produktentscheidung des Nutzers: neben Kursweg und Schnellpfad ein noch schnellerer Weg nach einem
+  eigenen 4-Wochen-80/20-Plan (Interview- und Praxiswert, 6-8 h je Woche). Die Entscheidung von v139
+  "bewusst kein Interview-Drill" gilt damit nur noch fuer den Schnellpfad; beide alten Wege bleiben.
+- Umsetzung: `SHORTCUT_PATH` mit vier Etappen statt Kalenderwochen (Stunden nur als Orientierung),
+  Kurzcheck und "kann ich" wiederverwendet; Fortschritt teilt `user.quickPath`, daher Praefix `sc-`.
+- Am Plan korrigiert: A1 hat weder GQA noch KV-Cache; ohne Aequivalenztest Prefill+Decode = voller
+  Forward bleibt der RoPE-Offset im Decode unsichtbar; 6ND/MFU/Chinchilla fehlten; Disaggregation und
+  Goodput stammen aus dem DistServe-Blog (Hao AI Lab), nicht vom vLLM-Blog.
+- Referenzrechnung Llama 3 70B auf H100: 70,55 Mrd. Parameter, 320 KiB KV je Token, Decode-Knick
+  bei B = 295, der Cache ueberholt die Gewichte bei 4k schon ab B = 105, Chinchilla-Pretraining auf
+  64 GPUs bei 40 % MFU 273 Tage. Guard `shortcut path` rechnet alle Zahlen nach (Mutationstest 40/40).
+- Benennung (Nutzerentscheidung 2026-12-10): der Schnellpfad heisst in der Oberflaeche jetzt
+  "Regulaerer Pfad" / "Regular path", nur der Shortcut heisst Shortcut. Interne Ids bleiben
+  (`quick`, `QUICK_PATH`, `user.quickPath`), damit gespeicherter Fortschritt gueltig bleibt.
+- NVLink-Falle: NVIDIAs 900 GB/s fuer H100 zaehlen beide Richtungen (18 Links x 25 GB/s je
+  Richtung = 450 GB/s); gegen 400-Gbit/s-InfiniBand (50 GB/s je Richtung) ist der Abstand 9x, nicht
+  18x. Der Guard rechnet deshalb mit 18 * 25e9.
+
 ## Kimis Laengenreward (v140)
 
 - Lecture 16 folienweise abgeglichen; damit sind alle acht Folien-PDF-Lectures durch. Die Luecke
