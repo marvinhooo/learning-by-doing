@@ -1,6 +1,48 @@
 # Activity
 
-Iteration Counter: 75
+Iteration Counter: 76
+
+## v196 - 2026-12-12 - drei Pruefungen, drei verschiedene Fragen: das KV-Cache-Lab
+
+- Status: Lab gebaut, Guard geschrieben, Suite und Mutationstest stehen aus. Geplanter Lauf,
+  Zaehler 75 -> 76. Kettenkopf v195 (`c0ccdab`, `claude/deep-review-v195`); der zugewiesene Worktree
+  `competent-hawking-73bfb1` stand auf v136 (`781cdad`, Vorfahre) und wurde per `git merge --ff-only`
+  auf den Kopf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes` vor dem Lauf: nichts
+  ausserhalb von v195. Der Worktree `learning-platform-80-20-cbec17` traegt weiter seine uncommittete
+  Nutzerarbeit, deren Inhalt v195 bereits geborgen hat (mtime 2026-12-10 16:18, also vor der Bergung).
+- **Erledigt: der offene Punkt 4 aus dem v195-Report.** Die drei anderen "welcher Test findet was"-Labs
+  (`target-shift`, `init-scale`, `decode-sampling`) auf dieselbe Frage geprueft, die v195 bei
+  `causal-invariance` gefunden hatte - hat das Spielzeugmodell die Abhaengigkeit, ueber die der Fehler
+  leckt? Alle drei sind sauber, und zwar aus einem gemeinsamen Grund: ihre Modelle sind exakt statt
+  simuliert. `decode-sampling` bekommt die Logits direkt vorgegeben, `target-shift` rechnet die
+  empirische bedingte Entropie eines Zaehlmodells, `init-scale` die zentralen Momente der
+  abgeschnittenen Normalverteilung in geschlossener Form. Keines hat eine verborgene Abhaengigkeit,
+  ueber die ein Urteil lecken koennte.
+- **Neues Lab `kv-equivalence`: "Der KV-Cache: welcher Test welchen Fehler findet".** Punkt 2 des
+  v195-Reports, dort entworfen und nicht gebaut. Shortcut-Etappe 1 nennt drei Pruefungen - Shape-Asserts,
+  den Aequivalenztest (Prefill gegen Prefill plus Decode) und seit v195 eine unabhaengige Referenz -
+  und sagt nirgends, welche welchen Fehler findet. Das Lab rechnet fuenf Fehler, die alle schweigen,
+  gegen sechs Lesarten der drei Pruefungen: RoPE-Position 0 im Decode, Maske nach dem Softmax, fehlende
+  Skalierung mit der Wurzel aus d_head, GQA-Zuordnung `repeat` statt `repeat_interleave`, und Erweitern
+  vor dem Cachen. Keine einzelne Lesart findet alle fuenf, und der Grund ist strukturell: Der
+  Aequivalenztest vergleicht zwei Wege, ist also blind fuer alles, was beide teilen (Skalierung,
+  Zuordnung, Erweiterung - drei von fuenf); die Referenz prueft den vollen Forward, ist also blind fuer
+  den Fehler, der nur im Decode sitzt; der Shape-Assert sieht allein, was eine Achsenlaenge aendert.
+- **Zwei Reglerstellungen machen einen Fehler fuer alle sechs Lesarten unsichtbar.** Bei H_kv = 1 und
+  H_kv = H sind `h mod H_kv` und `h div (H/H_kv)` dieselbe Abbildung - der Zuordnungsfehler existiert
+  dort nicht, statt nur unentdeckt zu bleiben. Und bei k = 1 besteht "Maske nach dem Softmax" die auf
+  die Decode-Zeilen verkuerzte Aequivalenz, weil die einzige Decode-Zeile die letzte der Sequenz ist
+  und fuer die letzte Zeile nichts zu maskieren bleibt (gemessen exakt 0,00e+0 bei jedem T, gegen
+  1,36e-1 bei k = 2). Bei H_kv = H wird zusaetzlich das Erweitern vor dem Cachen gratis, der Faktor
+  H/H_kv ist eins - zwei der fuenf Fehler sind in dieser Stellung von nichts mehr zu sehen.
+- **Befund an der eigenen Etappe, eine Ebene tiefer als v195.** Die fuenfte Zeile der Loesungsskizze von
+  Etappe 1 - von v195 selbst eingefuegt - schlug als unabhaengige Referenz
+  `F.scaled_dot_product_attention mit is_causal=True auf den erweiterten K und V` vor. Sind das *deine*
+  erweiterten K und V, erbt die Referenz die GQA-Zuordnung und schweigt zu genau dem Fehler, den sonst
+  nichts findet (gemessen: `refShared` 0, `refOwn` 8,57e-1 bei H_kv = 2). Die Zeile ist korrigiert und
+  nennt jetzt die Bedingung: die Referenz muss K und V selbst aus K_kv erweitern.
+- **Cache-Bump auf v172** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v195 - 2026-12-11 - Bergung des Shortcuts; die kausale Maske, die doch nicht kausal war
 

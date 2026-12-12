@@ -8046,6 +8046,53 @@ const rpOld = (list, keep) => (state, api) => (state.rpMode === "methods" ? [kee
 const rpNew = (list, keep) => (state, api) => (state.rpMode === "methods" ? api[list].map(entry => entry.key) : [keep]);
 const renderLabs = [
   {
+    // kv-equivalence (v196): no mode selector -- all four controls are live at once, so
+    // `controls` maps each to [null], the value `mode: undefined` makes the sweep use.
+    // The anchors pin the three facts the lab is built on: the two GQA mappings as digits
+    // (different at H_kv = 2, identical at H_kv = 1), the reference going silent on the
+    // mapping when it is handed the expansion, and the decode-rows shortcut reading exactly
+    // zero on the mask error at k = 1 and failing at k = 2.
+    id: "kv-equivalence", entry: "kveStageMarkup",
+    names: ["KVE_H", "KVE_HEAD_DIM", "KVE_THETA", "KVE_EPS", "KVE_SEQUENCE", "KVE_KVS",
+      "KVE_LENGTHS", "KVE_STEPS", "KVE_VARIANTS", "kveKvOf", "kveLengthOf", "kveStepsOf",
+      "kveVariantOf", "kveBase", "kveRope", "kveDot", "kveSoftmax", "kveKvHead", "kveAttend",
+      "kveTokens", "kveFull", "kveSplit", "kveWorst", "KVE_TESTS", "kveNumericKey",
+      "kveCacheFactor", "kveMeasure", "kveFails", "kveMatrix", "kveCoverage", "KVE_LLAMA",
+      "kveLlamaBytes", "kveSci", "kveRead", "kveStageMarkup"],
+    options: { kveKv: "KVE_KVS", kveLength: "KVE_LENGTHS", kveSteps: "KVE_STEPS", kveVariant: "KVE_VARIANTS" },
+    controls: { kveKv: [null], kveLength: [null], kveSteps: [null], kveVariant: [null] },
+    anchors: [
+      [{ kveKv: "kv2", kveLength: "t6", kveSteps: "k2", kveVariant: "gqaRepeat" },
+        'data-kvemapok="1">0, 0, 1, 1<', "repeat_interleave sends query heads 0..3 to KV heads 0, 0, 1, 1 at H_kv = 2"],
+      [{ kveKv: "kv2", kveLength: "t6", kveSteps: "k2", kveVariant: "gqaRepeat" },
+        'data-kvemapbug="1">0, 1, 0, 1<', "repeat sends them to 0, 1, 0, 1 instead -- a different mapping, which is why the error exists here"],
+      [{ kveKv: "kv2", kveLength: "t6", kveSteps: "k2", kveVariant: "gqaRepeat" },
+        'data-kvecell="gqaRepeat-refShared">\u2713<', "a reference handed your own expanded K and V inherits the mapping and stays silent"],
+      [{ kveKv: "kv2", kveLength: "t6", kveSteps: "k2", kveVariant: "gqaRepeat" },
+        'data-kvecell="gqaRepeat-refOwn">\u2717<', "a reference that expands from K_kv itself is the only reading that reports the mapping"],
+      [{ kveKv: "kv1", kveLength: "t6", kveSteps: "k2", kveVariant: "gqaRepeat" },
+        'data-kvemapbug="1">0, 0, 0, 0<', "at H_kv = 1 both mappings send every query head to the one KV head"],
+      [{ kveKv: "kv1", kveLength: "t6", kveSteps: "k2", kveVariant: "gqaRepeat" },
+        'data-kvecell="gqaRepeat-refOwn">\u2713<', "so at H_kv = 1 even that reference has nothing to report"],
+      [{ kveKv: "kv2", kveLength: "t6", kveSteps: "k1", kveVariant: "maskAfterSoftmax" },
+        'data-kvedev="equivDecode">0.00e+0 \u00b7 bestanden<', "at k = 1 the decode-rows shortcut reads exactly zero on the mask error, not merely a small number"],
+      [{ kveKv: "kv2", kveLength: "t6", kveSteps: "k2", kveVariant: "maskAfterSoftmax" },
+        'data-kvecell="maskAfterSoftmax-equivDecode">\u2717<', "from two decode steps on the same shortcut reports it"],
+      [{ kveKv: "kv4", kveLength: "t6", kveSteps: "k2", kveVariant: "expandBeforeCache" },
+        'data-kvetoyfactor="1">1.0000 \u00d7<', "at H_kv = H expanding before caching costs nothing, so even the cache ledger is silent"],
+      [{ kveKv: "kv2", kveLength: "t6", kveSteps: "k2", kveVariant: "expandBeforeCache" },
+        'data-kvellamabug="1">2,560.0 KiB', "the same error turns Llama 3 70B's 320 KiB per token into 2,560 KiB"]
+    ],
+    forbid: [
+      [{ kveKv: "kv1", kveLength: "t6", kveSteps: "k2", kveVariant: "gqaRepeat" },
+        'data-kvecell="gqaRepeat-refOwn">\u2717<', "the mapping error must not be reported where it is not a different mapping"],
+      [{ kveKv: "kv2", kveLength: "t6", kveSteps: "k2", kveVariant: "noScale" },
+        'data-kvecell="noScale-equivAll">\u2717<', "the forgotten scaling is shared by both paths, so the equivalence test cannot see it"],
+      [{ kveKv: "kv2", kveLength: "t6", kveSteps: "k2", kveVariant: "ropeZero" },
+        'data-kvecell="ropeZero-refOwn">\u2717<', "the decode position error leaves the full forward correct, so no reference reading sees it"]
+    ]
+  },
+  {
     // lsh-bands joined this sweep with mode C (v171). Until then its stage functions read the DOM
     // themselves, so no guard in this file could render the lab that answers a4:minhash_deduplication.
     // Modes A and B come along for free. Outside its own mode each control offers two values --
@@ -40419,4 +40466,354 @@ ${sliceDeclaration(source, "expNum")}
   if (!scCaught.every(Boolean)) scFail(`fixture(s) ${scCaught.map((c, i) => (c ? "" : i + 1)).filter(Boolean).join(", ")} not caught, so the audit cannot see`);
   scChecks += scCaught.length;
   console.log(`shortcut path OK: ${scChecks} checks -- ${SC.stages.length} stages with ids apart from the ${scStations.size} quick-path stations they share user.quickPath with; every figure of the solution sketches (${scSpellings} spellings over both languages) recomputed from the Llama 3 70B configuration the stage-2 task prints (identical in both languages) and read back in each locale's spelling, the qualitative verdicts held as inequalities; the page rendered through the real app in both languages with every text, option, link and the stored-attempt verdicts in place; ${scCaught.length} fixtures caught`);
+}
+
+// ---- kv-equivalence: three checks, three different questions (v196) ----------------------
+// The lab claims a blindness pattern: which of the six readings of stage 1's three checks
+// reports which of its five errors. A guard that recomputed the same attention the same way
+// would only confirm the arithmetic. So this block holds the pattern twice over.
+//
+// (1) A rule table derived from the three structural reasons, not from the measurement:
+//     the equivalence test compares two paths, so it is blind to what both share; the
+//     reference checks the full forward, so it is blind to what only decoding does; the
+//     shape assert reads axis lengths, so it sees only what changes one. Every one of the
+//     3 x 3 x 3 control settings has to agree with that table, cell for cell.
+// (2) A second attention implementation, written the other way round (softmax without the
+//     max shift, the GQA mapping as an explicit table, the split path with its own cache
+//     array), against which the lab's own deviations are measured.
+// The two coincidences the lab is built around -- the mappings collapsing at H_kv = 1 and
+// H_kv = H, the decode-rows shortcut going blind at k = 1 -- are in the rule table, so a
+// defect in either direction breaks it.
+{
+  const kveFail = message => { throw new Error(`kv-equivalence: ${message}`); };
+  let kveChecks = 0;
+  const kveNames = ["KVE_H", "KVE_HEAD_DIM", "KVE_THETA", "KVE_EPS", "KVE_SEQUENCE", "KVE_KVS",
+    "KVE_LENGTHS", "KVE_STEPS", "KVE_VARIANTS", "kveKvOf", "kveLengthOf", "kveStepsOf",
+    "kveVariantOf", "kveBase", "kveRope", "kveDot", "kveSoftmax", "kveKvHead", "kveAttend",
+    "kveTokens", "kveFull", "kveSplit", "kveWorst", "KVE_TESTS", "kveNumericKey",
+    "kveCacheFactor", "kveMeasure", "kveFails", "kveMatrix", "kveCoverage", "KVE_LLAMA",
+    "kveLlamaBytes", "kveSci", "kveRead", "kveStageMarkup"];
+  const kve = renderApi(kveNames, {});
+  const H = kve.KVE_H, HD = kve.KVE_HEAD_DIM, EPS = kve.KVE_EPS;
+
+  // ---- (2) the second implementation --------------------------------------------------
+  // Deliberately different in every step that could hide a mistake: the softmax normalizes
+  // without subtracting the maximum, the mapping comes out of a table built up front, and
+  // the split path keeps its own cache instead of reusing the prefill's item list.
+  const ref2 = {
+    base(token, head, role) {
+      let state = (20261212 + 7919 * token + 104729 * head + 15485863 * role) >>> 0;
+      const out = [];
+      for (let d = 0; d < HD; d++) { state = (state * 1664525 + 1013904223) >>> 0; out.push(state / 4294967296 * 2 - 1); }
+      return out;
+    },
+    rope(vector, position) {
+      const out = [];
+      for (let pair = 0; pair < HD / 2; pair++) {
+        const angle = position / Math.pow(kve.KVE_THETA, 2 * pair / HD);
+        out.push(vector[2 * pair] * Math.cos(angle) - vector[2 * pair + 1] * Math.sin(angle));
+        out.push(vector[2 * pair] * Math.sin(angle) + vector[2 * pair + 1] * Math.cos(angle));
+      }
+      return out;
+    },
+    // no max shift: a different numeric route to the same weights
+    softmax(scores) {
+      const raw = scores.map(value => (value === -Infinity ? 0 : Math.exp(value)));
+      const total = raw.reduce((sum, value) => sum + value, 0);
+      return raw.map(value => value / total);
+    },
+    mapping(kv, bug) {
+      const table = [];
+      for (let head = 0; head < H; head++) table.push(bug === "gqaRepeat" ? head % kv : Math.floor(head / (H / kv)));
+      return table;
+    },
+    rows(queries, keys, allowed, kv, bug) {
+      const map = ref2.mapping(kv, bug), out = [];
+      for (let i = 0; i < queries.length; i++) {
+        const line = [];
+        for (let head = 0; head < H; head++) {
+          const group = map[head], q = ref2.rope(ref2.base(queries[i].token, head, 0), queries[i].rope), scores = [];
+          for (let j = 0; j < keys.length; j++) {
+            const k = ref2.rope(ref2.base(keys[j].token, group, 1), keys[j].rope);
+            let score = 0;
+            for (let d = 0; d < HD; d++) score += q[d] * k[d];
+            if (bug !== "noScale") score /= Math.sqrt(HD);
+            scores.push(allowed(i, j) || bug === "maskAfterSoftmax" ? score : -Infinity);
+          }
+          const weights = ref2.softmax(scores);
+          if (bug === "maskAfterSoftmax") for (let j = 0; j < keys.length; j++) if (!allowed(i, j)) weights[j] = 0;
+          const acc = new Array(HD).fill(0);
+          for (let j = 0; j < keys.length; j++) {
+            const v = ref2.base(keys[j].token, group, 2);
+            for (let d = 0; d < HD; d++) acc[d] += weights[j] * v[d];
+          }
+          line.push(...acc);
+        }
+        out.push(line);
+      }
+      return out;
+    },
+    full(length, kv, bug) {
+      const items = kve.KVE_SEQUENCE.slice(0, length).map((token, position) => ({ token, rope: position }));
+      return ref2.rows(items, items, (i, j) => j <= i, kv, bug);
+    },
+    split(length, steps, kv, bug) {
+      const tokens = kve.KVE_SEQUENCE.slice(0, length), prefill = length - steps;
+      const pre = tokens.slice(0, prefill).map((token, position) => ({ token, rope: position }));
+      const out = ref2.rows(pre, pre, (i, j) => j <= i, kv, bug);
+      const cache = pre.map(item => ({ ...item }));
+      for (let t = prefill; t < length; t++) {
+        const item = { token: tokens[t], rope: bug === "ropeZero" ? 0 : t };
+        cache.push(item);
+        out.push(ref2.rows([item], cache, () => true, kv, bug)[0]);
+      }
+      return out;
+    }
+  };
+  const worst2 = (left, right, from) => {
+    let top = 0;
+    for (let i = from; i < left.length; i++) for (let d = 0; d < left[i].length; d++) top = Math.max(top, Math.abs(left[i][d] - right[i][d]));
+    return top;
+  };
+
+  // ---- (1) the rule table -------------------------------------------------------------
+  // Derived from what each check asks, never from what the lab measures.
+  const sharedByBothPaths = new Set(["noScale", "gqaRepeat", "expandBeforeCache"]);
+  const expected = (variant, test, kv, steps) => {
+    if (variant === "correct") return false;
+    switch (test) {
+      // asserting output shapes sees nothing: every error leaves the output shape intact
+      case "shapeOut": return false;
+      // only an axis length, and only while H_kv < H leaves one to get wrong
+      case "shapeCache": return variant === "expandBeforeCache" && kv < H;
+      // blind to what both paths share; the other two change the numbers of some row
+      case "equivAll": return !sharedByBothPaths.has(variant);
+      // the same, minus the prefill rows: at k = 1 the only decode row is the last, and
+      // the last row has nothing to mask, so the mask error survives there
+      case "equivDecode": return !sharedByBothPaths.has(variant) && !(variant === "maskAfterSoftmax" && steps < 2);
+      // the full forward, so blind to the decode-only error; and handed your own expansion
+      // it inherits the mapping
+      case "refShared": return variant !== "ropeZero" && variant !== "gqaRepeat" && variant !== "expandBeforeCache";
+      // the same, but expanding itself -- so the mapping shows, where it is a mapping at all
+      case "refOwn": return variant !== "ropeZero" && variant !== "expandBeforeCache"
+        && !(variant === "gqaRepeat" && (kv === 1 || kv === H));
+      default: return kveFail(`the rule table does not know the reading ${test}`);
+    }
+  };
+
+  // What kveNumericKey exists to say, asserted rather than implied: the expansion variant has
+  // no numeric model of its own, every other variant is its own. Without this the mapping could
+  // be the identity and nothing would notice, because kveAttend has no branch for the expansion
+  // and therefore computes the correct model for it either way.
+  if (kve.kveNumericKey("expandBeforeCache") !== "correct")
+    kveFail(`the expansion variant is routed to the "${kve.kveNumericKey("expandBeforeCache")}" model; it has no numeric error, so it has to be routed to the correct one`);
+  for (const variant of kve.KVE_VARIANTS.filter(item => item.key !== "expandBeforeCache"))
+    if (kve.kveNumericKey(variant.key) !== variant.key)
+      kveFail(`${variant.key} is routed to the ${kve.kveNumericKey(variant.key)} model instead of its own`);
+  kveChecks += kve.KVE_VARIANTS.length;
+
+  const kvValues = kve.KVE_KVS.map(entry => entry.value);
+  const lengths = kve.KVE_LENGTHS.map(entry => entry.value);
+  const stepValues = kve.KVE_STEPS.map(entry => entry.value);
+  if (!kvValues.includes(1) || !kvValues.includes(H) || !kvValues.some(value => value > 1 && value < H))
+    kveFail(`the H_kv control offers ${kvValues.join("/")}, so the lab cannot show both coincidences and the case between them`);
+  if (!stepValues.includes(1) || !stepValues.some(value => value >= 2))
+    kveFail(`the k control offers ${stepValues.join("/")}, so the decode-rows shortcut cannot change its verdict`);
+  kveChecks += 2;
+
+  // The tolerance between the two implementations is a claim about a distance, so the distance
+  // is measured: the worst agreement has to sit under it, and it has to sit far under the
+  // smallest deviation the table calls a failure -- otherwise a slack tolerance could hide a
+  // real disagreement and nothing would say so.
+  const KVE_AGREE = 1e-12;
+  let cells = 0, mappingPairs = 0, worstAgree = 0, smallestReal = Infinity;
+  for (const kv of kvValues) for (const length of lengths) for (const raw of stepValues) {
+    const steps = Math.min(raw, length - 1);
+    const rows = kve.kveMatrix(length, steps, kv);
+    if (rows.length !== kve.KVE_VARIANTS.length) kveFail(`the matrix has ${rows.length} rows for ${kve.KVE_VARIANTS.length} variants`);
+    for (const row of rows) for (const test of kve.KVE_TESTS) {
+      const measured = kve.kveFails(row.measured[test.key]), want = expected(row.variant.key, test.key, kv, steps);
+      if (measured !== want)
+        kveFail(`at H_kv = ${kv}, T = ${length}, k = ${steps} the reading "${test.key}" ${measured ? "fails" : "passes"} on ${row.variant.key}, but what that check asks says it must ${want ? "fail" : "pass"}`);
+      cells++;
+    }
+    // the control has to read exactly zero, not merely under the threshold: the shared
+    // errors are shared bit for bit, so a passing numeric reading is 0 and nothing else
+    const control = rows.find(row => row.variant.ok).measured;
+    for (const test of kve.KVE_TESTS) if (control[test.key] !== 0)
+      kveFail(`the control row reads ${control[test.key]} in "${test.key}" at H_kv = ${kv}, T = ${length}, k = ${steps}, so the table measures against a moving zero`);
+    for (const variant of kve.KVE_VARIANTS) {
+      const measured = kve.kveMeasure(variant.key, length, steps, kv), numeric = kve.kveNumericKey(variant.key);
+      const full2 = ref2.full(length, kv, numeric), split2 = ref2.split(length, steps, kv, numeric),
+        base2 = ref2.full(length, kv, "correct"),
+        shared2 = numeric === "gqaRepeat" ? ref2.full(length, kv, "gqaRepeat") : base2;
+      for (const [test, got, want] of [
+        ["equivAll", measured.equivAll, worst2(full2, split2, 0)],
+        ["equivDecode", measured.equivDecode, worst2(full2, split2, length - steps)],
+        ["refShared", measured.refShared, worst2(shared2, full2, 0)],
+        ["refOwn", measured.refOwn, worst2(base2, full2, 0)]
+      ]) {
+        if (Math.abs(got - want) > KVE_AGREE)
+          kveFail(`the second implementation reads ${want} for ${variant.key} in "${test}" at H_kv = ${kv}, T = ${length}, k = ${steps}, the lab reads ${got}`);
+        worstAgree = Math.max(worstAgree, Math.abs(got - want));
+        if (want > 0) smallestReal = Math.min(smallestReal, want);
+        cells++;
+      }
+      const factor = kve.kveCacheFactor(variant.key, kv), wantFactor = variant.key === "expandBeforeCache" ? H / kv : 1;
+      if (factor !== wantFactor) kveFail(`${variant.key} claims a cache factor of ${factor} at H_kv = ${kv} instead of ${wantFactor}`);
+      cells++;
+    }
+    // the coincidence itself, read off the two mappings rather than asserted
+    const correctMap = [...Array(H).keys()].map(head => kve.kveKvHead(head, kv, "correct")).join(",");
+    const bugMap = [...Array(H).keys()].map(head => kve.kveKvHead(head, kv, "gqaRepeat")).join(",");
+    if ((correctMap === bugMap) !== (kv === 1 || kv === H))
+      kveFail(`at H_kv = ${kv} the two mappings are ${correctMap === bugMap ? "the same" : "different"} (${correctMap} against ${bugMap}), which contradicts the coincidence the lab explains`);
+    mappingPairs++;
+    // and what the coverage ledger says about it
+    const coverage = kve.kveCoverage(length, steps, kv);
+    const unseen = coverage.unseen.map(row => row.variant.key).sort().join(",");
+    const wantUnseen = kve.KVE_VARIANTS.filter(variant => !variant.ok
+      && kve.KVE_TESTS.every(test => !expected(variant.key, test.key, kv, steps))).map(variant => variant.key).sort().join(",");
+    if (unseen !== wantUnseen) kveFail(`at H_kv = ${kv}, k = ${steps} the ledger calls "${unseen}" invisible, the rule table says "${wantUnseen}"`);
+    const single = coverage.single.map(row => `${row.variant.key}->${row.caught[0]}`).sort().join(",");
+    const wantSingle = kve.KVE_VARIANTS.filter(variant => !variant.ok)
+      .map(variant => [variant.key, kve.KVE_TESTS.filter(test => expected(variant.key, test.key, kv, steps))])
+      .filter(([, found]) => found.length === 1).map(([key, found]) => `${key}->${found[0].key}`).sort().join(",");
+    if (single !== wantSingle) kveFail(`at H_kv = ${kv}, k = ${steps} the ledger gives exactly one finder to "${single}", the rule table to "${wantSingle}"`);
+    cells += 3;
+  }
+
+  // The tolerance is pinned from both sides, so neither a slack one nor a switched-off
+  // measurement survives. Measured, not typed: the two implementations agree to 2.220446e-16,
+  // one ulp at scale 1, and the smallest deviation the table calls a failure is 3.453708e-2 --
+  // so the tolerance has a window of ten decades to sit in, and it has to sit in it.
+  if (worstAgree > KVE_AGREE)
+    kveFail(`the two implementations disagree by ${worstAgree}, above the tolerance ${KVE_AGREE}`);
+  if (KVE_AGREE > worstAgree * 1e5)
+    kveFail(`the tolerance ${KVE_AGREE} is more than a hundred-thousandfold above the worst agreement actually measured (${worstAgree}), so it is slack by luck rather than by design`);
+  if (smallestReal <= KVE_AGREE * 1e6)
+    kveFail(`the smallest deviation the table calls a failure is ${smallestReal}, less than a millionfold above the agreement tolerance ${KVE_AGREE} -- the tolerance could then mask a real disagreement`);
+  kveChecks += 3;
+
+  // ---- the two claims the lab makes in prose, bound to the model ------------------------
+  const llama = kve.KVE_LLAMA;
+  const okBytes = kve.kveLlamaBytes(llama.kvHeads), bugBytes = kve.kveLlamaBytes(llama.heads);
+  if (okBytes !== 2 * llama.layers * llama.kvHeads * llama.headDim * llama.bytes)
+    kveFail("the Llama cache formula no longer is 2 x L x H_kv x d_head x bytes");
+  if (okBytes / 1024 !== 320) kveFail(`the Llama cache reads ${okBytes / 1024} KiB per token instead of the 320 KiB the prose names`);
+  if (bugBytes / 1024 !== 2560) kveFail(`expanding before caching reads ${bugBytes / 1024} KiB per token instead of the 2,560 KiB the prose names`);
+  const llamaFactor = bugBytes / okBytes;
+  if (llamaFactor !== llama.heads / llama.kvHeads) kveFail(`the Llama factor is ${llamaFactor}, not H/H_kv`);
+  kveChecks += 4;
+
+  // ---- read the claim back off the screen, in both languages ---------------------------
+  const kveAnchor = { kveKv: "kv2", kveLength: "t6", kveSteps: "k2", kveVariant: "gqaRepeat" };
+  // renderApi declares its own identity `localizedUi` in the script scope, which shadows an
+  // injected global -- so the English screen needs the stub set without it, the way the
+  // English render sweep builds one, with the real translator as the only global.
+  const kveEnglish = (() => {
+    const ordered = [...kveNames].sort((a, b) => declarationStart(a) - declarationStart(b));
+    const stubs = `
+    const esc = value => String(value ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    const localeCode = () => "en-US";
+${sliceDeclaration(source, "fixedNum")}
+${sliceDeclaration(source, "expNum")}
+`;
+    return runInNewContext(`${stubs}${ordered.map(name => sliceDeclaration(source, name)).join("\n")}; ({${ordered.join(",")}})`,
+      { localizedUi: panelTranslator });
+  })();
+  const kveScreens = { de: kve, en: kveEnglish };
+  // the translator has to be live on the English path, or that column proves nothing: the two
+  // screens must differ, and the English one must carry the translated label rather than the German
+  if (kveEnglish.kveStageMarkup(kveAnchor) === kve.kveStageMarkup(kveAnchor))
+    kveFail("both screens render the same markup, so the English stubs still shadow the translator");
+  if (!kveEnglish.kveStageMarkup(kveAnchor).includes(panelTranslator(kve.KVE_TESTS[0].label)))
+    kveFail("the English screen does not carry the translated reading label, so its translator is not wired");
+  kveChecks += 2;
+  for (const [locale, api] of Object.entries(kveScreens)) {
+    const html = api.kveStageMarkup(kveAnchor);
+    const rows = api.kveMatrix(6, 2, 2);
+    for (const row of rows) for (const test of api.KVE_TESTS) {
+      const cell = `data-kvecell="${row.variant.key}-${test.key}">${api.kveFails(row.measured[test.key]) ? "✗" : "✓"}<`;
+      if (!html.includes(cell)) kveFail(`${locale}: the screen does not show the verdict of "${test.key}" on ${row.variant.key}`);
+      kveChecks++;
+    }
+    // the mapping rows the explanation tells the reader to compare, digit for digit
+    for (const [attribute, bug] of [["kvemapok", "correct"], ["kvemapbug", "gqaRepeat"]]) {
+      const want = `data-${attribute}="1">${[...Array(H).keys()].map(head => api.kveKvHead(head, 2, bug)).join(", ")}<`;
+      if (!html.includes(want)) kveFail(`${locale}: the configuration ledger does not print the ${bug} mapping as the explanation claims`);
+      kveChecks++;
+    }
+    // the only error with a single finder here, named on the screen rather than implied
+    const single = api.kveCoverage(6, 2, 2).single;
+    if (single.length !== 2) kveFail(`${locale}: ${single.length} errors have exactly one finder at the anchor instead of 2`);
+    const singleCell = html.slice(html.indexOf('data-kvesingle="1">'), html.indexOf('data-kveunseen="1">'));
+    if (!singleCell.length) kveFail(`${locale}: the ledger row for the single finder is missing`);
+    for (const row of single) {
+      // the row has to name the error and the one reading that finds it, in this locale
+      for (const text of [row.variant.label, api.KVE_TESTS.find(test => test.key === row.caught[0]).label]) {
+        const want = locale === "de" ? text : panelTranslator(text);
+        if (!singleCell.includes(want))
+          kveFail(`${locale}: the single-finder row does not name "${want.slice(0, 50)}"`);
+        kveChecks++;
+      }
+    }
+    // the cache ledger, both halves
+    if (!html.includes(`data-kvetoyfactor="1">`) || !html.includes(`data-kvellamabug="1">`))
+      kveFail(`${locale}: the cache ledger does not print the toy factor and the Llama figure`);
+    // the deviation ledger shows the selected variant, so every numeric column of that
+    // variant has to carry its own measured figure under its own attribute
+    const shown = rows.find(row => row.variant.key === kveAnchor.kveVariant).measured;
+    for (const test of api.KVE_TESTS.filter(test => test.group !== "shape")) {
+      const want = `data-kvedev="${test.key}">${api.kveSci(shown[test.key])} · `;
+      if (!html.includes(want))
+        kveFail(`${locale}: the ledger does not read back ${api.kveSci(shown[test.key])} for "${test.key}" on ${kveAnchor.kveVariant}`);
+      kveChecks++;
+    }
+    kveChecks += 2;
+  }
+
+  // ---- the answer key is the measured fact, not a typed one -----------------------------
+  const keyBlock = source.slice(source.indexOf('"kv-equivalence":{kve'), source.indexOf('"kv-equivalence":{kve') + 160);
+  for (const [field, want] of [["kveCheckEquiv", "shared"], ["kveCheckGqa", "sameMap"], ["kveCheckShape", "cacheAxis"]])
+    if (!keyBlock.includes(`${field}:"${want}"`)) kveFail(`the stored answer key does not hold ${field} = ${want}`);
+  // key 1 says three errors pass every equivalence reading. Measured, at the setting the
+  // question is about, that set has to be exactly the three the option names.
+  const equivBlind = kve.KVE_VARIANTS.filter(variant => !variant.ok
+    && ["equivAll", "equivDecode"].every(test => !kve.kveFails(kve.kveMeasure(variant.key, 6, 2, 2)[test]))).map(variant => variant.key).sort();
+  if (equivBlind.join(",") !== "expandBeforeCache,gqaRepeat,noScale")
+    kveFail(`the errors that pass both equivalence readings are ${equivBlind.join(", ")}, but the keyed answer names the scaling, the mapping and the expansion`);
+  // key 3 says exactly one error is found by the cache-axis assert alone.
+  const shapeOnly = kve.KVE_VARIANTS.filter(variant => !variant.ok).filter(variant => {
+    const caught = kve.KVE_TESTS.filter(test => kve.kveFails(kve.kveMeasure(variant.key, 6, 2, 2)[test.key]));
+    return caught.length === 1 && caught[0].key === "shapeCache";
+  }).map(variant => variant.key);
+  if (shapeOnly.join(",") !== "expandBeforeCache")
+    kveFail(`the shape assert is the only finder of "${shapeOnly.join(", ")}", but the keyed answer names the expansion before caching`);
+  kveChecks += 5;
+
+  // ---- a fixture, so a passing table proves the guard can still see ---------------------
+  const kveCaught = [
+    // at H_kv = 1 the second implementation agrees the mapping bug is not a bug at all
+    ref2.mapping(1, "gqaRepeat").join(",") === ref2.mapping(1, "correct").join(","),
+    // and at the setting between the two coincidences it really is a different mapping
+    ref2.mapping(2, "gqaRepeat").join(",") !== ref2.mapping(2, "correct").join(","),
+    // the k = 1 coincidence: the decode-rows shortcut passes the mask error there and not above
+    !kve.kveFails(kve.kveMeasure("maskAfterSoftmax", 6, 1, 2).equivDecode)
+      && kve.kveFails(kve.kveMeasure("maskAfterSoftmax", 6, 2, 2).equivDecode),
+    // the shared-path blindness: the scaling passes both equivalence readings and fails the reference
+    !kve.kveFails(kve.kveMeasure("noScale", 6, 2, 2).equivAll)
+      && kve.kveFails(kve.kveMeasure("noScale", 6, 2, 2).refOwn),
+    // a reference handed your own expansion is silent about the mapping, one that expands is not
+    !kve.kveFails(kve.kveMeasure("gqaRepeat", 6, 2, 2).refShared)
+      && kve.kveFails(kve.kveMeasure("gqaRepeat", 6, 2, 2).refOwn),
+    // the decode-only error is invisible to both reference readings and caught by both equivalence ones
+    !kve.kveFails(kve.kveMeasure("ropeZero", 6, 2, 2).refOwn)
+      && kve.kveFails(kve.kveMeasure("ropeZero", 6, 2, 2).equivDecode)
+  ];
+  if (!kveCaught.every(Boolean))
+    kveFail(`fixture(s) ${kveCaught.map((ok, index) => (ok ? "" : index + 1)).filter(Boolean).join(", ")} do not hold, so the blindness pattern is no longer the one the lab teaches`);
+  kveChecks += kveCaught.length;
+
+  console.log(`kv-equivalence OK: ${kveChecks + cells} checks -- ${cells} matrix and arithmetic cells over ${kvValues.length * lengths.length * stepValues.length} control settings, every verdict agreeing with a rule table derived from what each of the six readings asks rather than from the measurement, and every deviation reproduced by a second attention written the other way round (softmax without the max shift, the mapping as a table, the split path with its own cache); ${mappingPairs} mapping pairs holding the H_kv = 1 and H_kv = H coincidence in both directions; the Llama 3 70B cache at 320 against 2,560 KiB per token; the screen read back in both languages; the three keyed answers derived from the measured sets; ${kveCaught.length} fixtures`);
 }
