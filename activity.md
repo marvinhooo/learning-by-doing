@@ -4,7 +4,7 @@ Iteration Counter: 76
 
 ## v196 - 2026-12-12 - drei Pruefungen, drei verschiedene Fragen: das KV-Cache-Lab
 
-- Status: Lab gebaut, Guard geschrieben, Suite und Mutationstest stehen aus. Geplanter Lauf,
+- Status: abgeschlossen und committet (`35b7f20`). Geplanter Lauf,
   Zaehler 75 -> 76. Kettenkopf v195 (`c0ccdab`, `claude/deep-review-v195`); der zugewiesene Worktree
   `competent-hawking-73bfb1` stand auf v136 (`781cdad`, Vorfahre) und wurde per `git merge --ff-only`
   auf den Kopf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes` vor dem Lauf: nichts
@@ -41,6 +41,24 @@ Iteration Counter: 76
   erweiterten K und V, erbt die Referenz die GQA-Zuordnung und schweigt zu genau dem Fehler, den sonst
   nichts findet (gemessen: `refShared` 0, `refOwn` 8,57e-1 bei H_kv = 2). Die Zeile ist korrigiert und
   nennt jetzt die Bedingung: die Referenz muss K und V selbst aus K_kv erweitern.
+- **Verifiziert:** Guard `kv-equivalence` mit 1.987 Checks — jedes Verdikt gegen eine Regeltabelle,
+  die aus der Frage jeder Pruefung abgeleitet ist statt aus der Messung, und jede Abweichung gegen
+  eine zweite, andersherum geschriebene Attention (Softmax ohne Max-Verschiebung, Zuordnung als
+  Tabelle, geteilter Weg mit eigenem Cache). Die Toleranz ist von beiden Seiten an die gemessene
+  Distanz gebunden: die zwei Implementierungen stimmen auf 2,220446e-16 ueberein, die kleinste
+  Abweichung, die die Tabelle "durchgefallen" nennt, ist 3,453708e-2.
+- **Volle Suite auf dem Endstand gruen: 151 Bloecke, exit 0.** Zwei echte Verdrahtungsluecken fand
+  sie: die README zaehlte 73 Labs statt 74, und der `bon kl ledger`-Guard prueft in
+  `OBJECTIVE_LAB_IDS` die woertliche Adjazenz `'"bon-kl-ledger",...Object.keys(LAB_OBJECTIVES)'` —
+  die neue ID steht jetzt davor. Dieser Anker ist eine vorbestehende Sproedigkeit und trifft jedes
+  naechste Lab, das am Ende der Menge eingefuegt wird.
+- **Mutationstest: 48 Mutanten, 48 gefangen, 0 entkommen, 0 inert**, Kontrolle vor und nach dem Lauf
+  gruen, davon zehn Mutationen am Guard-Modell selbst. Zwei zunaechst entkommene Mutanten waren
+  echte Luecken: `kveNumericKey` war wirkungslos (die Erweiterung trifft keinen Zweig in `kveAttend`,
+  die Absicht war nirgends zugesichert) und die Toleranz war nur von unten gebunden.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: der Render-Sweep rendert alle 162 Zustaende des Labs
+  in DE und EN durch den echten Uebersetzer; `panel i18n`, `attribute i18n` und `english render`
+  deckten zwei fehlende Uebersetzungen auf (unter anderem den `aria-label` der Buehne).
 - **Cache-Bump auf v172** (sw.js zweimal, index.html, README).
 - Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
