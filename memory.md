@@ -182,6 +182,41 @@
   obwohl sie nie stattfand. Eine entkommene Mutation zuerst daraufhin pruefen, ob sie ueberhaupt
   etwas veraendert hat.
 
+## Zwei Byte je Wert ist der Kurs, bei dem beide Buecher gleich aussehen (v197)
+
+- **Produktentscheidung.** Wo die App eine Intensitaet, eine Schwelle oder ein Verhaeltnis als
+  nackte Zahl druckt, muss die Praezision dabeistehen. In BF16 wiegt ein Wert genau so viele Byte,
+  wie ein Multiply-Accumulate FLOPs kostet; deshalb lesen sich die Intensitaeten eines Decodes als
+  reine Stueckzahlen und sehen wie Hardware- oder Architekturkonstanten aus.
+- **Gemessene Befunde** (exakt, Llama-3-70B-Konfiguration, H100, N = 70.553.706.496):
+  - Gewichts-Knie `B_w = I * b_w/2`, I = 989/3,35 = 295,2239 FLOP/Byte. BF16 295,2239,
+    FP8 147,6119, W4A16 73,8060. Nur bei b_w = 2 ist es die Maschinenintensitaet.
+  - Attention-Intensitaet `I_attn = 2H/(H_kv * b_kv)`. BF16-Cache 8 (= H/H_kv), FP8-Cache 16.
+    Nur bei b_kv = 2 ist es das GQA-Verhaeltnis.
+  - Cache-Wendepunkt `B_c = N * b_w / (Cache je Token * S)`; haengt nur an **b_w/b_kv** und 1/S.
+    4k BF16/BF16: 105,1332. FP8-Gewichte: 52,5666. FP8/FP8: **wieder 105,1332.**
+  - `B_c/B_w = 2N/(I * Cache je Token * S)` ist **von b_w frei**: keine Gewichtsquantisierung dreht
+    die Reihenfolge. Das Knie ist erst unter `S* = 2N/(I * Cache je Token)` = 1.458,6 Tokens
+    (BF16-Cache) die bindende Schwelle, also bei 4k Kontext unerreichbar.
+  - Shortcut-Etappe 4 (B = 64, 4k, TP = 4): BF16 16,9408 ms / 62,1600 % Gewichtsanteil;
+    FP8-Gewichte 11,6756 ms / 45,0958 % (**der Cache ist jetzt der groessere Strom**, Boden nur
+    −31,0800 %); FP8/FP8 8,4704 ms / 62,1600 % (exakt −50 %).
+- **Wiederkehrende Lehre, allgemeiner als dieser Fall.** Ein Selbstvergleich gegen *eine*
+  Konfiguration kann eine Formel nicht von einer Koinzidenz trennen. Der Test, der es kann, ist eine
+  zweite Konfiguration — nicht eine strengere Toleranz. Und ein Guard, der eine Zahl durch dieselbe
+  kuerzende Route nachrechnet, **zertifiziert die Koinzidenz als Formel** (`shortcut path` tat das
+  mit `Math.round(P / BW)` und `H / Hkv`, bis v197).
+- **Bewaehrte Guard-Bauart aus diesem Lauf** (ergaenzt die Mutationstest-Regeln):
+  - Eine Toleranz am Vergleichsort plus eine Bindung woanders sind **zwei Kopien** einer Konstante.
+    Die Kontrolle muss durch dieselbe Vergleichsfunktion laufen und eine Abweichung vom Zehnfachen
+    der Toleranz gemeldet bekommen.
+  - Der Byte- oder Zahlwert einer Regleroption ist eine stille zweite Kopie ihres Labels. Die Zahl
+    aus dem Label lesen und gegen das Feld pruefen.
+  - Eine Straddle-Pruefung muss gegen die **eigenen** Optionen des Labs laufen, nicht gegen getippte
+    Grenzen.
+  - Eine Invarianz, die nur Uebereinstimmungen zusichert, wird von einer Konstante erfuellt: beide
+    Zweige zaehlen und eine Konstante sowie eine falsche Funktion ablehnen lassen.
+
 ## Rauschen bindet vor Aufloesung (v193 gerechnet, v194 als Karte `eval-metric-floor` guard-geprueft)
 
 - Bei einer Accuracy aus n Aufgaben sind Stufigkeit und Rauschen zwei verschiedene Schranken, und die
