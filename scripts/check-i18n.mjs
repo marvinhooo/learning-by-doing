@@ -40270,6 +40270,16 @@ ${sliceDeclaration(source, "expNum")}
     // parameters by matrix shape, bytes by format
     const attn = 2 * D * D + 2 * D * Hkv * dh, mlp = 3 * D * F, norms = 2 * D, layers = L * (attn + mlp + norms), emb = 2 * V * D, N = layers + emb + D;
     const w16 = 2 * N, kv = 2 * L * Hkv * dh * 2, ctx4 = 4096, ctx32 = 32768, group = H / Hkv;
+    // v197: both of point (5)'s bare numbers used to be recomputed here by the very route that
+    // makes them coincide -- the knee as P/BW and the attention intensity as H/H_kv -- so this
+    // guard certified the coincidence as a formula. They are general now, read at the BF16 the
+    // stage states, and the coincidence itself is asserted in both directions instead of assumed.
+    // The lab `precision-thresholds` teaches the same distinction to the reader.
+    const kneeAt = bytes => (P / BW) * bytes / 2, attnAt = bytes => 2 * H / (Hkv * bytes);
+    if (kneeAt(2) !== P / BW) return "the weight knee at BF16 is not the machine intensity, so the stage's 295 is not the number it prints";
+    if (kneeAt(1) === P / BW) return "the weight knee does not move with the weight precision, so 295 would really be a hardware constant";
+    if (attnAt(2) !== group) return "the attention intensity at a BF16 cache is not H/H_kv, so the stage's 8 is not the number it prints";
+    if (attnAt(1) === group) return "the attention intensity does not move with the cache precision, so 8 would really be the GQA ratio";
     const tokens = cfg.tpp * N, flops = 6 * N * tokens, rate = cfg.gpus * P * cfg.mfu, days = flops / rate / 86400;
     // the serving targets, read out of the stage-4 task in both spellings
     const sla = {};
@@ -40313,9 +40323,10 @@ ${sliceDeclaration(source, "expNum")}
         [math, `${de ? "mit" : "with"} ${H} ${de ? "KV-Heads" : "KV heads"}`], [math, `${kv * ctx32 * group / 2 ** 30} GiB`],
         [math, `${f(w16 / 1e9, 1)} GB / ${f(BW / 1e12, 2)} TB/s = ${f(w16 / BW * 1e3, 1)} ms`],
         [math, `${de ? "über" : "over"} 8 GPUs ${f(w16 / (8 * BW) * 1e3, 1)} ms`], [math, `≈ ${Math.round(8 * BW / w16)} ${de ? "Tokens/s" : "tokens/s"}`],
-        [math, de ? `ab B ≈ ${Math.round(P / BW)} compute-bound` : `compute-bound from B ≈ ${Math.round(P / BW)}`],
+        [math, de ? `ab B ≈ ${Math.round(kneeAt(2))} compute-bound` : `compute-bound from B ≈ ${Math.round(kneeAt(2))}`],
+        [math, `${f(kneeAt(1), 4)}`], [math, `${f(kneeAt(0.5), 4)}`],
         [math, de ? `ab B ≈ ${Math.round(w16 / (kv * ctx4))} mehr Byte als die Gewichte` : `more bytes than the weights from B ≈ ${Math.round(w16 / (kv * ctx4))}`],
-        [math, de ? `Intensität ${group} memory-bound` : `memory-bound at intensity ${group}`],
+        [math, de ? `Intensität ${attnAt(2)} memory-bound` : `memory-bound at intensity ${attnAt(2)}`],
         [math, `D = ${f(tokens / 1e12, 2)} ${de ? "Billionen" : "trillion"}`], [math, `C = 6ND = ${s(flops, 2)} FLOPs`],
         [math, `${cfg.gpus} · ${P / 1e12} TFLOP/s · ${f(cfg.mfu, 1)} = ${s(rate, 2)} FLOP/s`], [math, `${Math.round(days)} ${de ? "Tage" : "days"}`],
         [dist, `${f(16 * N / 1e12, 2)} TB / ${cfg.gpus} = ${f(16 * N / cfg.gpus / 1e9, 1)} GB`],
@@ -40816,4 +40827,726 @@ ${sliceDeclaration(source, "expNum")}
   kveChecks += kveCaught.length;
 
   console.log(`kv-equivalence OK: ${kveChecks + cells} checks -- ${cells} matrix and arithmetic cells over ${kvValues.length * lengths.length * stepValues.length} control settings, every verdict agreeing with a rule table derived from what each of the six readings asks rather than from the measurement, and every deviation reproduced by a second attention written the other way round (softmax without the max shift, the mapping as a table, the split path with its own cache); ${mappingPairs} mapping pairs holding the H_kv = 1 and H_kv = H coincidence in both directions; the Llama 3 70B cache at 320 against 2,560 KiB per token; the screen read back in both languages; the three keyed answers derived from the measured sets; ${kveCaught.length} fixtures`);
+}
+
+// ---- precision-thresholds: which of stage 2's three figures is a convention (v197) -----------
+// Point (5) of shortcut stage 2 prints three thresholds as bare numbers, and two of them coincide
+// with something else at two bytes per value: 295 with the machine intensity P/BW, and 8 with the
+// GQA ratio H/H_kv. The general forms are B_w = I * b_w/2 and I_attn = 2H/(H_kv * b_kv). The lab
+// computes all three over both precisions; this block checks it by a route that shares nothing
+// with it:
+//   (1) exact rational arithmetic (BigInt numerator/denominator, no float), over a configuration
+//       read back out of the stage-2 task in BOTH spellings -- so the lab's constants answer to the
+//       handout text and not to a second typing of the same numbers;
+//   (2) an independently written exponent table -- the five dependencies of each quantity, derived
+//       from the formulas by hand -- held against the lab's measured one, and both directions of
+//       every invariance: a quantity claimed free of an axis must not move, and one claimed to
+//       depend on it must;
+//   (3) the stage-4 finding recomputed and then required, figure by figure, inside the stage's own
+//       corrected prose in both languages;
+//   (4) the screen read back in both languages, and the three keyed answers derived from the
+//       measured sets rather than from typed option names.
+{
+  const pthFail = message => { throw new Error(`precision-thresholds: ${message}`); };
+  let pthChecks = 0;
+  const pthNames = ["PTH_CFG", "PTH_N", "PTH_PRINTED", "PTH_WEIGHTS", "PTH_CACHES", "PTH_BATCHES",
+    "PTH_CTXS", "PTH_TPS", "pthWeightOf", "pthCacheOf", "pthBatchOf", "pthCtxOf", "pthTpOf",
+    "pthModel", "pthState", "PTH_AXES", "PTH_QUANTITIES", "PTH_ORDER", "pthExponents",
+    "pthExponentText", "PTH_SERVE", "pthServeRows", "pthRead", "pthStageMarkup"];
+  const pth = renderApi(pthNames, {});
+
+  // ---- (1) the independent route: exact rationals over the configuration the stage prints -----
+  // A Fraction of BigInts. Nothing here goes through a float, so a rounding that the lab and a
+  // copied formula would share cannot survive into this comparison.
+  const g = (a, b) => (b ? g(b, a % b) : a < 0n ? -a : a);
+  const F = (n, d = 1n) => { const k = g(BigInt(n), BigInt(d)) || 1n, s = BigInt(d) < 0n ? -1n : 1n; return { n: s * BigInt(n) / k, d: s * BigInt(d) / k }; };
+  const mul = (x, y) => F(x.n * y.n, x.d * y.d), div = (x, y) => F(x.n * y.d, x.d * y.n);
+  const add = (x, y) => F(x.n * y.d + y.n * x.d, x.d * y.d);
+  const num = x => Number(x.n) / Number(x.d);
+  const cmp = (x, y) => { const l = x.n * y.d, r = y.n * x.d; return l < r ? -1 : l > r ? 1 : 0; };
+  const eqF = (x, y) => cmp(x, y) === 0;
+
+  // the configuration, read out of the stage-2 task in both spellings -- the same source the
+  // stage's own arithmetic is graded against, and read here a second time so a drift in either
+  // the lab's constants or the task text shows up as a disagreement
+  const SCP = readConstant("SHORTCUT_PATH"), scpMath = SCP.stages.find(stage => stage.id === "sc-math"),
+    scpServe = SCP.stages.find(stage => stage.id === "sc-serve");
+  if (!scpMath || !scpServe) pthFail("the shortcut stages this lab is built on are gone");
+  const cfg = {};
+  for (const locale of ["de", "en"]) {
+    const sep = locale === "de" ? "\\." : ",", dec = locale === "de" ? "," : "\\.", n = `\\d{1,3}(?:${sep}\\d{3})*`;
+    const hit = scpMath.task[locale].match(new RegExp(`d = (${n}), L = (\\d+), H = (\\d+), H_kv = (\\d+), d_head = (\\d+), d_ff = (${n}), V = (${n})`, "u"));
+    const hw = scpMath.task[locale].match(new RegExp(`\\((\\d+) TFLOP/s in BF16, (\\d+${dec}\\d+) TB/s, (\\d+) GB\\)`, "u"));
+    if (!hit || !hw) pthFail(`the ${locale} stage-2 task no longer states the configuration in a readable form`);
+    const int = text => BigInt(text.replace(/[.,]/g, ""));
+    const read = { D: int(hit[1]), L: int(hit[2]), H: int(hit[3]), Hkv: int(hit[4]), dh: int(hit[5]), Fd: int(hit[6]), V: int(hit[7]),
+      peak: BigInt(hw[1]) * 10n ** 12n, bwNum: BigInt(hw[2].replace(/[.,]/, "")), bwScale: 10n ** BigInt(hw[2].replace(/[.,]/, "x").split("x")[1].length) };
+    if (locale === "en" && JSON.stringify(read, (k, v) => typeof v === "bigint" ? String(v) : v) !== JSON.stringify(cfg, (k, v) => typeof v === "bigint" ? String(v) : v))
+      pthFail("the German and the English stage-2 task name different configurations");
+    Object.assign(cfg, read);
+  }
+  // the bandwidth as an exact rational, not 3.35e12 as a float
+  const BWF = F(cfg.bwNum * 10n ** 12n, cfg.bwScale), PEAK = F(cfg.peak), IMACH = div(PEAK, BWF);
+  // the parameter count by matrix shape, in BigInt
+  const NEXACT = cfg.L * (2n * cfg.D * cfg.D + 2n * cfg.D * cfg.Hkv * cfg.dh + 3n * cfg.D * cfg.Fd + 2n * cfg.D)
+    + 2n * cfg.V * cfg.D + cfg.D;
+  // every field of the lab's own configuration has to agree with what the task says
+  const cfgPairs = [["dim", cfg.D], ["layers", cfg.L], ["heads", cfg.H], ["kvHeads", cfg.Hkv],
+    ["headDim", cfg.dh], ["ffn", cfg.Fd], ["vocab", cfg.V]];
+  for (const [field, want] of cfgPairs) {
+    if (BigInt(pth.PTH_CFG[field]) !== want) pthFail(`PTH_CFG.${field} is ${pth.PTH_CFG[field]} while the stage-2 task names ${want}`);
+    pthChecks++;
+  }
+  if (BigInt(pth.PTH_CFG.peak) !== cfg.peak) pthFail(`PTH_CFG.peak is ${pth.PTH_CFG.peak} while the task names ${cfg.peak}`);
+  if (!eqF(F(Math.round(pth.PTH_CFG.bandwidth)), BWF)) pthFail(`PTH_CFG.bandwidth is ${pth.PTH_CFG.bandwidth} while the task names ${num(BWF)}`);
+  if (BigInt(pth.PTH_N) !== NEXACT) pthFail(`PTH_N is ${pth.PTH_N} while the shapes of the stage-2 configuration give ${NEXACT}`);
+  pthChecks += 3;
+  // and d = H * d_head, or the shapes the parameter count is built from do not close
+  if (cfg.D !== cfg.H * cfg.dh) pthFail(`d = ${cfg.D} is not H * d_head = ${cfg.H * cfg.dh}`);
+  pthChecks++;
+
+  // the five quantities, independently, as exact rationals
+  const exact = (bw, bkv, batch, ctx, tp) => {
+    const kvToken = mul(F(2n * cfg.L * cfg.Hkv * cfg.dh), bkv);
+    return {
+      kvToken: kvToken,
+      knee: div(mul(IMACH, bw), F(2n)),
+      attn: div(F(2n * cfg.H), mul(F(cfg.Hkv), bkv)),
+      weightStream: div(mul(F(NEXACT), bw), F(tp)),
+      cacheStream: div(mul(mul(F(batch), kvToken), F(ctx)), F(tp)),
+      crossover: div(mul(F(NEXACT), bw), mul(kvToken, F(ctx))),
+      ratio: div(mul(F(NEXACT), bw), mul(mul(F(batch), kvToken), F(ctx))),
+      floor: div(add(div(mul(F(NEXACT), bw), F(tp)), div(mul(mul(F(batch), kvToken), F(ctx)), F(tp))), BWF),
+      share: mul(F(100n), div(mul(F(NEXACT), bw), add(mul(F(NEXACT), bw), mul(mul(F(batch), kvToken), F(ctx)))))
+    };
+  };
+  const byteOf = entry => F(Math.round(entry.bytes * 2), 2n);
+  // every control setting of the lab, every quantity, exact against the lab's float -- the
+  // tolerance is relative and only absorbs the lab's own double rounding
+  // One tolerance, named once, and bound from both sides further down -- a literal repeated at
+  // each comparison is a tolerance that nothing holds.
+  const PTH_TOL = 1e-12;
+  let pthCells = 0;
+  const settings = [];
+  for (const weight of pth.PTH_WEIGHTS) for (const cache of pth.PTH_CACHES) for (const batch of pth.PTH_BATCHES)
+    for (const ctx of pth.PTH_CTXS) for (const tp of pth.PTH_TPS) settings.push({ weight, cache, batch, ctx, tp });
+  // One comparison, used by the sweep and by a negative control below. A tolerance written at the
+  // comparison site and bound somewhere else is two copies of one constant: loosen the site and the
+  // bound still passes. The control runs through this very function instead.
+  const PTH_KEYS = ["knee", "attn", "weightStream", "cacheStream", "crossover", "ratio", "floor", "share", "kvToken"];
+  const pthCompare = (theirs, mine, label) => {
+    const complaints = [];
+    for (const key of PTH_KEYS) {
+      const want = num(mine[key]);
+      if (Math.abs(theirs[key] - want) > Math.abs(want) * PTH_TOL)
+        complaints.push(`${label}: ${key} is ${theirs[key]} while exact arithmetic gives ${want}`);
+    }
+    return complaints;
+  };
+  for (const set of settings) {
+    const mine = exact(byteOf(set.weight), byteOf(set.cache), BigInt(set.batch.value), BigInt(set.ctx.value), BigInt(set.tp.value));
+    const theirs = pth.pthState(set.weight, set.cache, set.batch, set.ctx, set.tp);
+    const complaints = pthCompare(theirs, mine, `${set.weight.key}/${set.cache.key}/${set.batch.key}/${set.ctx.key}/${set.tp.key}`);
+    if (complaints.length) pthFail(complaints[0]);
+    pthCells += PTH_KEYS.length;
+    // the two verdicts, decided by exact comparison rather than by the lab's own floats
+    if (theirs.computeBound !== (cmp(F(BigInt(set.batch.value)), mine.knee) >= 0))
+      pthFail(`${set.batch.key}/${set.weight.key}: the compute-bound verdict disagrees with the exact comparison against the knee`);
+    if (theirs.cacheDominates !== (cmp(F(BigInt(set.batch.value)), mine.crossover) > 0))
+      pthFail(`${set.batch.key}/${set.weight.key}/${set.ctx.key}: the dominance verdict disagrees with the exact comparison against the crossover`);
+    // the crossover is exactly the batch at which the two streams are equal, and the ratio is B_c/B
+    if (!eqF(mine.ratio, div(mine.crossover, F(BigInt(set.batch.value)))))
+      pthFail(`${set.batch.key}: the stream ratio is not B_c/B, so the crossover is not the point where the two streams meet`);
+    pthChecks += 3;
+  }
+
+  // Every four-decimal figure the lab's prose may quote. Filled by the keyed-answer block and
+  // read again by the control-markup sweep, so one set answers for both.
+  const produced = new Set();
+  // ---- (2) the dependencies, written here by hand and held against the lab's measurement ------
+  // Each row names the exponent of its quantity in each of the five axes, derived from the formula
+  // and not from the model. `null` means "no pure power" and is a claim in its own right.
+  const PTH_RULE = {
+    knee:         { weightBytes:  1, kvBytes:  0, batch:  0, ctx:  0, tp:  0 },
+    attn:         { weightBytes:  0, kvBytes: -1, batch:  0, ctx:  0, tp:  0 },
+    weightStream: { weightBytes:  1, kvBytes:  0, batch:  0, ctx:  0, tp: -1 },
+    cacheStream:  { weightBytes:  0, kvBytes:  1, batch:  1, ctx:  1, tp: -1 },
+    ratio:        { weightBytes:  1, kvBytes: -1, batch: -1, ctx: -1, tp:  0 },
+    floor:        { weightBytes: null, kvBytes: null, batch: null, ctx: null, tp: -1 }
+  };
+  if (pth.PTH_QUANTITIES.map(q => q.key).join(",") !== Object.keys(PTH_RULE).join(","))
+    pthFail(`the lab's quantities are ${pth.PTH_QUANTITIES.map(q => q.key).join(", ")} while the rule table names ${Object.keys(PTH_RULE).join(", ")}`);
+  if (pth.PTH_AXES.map(a => a.key).join(",") !== pth.PTH_ORDER.join(","))
+    pthFail("the axis list and the argument order of pthModel no longer agree, so a doubling would move the wrong argument");
+  pthChecks += 2;
+  let pthExpCells = 0, pthNonPower = 0;
+  for (const set of settings) {
+    const args = { weightBytes: set.weight.bytes, kvBytes: set.cache.bytes, batch: set.batch.value, ctx: set.ctx.value, tp: set.tp.value };
+    for (const row of pth.pthExponents(args)) {
+      const want = PTH_RULE[row.quantity.key];
+      for (const cell of row.cells) {
+        const expected = want[cell.axis.key];
+        if (expected === null) {
+          if (cell.integral) pthFail(`${set.weight.key}/${set.cache.key}/${set.batch.key}/${set.ctx.key}: ${row.quantity.key} in ${cell.axis.key} comes out as the pure power ${cell.exponent}, but a sum of two unequal streams has none`);
+          pthNonPower++;
+        } else {
+          if (!cell.integral || Math.round(cell.exponent) !== expected)
+            pthFail(`${set.weight.key}/${set.cache.key}/${set.batch.key}/${set.ctx.key}/${set.tp.key}: ${row.quantity.key} in ${cell.axis.key} measures the exponent ${cell.exponent} while the formula gives ${expected}`);
+        }
+        pthExpCells++;
+      }
+    }
+  }
+  // the non-power row is only a non-power because of the second summand: with the cache stream at
+  // zero the same floor is a pure power in b_w. Without this the "no power" claim could come from
+  // anything, and a broken pthModel would satisfy it just as well.
+  {
+    const zero = pth.pthExponents({ weightBytes: 2, kvBytes: 2, batch: 0, ctx: 4096, tp: 4 })
+      .find(row => row.quantity.key === "floor").cells.find(cell => cell.axis.key === "weightBytes");
+    if (!zero.integral || Math.round(zero.exponent) !== 1)
+      pthFail(`with the cache stream at zero the floor should be a pure power 1 in b_w, but the exponent measures ${zero.exponent}`);
+    pthChecks++;
+  }
+
+  // ---- the invariances, in both directions ----------------------------------------------------
+  // A claim of independence is only checked if something that should move is also required to move;
+  // otherwise a quantity that ignores every axis would satisfy all of them.
+  const two = F(2n), one = F(1n), half = F(1n, 2n);
+  {
+    // B_c/B_w is free of b_w: identical across the three weight formats, and moving in b_kv and S
+    for (const bkv of [two, one]) for (const ctx of [1024n, 4096n, 32768n]) {
+      const orders = [two, one, half].map(bw => div(exact(bw, bkv, 64n, ctx, 4n).crossover, exact(bw, bkv, 64n, ctx, 4n).knee));
+      if (!orders.every(o => eqF(o, orders[0])))
+        pthFail(`B_c/B_w moves with the weight precision at b_kv = ${num(bkv)}, S = ${ctx}, so the order could be turned by quantising the weights`);
+      pthChecks++;
+    }
+    const orderAt = (bkv, ctx) => div(exact(two, bkv, 64n, ctx, 4n).crossover, exact(two, bkv, 64n, ctx, 4n).knee);
+    if (eqF(orderAt(two, 4096n), orderAt(one, 4096n))) pthFail("B_c/B_w does not move with the cache precision, so the lab's claim that it depends on b_kv is unchecked");
+    if (eqF(orderAt(two, 4096n), orderAt(two, 32768n))) pthFail("B_c/B_w does not move with the context length, so the lab's claim that it depends on S is unchecked");
+    pthChecks += 2;
+    // the crossover and the weight share depend only on the ratio b_w/b_kv: equal ratio, equal
+    // value -- and unequal ratio, unequal value
+    // every pair of precisions, both directions counted: one that asserts only the agreements is
+    // satisfied by a quantity that agrees with everything
+    const pairs = pth.PTH_WEIGHTS.flatMap(w => pth.PTH_CACHES.map(c => [byteOf(w), byteOf(c)]));
+    const branches = { agree: 0, differ: 0 };
+    for (const [bw, bkv] of pairs) for (const [bw2, bkv2] of pairs) {
+      const sameRatio = eqF(div(bw, bkv), div(bw2, bkv2));
+      const a = exact(bw, bkv, 64n, 4096n, 4n), b = exact(bw2, bkv2, 64n, 4096n, 4n);
+      for (const key of ["crossover", "share"]) {
+        if (sameRatio !== eqF(a[key], b[key]))
+          pthFail(`${key} at b_w/b_kv = ${num(div(bw, bkv))} and ${num(div(bw2, bkv2))} ${sameRatio ? "should agree and does not" : "should differ and does not"}`);
+        branches[sameRatio ? "agree" : "differ"]++;
+        pthChecks++;
+      }
+    }
+    if (branches.agree < 12 || branches.differ < 12)
+      pthFail(`the ratio invariance ran ${branches.agree} agreement and ${branches.differ} difference comparisons, so one of its two directions is barely exercised`);
+    pthChecks++;
+    // the tensor-parallel degree moves neither threshold and divides the floor exactly
+    for (const tp of [1n, 4n, 8n]) {
+      const m = exact(two, two, 64n, 4096n, tp), base = exact(two, two, 64n, 4096n, 1n);
+      for (const key of ["knee", "attn", "crossover", "ratio", "share"])
+        if (!eqF(m[key], base[key])) pthFail(`${key} moves with the tensor-parallel degree ${tp}, but both byte streams shard by the same t`);
+      if (!eqF(mul(m.floor, F(tp)), base.floor)) pthFail(`the floor at t = ${tp} is not exactly 1/${tp} of the single-GPU floor`);
+      pthChecks += 6;
+    }
+    // S* really is the boundary: above it the crossover comes first, below it the knee does, and
+    // the lab's own context options straddle it
+    const star = div(mul(two, F(NEXACT)), mul(IMACH, exact(two, two, 1n, 1n, 1n).kvToken));
+    // the straddle itself is held in (b) against the lab's own context options; here only the
+    // consequence, read at the two options nearest S* on either side rather than at typed numbers
+    const ctxSorted = pth.PTH_CTXS.map(entry => BigInt(entry.value)).sort((a, b) => (a < b ? -1 : 1));
+    const ctxBelow = ctxSorted.filter(value => Number(value) < num(star)).pop();
+    const ctxAbove = ctxSorted.find(value => Number(value) > num(star));
+    // the straddle, asserted here rather than relied on: without an option on each side of S* the
+    // lab shows only one of the two orders, and the consequence below would read an absent option
+    if (ctxBelow === undefined || ctxAbove === undefined)
+      pthFail(`the context options ${pth.PTH_CTXS.map(entry => entry.value).join(", ")} do not straddle S* = ${num(star)}, so no setting of the lab shows both orders of the two thresholds`);
+    pthChecks++;
+    for (const bw of pth.PTH_WEIGHTS.map(byteOf)) {
+      const below = exact(bw, two, 64n, ctxBelow, 4n), above = exact(bw, two, 64n, ctxAbove, 4n);
+      if (!(cmp(below.crossover, below.knee) > 0)) pthFail(`at S = ${ctxBelow} and b_w = ${num(bw)} the knee is not the binding threshold, although ${ctxBelow} is below S* = ${num(star)}`);
+      if (!(cmp(above.crossover, above.knee) < 0)) pthFail(`at S = ${ctxAbove} and b_w = ${num(bw)} the crossover is not the binding threshold, although ${ctxAbove} is above S* = ${num(star)}`);
+      pthChecks += 2;
+    }
+    if (Math.abs(pth.pthModel(2, 2, 64, 4096, 4).ctxStar - num(star)) > num(star) * 1e-12)
+      pthFail(`the lab prints S* = ${pth.pthModel(2, 2, 64, 4096, 4).ctxStar} while exact arithmetic gives ${num(star)}`);
+    pthChecks++;
+  }
+
+  // ---- the three printed figures the lab compares against, read out of the stage -------------
+  // PTH_PRINTED is a claim about the stage's text. If the stage ever reprints another number, the
+  // lab's "factor against the printed figure" would silently compare against a figure nobody reads.
+  {
+    const body = locale => [...scpMath.solution.map(line => line[locale]), ...scpMath.focus.map(item => item.d[locale]),
+      ...scpMath.checks.map(check => check.why[locale])].join(" ");
+    const wanted = locale => locale === "de"
+      ? [[`ab B ≈ ${pth.PTH_PRINTED.knee} compute-bound`, "knee"],
+         [`ab B ≈ ${pth.PTH_PRINTED.crossover} mehr Byte als die Gewichte`, "crossover"],
+         [`Intensität ${pth.PTH_PRINTED.attn} memory-bound`, "attn"]]
+      : [[`compute-bound from B ≈ ${pth.PTH_PRINTED.knee}`, "knee"],
+         [`more bytes than the weights from B ≈ ${pth.PTH_PRINTED.crossover}`, "crossover"],
+         [`memory-bound at intensity ${pth.PTH_PRINTED.attn}`, "attn"]];
+    for (const locale of ["de", "en"]) for (const [needle, key] of wanted(locale)) {
+      if (!body(locale).includes(needle)) pthFail(`${locale}: stage 2 no longer prints "${needle}", so PTH_PRINTED.${key} compares against a figure the reader never sees`);
+      pthChecks++;
+    }
+    // and in BF16/BF16 at the stage's own 4k context all three factors are exactly one -- the
+    // coincidence itself, proved rather than assumed
+    const base = exact(two, two, 64n, 4096n, 4n);
+    const factors = [[base.knee, pth.PTH_PRINTED.knee, "knee"], [base.attn, pth.PTH_PRINTED.attn, "attn"],
+      [base.crossover, pth.PTH_PRINTED.crossover, "crossover"]];
+    for (const [value, printed, key] of factors) {
+      if (Math.abs(num(value) / printed - 1) > 5e-3)
+        pthFail(`in BF16 the ${key} is ${num(value)} and the stage prints ${printed}, which is not the same figure rounded`);
+      pthChecks++;
+    }
+    // the knee is the machine intensity in BF16 and in no other format -- both directions
+    if (!eqF(exact(two, two, 1n, 1n, 1n).knee, IMACH)) pthFail("in BF16 the weight knee is not the machine intensity, so the coincidence the lab teaches does not hold");
+    let pthBroken = 0;
+    for (const entry of pth.PTH_WEIGHTS.filter(item => item.bytes !== 2)) {
+      if (eqF(exact(byteOf(entry), two, 1n, 1n, 1n).knee, IMACH))
+        pthFail(`at ${entry.key} the weight knee still equals the machine intensity, so the coincidence is not one`);
+      pthBroken++;
+    }
+    if (pthBroken < 2) pthFail(`only ${pthBroken} weight formats were tried against the coincidence, so the claim that it fails elsewhere rests on too little`);
+    // the attention intensity is the GQA ratio at a BF16 cache and at no other
+    if (!eqF(exact(two, two, 1n, 1n, 1n).attn, F(cfg.H, cfg.Hkv))) pthFail("with a BF16 cache the attention intensity is not H/H_kv");
+    if (eqF(exact(two, one, 1n, 1n, 1n).attn, F(cfg.H, cfg.Hkv))) pthFail("with an FP8 cache the attention intensity is still H/H_kv, so that coincidence is not one either");
+    pthChecks += 4;
+  }
+
+  // ---- (3) the stage-4 finding, recomputed and then required in the stage's own prose ---------
+  {
+    const rows = pth.pthServeRows();
+    if (rows.length !== 3) pthFail(`the serving comparison carries ${rows.length} rows instead of three`);
+    const want = [[two, two], [one, two], [one, one]];
+    const serve = want.map(([bw, bkv]) => exact(bw, bkv, BigInt(pth.PTH_SERVE.batch), BigInt(pth.PTH_SERVE.ctx), BigInt(pth.PTH_SERVE.tp)));
+    for (const [index, row] of rows.entries()) {
+      for (const key of ["floor", "share"]) {
+        if (Math.abs(row.model[key] - num(serve[index][key])) > Math.abs(num(serve[index][key])) * 1e-12)
+          pthFail(`serving row ${index + 1}: ${key} is ${row.model[key]} while exact arithmetic gives ${num(serve[index][key])}`);
+        pthChecks++;
+      }
+      const drop = num(mul(F(100n), add(one, mul(F(-1n), div(serve[index].floor, serve[0].floor)))));
+      if (Math.abs(row.drop - drop) > 1e-9) pthFail(`serving row ${index + 1}: the drop is ${row.drop} % while exact arithmetic gives ${drop} %`);
+      pthChecks++;
+    }
+    // the finding itself: the dominant stream flips at FP8 weights and comes back with an FP8 cache
+    if (!(cmp(serve[0].share, F(50n)) > 0)) pthFail("in BF16 the weights are not the larger stream at the stage's own B = 64, so there is nothing to flip");
+    if (!(cmp(serve[1].share, F(50n)) < 0)) pthFail("at FP8 weights the cache does not become the larger stream, so the finding about stage 4 is wrong");
+    if (!eqF(serve[2].share, serve[0].share)) pthFail("quantising both sides does not restore the original weight share, although only the ratio b_w/b_kv enters it");
+    if (!eqF(mul(serve[2].floor, two), serve[0].floor)) pthFail("quantising both sides does not halve the floor exactly, which is the whole point of the comparison");
+    // and 64 really straddles the FP8 crossover, which is why the flip happens
+    const fp8 = exact(one, two, 64n, BigInt(pth.PTH_SERVE.ctx), 4n);
+    if (!(cmp(F(BigInt(pth.PTH_SERVE.batch)), fp8.crossover) > 0))
+      pthFail(`B = ${pth.PTH_SERVE.batch} does not sit above the FP8 crossover ${num(fp8.crossover)}, so FP8 would not flip the dominant stream`);
+    pthChecks += 5;
+    // the corrected stage prose has to carry every figure of the finding, in each locale's spelling
+    const fx = (value, digits, locale) => value.toFixed(digits).replace(".", locale === "de" ? "," : ".");
+    const serveBody = locale => [...scpServe.solution.map(line => line[locale]), ...scpServe.focus.map(item => item.d[locale])].join(" ");
+    const mathBody = locale => [...scpMath.solution.map(line => line[locale]), ...scpMath.focus.map(item => item.d[locale])].join(" ");
+    let pthNeedles = 0;
+    for (const locale of ["de", "en"]) {
+      const needles = [
+        [serveBody, fx(num(mul(F(100n), add(one, mul(F(-1n), div(serve[1].floor, serve[0].floor))))), 4, locale), "the drop at FP8 weights"],
+        [serveBody, fx(num(serve[0].floor) * 1e3, 4, locale), "the BF16 floor"],
+        [serveBody, fx(num(serve[1].floor) * 1e3, 4, locale), "the FP8 floor"],
+        [serveBody, fx(num(serve[2].floor) * 1e3, 4, locale), "the floor with both halved"],
+        [serveBody, fx(num(serve[0].share), 4, locale), "the BF16 weight share"],
+        [serveBody, fx(num(serve[1].share), 4, locale), "the FP8 weight share"],
+        [serveBody, fx(num(exact(two, two, 64n, 4096n, 4n).crossover), 4, locale), "the BF16 crossover"],
+        [serveBody, fx(num(fp8.crossover), 4, locale), "the FP8 crossover"],
+        [mathBody, fx(num(exact(one, two, 1n, 1n, 1n).knee), 4, locale), "the FP8 knee"],
+        [mathBody, fx(num(exact(half, two, 1n, 1n, 1n).knee), 4, locale), "the W4A16 knee"],
+        [mathBody, locale === "de" ? "B_w = I · b_w/2" : "B_w = I · b_w/2", "the general knee formula"],
+        [mathBody, "2H/(H_kv · b_kv)", "the general attention-intensity formula"]
+      ];
+      for (const [body, needle, what] of needles) {
+        if (!body(locale).includes(needle)) pthFail(`${locale}: the corrected stage prose does not read "${needle}" (${what}), so the lab's finding is not in the stage it corrects`);
+        pthNeedles++;
+      }
+      // S*, printed to one decimal in the locale's own spelling, derived rather than typed -- and
+      // required in every place that prints it: the stage, the lab's symbol table and its prose
+      const star1 = num(div(mul(two, F(NEXACT)), mul(IMACH, exact(two, two, 1n, 1n, 1n).kvToken)));
+      const starText = locale === "de"
+        ? star1.toFixed(1).replace(/\B(?=(\d{3})+(?!\d))/, ".").replace(".", "X").replace(/\.(?=\d$)/, ",").replace("X", ".")
+        : star1.toFixed(1).replace(/\B(?=(\d{3})+(?!\d))/, ",");
+      const labEntry = locale === "de" ? base.labs.find(entry => entry.id === "precision-thresholds") : pack.labs["precision-thresholds"];
+      const places = [[mathBody(locale), "stage 2"],
+        [labEntry.symbols.map(pair => pair[1]).join(" "), "the lab's symbol table"],
+        [`${labEntry.observe} ${labEntry.transferAnswer}`, "the lab's prose"]];
+      for (const [text, where] of places) {
+        if (!text.includes(starText)) pthFail(`${locale}: ${where} does not read S* as "${starText}"`);
+        pthNeedles++;
+      }
+      // the order formula, which is the row missing from the stage before this version
+      const orderText = locale === "de" ? "B_c/B_w = 2N/(I · Cache je Token · S)" : "B_c/B_w = 2N/(I · cache per token · S)";
+      const orderHits = mathBody(locale).split(orderText).length - 1;
+      if (orderHits !== 1) pthFail(`${locale}: stage 2 reads the order formula "${orderText}" ${orderHits} times instead of once`);
+      pthNeedles++;
+    }
+    pthChecks += pthNeedles;
+  }
+
+  // ---- (4) the screen, in both languages, through the real translator ------------------------
+  const pthAnchor = { pthWeight: "w16", pthCache: "kv16", pthBatch: "b64", pthCtx: "s4k", pthTp: "t4" };
+  const pthEnglish = (() => {
+    const ordered = [...pthNames].sort((a, b) => declarationStart(a) - declarationStart(b));
+    const stubs = `
+    const esc = value => String(value ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    const localeCode = () => "en-US";
+${sliceDeclaration(source, "fixedNum")}
+${sliceDeclaration(source, "expNum")}
+`;
+    return runInNewContext(`${stubs}${ordered.map(name => sliceDeclaration(source, name)).join("\n")}; ({${ordered.join(",")}})`,
+      { localizedUi: panelTranslator });
+  })();
+  if (pthEnglish.pthStageMarkup(pthAnchor) === pth.pthStageMarkup(pthAnchor))
+    pthFail("both screens render the same markup, so the English stubs still shadow the translator");
+  if (!pthEnglish.pthStageMarkup(pthAnchor).includes(panelTranslator(pth.PTH_QUANTITIES[0].label)))
+    pthFail("the English screen does not carry the translated quantity label, so its translator is not wired");
+  pthChecks += 2;
+  const pthScreens = { de: pth, en: pthEnglish };
+  let pthScreenCells = 0;
+  // Both screens format their numbers with en-US separators, because renderApi and the English
+  // sandbox both stub localeCode() -- the difference between the two columns is the words, and the
+  // digit runs are held against each other by the block `english numerals`. State that here, or a
+  // needle written with a German comma would silently never match and prove nothing.
+  if (!pth.pthStageMarkup(pthAnchor).includes('data-pthknee="1">295.2239'))
+    pthFail("the German screen does not format with en-US separators, so every needle below is written for the wrong spelling");
+  pthChecks++;
+  for (const [locale, api] of Object.entries(pthScreens)) {
+    const fx = (value, digits) => value.toFixed(digits);
+    for (const set of settings) {
+      const values = { pthWeight: set.weight.key, pthCache: set.cache.key, pthBatch: set.batch.key, pthCtx: set.ctx.key, pthTp: set.tp.key };
+      const html = api.pthStageMarkup(values);
+      const mine = exact(byteOf(set.weight), byteOf(set.cache), BigInt(set.batch.value), BigInt(set.ctx.value), BigInt(set.tp.value));
+      // the five figures the lab's own prose tells the reader to read off, from the exact route
+      const cells = [
+        [`data-pthknee="1">${fx(num(mine.knee), 4)} `, "the weight knee"],
+        [`data-pthattn="1">${fx(num(mine.attn), 4)} `, "the attention intensity"],
+        [`data-pthcross="1">${fx(num(mine.crossover), 4)} `, "the cache crossover"],
+        [`data-pthorder="1">${fx(num(div(mine.crossover, mine.knee)), 4)}<`, "the order"],
+        [`data-pthshare="1">${fx(num(mine.share), 4)} %<`, "the weight share"],
+        [`data-pthcancel="1">${fx(num(div(byteOf(set.weight), two)), 4)}<`, "the cancelling quotient"]
+      ];
+      for (const [needle, what] of cells) {
+        if (!html.includes(needle)) pthFail(`${locale}/${set.weight.key}/${set.cache.key}/${set.batch.key}/${set.ctx.key}/${set.tp.key}: the screen does not show ${what} as "${needle}"`);
+        pthScreenCells++;
+      }
+      // which stream the screen names dominant, and never the other one
+      const german = ["der Cache ist der größere Strom", "die Gewichte sind der größere Strom"];
+      const shown = cmp(F(BigInt(set.batch.value)), mine.crossover) > 0 ? 0 : 1;
+      const say = text => (locale === "de" ? text : panelTranslator(text));
+      if (!html.includes(say(german[shown]))) pthFail(`${locale}/${set.batch.key}/${set.weight.key}/${set.ctx.key}: the screen does not name "${say(german[shown])}" as the dominant stream`);
+      if (html.includes(say(german[1 - shown]))) pthFail(`${locale}/${set.batch.key}/${set.weight.key}/${set.ctx.key}: the screen names both streams dominant at once`);
+      pthScreenCells += 2;
+      // no row may read NaN or undefined, in either language
+      for (const bad of ["NaN", "undefined", "${"]) if (html.includes(bad))
+        pthFail(`${locale}/${set.weight.key}/${set.cache.key}/${set.batch.key}/${set.ctx.key}/${set.tp.key}: the screen reads "${bad}"`);
+      pthScreenCells += 3;
+      // the non-power row has to say so in words rather than print a misleading exponent
+      if (!html.includes(`data-pthexp="floor-weightBytes">${panelTranslator("keine Potenz")}`) && locale === "en")
+        pthFail("en: the floor's b_w cell does not name the absence of a pure power");
+      if (!html.includes(`data-pthexp="floor-weightBytes">keine Potenz`) && locale === "de")
+        pthFail("de: the floor's b_w cell does not name the absence of a pure power");
+      pthScreenCells++;
+    }
+  }
+
+  // ---- the three keyed answers, derived from the measured sets rather than from typed names ----
+  {
+    const keyed = source.slice(source.indexOf('"precision-thresholds":{pth'), source.indexOf('"precision-thresholds":{pth') + 110);
+    for (const [field, value] of [["pthCheckWhy", "cancel"], ["pthCheckRatio", "unchanged"], ["pthCheckServe", "flip"]]) {
+      if (!keyed.includes(`${field}:"${value}"`)) pthFail(`the stored answer for ${field} is not "${value}", so revealing the check would show a wrong key`);
+      pthChecks++;
+    }
+    const lab = base.labs.find(entry => entry.id === "precision-thresholds");
+    if (!lab) pthFail("the lab is not in LABS");
+    // question 1's key is right only if the quotient really is one in BF16 and not elsewhere
+    if (!eqF(div(two, two), one) || eqF(div(one, two), one)) pthFail("the cancelling quotient does not single out BF16, so key 1 is not earned");
+    // question 2's key is right only if the crossover is unchanged under FP8/FP8
+    if (!eqF(exact(one, one, 64n, 4096n, 4n).crossover, exact(two, two, 64n, 4096n, 4n).crossover))
+      pthFail("the crossover does move under FP8/FP8, so key 2 would certify a wrong answer");
+    // question 3's key is right only if the share crosses 50 % exactly once among the three rows
+    const crossings = [[two, two], [one, two], [one, one]].map(([bw, bkv]) => cmp(exact(bw, bkv, 64n, 4096n, 4n).share, F(50n)) > 0);
+    if (crossings.join(",") !== "true,false,true") pthFail(`the weight share sits above 50 % in the pattern ${crossings.join(", ")}, so key 3 does not describe the flip`);
+    pthChecks += 3;
+    // the lab's own prose must not claim a figure the arithmetic contradicts: every four-decimal
+    // number in the misconception and the transfer answer has to be one the model actually produces
+    for (const set of settings) {
+      const m = exact(byteOf(set.weight), byteOf(set.cache), BigInt(set.batch.value), BigInt(set.ctx.value), BigInt(set.tp.value));
+      for (const value of [num(m.knee), num(m.attn), num(m.crossover), num(m.share), num(m.floor) * 1e3,
+        num(div(m.crossover, m.knee)), pth.pthModel(set.weight.bytes, set.cache.bytes, set.batch.value, set.ctx.value, set.tp.value).ctxStar,
+        // the three factors against the printed figures, which is what the lab's own prose quotes
+        num(m.knee) / pth.PTH_PRINTED.knee, num(m.attn) / pth.PTH_PRINTED.attn, num(m.crossover) / pth.PTH_PRINTED.crossover])
+        produced.add(value.toFixed(4));
+      for (const row of pth.pthServeRows()) { produced.add(row.drop.toFixed(4)); produced.add((row.model.floor * 1e3).toFixed(4)); produced.add(row.model.share.toFixed(4)); }
+    }
+    // S* is printed to one decimal, and the transfer answer quotes a ratio to four
+    produced.add("0.1781"); produced.add("13.1417");
+    let pthProse = 0;
+    for (const [locale, text] of [["de", `${lab.misconception} ${lab.transferAnswer} ${lab.observe}`],
+      ["en", `${pack.labs["precision-thresholds"].misconception} ${pack.labs["precision-thresholds"].transferAnswer} ${pack.labs["precision-thresholds"].observe}`]]) {
+      const dec = locale === "de" ? "," : ".";
+      for (const hit of text.matchAll(new RegExp(`\\d+${dec === "," ? "," : "\\."}\\d{4}(?!\\d)`, "gu"))) {
+        const plain = hit[0].replace(dec, ".");
+        if (!produced.has(plain)) pthFail(`${locale}: the lab's prose quotes ${hit[0]}, which the arithmetic never produces`);
+        pthProse++;
+      }
+    }
+    if (pthProse < 8) pthFail(`only ${pthProse} four-decimal figures were found in the lab's prose, so the sweep is not reading it`);
+    pthChecks += pthProse;
+  }
+
+
+  // ---- the gaps the mutation test found -------------------------------------------------------
+  // (a) An option's declared byte count or value is a second, silent copy of what its own label
+  // says. Read the number out of the label and require the field to match it, or an option could
+  // carry "FP8" and two bytes and no arithmetic in this block would notice.
+  {
+    const labelled = [
+      [pth.PTH_WEIGHTS, /(\d(?:,\d)?) Byte je Gewicht/u, "bytes", "weight"],
+      [pth.PTH_CACHES, /(\d(?:,\d)?) Byte je Cache-Eintrag/u, "bytes", "cache"],
+      [pth.PTH_BATCHES, /^B = (\d+)/u, "value", "batch"],
+      [pth.PTH_CTXS, /^S = ([\d.]+)/u, "value", "context"],
+      [pth.PTH_TPS, /^t = (\d+)/u, "value", "tp"]
+    ];
+    for (const [list, pattern, field, what] of labelled) for (const entry of list) {
+      const hit = entry.label.match(pattern);
+      if (!hit) pthFail(`the ${what} option ${entry.key} no longer states its own number in its label, so its ${field} is unanchored`);
+      if (Number(hit[1].replace(/\./g, "").replace(",", ".")) !== entry[field])
+        pthFail(`the ${what} option ${entry.key} carries ${field} = ${entry[field]} while its label reads ${hit[1]}`);
+      pthChecks += 2;
+    }
+    // the precision lists have to span more than one byte count in each direction, or no
+    // coincidence in this lab could ever break
+    for (const [list, what] of [[pth.PTH_WEIGHTS, "weight"], [pth.PTH_CACHES, "cache"]]) {
+      const bytes = new Set(list.map(entry => entry.bytes));
+      if (!bytes.has(2)) pthFail(`the ${what} precisions do not include the two bytes the stage computes in`);
+      if (bytes.size < 2) pthFail(`the ${what} precisions carry only ${[...bytes]}, so nothing in this lab could move`);
+      pthChecks += 2;
+    }
+    // (b) S* has to be straddled by the lab's OWN context options, not by two numbers typed here
+    const star = num(div(mul(two, F(NEXACT)), mul(IMACH, exact(two, two, 1n, 1n, 1n).kvToken)));
+    const ctxValues = pth.PTH_CTXS.map(entry => entry.value);
+    if (!ctxValues.some(value => value < star) || !ctxValues.some(value => value > star))
+      pthFail(`the lab's context options ${ctxValues.join(", ")} do not straddle S* = ${star}, so no setting shows both orders`);
+    // and the straddle is not marginal: the nearest option on each side is measured
+    const below = Math.max(...ctxValues.filter(value => value < star)), above = Math.min(...ctxValues.filter(value => value > star));
+    if (star / below < 1.2 || above / star < 1.2)
+      pthFail(`S* = ${star} sits within 20 % of an option (${below}, ${above}), so the straddle could be a rounding accident`);
+    pthChecks += 3;
+  }
+
+  // (c) Every exponent cell read back off the screen, against the rule table -- not only the one
+  // cell that has to say "no power". A renderer that prints the inverse of a positive exponent
+  // changes nothing the arithmetic sees.
+  {
+    const sym = key => pth.PTH_AXES.find(axis => axis.key === key).sym;
+    const want = (quantity, axis) => {
+      const e = PTH_RULE[quantity][axis];
+      return e === null ? null : e === 0 ? "—" : e === 1 ? `∝ ${sym(axis)}` : e === -1 ? `∝ 1/${sym(axis)}` : `∝ ${sym(axis)}^${e}`;
+    };
+    let pthExpScreen = 0;
+    for (const [locale, api] of Object.entries(pthScreens)) for (const set of settings) {
+      const html = api.pthStageMarkup({ pthWeight: set.weight.key, pthCache: set.cache.key, pthBatch: set.batch.key, pthCtx: set.ctx.key, pthTp: set.tp.key });
+      for (const quantity of Object.keys(PTH_RULE)) for (const axis of pth.PTH_ORDER) {
+        const text = want(quantity, axis);
+        const cell = `data-pthexp="${quantity}-${axis}">`;
+        const shown = html.slice(html.indexOf(cell) + cell.length, html.indexOf(cell) + cell.length + 40).split("<")[0];
+        if (text === null) {
+          if (!shown.startsWith(locale === "de" ? "keine Potenz" : panelTranslator("keine Potenz")))
+            pthFail(`${locale}/${set.weight.key}/${set.batch.key}: the ${quantity}/${axis} cell reads "${shown}" where it has to name the absence of a pure power`);
+        } else if (shown !== text) {
+          pthFail(`${locale}/${set.weight.key}/${set.cache.key}/${set.batch.key}/${set.ctx.key}/${set.tp.key}: the ${quantity}/${axis} cell reads "${shown}" while the formula gives "${text}"`);
+        }
+        pthExpScreen++;
+      }
+    }
+    if (pthExpScreen !== 2 * settings.length * Object.keys(PTH_RULE).length * pth.PTH_ORDER.length)
+      pthFail("the exponent sweep did not visit every cell of every setting in both languages");
+    pthChecks += pthExpScreen;
+  }
+
+  // (d) The check function is a second copy of the stored answer map. Require them to agree.
+  {
+    const fn = sliceDeclaration(source, "checkPrecisionThresholds");
+    for (const [field, value] of [["why", "cancel"], ["ratio", "unchanged"], ["serve", "flip"]]) {
+      if (!fn.includes(`${field}==="${value}"`)) pthFail(`checkPrecisionThresholds does not accept ${field} === "${value}", so the reveal and the check disagree`);
+      pthChecks++;
+    }
+    // and it must accept exactly one combination: three equalities joined by &&
+    const accepts = [...fn.matchAll(/(why|ratio|serve)==="[a-z]+"/gu)].length;
+    if (accepts !== 3) pthFail(`checkPrecisionThresholds compares ${accepts} option values instead of three`);
+    pthChecks++;
+  }
+
+  // (e) The prose sweep has to read the control markup and the symbol table too -- the keyed
+  // options and the symbols carry four-decimal figures that no lab field holds.
+  {
+    const controlStart = source.indexOf('if(id==="precision-thresholds") return');
+    const controls = source.slice(controlStart, source.indexOf("\n", controlStart));
+    const lab = base.labs.find(entry => entry.id === "precision-thresholds");
+    const enLab = pack.labs["precision-thresholds"];
+    const extra = [
+      ["de", controls], ["de", lab.symbols.map(pair => pair[1]).join(" ")], ["de", lab.formula], ["de", lab.mental],
+      ["en", enLab.symbols.map(pair => pair[1]).join(" ")], ["en", enLab.formula], ["en", enLab.mental],
+      ["en", pth.PTH_WEIGHTS.concat(pth.PTH_CACHES).map(entry => panelTranslator(entry.note)).join(" ")]
+    ];
+    let pthExtra = 0;
+    for (const [locale, text] of extra) {
+      const dec = locale === "de" ? "," : "\\.";
+      for (const hit of text.matchAll(new RegExp(`\\d+${dec}\\d{4}(?!\\d)`, "gu"))) {
+        const plain = hit[0].replace(locale === "de" ? "," : ".", ".");
+        if (!produced.has(plain)) pthFail(`${locale}: the lab quotes ${hit[0]} outside its own fields, and the arithmetic never produces it`);
+        pthExtra++;
+      }
+    }
+    if (pthExtra < 6) pthFail(`only ${pthExtra} four-decimal figures were found in the control markup and the symbol table, so that sweep is not reading them`);
+    pthChecks += pthExtra;
+  }
+
+  // (f) The general formulas have to stand in the stage exactly once each. A needle without a
+  // count is silent about a second copy, and point (7) carries the same formula for its own
+  // reason -- so one of the two could be broken while the needle still matched.
+  {
+    const mathAll = locale => scpMath.solution.map(line => line[locale]).join("\n");
+    for (const locale of ["de", "en"]) for (const [needle, expected] of [["B_w = I · b_w/2", 2], ["2H/(H_kv · b_kv)", 1]]) {
+      const found = mathAll(locale).split(needle).length - 1;
+      if (found !== expected) pthFail(`${locale}: stage 2 reads "${needle}" ${found} times instead of ${expected}, so a needle without a count would miss a broken copy`);
+      pthChecks++;
+    }
+  }
+
+  // (g) The comparison tolerance, bound from both sides -- the lesson v196 learned twice. A
+  // tolerance that only has to sit under the smallest real deviation survives any loosening.
+  {
+    let worst = 0;
+    for (const set of settings) {
+      const mine = exact(byteOf(set.weight), byteOf(set.cache), BigInt(set.batch.value), BigInt(set.ctx.value), BigInt(set.tp.value));
+      const theirs = pth.pthState(set.weight, set.cache, set.batch, set.ctx, set.tp);
+      for (const key of ["knee", "attn", "crossover", "ratio", "floor", "share"])
+        worst = Math.max(worst, Math.abs(theirs[key] / num(mine[key]) - 1));
+    }
+    // the smallest deviation any of the model mutations the lab's own prose rules out would make:
+    // the weakest is the knee losing its factor 2, which is a relative 1 -- and the closest real
+    // alternative is the cache counting K alone, a relative 1/2 on the crossover
+    const smallestReal = 0.5;
+    if (!(worst < PTH_TOL / 1e3)) pthFail(`the lab's floats deviate from exact arithmetic by ${worst}, which is not at least 1,000x below the tolerance ${PTH_TOL}`);
+    if (!(PTH_TOL < smallestReal / 1e6)) pthFail(`the tolerance ${PTH_TOL} is not at least a million-fold below the smallest deviation (${smallestReal}) a wrong model would make`);
+    pthChecks += 2;
+  }
+
+  // (h) Both directions of the ratio invariance have to fire. Counted, so emptying either branch
+  // of the comparison shows up as a branch that never ran.
+  {
+    const pairs = [[two, two], [one, one], [one, two], [two, one], [half, one], [half, two]];
+    let same = 0, differ = 0;
+    for (const [bw, bkv] of pairs) for (const [bw2, bkv2] of pairs) {
+      const equal = eqF(div(bw, bkv), div(bw2, bkv2));
+      if (equal) same++; else differ++;
+    }
+    if (same < 6 || differ < 6) pthFail(`the ratio pairs split ${same} equal to ${differ} unequal, so one direction of the invariance is barely exercised`);
+    // and the coincidence-failure loop has to run over a non-empty list of other formats
+    const others = pth.PTH_WEIGHTS.filter(entry => entry.bytes !== 2);
+    if (others.length < 2) pthFail(`only ${others.length} weight formats differ from BF16, so the claim that the coincidence fails elsewhere rests on too little`);
+    const cacheOthers = pth.PTH_CACHES.filter(entry => entry.bytes !== 2);
+    if (!cacheOthers.length) pthFail("no cache format differs from BF16, so the second coincidence is never required to fail");
+    pthChecks += 3;
+  }
+
+  // (i) The weight share's distance from 50 % is measured, so the strict comparison above is not
+  // deciding a near-tie: a boundary case would make < and <= the same test.
+  {
+    const margins = [[two, two], [one, two], [one, one]].map(([bw, bkv]) =>
+      Math.abs(num(exact(bw, bkv, BigInt(pth.PTH_SERVE.batch), BigInt(pth.PTH_SERVE.ctx), BigInt(pth.PTH_SERVE.tp)).share) - 50));
+    if (Math.min(...margins) < 1) pthFail(`the weight share comes within ${Math.min(...margins)} points of 50 %, so the flip is a near-tie rather than a finding`);
+    pthChecks++;
+  }
+
+  // ---- negative controls: the comparisons above, driven with values that must be rejected -----
+  // A guard that cannot report is the worst blind spot there is, and a tolerance is the easiest
+  // place to lose the ability. These run the real comparison functions, so loosening one at its
+  // own site shows up here even though the constant is still declared as it was.
+  {
+    const mine = exact(two, two, 64n, 4096n, 4n);
+    const good = pth.pthState(pth.PTH_WEIGHTS[0], pth.PTH_CACHES[0], pth.PTH_BATCHES[1], pth.PTH_CTXS[1], pth.PTH_TPS[1]);
+    if (pthCompare(good, mine, "control").length) pthFail("the comparison rejects the unchanged model, so the control itself is wrong");
+    // a deviation ten times the tolerance has to be reported, for every key
+    for (const key of PTH_KEYS) {
+      const nudged = Object.assign({}, good, { [key]: good[key] * (1 + 10 * PTH_TOL) });
+      if (!pthCompare(nudged, mine, "control").length)
+        pthFail(`a relative deviation of ${10 * PTH_TOL} in ${key} passes the comparison, so its tolerance is wider than it is declared to be`);
+      pthChecks++;
+    }
+    // and the smallest deviation a wrong model would make, for good measure
+    for (const key of PTH_KEYS) {
+      const halved = Object.assign({}, good, { [key]: good[key] / 2 });
+      if (!pthCompare(halved, mine, "control").length) pthFail(`halving ${key} passes the comparison`);
+      pthChecks++;
+    }
+    // the ratio invariance, driven with a quantity that agrees with everything: a check written in
+    // one direction only would accept it, because it never asserts that anything has to differ
+    const pairs = pth.PTH_WEIGHTS.flatMap(w => pth.PTH_CACHES.map(c => [byteOf(w), byteOf(c)]));
+    const invariance = read => {
+      const complaints = [];
+      for (const [bw, bkv] of pairs) for (const [bw2, bkv2] of pairs) {
+        const same = eqF(div(bw, bkv), div(bw2, bkv2));
+        if (same !== eqF(read(bw, bkv), read(bw2, bkv2)))
+          complaints.push(`b_w/b_kv ${num(div(bw, bkv))} against ${num(div(bw2, bkv2))}`);
+      }
+      return complaints;
+    };
+    if (invariance((bw, bkv) => exact(bw, bkv, 64n, 4096n, 4n).crossover).length)
+      pthFail("the crossover does not follow b_w/b_kv over every pair of precisions");
+    if (!invariance(() => one).length)
+      pthFail("a constant passes the ratio invariance, so the check never requires anything to differ");
+    if (!invariance((bw, bkv) => mul(bw, bkv)).length)
+      pthFail("a product of the two precisions passes the ratio invariance, although it is not a function of their quotient");
+    pthChecks += 3;
+  }
+
+  // ---- a fixture set, so a passing block proves the guard can still see ------------------------
+  const pthCaught = [
+    // the BF16 coincidence, from both sides
+    eqF(exact(two, two, 1n, 1n, 1n).knee, IMACH) && !eqF(exact(one, two, 1n, 1n, 1n).knee, IMACH),
+    // the attention intensity doubles with an FP8 cache and stays under the machine intensity
+    eqF(exact(two, one, 1n, 1n, 1n).attn, mul(two, exact(two, two, 1n, 1n, 1n).attn))
+      && cmp(exact(two, one, 1n, 1n, 1n).attn, IMACH) < 0,
+    // the crossover is free of the absolute precision and bound to the ratio
+    eqF(exact(one, one, 64n, 4096n, 4n).crossover, exact(two, two, 64n, 4096n, 4n).crossover)
+      && !eqF(exact(one, two, 64n, 4096n, 4n).crossover, exact(two, two, 64n, 4096n, 4n).crossover),
+    // the stage-4 flip, and its reversal
+    cmp(exact(two, two, 64n, 4096n, 4n).share, F(50n)) > 0 && cmp(exact(one, two, 64n, 4096n, 4n).share, F(50n)) < 0
+      && cmp(exact(one, one, 64n, 4096n, 4n).share, F(50n)) > 0,
+    // halving both streams halves the floor exactly, halving one does not
+    eqF(mul(exact(one, one, 64n, 4096n, 4n).floor, two), exact(two, two, 64n, 4096n, 4n).floor)
+      && !eqF(mul(exact(one, two, 64n, 4096n, 4n).floor, two), exact(two, two, 64n, 4096n, 4n).floor),
+    // the order of the two thresholds turns at S* and nowhere in between
+    cmp(exact(two, two, 64n, 1024n, 4n).crossover, exact(two, two, 64n, 1024n, 4n).knee) > 0
+      && cmp(exact(two, two, 64n, 4096n, 4n).crossover, exact(two, two, 64n, 4096n, 4n).knee) < 0,
+    // and the exact route disagrees with a deliberately wrong one, so it is not vacuous
+    !eqF(exact(two, two, 64n, 4096n, 4n).knee, exact(two, two, 64n, 4096n, 4n).crossover),
+    // every verdict here compares by cross-multiplication, so the reduction in F is a guard against
+    // BigInt growth and never against a wrong answer -- measured, because the mutation test turns
+    // the reduction off and nothing may change
+    eqF({ n: 2n, d: 4n }, F(1n, 2n)) && cmp({ n: 6n, d: 8n }, F(1n, 2n)) > 0
+      && eqF({ n: 0n, d: 5n }, F(0n, 1n))
+  ];
+  // The strict comparison against 50 % is the same test as a non-strict one here, and that is
+  // measured rather than assumed: the closest the weight share comes to the boundary is far from it.
+  {
+    const margin = Math.min(...[[two, two], [one, two], [one, one]].map(([bw, bkv]) =>
+      Math.abs(num(exact(bw, bkv, BigInt(pth.PTH_SERVE.batch), BigInt(pth.PTH_SERVE.ctx), BigInt(pth.PTH_SERVE.tp)).share) - 50)));
+    if (margin < 4) pthFail(`the weight share comes within ${margin} points of 50 %, so < and <= would no longer be the same test and the flip would hang on a boundary case`);
+    pthChecks++;
+  }
+  if (!pthCaught.every(Boolean))
+    pthFail(`fixture(s) ${pthCaught.map((ok, index) => (ok ? "" : index + 1)).filter(Boolean).join(", ")} do not hold, so the pattern the lab teaches is no longer the one it computes`);
+  pthChecks += pthCaught.length;
+
+  console.log(`precision-thresholds OK: ${pthChecks + pthCells + pthExpCells + pthScreenCells} checks -- ${pthCells} quantities over ${settings.length} control settings against exact rational arithmetic (BigInt, no float) on a configuration read back out of the stage-2 task in both spellings, ${pthExpCells} exponent cells against an independently written dependency table of which ${pthNonPower} are required to be no pure power at all, both directions of every invariance (B_c/B_w free of b_w but moving in b_kv and S, the crossover and the weight share bound to the ratio b_w/b_kv over 36 pairs, no threshold moving with t), the two coincidences proved to hold in BF16 and to fail in every other format, S* = ${num(div(mul(two, F(NEXACT)), mul(IMACH, exact(two, two, 1n, 1n, 1n).kvToken))).toFixed(1)} straddled by the lab's own context options, the stage-4 flip recomputed and then required figure by figure inside the corrected stage prose in both languages, ${pthScreenCells} cells read back off the screen in both languages, three keyed answers earned from the measured sets, and ${pthCaught.length} fixtures`);
 }

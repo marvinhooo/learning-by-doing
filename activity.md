@@ -1,6 +1,72 @@
 # Activity
 
-Iteration Counter: 76
+Iteration Counter: 77
+
+## v197 - 2026-12-13 - zwei der drei Zahlen in Etappe 2 sind Konventionen
+
+- Status: abgeschlossen. Geplanter Lauf, Zaehler 76 -> 77. Kettenkopf v196 (`844db8a`,
+  `claude/competent-hawking-73bfb1`); der zugewiesene Worktree `nice-murdock-d2e220` stand auf v136
+  (`781cdad`, Vorfahre), gebaut per `git worktree add -b claude/deep-review-v197` im Scratchpad.
+  Ahnenpruefung ueber `refs/heads` und `refs/remotes` vor dem Lauf: **nichts ausserhalb von v196**,
+  `main` (`1461c41`) und `dce0496` sind Vorfahren.
+- **Erledigt: Punkt 3 aus dem v196-Report.** Shortcut-Etappen 2 bis 4 auf dieselbe Frage geprueft,
+  die v196 fuer Etappe 1 gestellt hatte. Etappe 2 ist die einzige der vier, die ueberhaupt keine
+  Pruefung nennt - ihr ganzer Nachweis ist der Selbstvergleich mit der Loesungsskizze, und der kann
+  eine Formel von einer Koinzidenz grundsaetzlich nicht trennen, weil er nur eine Konfiguration
+  kennt.
+- **Befund: zwei der drei Schwellen in Punkt (5) sind BF16-Koinzidenzen.** Die Etappe druckt
+  "compute-bound ab B ~ 295", "ab B ~ 105 liest der Cache mehr Byte als die Gewichte" und
+  "Intensitaet 8 memory-bound". Die 295 ist die Maschinenintensitaet 989/3,35 und die 8 ist
+  H/H_kv = 64/8 - beides nur, weil in BF16 ein Wert genau so viele Byte wiegt, wie ein
+  Multiply-Accumulate FLOPs kostet. Allgemein sind es B_w = I * b_w/2 (FP8 147,6119, W4A16
+  73,8060) und I_attn = 2H/(H_kv * b_kv) (FP8-Cache 16). Punkt (2) derselben Etappe fuehrt FP8 und
+  W4A16 selbst ein und verbindet sie mit Punkt (5) nirgends.
+- **Die Zeile, die ganz fehlte: die Reihenfolge.** B_c/B_w = 2N/(I * Cache je Token * S) kuerzt b_w
+  vollstaendig heraus, also dreht keine Gewichtsquantisierung die Reihenfolge der beiden
+  Batch-Schwellen. Bei 4k Kontext liegt der Wendepunkt bei 105,1332 und das Knie bei 295,2239 - das
+  Knie ist dort in keinem Gewichtsformat erreichbar. Erst unter S* = 2N/(I * Cache je Token) =
+  1.458,6 Tokens wird es die bindende Schwelle.
+- **Befund an Etappe 4, an ihren eigenen Zahlen.** Sie empfiehlt FP8-Gewichte bei B = 64, 4k und
+  TP = 4 und schreibt "halbiert den Gewichtsanteil am TPOT (10,5 -> 5,3 ms)". Beide Zahlen stimmen.
+  Was fehlte: FP8 senkt den Wendepunkt auf 52,5666, und B = 64 liegt darueber - der Gewichtsanteil
+  faellt von 62,1600 % auf 45,0958 %, der Cache wird also der groessere Strom, und der TPOT-Boden
+  faellt nur um 31,0800 % statt um die Haelfte. Exakt 50 % gibt es erst mit quantisiertem Cache
+  (8,4704 ms), und dann steht der Gewichtsanteil wieder bei 62,1600 %, weil nur b_w/b_kv zaehlt.
+  Die Etappe optimiert den Posten in dem Moment, in dem er aufhoert, der groessere zu sein.
+- **Befund an der eigenen Pruefung.** Der Guard `shortcut path` rechnete beide Zahlen durch genau
+  die kuerzende Route nach (`Math.round(P / BW)` und `group = H / Hkv`) und **zertifizierte die
+  Koinzidenz damit als Formel**. Beide Routen sind jetzt allgemein geschrieben (`kneeAt`, `attnAt`),
+  und die Koinzidenz wird in beiden Richtungen zugesichert statt unterstellt.
+- **Neues Lab `precision-thresholds`** (DE/EN, Modul `inference`, 15 min, Praefix `pth` vorher
+  gegreppt): fuenf Regler (b_w, b_kv, B, S, t), 288 Zustaende, alles in geschlossener Form aus der
+  Konfiguration der Etappe - kein simuliertes Modell, also keine Spielzeugmodell-Falle (Punkt 4 des
+  v196-Reports). Kern ist eine **gemessene** Abhaengigkeitstabelle: jede Groesse wird bei
+  verdoppelter Achse neu gerechnet, der Exponent ist der Zweierlogarithmus des Verhaeltnisses. Fuenf
+  der sechs Zeilen sind reine Potenzen, der TPOT-Boden ist keine - und genau deshalb halbiert eine
+  halbierte Haelfte keine Summe. Verdrahtet in Lecture 10, Modul `inference` und Etappe 2 selbst.
+- **Etappe 2 bekommt die fehlende Pruefung** als siebte Zeile ihrer Loesungsskizze: jede Zahl aus
+  (5) ein zweites Mal in FP8 rechnen. Bewegt sich eine nicht, fehlt ein kuerzender Faktor.
+- **Guard `precision-thresholds` mit 27.515+ Checks:** exakte Rationalarithmetik in BigInt (kein
+  Float) auf einer Konfiguration, die aus der Etappe-2-Aufgabe in beiden Sprachen zurueckgelesen
+  wird; eine von Hand geschriebene Exponententabelle; beide Richtungen jeder Invarianz; die zwei
+  Koinzidenzen in BF16 zugesichert und in jedem anderen Format als gebrochen; S* von den eigenen
+  Kontextoptionen umschlossen; der Etappe-4-Befund Zahl fuer Zahl in der korrigierten Prosa beider
+  Sprachen; der Bildschirm in beiden Sprachen zurueckgelesen; Negativkontrollen, die durch dieselben
+  Vergleichsfunktionen laufen.
+- **Mutationstest: 63 Mutanten, 61 gefangen, 0 entkommen, 2 inert** mit gemessenem Grund (die
+  Reduktion in `F` ist gegen BigInt-Wachstum und nie gegen ein falsches Urteil, weil `cmp`
+  kreuzmultipliziert; und `<` gegen `<=` an der 50-%-Grenze ist dasselbe Test, weil der
+  Gewichtsanteil 4,9042 Punkte davon entfernt liegt). Drei Mutanten, die nur eine Zusicherung
+  abschalten, sind per Konstruktion nicht fangbar und nicht gezaehlt. Kontrolle vor und nach dem
+  Lauf gruen (Schlankfassung, 1,4 s statt 15 min).
+- **Fuenf echte Verdrahtungs- und Inhaltsluecken fand die volle Suite:** README zaehlte 74 Labs
+  statt 75; `sw.js` nennt die Cache-Version zweimal; der `aria-label` der Buehne war unuebersetzt
+  (dieselbe Falle wie v196); `concept experiments` verlangte, dass Lab und Konzept in einem echten
+  Container zusammen stehen; und `lab prose anchors` zeigte, dass die Buehne ihre eigene
+  Reglerstellung nicht druckte und die Transferantwort eine Laenge nannte, die das Lab nicht
+  erreichen konnte - daher die neue Option S = 8.192 und die Zeile mit B, S und t.
+- **Cache-Bump auf v173** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v196 - 2026-12-12 - drei Pruefungen, drei verschiedene Fragen: das KV-Cache-Lab
 
