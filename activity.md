@@ -2,6 +2,41 @@
 
 Iteration Counter: 79
 
+## v199 - 2026-12-15 - ZeRO-3 teilt keine Aktivierungen, und Etappe 3 nennt jetzt ihre Zahl
+
+- Status: abgeschlossen. Zweiter Teil desselben geplanten Laufs wie die Bergung von v198 (`87cf342`),
+  gebaut auf `claude/deep-review-v199`.
+- **Befund 1, ein sachlicher Fehler.** Die Karte `activation-parallel-floor` schrieb in ihrer Grenze (3),
+  die Schichtzahl L teile beim Aktivierungsspeicher "eine zweite Achse - Pipeline oder ZeRO-3". ZeRO-3
+  shardet Gewichte, Gradienten und Optimizerzustand; jeder Rank rechnet weiter alle L Schichten auf seinem
+  Teil des Batches. Lecture 7 Folie 27 sagt es woertlich ("does not reduce activation memory"), und zwei
+  Labs der App (`shard-ledger`, seit v198 `zero-stage-evidence`) sagten es schon - Letzteres verwies dafuer
+  sogar auf genau diese Karte. Grenze (3) und Fallstrick sind in DE und EN korrigiert, Folie 27 steht jetzt
+  im Seitenverweis.
+- **Befund 2, eine fehlende Zahl.** Shortcut-Etappe 3 verlangt "jede Zahl mit Speicher je GPU begruendet",
+  nannte fuer die Aktivierungen aber keine; sie schrieb nur, dass sie die Microbatch-Groesse bestimmen. Neue
+  Zeile der Loesungsskizze fuer genau das 70B-Modell der Etappe 2 (SwiGLU, 8 KV-Heads, FlashAttention,
+  BF16, 4k, ohne Dropout): 20,25 Werte je Token und Einheit von d und Schicht, davon teilt TP 16,25 und
+  erst Sequence-Parallelismus die uebrigen 4. Bei TP = 8 sind das je Sequenz und GPU 32,4 GB ohne und
+  13,6 GB mit Sequence-Parallelismus, in Variante A also 1 gegen 4 Sequenzen je Microbatch.
+- **Was dabei herausfaellt:** Pipeline-Parallelismus spart an dieser Stelle nichts. Eine Stage hat L/p
+  Schichten, 1F1B haelt an der ersten aber bis zu p Microbatches, am Peak also wieder L. Variante B hat
+  wegen ZeRO-1 ausserdem mehr Zustand (30,9 statt 17,6 GB) und fasst deshalb 3 statt 4 Sequenzen.
+- **Etappe 3 damit durchgeprueft** (die letzte der vier): alle uebrigen Zahlen stimmen - 17,6 / 13,2 / 30,9
+  GB, Bubble 1/17, Faktor 9 NVLink gegen InfiniBand, 8N statt 6N.
+- **Guard:** der Block `shortcut path` rechnet die Zeile aus der Konfiguration der Etappe-2-Aufgabe nach
+  (8 neue Anker je Sprache) und prueft die drei Sequenzzahlen bei 80 GB und bei 90 % davon. Die Zaehlung
+  ist an die Karte gebunden: dieselbe Formel ergibt fuer eine GPT-3-Schicht ohne Dropout deren 24 und 8
+  Byte. `card activation parallel floor` haelt die Korrektur in beide Richtungen fest.
+- **Mutationstest: 35 Mutanten, 35 gefangen, 0 entkommen**, zwei gruene Kontrollen, Kontrolle vor und nach
+  dem Lauf gruen (Schlankfassung mit beiden Bloecken).
+- **Kein Browsertest** (geplanter Lauf); der Block `shortcut path` rendert die Etappe in beiden Sprachen
+  durch die echte App.
+- Cache-Bump auf **v175** (sw.js zweimal, index.html, README).
+- **Grenze, die offen bleibt:** Erweitert ein Framework K und V vor der Attention auf alle 64 Heads
+  (repeat_kv), haelt jede Schicht 22 statt 20,25 Werte, und bei 90 % nutzbarem Speicher passen in Variante A
+  nur noch 3 statt 4 Sequenzen. Die Skizze rechnet mit nicht erweiterten K und V.
+
 ## v198 - 2026-12-15 - die Tabelle, die ihre eigene Behauptung nicht belegt
 
 - Status: abgeschlossen. Geplanter Lauf, Zaehler 77 -> 78. Kettenkopf v197 (`57918dd`,

@@ -2380,3 +2380,15 @@
   gerendert und nie zurueckgelesen, und A2s Format liess sich eine Masterkopie geben, weil keine
   externe Quelle es verbuergte. Ein Format, das eine andere Flaeche der App schon rechnet, gehoert
   aus deren gedruckter Bilanz gelesen und nicht zweitgetippt.
+
+## v199 (2026-12-15): wer den Aktivierungsspeicher teilt
+
+- **ZeRO-3/FSDP teilt keine Aktivierungen** (Lecture 7 Folie 27). Ueber die Schichten teilt nur
+  Pipeline-Parallelismus, und unter 1F1B haelt die erste Stage bis zu p Microbatches zu L/p Schichten, am
+  Peak also wieder L. Innerhalb einer Schicht teilt TP alles ausser den vier Eingaengen der Norms und
+  Linearschichten; die teilt erst Sequence-Parallelismus.
+- **Llama-3-70B, 4k, BF16, FlashAttention, TP = 8:** 20,25 Werte je Token, Schicht und Einheit von d; je
+  Sequenz und GPU 32,4 GB ohne, 13,6 GB mit Sequence-Parallelismus. Fuer eine GPT-3-Schicht ohne Dropout
+  ergibt dieselbe Zaehlung die 24 + 8 Byte der Karte `activation-parallel-floor`.
+- **Ein abgebrochener Lauf ohne Commit ist aus dem Sitzungstranskript nachspielbar**, solange er nur ueber
+  Shell-Befehle geschrieben hat (v198 so geborgen). Besser: direkt nach gruener Suite committen.

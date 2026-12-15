@@ -39760,11 +39760,27 @@ ${sliceDeclaration(source, "expNum")}
   if (!apConcept || !apConcept.formulas.includes("activation-parallel-floor")) apFail("the model-parallelism concept does not carry the card");
   if (apConcept.formulas[0] === "activation-parallel-floor") apFail("the card became the concept's first formula, which changes what an uncurating lecture prints");
   if (!apConcept.sources.includes("l03")) apFail("the concept now cites lecture 3's dropout table through the card but does not list l03 as a source");
-  if (base.formulaRefs.activation_parallel_floor !== "L7 S. 40–45, 52 · L3 S. 43, 45, 50 · A2 S. 11–12"
-      || !englishSource.includes(`"activation_parallel_floor": "L7 p. 40–45, 52 · L3 p. 43, 45, 50 · A2 p. 11–12"`))
+  if (base.formulaRefs.activation_parallel_floor !== "L7 S. 27, 40–45, 52 · L3 S. 43, 45, 50 · A2 S. 11–12"
+      || !englishSource.includes(`"activation_parallel_floor": "L7 p. 27, 40–45, 52 · L3 p. 43, 45, 50 · A2 p. 11–12"`))
     apFail("the page reference is missing or wrong in one language");
   if (apCard.cat !== "Parallelismus" || apEn.cat !== "Parallelism") apFail("the card is not in the parallelism category in both languages");
   apChecks += 11;
+
+  // v199: until then limit (3) said L is divided by "pipeline or ZeRO-3". ZeRO-3 shards weights,
+  // gradients and optimizer state; every rank still runs all L layers on its part of the batch, and
+  // slide 27 says that stage 3 "does not reduce activation memory". Two labs of this app already
+  // said so, so the card contradicted its own neighbours. Both directions are held in both languages.
+  for (const [card, wrong, right, pitfall] of [
+    [apCard, /Pipeline oder ZeRO-3|ZeRO-3 oder Pipeline/u, "ZeRO-3 teilt L nicht", "das ist Pipeline-Parallelismus und nicht ZeRO-3"],
+    [apEn, /pipeline or ZeRO-3|ZeRO-3 or pipeline/u, "ZeRO-3 does not divide L", "that is pipeline parallelism and not ZeRO-3"]
+  ]) {
+    const prose = [card.dims, card.pitfall, card.read, card.purpose].join(" ");
+    if (wrong.test(prose)) apFail("the card again lets ZeRO-3 divide the layer count of the activations");
+    if (!card.dims.includes(right)) apFail(`limit (3) no longer says "${right}"`);
+    if (!card.dims.includes("does not reduce activation memory")) apFail("limit (3) no longer quotes slide 27");
+    if (!card.pitfall.includes(pitfall)) apFail(`the pitfall no longer says which axis divides L: "${pitfall}" is gone`);
+    apChecks += 4;
+  }
 
   // The card's own claim about what the app lacked has to stay true of everything that is NOT it:
   // no other German formula may start computing s*b*h behind its back without this card noticing.
@@ -40292,6 +40308,17 @@ ${sliceDeclaration(source, "expNum")}
     // serving assumptions the sketch states itself: TP = 4, 90 % usable memory, B = 64, 50 % MFU, 400 Gbit/s
     // Link speeds per direction: NVLink 4 on the H100 is 18 links of 25 GB/s each way (NVIDIA's 900 GB/s
     // counts both directions), one 400 Gbit/s InfiniBand port carries 50 GB/s each way.
+    // v199: what a layer keeps for the backward pass, in values per token and unit of d. Split by TP:
+    // Q, K and V (K and V at the GQA width), the attention output W_O reads, and the d_ff-wide
+    // intermediates of the MLP (SwiGLU keeps four, GELU two). Not split by TP: the four inputs of
+    // the two norms and of the two groups of linear layers. The GELU shape has to land on the card
+    // `activation-parallel-floor`, whose no-dropout coefficients are 24 split and 8 whole bytes.
+    const heldSplit = (kvShare, ffRatio, mids) => 2 + 2 * kvShare + mids * ffRatio, heldWhole = 4;
+    if (2 * heldSplit(1, 4, 2) !== 24 || 2 * heldWhole !== 8 || !/Ohne Dropout heißen die Zahlen 32, 8 und 24/u.test(base.formulas.find(item => item.id === "activation-parallel-floor").dims)) return "the stage-3 activation count no longer reduces to the card's GPT-3 layer without dropout";
+    const distTp = 8, distPp = 2, split = heldSplit(Hkv / H, F / D, 4);
+    const heldPerSeq = sp => 2 * L * D * ctx4 * (split / distTp + heldWhole / (sp ? distTp : 1));
+    const stateA = 16 * N / cfg.gpus, stateB = 4 * N / (distTp * distPp) + 12 * N / cfg.gpus, fits = (cap, state, act) => Math.floor((cap - state) / act);
+    for (const locale of ["de", "en"]) if (!dist.solution.some(line => line[locale].includes(`TP ${distTp} × PP ${distPp} × DP ${cfg.gpus / distTp / distPp}`))) return `the ${locale} stage-3 sketch no longer lays variant B out as TP ${distTp} × PP ${distPp}`;
     const tp = 4, usable = 0.9, batch = 64, serveMfu = 0.5, ib = 400e9 / 8, nvlink = 18 * 25e9;
     const room = tp * (usable * mem - w16 / tp), tpotW = w16 / (tp * BW), tpotKv = batch * kv * ctx4 / (tp * BW);
     const prefill = T => ({ lin: 2 * N * T, att: L * 2 * T * T * D }), p4 = prefill(ctx4), p32 = prefill(ctx32);
@@ -40305,7 +40332,12 @@ ${sliceDeclaration(source, "expNum")}
       [ttft(p32) > sla.ttft, `a 32k prefill meets the ${sla.ttft} s target, so the sketch's call for more prefill GPUs is wrong`],
       [p32.att / (p32.lin + p32.att) > 0.2 && p32.att / (p32.lin + p32.att) < 0.25, "attention is not almost a quarter of a 32k prefill"],
       [P / BW > batch, "B = 64 is already compute-bound, so the decode floor would not be a bandwidth floor"],
-      [days > 180, "pretraining on 64 GPUs takes under half a year, which undoes the sketch's verdict"]
+      [days > 180, "pretraining on 64 GPUs takes under half a year, which undoes the sketch's verdict"],
+      ...[mem, usable * mem].flatMap(cap => [
+        [fits(cap, stateA, heldPerSeq(false)) === 1, `at ${cap / 1e9} GB variant A no longer fits exactly 1 sequence under TP alone`],
+        [fits(cap, stateA, heldPerSeq(true)) === 4, `at ${cap / 1e9} GB variant A no longer fits exactly 4 sequences with sequence parallelism`],
+        [fits(cap, stateB, heldPerSeq(true)) === 3, `at ${cap / 1e9} GB variant B no longer fits exactly 3 sequences`]
+      ])
     ];
     for (const [ok, message] of verdicts) if (!ok) return message;
     // every figure, in each locale's spelling, in the sketch of its stage
@@ -40344,6 +40376,13 @@ ${sliceDeclaration(source, "expNum")}
         [dist, de ? `${nvlink / 1e9} GB/s je Richtung; die oft zitierten ${2 * nvlink / 1e9} GB/s zählen beide Richtungen` : `${nvlink / 1e9} GB/s per direction; the often quoted ${2 * nvlink / 1e9} GB/s counts both directions`],
         [dist, `≈ ${ib / 1e9} GB/s ${de ? "je Richtung und GPU bei" : "per direction and GPU at"} ${ib * 8 / 1e9} Gbit/s`],
         [dist, de ? `8N statt 6N FLOPs je Token, ≈ ${Math.round(100 * (8 / 6 - 1))} % mehr Rechenzeit` : `8N instead of 6N FLOPs per token, ≈ ${Math.round(100 * (8 / 6 - 1))} % more compute time`],
+        [dist, de ? `bei 4k Kontext und ohne Dropout: Jede Schicht hebt für den Backward ${f(split + heldWhole, 2)} Werte je Token und Einheit von d auf` : `at 4k context and without dropout: for the backward pass every layer keeps ${f(split + heldWhole, 2)} values per token and unit of d`],
+        [dist, de ? "die vier Eingänge der Norms und Linearschichten, Q, K und V, den Attention-Ausgang und vier d_ff-breite Zwischenwerte im SwiGLU" : "the four inputs of the norms and linear layers, Q, K and V, the attention output and four d_ff-wide intermediates in the SwiGLU"],
+        [dist, de ? `TP = ${distTp} teilt davon ${f(split, 2)}, die übrigen ${heldWhole} erst Sequence-Parallelismus` : `TP = ${distTp} divides ${f(split, 2)} of them, and only sequence parallelism divides the remaining ${heldWhole}`],
+        [dist, de ? `In BF16 sind das über ${L} Schichten je Sequenz und GPU ${f(heldPerSeq(false) / 1e9, 1)} GB mit TP allein und ${f(heldPerSeq(true) / 1e9, 1)} GB mit Sequence-Parallelismus` : `In BF16 that comes to ${f(heldPerSeq(false) / 1e9, 1)} GB per sequence and GPU over ${L} layers with TP alone and ${f(heldPerSeq(true) / 1e9, 1)} GB with sequence parallelism`],
+        [dist, de ? `Neben ${f(stateA / 1e9, 1)} GB Zustand passt in Variante A mit TP allein ${fits(mem, stateA, heldPerSeq(false))} Sequenz je Microbatch, mit Sequence-Parallelismus passen ${fits(mem, stateA, heldPerSeq(true))}` : `Next to ${f(stateA / 1e9, 1)} GB of state, variant A fits ${fits(mem, stateA, heldPerSeq(false))} sequence per microbatch with TP alone and ${fits(mem, stateA, heldPerSeq(true))} with sequence parallelism`],
+        [dist, de ? `Variante B spart hier nichts: Eine Stage hat nur ${L / distPp} Schichten, 1F1B hält an der ersten aber ${distPp} Microbatches, zusammen wieder ${L}` : `Variant B saves nothing here: a stage has only ${L / distPp} layers, but 1F1B holds ${distPp} microbatches at the first one, together ${L} again`],
+        [dist, de ? `neben ${f(stateB / 1e9, 1)} GB bleibt Platz für ${fits(mem, stateB, heldPerSeq(true))}` : `next to ${f(stateB / 1e9, 1)} GB there is room for ${fits(mem, stateB, heldPerSeq(true))}`],
         [math, de ? `mehr als eine ganze H100 (${mem / 1e9} GB = ${f(mem / 2 ** 30, 1)} GiB)` : `more than a whole H100 (${mem / 1e9} GB = ${f(mem / 2 ** 30, 1)} GiB)`],
         [serve, de ? `mit den ${Math.round(cfg.mfu * 100)} % aus Etappe 2` : `with the ${Math.round(cfg.mfu * 100)} % from stage 2`],
         [serve, de ? `auf den vier GPUs zusammen ${f(room / 1e9, 1)} GB` : `${f(room / 1e9, 1)} GB remain for the KV cache across the four GPUs`]
