@@ -1,6 +1,92 @@
 # Activity
 
-Iteration Counter: 77
+Iteration Counter: 79
+
+## v198 - 2026-12-15 - die Tabelle, die ihre eigene Behauptung nicht belegt
+
+- Status: abgeschlossen. Geplanter Lauf, Zaehler 77 -> 78. Kettenkopf v197 (`57918dd`,
+  `claude/deep-review-v197`); der zugewiesene Worktree `xenodochial-babbage-467452` stand auf v136
+  (`781cdad`, Vorfahre), gebaut per `git worktree add -b claude/deep-review-v198` im Scratchpad.
+  Ahnenpruefung ueber `refs/heads` und `refs/remotes` vor dem Lauf: **nichts ausserhalb von v197**.
+  Haupt-Checkout seit dem 6. Oktober unberuehrt (keine aktive Codex-Session).
+- **Geborgen, nicht neu gebaut (zweiter geplanter Lauf am selben Tag, 09:24, Zaehler 78 -> 79).** Der
+  erste Lauf (07:14) hatte alles fertig und die volle Suite gruen, lief aber ins Wochenlimit, bevor er
+  committete; sein Scratchpad-Worktree war danach geloescht und `claude/deep-review-v198` stand auf der
+  v197-SHA. Die Arbeit lag nur noch im Sitzungstranskript. Alle Schreibbefehle wurden der Reihe nach in
+  einem neuen Worktree auf demselben Branch nachgespielt; jeder Zwischenstand kam identisch heraus,
+  auch die drei Fehler, die der Guard damals beim Schreiben fand, und der Mutationstest (53/53). Danach
+  einmal die volle Suite auf dem geborgenen Stand: 153 Bloecke, exit 0.
+- **Erledigt: einer der beiden offenen Lab-Kandidaten aus dem v197-Report.** Von den beiden
+  Formelkarten ohne eigenes Lab, `eval-metric-floor` und `activation-parallel-floor`, fuehrte die
+  Spur der zweiten auf ein Nachbarthema mit einem staerkeren Beleg: Die Karte
+  **`zero-stage-ceiling` schreibt in ihrem eigenen Fallstrick, dass keine Flaeche dieser Plattform
+  die Reihenfolge der ZeRO-Stufen 2 und 3 belegen kann.** Das ist ein von der App selbst
+  gedrucktes Versprechen, und es war nachpruefbar wahr.
+- **Gemessen, bevor gebaut wurde.** Folie 19 sagt, ZeRO-2 teile zusaetzlich die Gradienten, Folie
+  21, erst ZeRO-3 teile auch die Parameter. Folie 25 druckt daneben vier Zahlen (6,66.. / 16 /
+  24,62 / 53,33 Mrd. Parameter auf 8 A100 80G). In **jedem** Format, das Kurs oder App rechnen,
+  wiegen Gewichte und Gradienten gleich viel: Folie 14 gibt beiden 2 Byte, Folie 25 ebenfalls, A2
+  und `shard-ledger` beiden 4 Byte, und Shortcut-Etappe 3 rechnet mit "BF16-Gewichte und
+  -Gradienten 4 Byte" zusammen. Vertauscht man die beiden Posten, liefert Folie 25s Tabelle Zeile
+  fuer Zeile dieselben Zahlen. Die Behauptung der Folien 19 und 21 steht in der App als Zitat da,
+  nicht als Rechnung.
+- **Was die Karte offenliess, ist die Bedingung.** Der Abstand der beiden Lesarten steht allein an
+  der Stufe-2-Zeile und betraegt dort exakt **(b_g − b_p)(1 − 1/G)**. Er verschwindet an genau zwei
+  Stellen und an keiner dritten: bei gleich breiten Posten und bei G = 1. Die drei anderen Zeilen
+  koennen ihn prinzipiell nicht tragen, weil Gewichte und Gradienten dort auf derselben Seite der
+  Teilung liegen und eine Summe ihre Summanden nicht auseinanderhaelt - die Tabelle hat vier
+  Zeilen und nur eine davon ist eine Pruefung. Keine Wahl, die Lecture 7 selbst anbietet, verletzt
+  die erste Bedingung; auch das "4 (or 2)" der Folie 14 bewegt nur die Momente.
+- **Die Gegenintuition, die dabei herausfaellt:** Der Unterschied zwischen den beiden Entwuerfen
+  waescht sich mit mehr GPUs nicht aus, sondern wird schaerfer. Der geteilte Anteil faellt mit 1/G,
+  also bleibt am Ende genau der ungeteilte stehen - und der ist der vertauschte. Das Verhaeltnis
+  laeuft monoton gegen b_g/b_p (bei BF16-Gewichten mit FP32-Gradienten: 1,000000 bei G = 1,
+  1,437500 bei G = 8, 1,982692 bei G = 512), und die beiden Obergrenzen M/b_p und M/b_g sind genau
+  dieser Grenzwert: 40,0000 gegen 20,0000 Mrd. Parameter, ohne G und ohne den Optimizerzustand.
+- **Neues Lab `zero-stage-evidence`** (DE/EN, Modul `distributed`, 14 min, Praefix `zev` vorher
+  gegreppt): drei Regler (Format, World Size, Budget), 75 Zustaende, alles in geschlossener Form.
+  Fuenf Formate - Folie 25, Folie 14, A2s FP32 und **zwei Messinstrumente in entgegengesetzter
+  Richtung**, BF16-Gewichte mit FP32-Gradienten und FP32-Gewichte mit BF16-Gradienten. Die zweite
+  Richtung ist kein Schmuck: Bei FP32-Gradienten sieht der vertauschte Entwurf schlechter aus, und
+  wer nur diese Richtung prueft, hat eine Rangfolge bestaetigt, die er ohnehin erwartet haette.
+  Verdrahtet in Lecture 7, Modul `distributed`, Aufgabe `a2-ddp` und der Derive-Station
+  `sharding-fsdp`.
+- **Die Karte bekommt ihre Bedingung.** Der Fallstrick von `zero-stage-ceiling` sagt jetzt in
+  beiden Sprachen, wo der Abstand steht, wann er verschwindet und wohin er laeuft, statt der
+  Plattform pauschal die Beweisfaehigkeit abzusprechen.
+- **Guard `zero-stage-evidence` mit 12.175 Checks:** exakte Rationalarithmetik in BigInt (kein
+  Float) auf einer **von Hand und anders geschriebenen Stufentabelle** - das Lab akkumuliert die
+  fuenf Kopien einzeln, der Guard bildet b_fix und b_shard als Summen und teilt einmal, also kann
+  keine Route die Buchfuehrung der anderen bestaetigen; Folie 25s vier Zahlen in der Schreibweise
+  der Folie selbst (6,66.. abgeschnitten, die drei anderen gerundet - ein Unterschied innerhalb
+  einer Tabelle); A2s Zeile aus `shard-ledger`s eigener gedruckter Bilanz gelesen statt zweitgetippt,
+  und die Koinzidenz "Folie 14 und A2 teilen die 16 Byte verschieden auf" als solche bewiesen; der
+  Satz in beiden Richtungen (sichtbar in 24 Zustaenden, unsichtbar in 51, beide Haelften also
+  belegt); beide Richtungen jeder Invarianz; der Drift streng monoton und seinen Grenzwert nie
+  erreichend; eine eigene, von Hand gebaute Zifferngruppierung statt der Rundung des Labs ein
+  zweites Mal; der ganze Bildschirm in beiden Sprachen zurueckgelesen; Negativkontrollen.
+- **Einen echten Anzeigefehler fand der Guard beim Schreiben:** Bei b_g < b_p und G = 1 ist die
+  geschlossene Form das Produkt (−2)·0, in Gleitkomma die **negative Null**, und der Bildschirm
+  schrieb "−0,0000" - ein Vorzeichen, das es nicht gibt. Behoben, und "-0.0000" steht jetzt neben
+  NaN und undefined in der Gesundheitspruefung des Blocks.
+- **Mutationstest: 53 Mutanten, 53 gefangen, 0 entkommen, 0 inert**, Kontrolle vor und nach dem
+  Lauf gruen, dazu zwei gruene Kontrollmutationen. Zwei zunaechst entkommene waren echte Luecken:
+  die Spalte "davon erreicht" wurde gedruckt und von keinem Needle gelesen, und A2s Format liess
+  sich eine Masterkopie geben, ohne dass etwas widersprach - beides ist jetzt verankert.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: der Guard rendert alle 75 Zustaende in DE und EN
+  durch den echten Uebersetzer und liest jede Zelle zurueck; die volle Suite (153 Bloecke, exit 0)
+  prueft das Lab zusaetzlich in `lab prose anchors`, `panel i18n`, `english render` und
+  `concept experiments`. `lab prose anchors` fand dabei zwei echte Luecken: eine Zahl der
+  `observe`-Prosa (13,9130) stand auf keinem Schirm, weil die Zwillingszeile die vertauschte
+  Parameterzahl nicht druckte, und die `misconception` zitierte Folie 25s gerundete 24,62 statt
+  der 24,6154, die das Lab selbst rechnet.
+- Cache-Bump auf **v174** (sw.js zweimal, index.html, README; README-Labzaehlung 75 -> 76).
+- **Offen / naechster Kandidat (gemessen, nicht gebaut):** `eval-metric-floor` hat weiterhin kein
+  eigenes Lab. Und die Gegenrichtung dieses Laufs ist ungeprueft: Verwechselt jemand nicht
+  Gewichte mit Gradienten, sondern einen der drei Optimizer-Posten mit ihnen, ist der Abstand in
+  FP32 nicht null (b_fix 12 gegen 8) - welche Verwechslungen A2s eigene Messstellung ueberhaupt
+  sehen kann, ist eine eigene Tabelle und steht nirgends.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v197 - 2026-12-13 - zwei der drei Zahlen in Etappe 2 sind Konventionen
 

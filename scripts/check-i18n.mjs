@@ -41550,3 +41550,442 @@ ${sliceDeclaration(source, "expNum")}
 
   console.log(`precision-thresholds OK: ${pthChecks + pthCells + pthExpCells + pthScreenCells} checks -- ${pthCells} quantities over ${settings.length} control settings against exact rational arithmetic (BigInt, no float) on a configuration read back out of the stage-2 task in both spellings, ${pthExpCells} exponent cells against an independently written dependency table of which ${pthNonPower} are required to be no pure power at all, both directions of every invariance (B_c/B_w free of b_w but moving in b_kv and S, the crossover and the weight share bound to the ratio b_w/b_kv over 36 pairs, no threshold moving with t), the two coincidences proved to hold in BF16 and to fail in every other format, S* = ${num(div(mul(two, F(NEXACT)), mul(IMACH, exact(two, two, 1n, 1n, 1n).kvToken))).toFixed(1)} straddled by the lab's own context options, the stage-4 flip recomputed and then required figure by figure inside the corrected stage prose in both languages, ${pthScreenCells} cells read back off the screen in both languages, three keyed answers earned from the measured sets, and ${pthCaught.length} fixtures`);
 }
+
+// ---- zero-stage-evidence: the table that cannot prove its own claim (v198) -------------------
+// Slide 19 says ZeRO-2 additionally shards the gradients, slide 21 that only ZeRO-3 shards the
+// parameters too, and slide 25 prints four numbers beside them. The card `zero-stage-ceiling`
+// already recorded, in its own pitfall, that neither surface of this platform can prove that
+// ordering -- slide 25 gives weights and gradients 2 bytes each, `shard-ledger` gives them 4 each.
+// What the card left open is the CONDITION, and that is what the lab computes and this block
+// checks on a route that shares nothing with it:
+//   (1) exact rational arithmetic (BigInt, no float) over a per-stage table of which items are
+//       sharded, written here by hand -- the lab accumulates the five copies one at a time, this
+//       block forms b_fix and b_shard as sums and divides once, so neither route can confirm the
+//       other's bookkeeping;
+//   (2) slide 25's own four printed figures, typed here from the deck, reproduced at the lab's
+//       slide-25 setting -- so the model answers to the lecture and not to a second typing;
+//   (3) the blindness theorem in both directions: the swap is invisible at every stage in every
+//       format the course prints, invisible at three of the four stages in EVERY format, and
+//       visible at stage 2 exactly when b_p != b_g and G > 1 -- the set of visible stages is
+//       computed from the lab rather than asserted;
+//   (4) the two invariances with their counter-directions: the ceiling ratio must not move with G
+//       or with the optimizer state and must move with b_g/b_p; the budget must move every
+//       absolute figure and no ratio;
+//   (5) the whole screen read back in both languages over all 75 states, the prose figures of the
+//       finding, the card and the keyed answers required where they stand, and fixtures that have
+//       to be caught while a control stays green.
+{
+  const zevFail = message => { throw new Error(`zero-stage-evidence: ${message}`); };
+  let zevChecks = 0, zevCells = 0, zevScreenCells = 0;
+  const zevNames = ["ZEV_BUDGETS", "ZEV_WORLDS", "ZEV_FORMATS", "ZEV_STAGES", "ZEV_SWAPPED",
+    "zevFormatOf", "zevWorldOf", "zevBudgetOf", "zevPosts", "zevRank", "zevModel", "zevSweep",
+    "zevRead", "zevStageMarkup"];
+  const zev = renderApi(zevNames, {});
+
+  // ---- (1) the independent route ------------------------------------------------------------
+  const zg = (a, b) => (b ? zg(b, a % b) : a < 0n ? -a : a);
+  const Z = (n, d = 1n) => { const k = zg(BigInt(n), BigInt(d)) || 1n, s = BigInt(d) < 0n ? -1n : 1n; return { n: s * BigInt(n) / k, d: s * BigInt(d) / k }; };
+  const zmul = (x, y) => Z(x.n * y.n, x.d * y.d), zdiv = (x, y) => Z(x.n * y.d, x.d * y.n);
+  const zadd = (x, y) => Z(x.n * y.d + y.n * x.d, x.d * y.d), zsub = (x, y) => Z(x.n * y.d - y.n * x.d, x.d * y.d);
+  const zcmp = (x, y) => { const l = x.n * y.d, r = y.n * x.d; return l < r ? -1 : l > r ? 1 : 0; };
+  const zeq = (x, y) => zcmp(x, y) === 0, znum = x => Number(x.n) / Number(x.d);
+  // Written out here rather than read from ZEV_STAGES: which of the three items each stage leaves
+  // whole. A mutation of the lab's own table has to disagree with this one.
+  const ZEV_REF = {
+    none:  { right: [], wrong: [] },
+    z1:    { right: ["state"], wrong: ["state"] },
+    z2:    { right: ["grad", "state"], wrong: ["param", "state"] },
+    z3:    { right: ["param", "grad", "state"], wrong: ["param", "grad", "state"] }
+  };
+  const zevWidths = format => ({ param: BigInt(format.param), grad: BigInt(format.grad),
+    state: BigInt(format.master) + BigInt(format.m) + BigInt(format.v) });
+  const zevRef = (format, stageKey, worldValue, which) => {
+    const w = zevWidths(format), sharded = new Set(ZEV_REF[stageKey][which]);
+    let fix = 0n, shard = 0n;
+    for (const item of ["param", "grad", "state"]) (sharded.has(item) ? (shard += w[item]) : (fix += w[item]));
+    // one division at the end, against the lab's five of them
+    return { fix: fix, shard: shard, rank: Z(fix * BigInt(worldValue) + shard, BigInt(worldValue)) };
+  };
+  if (Object.keys(ZEV_REF).join(",") !== zev.ZEV_STAGES.map(stage => stage.key).join(","))
+    zevFail("the lab's stages are no longer the four this block models");
+  zevChecks++;
+
+  // ---- (2) slide 25's four printed figures, typed from the deck -------------------------------
+  // "Max size (params)": Baseline 6.66.. B, Zero stage 1 16 B, Zero stage 2 24.62 B, Zero stage 3
+  // 53.33 B, at 8 A100 80G and 12 bytes per parameter. The formula column prints 12, 5,
+  // "2 (param) + (10 (grad+state))/8" and 12/8.
+  // The cells as the deck writes them. "6.66.." carries its own continuation marks, so that one
+  // row is a truncation and the other three are rounded -- a difference inside one table, and the
+  // reason this block compares against the slide's spelling instead of against toFixed(2) alone.
+  const ZEV_SLIDE = [["none", "6.66..", 12n, 0n], ["z1", "16", 4n, 8n],
+    ["z2", "24.62", 2n, 10n], ["z3", "53.33", 0n, 12n]];
+  {
+    const slideFormat = zev.ZEV_FORMATS.find(entry => entry.key === "kahan");
+    if (!slideFormat) zevFail("the slide-25 format is gone from the lab");
+    if (zevWidths(slideFormat).param + zevWidths(slideFormat).grad + zevWidths(slideFormat).state !== 12n)
+      zevFail("the lab's slide-25 format no longer totals the 12 bytes per parameter the slide prints");
+    const budget = zev.ZEV_BUDGETS.find(entry => entry.bytes === 80e9), world = zev.ZEV_WORLDS.find(entry => entry.value === 8);
+    if (!budget || !world) zevFail("the lab no longer offers slide 25's own 80 GB and G = 8");
+    // the budget dial has to offer three different budgets, or the invariance below -- that no
+    // ratio moves with it -- would be a statement about one number shown three times
+    if (new Set(zev.ZEV_BUDGETS.map(entry => entry.bytes)).size !== zev.ZEV_BUDGETS.length)
+      zevFail("two of the lab's budgets are the same number, so the budget invariance proves nothing");
+    if (new Set(zev.ZEV_WORLDS.map(entry => entry.value)).size !== zev.ZEV_WORLDS.length)
+      zevFail("two of the lab's world sizes are the same number");
+    zevChecks += 2;
+    const model = zev.zevModel(slideFormat, world.value, budget.bytes);
+    for (const [stageKey, printed, fix, shard] of ZEV_SLIDE) {
+      const row = model.rows.find(entry => entry.stage.key === stageKey);
+      const mine = zevRef(slideFormat, stageKey, 8, "right");
+      if (mine.fix !== fix || mine.shard !== shard)
+        zevFail(`slide 25 splits ${stageKey} into ${fix} + ${shard}/8 and this block derives ${mine.fix} + ${mine.shard}/8`);
+      if (BigInt(row.right.fix) !== fix || BigInt(row.right.shard) !== shard)
+        zevFail(`the lab splits ${stageKey} into ${row.right.fix} + ${row.right.shard}/8 where slide 25 prints ${fix} + ${shard}/8`);
+      const want = zdiv(Z(80n * 10n ** 9n), mine.rank);
+      // exact decimals of N_max in billions, to four places, from the rational and not from a float
+      const scaled = Z(want.n * 10000n, want.d * 10n ** 9n), digits = `${scaled.n / scaled.d}`.padStart(5, "0");
+      const exactText = `${digits.slice(0, digits.length - 4)}.${digits.slice(-4)}`;
+      const ok = printed.endsWith("..")
+        ? exactText.startsWith(printed.slice(0, -2))
+        : Number(exactText).toFixed(printed.includes(".") ? 2 : 0) === printed;
+      if (!ok) zevFail(`${stageKey}: the exact route gives ${exactText} B where slide 25 prints ${printed} B`);
+      if (Math.abs(row.rightMax - znum(want)) > 1e-6 * znum(want))
+        zevFail(`${stageKey}: the lab gives ${row.rightMax} where the exact route gives ${znum(want)}`);
+      zevChecks += 4;
+    }
+  }
+
+  // ---- (3) the blindness theorem, measured over every state ----------------------------------
+  const zevStates = [];
+  for (const format of zev.ZEV_FORMATS) for (const world of zev.ZEV_WORLDS) for (const budget of zev.ZEV_BUDGETS)
+    zevStates.push({ format, world, budget });
+  if (zevStates.length !== 75) zevFail(`the lab offers ${zevStates.length} states where this block was written for 75`);
+  zevChecks++;
+  const zevSeparating = zev.ZEV_FORMATS.filter(format => format.param !== format.grad);
+  const zevEqual = zev.ZEV_FORMATS.filter(format => format.param === format.grad);
+  if (zevSeparating.length !== 2 || zevEqual.length !== 3)
+    zevFail(`${zevSeparating.length} of the lab's formats separate b_p from b_g; this block needs the two directions and the three course formats`);
+  if (!zevSeparating.some(format => format.grad > format.param) || !zevSeparating.some(format => format.grad < format.param))
+    zevFail("the two separating formats do not point in opposite directions, so one of them only confirms the expected ordering");
+  for (const key of ["kahan", "five", "fp32"])
+    if (!zevEqual.some(format => format.key === key)) zevFail(`the course format ${key} no longer has b_p = b_g, so the blindness it demonstrates is gone`);
+  zevChecks += 4;
+  {
+    // A2's row is read out of `shard-ledger`'s own printed ledger rather than typed again here:
+    // that lab is the second surface the card calls blind, so this lab has to model the same one.
+    const sl = base.labs.find(entry => entry.id === "shard-ledger");
+    if (!sl) zevFail("`shard-ledger`, the second surface the card calls blind, is gone");
+    const hit = sl.formula.match(/P = (\d+)N\s+·\s+G = (\d+)N\s+·\s+O = (\d+)N/u);
+    if (!hit) zevFail("`shard-ledger` no longer prints P, G and O as bytes per parameter, so this lab's A2 row has nothing to answer to");
+    const fp32 = zev.ZEV_FORMATS.find(entry => entry.key === "fp32"), w = zevWidths(fp32);
+    if (w.param !== BigInt(hit[1]) || w.grad !== BigInt(hit[2]) || w.state !== BigInt(hit[3]))
+      zevFail(`the lab's A2 format is ${w.param}/${w.grad}/${w.state} where \`shard-ledger\` computes ${hit[1]}/${hit[2]}/${hit[3]} bytes per parameter`);
+    // slide 14's own list: 2 + 2 + 4 + 4 + 4. Its total coincides with A2's 16 while every single
+    // item differs -- the lab's note says so, so it is proved here instead of being asserted there.
+    const five = zev.ZEV_FORMATS.find(entry => entry.key === "five"), f = zevWidths(five);
+    if (f.param + f.grad + f.state !== 16n) zevFail(`slide 14's five copies total ${f.param + f.grad + f.state} bytes where the slide prints 16`);
+    if (f.param + f.grad + f.state !== w.param + w.grad + w.state)
+      zevFail("slide 14's row and A2's row no longer share a total, so the coincidence the lab's note names is gone");
+    if (f.param === w.param || f.grad === w.grad || f.state === w.state)
+      zevFail("slide 14's row and A2's row agree on an item, so their equal total is not a coincidence of different splits");
+    zevChecks += 5;
+  }
+
+  let zevVisibleAtTwo = 0, zevInvisibleAtTwo = 0;
+  for (const { format, world, budget } of zevStates) {
+    const model = zev.zevModel(format, world.value, budget.bytes);
+    const visible = [];
+    for (const stage of zev.ZEV_STAGES) {
+      const row = model.rows.find(entry => entry.stage.key === stage.key);
+      for (const which of ["right", "wrong"]) {
+        const mine = zevRef(format, stage.key, world.value, which);
+        const got = row[which];
+        if (BigInt(got.fix) !== mine.fix || BigInt(got.shard) !== mine.shard)
+          zevFail(`${format.key}/${stage.key}/${which}/G=${world.value}: the lab splits ${got.fix} + ${got.shard} where this block derives ${mine.fix} + ${mine.shard}`);
+        if (Math.abs(got.perParam - znum(mine.rank)) > 1e-12 * Math.max(1, znum(mine.rank)))
+          zevFail(`${format.key}/${stage.key}/${which}/G=${world.value}: B_rank is ${got.perParam} against ${znum(mine.rank)}`);
+        const maxWant = zdiv(Z(BigInt(Math.round(budget.bytes))), mine.rank);
+        if (Math.abs(row[which === "right" ? "rightMax" : "wrongMax"] - znum(maxWant)) > 1e-9 * znum(maxWant))
+          zevFail(`${format.key}/${stage.key}/${which}/G=${world.value}: N_max is off the exact route`);
+        zevCells += 3;
+      }
+      // the gap, from the exact route, and the verdict the lab prints for it
+      const gap = zsub(zevRef(format, stage.key, world.value, "wrong").rank, zevRef(format, stage.key, world.value, "right").rank);
+      if (row.visible !== !zeq(gap, Z(0n)))
+        zevFail(`${format.key}/${stage.key}/G=${world.value}: the lab calls the swap ${row.visible ? "visible" : "invisible"} where the exact gap is ${znum(gap)}`);
+      if (Math.abs(row.gap - znum(gap)) > 1e-12 * Math.max(1, Math.abs(znum(gap))))
+        zevFail(`${format.key}/${stage.key}/G=${world.value}: the lab's gap ${row.gap} is not the exact ${znum(gap)}`);
+      if (row.visible) visible.push(stage.key);
+      zevCells += 2;
+    }
+    // THE THEOREM: the set of stages at which the swap is visible is {z2} exactly when the two
+    // items differ in width and more than one GPU is involved, and empty in every other case.
+    const expect = format.param !== format.grad && world.value > 1 ? "z2" : "";
+    if (visible.join(",") !== expect)
+      zevFail(`${format.key}/G=${world.value}: the swap is visible at [${visible.join(", ")}] where only [${expect}] can carry it`);
+    if (expect) zevVisibleAtTwo++; else zevInvisibleAtTwo++;
+    zevChecks++;
+    // the closed form, against the measured gap at stage 2
+    const closed = zmul(Z(BigInt(format.grad) - BigInt(format.param)), zsub(Z(1n), Z(1n, BigInt(world.value))));
+    const measured = zsub(zevRef(format, "z2", world.value, "wrong").rank, zevRef(format, "z2", world.value, "right").rank);
+    if (!zeq(closed, measured))
+      zevFail(`${format.key}/G=${world.value}: (b_g - b_p)(1 - 1/G) is ${znum(closed)} and the measured gap is ${znum(measured)}`);
+    if (Math.abs(model.closed - znum(closed)) > 1e-12 * Math.max(1, Math.abs(znum(closed))))
+      zevFail(`${format.key}/G=${world.value}: the lab prints the closed form as ${model.closed}`);
+    zevChecks += 2;
+  }
+  // both halves of the theorem have to be exercised, or one of them is a claim about an empty set
+  if (zevVisibleAtTwo !== 2 * 4 * 3 || zevInvisibleAtTwo !== 75 - 2 * 4 * 3)
+    zevFail(`the visible case occurs in ${zevVisibleAtTwo} states and the invisible one in ${zevInvisibleAtTwo}; one side of the theorem is untested`);
+  zevChecks++;
+
+  // ---- (4) the two invariances, both directions ----------------------------------------------
+  for (const format of zev.ZEV_FORMATS) {
+    // the ceiling ratio is b_g/b_p, free of G and free of the optimizer state
+    const want = Z(BigInt(format.grad), BigInt(format.param));
+    const seen = new Set();
+    for (const world of zev.ZEV_WORLDS) for (const budget of zev.ZEV_BUDGETS) {
+      const model = zev.zevModel(format, world.value, budget.bytes);
+      if (Math.abs(model.ceilRatio - znum(want)) > 1e-12) zevFail(`${format.key}/G=${world.value}: the ceiling ratio is ${model.ceilRatio} and not b_g/b_p = ${znum(want)}`);
+      const row = model.rows.find(entry => entry.stage.key === "z2");
+      if (Math.abs(row.rightCeil / row.wrongCeil - znum(want)) > 1e-12 * znum(want))
+        zevFail(`${format.key}/G=${world.value}: the two printed ceilings stand in ${row.rightCeil / row.wrongCeil} and not in b_g/b_p`);
+      seen.add(model.ceilRatio);
+      zevCells += 2;
+    }
+    if (seen.size !== 1) zevFail(`${format.key}: the ceiling ratio takes ${seen.size} values across G and the budget, so it is not configuration-free`);
+    // the counter-direction: a heavier optimizer state must move B_rank and must NOT move the ratio
+    const heavier = Object.assign({}, format, { v: format.v + 10 });
+    const a = zev.zevModel(format, 8, 80e9), b = zev.zevModel(heavier, 8, 80e9);
+    if (Math.abs(b.ceilRatio - a.ceilRatio) > 1e-12) zevFail(`${format.key}: ten more bytes of optimizer state moved the ceiling ratio, which cannot contain b_o`);
+    if (b.rows[2].right.perParam === a.rows[2].right.perParam)
+      zevFail(`${format.key}: ten more bytes of optimizer state did not move B_rank, so the invariance above is vacuous`);
+    // and a wider gradient must move the ratio, or the check above would hold for any formula
+    const wider = Object.assign({}, format, { grad: format.grad * 2 });
+    if (Math.abs(zev.zevModel(wider, 8, 80e9).ceilRatio - 2 * a.ceilRatio) > 1e-12)
+      zevFail(`${format.key}: doubling b_g did not double the ceiling ratio`);
+    zevChecks += 4;
+  }
+  // the budget: every ratio stands still, every absolute figure scales exactly with it
+  for (const format of zev.ZEV_FORMATS) for (const world of zev.ZEV_WORLDS) {
+    const base80 = zev.zevModel(format, world.value, 80e9), base40 = zev.zevModel(format, world.value, 40e9);
+    for (const stage of zev.ZEV_STAGES) {
+      const r80 = base80.rows.find(entry => entry.stage.key === stage.key), r40 = base40.rows.find(entry => entry.stage.key === stage.key);
+      if (r80.right.perParam !== r40.right.perParam) zevFail(`${format.key}/${stage.key}: B_rank moved with the budget`);
+      if (Math.abs(r80.rightMax - 2 * r40.rightMax) > 1e-9 * r80.rightMax) zevFail(`${format.key}/${stage.key}: N_max does not scale with the budget`);
+      if (r80.reached !== r40.reached) zevFail(`${format.key}/${stage.key}: the share of the ceiling reached moved with the budget`);
+      zevCells += 3;
+    }
+  }
+
+  // ---- the monotone drift, and its limit ------------------------------------------------------
+  for (const format of zev.ZEV_FORMATS) {
+    const sweep = zev.zevSweep(format);
+    if (sweep.length !== zev.ZEV_WORLDS.length) zevFail(`${format.key}: the sweep does not cover every world size`);
+    const drifts = sweep.map(entry => entry.drift);
+    if (Math.abs(drifts[0]) > 1e-15) zevFail(`${format.key}: at G = 1 the two designs already differ by ${drifts[0]}`);
+    if (format.param === format.grad) {
+      if (drifts.some(value => Math.abs(value) > 1e-15)) zevFail(`${format.key}: b_p = b_g and the designs still drift apart`);
+    } else {
+      for (let index = 1; index < drifts.length; index++)
+        if (!(drifts[index] > drifts[index - 1])) zevFail(`${format.key}: the drift does not grow from G = ${sweep[index - 1].world.value} to ${sweep[index].world.value} (${drifts[index - 1]} -> ${drifts[index]})`);
+      const limit = Math.abs(format.grad / format.param - 1);
+      if (!(drifts[drifts.length - 1] < limit)) zevFail(`${format.key}: the drift reaches its limit |b_g/b_p - 1| at a finite G`);
+      if (!(drifts[drifts.length - 1] > 0.98 * limit)) zevFail(`${format.key}: at the largest offered G the drift is only ${drifts[drifts.length - 1]} of the limit ${limit}, so the lab cannot show where it runs`);
+      // the direction of the ratio follows the sign of b_g - b_p, which is the half a magnitude hides
+      const rising = sweep[sweep.length - 1].ratio > 1;
+      if (rising !== format.grad > format.param) zevFail(`${format.key}: the ratio moves the wrong way for b_g ${format.grad > format.param ? ">" : "<"} b_p`);
+      zevChecks += 4;
+    }
+    zevChecks += 2;
+  }
+
+  // ---- (5) the screen, in both languages ------------------------------------------------------
+  const zevEnglish = (() => {
+    const ordered = [...zevNames].sort((a, b) => declarationStart(a) - declarationStart(b));
+    const stubs = `
+    const esc = value => String(value ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    const localeCode = () => "en-US";
+${sliceDeclaration(source, "fixedNum")}
+${sliceDeclaration(source, "expNum")}
+`;
+    return runInNewContext(`${stubs}${ordered.map(name => sliceDeclaration(source, name)).join("\n")}; ({${ordered.join(",")}})`,
+      { localizedUi: panelTranslator });
+  })();
+  // The screen's own formatter is toLocaleString("en-US"); this one builds the same string out of
+  // the exact rational by hand -- digits, then the group separators -- so a needle is never the
+  // lab's rounding written a second time.
+  const zevFmt = (value, digits) => {
+    const scale = 10n ** BigInt(digits);
+    const neg = value.n < 0n, raw = (neg ? -value.n : value.n) * scale;
+    const whole = raw / value.d, rest = raw % value.d;
+    // round half away from zero, the way toFixed does for the values this lab prints
+    const rounded = rest * 2n >= value.d ? whole + 1n : whole;
+    const text = `${rounded}`.padStart(digits + 1, "0");
+    let head = digits ? text.slice(0, text.length - digits) : text;
+    const tail = digits ? text.slice(-digits) : "";
+    let grouped = "";
+    while (head.length > 3) { grouped = `,${head.slice(-3)}${grouped}`; head = head.slice(0, -3); }
+    return `${neg ? "-" : ""}${head}${grouped}${digits ? `.${tail}` : ""}`;
+  };
+  if (zevFmt(Z(10240000n, 10000n), 4) !== "1,024.0000" || zevFmt(Z(1n, 3n), 4) !== "0.3333" || zevFmt(Z(2n, 3n), 4) !== "0.6667")
+    zevFail("this block's own formatter does not reproduce the grouping and rounding the screen uses");
+  zevChecks++;
+  const zevAnchor = { zevFormat: "gradup", zevWorld: "w8", zevBudget: "g80" };
+  if (zevEnglish.zevStageMarkup(zevAnchor) === zev.zevStageMarkup(zevAnchor))
+    zevFail("both screens render the same markup, so the English stubs still shadow the translator");
+  if (!zevEnglish.zevStageMarkup(zevAnchor).includes(panelTranslator(zev.ZEV_STAGES[2].label)))
+    zevFail("the English screen does not carry the translated stage label, so its translator is not wired");
+  if (!zev.zevStageMarkup(zevAnchor).includes('data-zevrank="z2">4.0000<'))
+    zevFail("the German screen does not format with en-US separators, so every needle below is written for the wrong spelling");
+  zevChecks += 3;
+
+  for (const [locale, api] of Object.entries({ de: zev, en: zevEnglish })) {
+    for (const { format, world, budget } of zevStates) {
+      const values = { zevFormat: format.key, zevWorld: world.key, zevBudget: budget.key };
+      const html = api.zevStageMarkup(values);
+      const where = `${locale}/${format.key}/${world.key}/${budget.key}`;
+      const widths = zevWidths(format);
+      const need = [
+        [`data-zevstate="1">${widths.state}`, "the optimizer state"],
+        [`data-zevtotal="1">${widths.param + widths.grad + widths.state}`, "the total"]
+      ];
+      for (const stage of zev.ZEV_STAGES) {
+        const right = zevRef(format, stage.key, world.value, "right"), wrong = zevRef(format, stage.key, world.value, "wrong");
+        const B = BigInt(Math.round(budget.bytes)), GIGA = 10n ** 9n;
+        const bn = rational => `${zevFmt(zdiv(rational, Z(GIGA)), 4)} `;
+        need.push([`data-zevfix="${stage.key}">${right.fix}<`, `${stage.key} b_fix`]);
+        need.push([`data-zevshard="${stage.key}">${right.shard}<`, `${stage.key} b_shard`]);
+        need.push([`data-zevrank="${stage.key}">${zevFmt(right.rank, 4)}<`, `${stage.key} B_rank`]);
+        need.push([`data-zevmax="${stage.key}">${bn(zdiv(Z(B), right.rank))}`, `${stage.key} N_max`]);
+        need.push([`data-zevceil="${stage.key}">${right.fix ? bn(Z(B, right.fix)) : (locale === "de" ? "keine" : panelTranslator("keine"))}`, `${stage.key} ceiling`]);
+        need.push([`data-zevswap="${stage.key}">${zevFmt(right.rank, 4)} `, `${stage.key} the correct design in the twin row`]);
+        // the share of the ceiling already reached is b_fix/B_rank and therefore budget-free --
+        // the column that makes slide 27's claim about stages 1 and 2 a number
+        need.push([`data-zevreached="${stage.key}">${right.fix ? `${zevFmt(zdiv(Z(right.fix * 100n), right.rank), 4)} %` : (locale === "de" ? "—" : panelTranslator("—"))}<`, `${stage.key} the share of the ceiling reached`]);
+        // the twin row has to print BOTH designs and then the verdict that follows from them
+        const verdict = zeq(right.rank, wrong.rank) ? "nicht unterscheidbar" : "unterscheidbar";
+        const shown = locale === "de" ? verdict : panelTranslator(verdict);
+        const other = locale === "de" ? (verdict === "unterscheidbar" ? "nicht unterscheidbar" : "unterscheidbar")
+          : panelTranslator(verdict === "unterscheidbar" ? "nicht unterscheidbar" : "unterscheidbar");
+        const row = html.slice(html.indexOf(`data-zevswap="${stage.key}"`), html.indexOf(`data-zevswap="${stage.key}"`) + 220);
+        if (!row.includes(`${zevFmt(wrong.rank, 4)} `)) zevFail(`${where}: the twin row for ${stage.key} does not print the swapped design`);
+        if (!row.includes(shown)) zevFail(`${where}: the twin row for ${stage.key} does not read "${shown}"`);
+        // "unterscheidbar" is a substring of "nicht unterscheidbar", so the negative is checked on
+        // the whole row's wording rather than on the token
+        if (verdict === "unterscheidbar" && row.includes(other)) zevFail(`${where}: the twin row for ${stage.key} reads both verdicts at once`);
+        if (verdict !== "unterscheidbar" && !row.includes(other)) zevFail(`${where}: the twin row for ${stage.key} lost its negation`);
+        zevScreenCells += 3;
+      }
+      need.push([`data-zevclosed="1">${zevFmt(zmul(Z(BigInt(format.grad) - BigInt(format.param)), zsub(Z(1n), Z(1n, BigInt(world.value)))), 4)} `, "the closed form"]);
+      need.push([`data-zevceilratio="1">${zevFmt(Z(BigInt(format.grad), BigInt(format.param)), 4)}<`, "the ceiling ratio"]);
+      for (const entry of zev.ZEV_WORLDS) {
+        const right = zevRef(format, "z2", entry.value, "right"), wrong = zevRef(format, "z2", entry.value, "wrong");
+        const ratio = zdiv(wrong.rank, right.rank), drift = zsub(ratio, Z(1n));
+        need.push([`data-zevsratio="${entry.key}">${zevFmt(ratio, 6)}<`, `the sweep ratio at G = ${entry.value}`]);
+        need.push([`data-zevsdrift="${entry.key}">${zevFmt(drift.n < 0n ? Z(-drift.n, drift.d) : drift, 6)}<`, `the sweep drift at G = ${entry.value}`]);
+      }
+      for (const [needle, what] of need) {
+        if (!html.includes(needle)) zevFail(`${where}: the screen does not show ${what} as "${needle}"`);
+        zevScreenCells++;
+      }
+      // -0 is a health marker here the way NaN is elsewhere: the closed form is a product with a
+      // factor that is exactly zero at G = 1, and at b_g < b_p the sign survives into the string.
+      for (const bad of ["NaN", "undefined", "${", "Infinity", "-0.0000", "-0.000000"]) if (html.includes(bad))
+        zevFail(`${where}: the screen reads "${bad}"`);
+      zevScreenCells += 6;
+    }
+  }
+
+  // ---- the prose: the finding, the card and the keyed answers ---------------------------------
+  {
+    // every figure the finding box and the success box name has to be one the model produces, and
+    // has to stand in the language's own spelling with the other language's spelling forbidden
+    const zevProse = [
+      ["gradup", "w8", "4.0000", "5.7500"],
+      ["gradup", "w8", "20.0000", "13.9130"],
+      ["graddn", "w8", "5.2500", "3.5000"]
+    ];
+    for (const [formatKey, worldKey, a, b] of zevProse) {
+      const format = zev.ZEV_FORMATS.find(entry => entry.key === formatKey), world = zev.ZEV_WORLDS.find(entry => entry.key === worldKey);
+      const html = zev.zevStageMarkup({ zevFormat: format.key, zevWorld: world.key, zevBudget: "g80" });
+      for (const figure of [a, b]) {
+        if (!html.includes(figure)) zevFail(`the figure ${figure} the lab's prose quotes for ${formatKey}/${worldKey} does not stand on that screen`);
+        zevChecks++;
+      }
+    }
+    // the card the lab answers: its pitfall must still name the condition and the two ceilings,
+    // in both languages, and must no longer claim the platform cannot prove the ordering
+    const card = readConstant("FORMULAS").find(entry => entry.id === "zero-stage-ceiling");
+    if (!card) zevFail("the card this lab answers is gone");
+    const cardPitfalls = { de: card.pitfall, en: pack.formulas["zero-stage-ceiling"].pitfall };
+    for (const [locale, text] of Object.entries(cardPitfalls)) {
+      if (!text.includes("zero-stage-evidence")) zevFail(`the ${locale} pitfall does not point at the lab that closes it`);
+      for (const token of ["(b_g − b_p)(1 − 1/G)", "b_g/b_p"]) {
+        const want = locale === "de" ? token : token.replace("−", "-").replace("−", "-");
+        if (!text.includes(want) && !text.includes(token)) zevFail(`the ${locale} pitfall does not state ${token}`);
+      }
+      for (const figure of ["40", "20"])
+        if (!text.includes(figure)) zevFail(`the ${locale} pitfall does not name the ceiling ${figure}`);
+      const stale = locale === "de" ? "Keine der beiden Flächen der Plattform kann die Reihenfolge" : "Neither surface of the platform can prove the ordering";
+      if (text.includes(stale)) zevFail(`the ${locale} pitfall still says the platform cannot prove the ordering, which this lab now does`);
+      zevChecks += 5;
+    }
+    // the ceilings the pitfall names have to be the ones the lab computes
+    const gradup = zev.ZEV_FORMATS.find(entry => entry.key === "gradup");
+    const rows = zev.zevModel(gradup, 8, 80e9).rows.find(entry => entry.stage.key === "z2");
+    if (Math.round(rows.rightCeil / 1e9) !== 40 || Math.round(rows.wrongCeil / 1e9) !== 20)
+      zevFail(`the pitfall names 40 against 20 billion where the lab computes ${rows.rightCeil / 1e9} against ${rows.wrongCeil / 1e9}`);
+    zevChecks++;
+  }
+  // the three keyed answers, earned from the measured sets rather than from typed option names
+  {
+    const keyed = source.slice(source.indexOf('"zero-stage-evidence":{zev'), source.indexOf('"zero-stage-evidence":{zev') + 110);
+    for (const [field, value] of [["zevCheckBlind", "blind"], ["zevCheckRows", "onlytwo"], ["zevCheckTrend", "grows"]]) {
+      if (!keyed.includes(`${field}:"${value}"`)) zevFail(`the stored answer for ${field} is not "${value}", so revealing the check would show a wrong key`);
+      zevChecks++;
+    }
+    const kahan = zev.ZEV_FORMATS.find(entry => entry.key === "kahan");
+    // key 1 is earned only if the slide's own format really hides the swap
+    if (zev.zevModel(kahan, 8, 80e9).rows.some(row => row.visible)) zevFail("slide 25's format does separate the two designs, so key 1 is not earned");
+    // key 2 only if exactly one stage separates them in the measuring format
+    const gradup = zev.ZEV_FORMATS.find(entry => entry.key === "gradup");
+    const visible = zev.zevModel(gradup, 8, 80e9).rows.filter(row => row.visible).map(row => row.stage.key);
+    if (visible.join(",") !== "z2") zevFail(`the swap is visible at [${visible.join(", ")}], so key 2's "only stage 2" is not earned`);
+    // key 3 only if the drift really grows and the two distractors are false
+    const sweep = zev.zevSweep(gradup);
+    if (!(sweep[sweep.length - 1].drift > sweep[2].drift)) zevFail("the drift does not grow from G = 8, so key 3 is not earned");
+    if (zev.zevModel(gradup, 512, 80e9).rows[2].gap === zev.zevModel(gradup, 8, 80e9).rows[2].gap)
+      zevFail("the gap is constant in G after all, so the third option would be right as well");
+    zevChecks += 4;
+  }
+
+  // ---- fixtures: each has to be caught, and the control has to stay green ----------------------
+  {
+    const caught = [];
+    // 1. a stage table in which stage 2 shards the parameters must disagree with the lab
+    const mutated = JSON.parse(JSON.stringify(ZEV_REF));
+    mutated.z2.right = ["param", "state"];
+    const probe = (table, format, stageKey, worldValue) => {
+      const w = zevWidths(format), sharded = new Set(table[stageKey].right);
+      let fix = 0n, shard = 0n;
+      for (const item of ["param", "grad", "state"]) (sharded.has(item) ? (shard += w[item]) : (fix += w[item]));
+      return Z(fix * BigInt(worldValue) + shard, BigInt(worldValue));
+    };
+    const sep = zev.ZEV_FORMATS.find(entry => entry.key === "gradup");
+    caught.push(!zeq(probe(mutated, sep, "z2", 8), probe(ZEV_REF, sep, "z2", 8)));
+    // 2. and in a course format the same mutation is invisible -- which is the lab's whole point,
+    //    so it has to be measured here rather than taken on trust
+    const flat = zev.ZEV_FORMATS.find(entry => entry.key === "kahan");
+    caught.push(zeq(probe(mutated, flat, "z2", 8), probe(ZEV_REF, flat, "z2", 8)));
+    // 3. at G = 1 even the separating format hides it
+    caught.push(zeq(probe(mutated, sep, "z2", 1), probe(ZEV_REF, sep, "z2", 1)));
+    // 4. the control: the unmutated table agrees with the lab at the same setting
+    caught.push(Math.abs(zev.zevModel(sep, 8, 80e9).rows[2].right.perParam - znum(probe(ZEV_REF, sep, "z2", 8))) < 1e-12);
+    if (!caught.every(Boolean))
+      zevFail(`fixture(s) ${caught.map((ok, index) => (ok ? "" : index + 1)).filter(Boolean).join(", ")} do not hold, so the pattern the lab teaches is no longer the one it computes`);
+    zevChecks += caught.length;
+  }
+
+  console.log(`zero-stage-evidence OK: ${zevChecks + zevCells + zevScreenCells} checks -- ${zevCells} quantities over ${zevStates.length} control settings against exact rational arithmetic (BigInt, no float) on a per-stage table written independently of the lab's own; slide 25's four printed figures reproduced at the lab's slide-25 setting in the deck's own spelling (6.66.. truncated, 16 / 24.62 / 53.33 rounded) together with both columns of its formula cell, and A2's row read out of shard-ledger's own printed ledger rather than typed again; THE THEOREM in both directions -- the set of stages at which swapping weights and gradients is visible is exactly {z2} when b_p != b_g and G > 1 (${2 * 4 * 3} states) and empty otherwise (${75 - 2 * 4 * 3} states), with the closed form (b_g - b_p)(1 - 1/G) equal to the measured gap at every one of them; the ceiling ratio proved free of G and of the optimizer state and proved to follow b_g/b_p, the budget proved to move every absolute figure and no ratio, and the drift proved to grow strictly with G toward |b_g/b_p - 1| without reaching it, in the direction the sign of b_g - b_p dictates; ${zevScreenCells} cells read back off the screen in both languages, the card's corrected pitfall held against the figures the lab computes, three keyed answers earned from the measured sets, and 4 fixtures`);
+}

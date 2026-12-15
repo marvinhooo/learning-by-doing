@@ -2346,3 +2346,37 @@
   ungepruefte. 504 Konfigurationen, jede Identitaet exakt.
 - Die drei Pruefungen, die Shortcut-Etappe 1 fuer Block und KV-Cache verlangt, sind drei verschiedene Fragen mit je einem systematischen blinden Fleck, und das Lab `kv-equivalence` rechnet die Matrix aus: Der Aequivalenztest (Prefill = Prefill + Decode) fragt, ob zwei Wege dasselbe rechnen, und ist blind fuer jeden Fehler, den beide teilen — fehlende Skalierung mit der Wurzel aus d_head, GQA-Zuordnung und Erweitern vor dem Cachen bestehen ihn alle drei. Die Referenz auf den vollen Forward ist blind fuer den Fehler, der nur im Decode sitzt (RoPE mit Position 0). Der Shape-Assert sieht allein das Erweitern vor dem Cachen, und nur wenn er die Cache-Achse gegen H_kv prueft statt die Ausgabe-Shape. Unabhaengig heisst dabei auch, dass die Referenz K und V selbst aus K_kv erweitern muss: reicht man ihr die eigenen erweiterten Tensoren, erbt sie die GQA-Zuordnung und schweigt zu `repeat` statt `repeat_interleave`. Zwei Reglerstellungen loeschen einen Fehler fuer alle Lesarten — bei H_kv = 1 und H_kv = H sind `h mod H_kv` und `h div (H/H_kv)` dieselbe Abbildung, und bei k = 1 besteht die Maske nach dem Softmax die auf die Decode-Zeilen verkuerzte Aequivalenz, weil die einzige Decode-Zeile die letzte ist und fuer die letzte Zeile nichts zu maskieren bleibt. Eine Testaufstellung, die alle fuenf Fehler findet, braucht alle drei Pruefungen streng, H_kv strikt zwischen 1 und H, k >= 2, eine Referenz mit eigener Erweiterung und einen Assert auf die Cache-Achse.
 - Ein Lab, dessen Modell *exakt* ist statt simuliert, kann die Spielzeugmodell-Falle konstruktiv nicht haben: `decode-sampling` bekommt die Logits direkt vorgegeben, `target-shift` rechnet die empirische bedingte Entropie eines Zaehlmodells, `init-scale` die zentralen Momente der abgeschnittenen Normalverteilung in geschlossener Form. Nur `causal-invariance` simulierte Attention — und nur dort fehlte eine Abhaengigkeit. Vor einem neuen "welcher Test findet was"-Lab zuerst fragen, ob das Modell exakt sein kann.
+
+## Eine Summe haelt ihre Summanden nicht auseinander (v198)
+
+- **Jede Aussage ueber einen einzelnen Summanden, die an der Summe geprueft wird, ist genau dann
+  blind, wenn die vertauschten Summanden gleich gross sind.** Bei den ZeRO-Stufen ist das keine
+  Randbemerkung, sondern der ganze Fall: B_rank = b_fix + b_shard/G, die Stufen unterscheiden sich
+  nur darin, wo die Grenze zwischen den beiden Summen laeuft, und der Abstand zwischen "Stufe 2
+  teilt die Gradienten" (Folie 19) und "Stufe 2 teilt die Gewichte" ist exakt
+  **(b_g − b_p)(1 − 1/G)**. Er verschwindet an genau zwei Stellen und an keiner dritten: bei gleich
+  breiten Posten und bei G = 1. Folie 14, Folie 25, A2, `shard-ledger` und Shortcut-Etappe 3 geben
+  Gewichten und Gradienten jeweils dieselbe Breite — die Behauptung der Folien 19 und 21 ist in
+  keiner Quelle des Kurses an einer Zahl pruefbar.
+- **Nur eine der vier Zeilen kann die Behauptung ueberhaupt tragen.** Ohne Sharding, bei Stufe 1
+  und bei Stufe 3 liegen Gewichte und Gradienten auf derselben Seite der Teilung. Vor der naechsten
+  Karte dieser Art: nicht fragen, ob die Tabelle stimmt, sondern welche ihrer Zeilen eine Pruefung
+  ist. Die Antwort ist oft genau eine.
+- **Mehr GPUs machen den Unterschied schaerfer, nicht unschaerfer.** Der geteilte Anteil faellt mit
+  1/G, also bleibt am Ende der ungeteilte stehen — und der ist bei den beiden Lesarten ein anderer.
+  Das Verhaeltnis laeuft monoton gegen b_g/b_p, und die beiden Obergrenzen M/b_p und M/b_g sind
+  dieser Grenzwert; darin steht weder G noch der Optimizerzustand. Die naheliegende Erwartung
+  (Sharding wasche Unterschiede aus) ist genau falsch herum.
+- **Eine Richtung allein belegt nichts.** Mit FP32-Gradienten sieht der vertauschte Entwurf
+  schlechter aus — wer nur so herum prueft, hat eine Rangfolge bestaetigt, die er erwartet hat.
+  Erst die Gegenrichtung (FP32-Gewichte, BF16-Gradienten), in der er besser aussieht, zeigt, dass
+  die Zeile die Zuordnung misst. Jedes Messinstrument dieser Art gehoert doppelt gebaut.
+- **Negative Null ist ein Gesundheitsmarker wie NaN und undefined.** Eine geschlossene Form, die
+  ein Produkt mit einem exakt verschwindenden Faktor ist, druckt bei negativem anderem Faktor
+  "−0,0000". `+ 0` normalisiert; der Guard verbietet die Zeichenfolge zusammen mit NaN.
+  Siehe [[cs336-mutation-test-blind-spots]].
+- **Eine gedruckte Spalte, die kein Needle liest, ist ungeprueft** — auch wenn das Modell dahinter
+  dicht geprueft ist. Zwei der 53 Mutationen entkamen zuerst: die Spalte "davon erreicht" wurde
+  gerendert und nie zurueckgelesen, und A2s Format liess sich eine Masterkopie geben, weil keine
+  externe Quelle es verbuergte. Ein Format, das eine andere Flaeche der App schon rechnet, gehoert
+  aus deren gedruckter Bilanz gelesen und nicht zweitgetippt.
