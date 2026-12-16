@@ -18,7 +18,7 @@ Freitext, Selbsteinstufungen, Seitenaufrufe und manuelle Haken zählen nirgends 
 
 ## Regulärer Pfad (80/20)
 
-Neben dem Kursweg gibt es einen zweiten, kürzeren Weg: den regulären Pfad (bis Version 170 „Schnellpfad“). Er folgt den fünf Assignments statt den 17 Lectures und behält je Station die Handout-Probleme, die mit wenig Zeit die meisten Punkte tragen. Jede der 17 Stationen beginnt mit einem Kurzcheck aus zwei oder drei Fragen samt Erklärung; ob du eine Station kannst, entscheidest du danach selbst per Knopf. Das ordnet nur den Weg und zählt nirgends als Nachweis. Darunter stehen Aufgabe, Links zu Lecture, Konzepten, Formeln und Labs sowie die Probleme der Station mit Adapter und Testbefehl. Was der reguläre Pfad weglässt – lange GPU-Läufe, Leaderboards, Messreihen auf echter Hardware, Läufe über große Korpora –, steht unter jedem Assignment offen da, mit Punkten und Grund. Die Abdeckungstabelle rechnet die Seite selbst aus den Handout-Punkten aus.
+Neben dem Kursweg gibt es einen zweiten, kürzeren Weg: den regulären Pfad (bis Version 170 „Schnellpfad“). Er folgt den fünf Assignments statt den 17 Lectures und behält je Station die Handout-Probleme, die mit wenig Zeit die meisten Punkte tragen. Jede der 17 Stationen beginnt mit einem Kurzcheck aus zwei bis fünf Fragen samt Erklärung. Zu einer falschen Antwort gehört ein Link auf die eine Seite, die genau diese Lücke schließt, und über dem Knopf steht, welche Probleme der Station der Check nicht abgefragt hat; ob du eine Station kannst, entscheidest du danach selbst per Knopf. Das ordnet nur den Weg und zählt nirgends als Nachweis. Darunter stehen die Aufgabe, die Seiten hinter den Fragen und eingeklappt alle weiteren Links zu Lecture, Konzepten, Formeln und Labs sowie die Probleme der Station mit Adapter und Testbefehl. Was der reguläre Pfad weglässt – lange GPU-Läufe, Leaderboards, Messreihen auf echter Hardware, Läufe über große Korpora –, steht unter jedem Assignment offen da, mit Punkten und Grund. Die Abdeckungstabelle rechnet die Seite selbst aus den Handout-Punkten aus.
 
 ## Shortcut (4 Etappen)
 
@@ -33,7 +33,7 @@ Die Plattform spart Lecture-Nacharbeit und Suchzeit, ersetzt aber nicht das eige
 - `localStorage` speichert Änderungen sofort auf dem Gerät; Supabase synchronisiert sie nach dem Login.
 - Auch die zuletzt gelesene Seite mit Lecture-Kontext und relativer Scrollposition wird synchronisiert. Anmeldung, Rückkehr zum Tab und Wiederverbindung übernehmen den jüngeren Lesestand; ausdrücklich geöffnete Direktlinks haben Vorrang. Sprache und Farbschema bleiben auf dem Gerät. Die relative Scrollposition ist bei unterschiedlichen Bildschirmgrößen eine Annäherung, kein exakter Absatzanker.
 - Eine Progressive Web App (PWA) ermöglicht die Installation auf iPhone und iPad.
-- Service-Worker-Cache und Sprachbundle verwenden aktuell Version 175.
+- Service-Worker-Cache und Sprachbundle verwenden aktuell Version 176.
 - Die PDFs werden durch `.gitignore` vom öffentlichen Repository ausgeschlossen.
 - Auf iPhone und iPad besitzen zentrale Controls mindestens 44 Pixel große Touch-Ziele; Labs stapeln im Portrait-Modus für lesbare Erklärungen und Antwortoptionen.
 

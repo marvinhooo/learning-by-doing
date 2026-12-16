@@ -2392,3 +2392,14 @@
   ergibt dieselbe Zaehlung die 24 + 8 Byte der Karte `activation-parallel-floor`.
 - **Ein abgebrochener Lauf ohne Commit ist aus dem Sitzungstranskript nachspielbar**, solange er nur ueber
   Shell-Befehle geschrieben hat (v198 so geborgen). Besser: direkt nach gruener Suite committen.
+
+## v200 (2026-12-16): was ein Kurzcheck belegen kann
+
+- **Ein Kurzcheck sieht nur die Probleme, nach denen er fragt.** Deshalb traegt jede Frage des regulaeren
+  Pfads `covers` (beruehrte Kernprobleme) und `go` (die eine Seite, die ihre Antwort lehrt); die Seite
+  schreibt selbst hin, was nicht abgefragt ist. Neue Fragen immer ans Ende von `checks`, Optionen nie
+  umsortieren: gespeicherte Antworten sind Indizes.
+- **A5-Supplement §4.2.1 trainiert SFT ohne Antwortmaske** (verketteter Tokenstrom, Fenster fester Laenge,
+  Loss auf jedem Token). Antwortmasken gehoeren zum RLVR-Teil von A5 und zu anderen SFT-Rezepten.
+- **Pruefbefunde gehoeren nicht in Lerntext.** "Fehlte im Markup", "Kettenkopf", "die App hatte" stehen in
+  activity.md und Kommentaren; der Guard `learner prose` haelt sie von den Seiten fern.

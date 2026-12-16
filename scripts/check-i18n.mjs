@@ -21557,6 +21557,12 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
 // both languages. The checks themselves are answer keys, so the block holds their shape (three
 // options, one valid key that is not always in the same place) and renders a stored attempt to see
 // that a right answer is called right and a wrong one wrong.
+// Since v200 a question also names the problems it touches and the one page that teaches its answer.
+// Both are claims: the line above the verdict tells the reader what was *not* asked, and the button
+// after a wrong answer promises a page that closes the gap. So the block recomputes the line and looks
+// the answer up on the page, in both languages (QP_ANCHORS). Limit: the anchor is a phrase chosen by
+// hand; it proves the sentence is there, not that a reader understands it. And which problems a
+// question touches is an editorial judgement: the block proves they belong to the station, no more.
 {
   const qpFail = message => { throw new Error(`quick path: ${message}`); };
   let qpChecks = 0;
@@ -21578,7 +21584,7 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
         if (qpSupplement.has(key) !== Boolean(station.optional)) return `${station.id} mixes the optional supplement with the main assignment (${key})`;
         add(key);
       }
-      if (station.checks.length < 2 || station.checks.length > 3) return `${station.id} has ${station.checks.length} check questions instead of two or three`;
+      if (station.checks.length < 2 || station.checks.length > 5) return `${station.id} has ${station.checks.length} check questions instead of two to five`;
       for (const [i, check] of station.checks.entries()) {
         if (check.opts.length !== 3) return `${station.id} question ${i + 1} has ${check.opts.length} options instead of three`;
         if (!Number.isInteger(check.a) || check.a < 0 || check.a >= check.opts.length) return `${station.id} question ${i + 1} has no valid answer key`;
@@ -21587,6 +21593,11 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
           if (new Set(check.opts.map(o => o[locale])).size !== 3) return `${station.id} question ${i + 1} repeats an option in ${locale}`;
         }
         if (check.q.de === check.q.en || check.why.de === check.why.en) return `${station.id} question ${i + 1} is untranslated`;
+        if (!Array.isArray(check.covers) || !check.covers.length || new Set(check.covers).size !== check.covers.length) return `${station.id} question ${i + 1} names no problem it touches, or one twice`;
+        const stray = check.covers.find(id => !station.core.includes(id));
+        if (stray) return `${station.id} question ${i + 1} claims to touch ${stray}, which is not a core problem of the station`;
+        const [type, id] = check.go || [];
+        if (!["concept", "formula", "lab"].includes(type) || !station[`${type}s`].includes(id)) return `${station.id} question ${i + 1} sends the reader to ${type} ${id}, which the station does not link`;
       }
     }
     for (const [key, reason] of Object.entries(path.later)) {
@@ -21650,10 +21661,68 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
     const box = { ...win, window: win, console, TextEncoder, TextDecoder };
     box.globalThis = box;
     runInNewContext(englishSource, box, { filename: "i18n-en.js" });
-    runInNewContext(`${qpScript}\nglobalThis.__QP={markup:quickPathMarkup,setLanguage:l=>{currentLanguage=l;refreshLanguageResources();},setState:v=>{user.quickPath=v;quickOpenStations.clear();quickOpenInitialized=false;}};`, box, { filename: "index.html script" });
+    runInNewContext(`${qpScript}\nglobalThis.__QP={markup:quickPathMarkup,setLanguage:l=>{currentLanguage=l;activateCourseLanguage(l);refreshLanguageResources();},setState:v=>{user.quickPath=v;quickOpenStations.clear();quickOpenInitialized=false;},title:([type,id])=>byId({concept:CONCEPTS,formula:FORMULAS,lab:LABS}[type],id).title,page:([type,id])=>{const el=document.createElement("div");try{({concept:renderConceptDetail,formula:renderFormulaDetail,lab:renderLabDetail})[type](el,byId({concept:CONCEPTS,formula:FORMULAS,lab:LABS}[type],id))}catch(error){if(!el.innerHTML)throw error}return el.innerHTML;},ui:localizedUi};`, box, { filename: "index.html script" });
     box.__QP.setLanguage(language);
     return box.__QP;
   };
+  const qpEsc = text => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  // page() keeps the markup a page starts with: a lab then reads its controls, which do not exist here,
+  // so an error after the markup is written is expected and one before it is not.
+  // The text a reader sees: tags out, and every text node through the app's own translation, because
+  // the German labels inside the labs are translated in the document and not in the markup.
+  const qpText = (html, app) => html.replace(/<(script|style|svg)[\s\S]*?<\/\1>/g, " ").split(/<[^>]+>/).map(part => app.ui(part.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim())).filter(Boolean).join(" ");
+  // For every question the phrase on its target page that answers it, [de, en].
+  const QP_ANCHORS = {
+    "a1-bpe": [["gewinnt das lexikographisch größere Paar", "lexicographically greater pair"], ["nie über Pretoken- oder Special-Token-Grenzen", "never crosses pretoken or special-token boundaries"], ["nie Token für Token einzeln", "never token by token"]],
+    "a1-blocks": [["Index des benachbarten Featurepaars", "adjacent feature pair"], ["In Assignment 1 (A1) heißt True „darf gesehen werden“", "In Assignment 1 (A1), True means “may be seen”"], ["aus [1000; 1000] wird dann ∞/∞ = NaN", "[1000, 1000] becomes ∞/∞ = NaN"], ["Normalisierung nach dem letzten Transformer-Block vor dem LM Head", "normalization applied after the L-th transformer block before the LM readout head"]],
+    "a1-accounting": [["zusammen 16 Byte je Parameter", "16 bytes per parameter"], ["Matmuls als 2·m·n·p FLOPs", "2·m·n·p FLOPs"]],
+    "a1-train": [["das Abziehen des Maximums verhindert den Überlauf großer Logits", "subtracting the maximum prevents"], ["die gemeinsame Länge aller Gradienten", "the joint length of all gradients"], ["als drittes Pflichtfeld des Checkpoints", "third mandatory field"], ["die kleinste Menge, deren Masse p erreicht", "smallest set whose mass reaches p"], ["Weight Decay darf nicht zusätzlich in g gemischt werden", "Do not also mix Weight Decay into g"]],
+    "a2-measure": [["muss vor und nach Zeitmessungen torch.cuda.synchronize() aufgerufen werden", "torch.cuda.synchronize()"], ["alles FP16 nur 9,953125", "all-FP16 only 9.953125"], ["Der Peak ist die Summe beider", "The peak is the sum of both"]],
+    "a2-flash": [["speichert Q, K, V, O und L=logsumexp(S) pro Queryzeile", "Q, K, V, O, and L=logsumexp(S)"], ["muss mit demselben Faktor e^(m−m′) reskaliert werden", "same factor e^(m−m′)"], ["als normale PyTorch-Funktion, die torch.compile übersetzt", "as a regular PyTorch function that torch.compile translates"]],
+    "a2-ddp": [["zuerst Reduce-Scatter, danach All-Gather", "Reduce-Scatter first, then All-Gather"], ["Rank 0 verteilt seine Gewichte per Broadcast", "Rank 0 sends its weights to all others by Broadcast"], ["Stage 1 shardet den Optimizerzustand", "Stage 1 shards the Optimizer state"], ["erst nach handle.wait() dürfen die reduzierten Werte im Optimizer genutzt werden", "reading values safely requires calling handle.wait()"], ["sammelt Parameter vor dem Vorwärts- und Rückwärtsdurchlauf per All-Gather und gibt sie sofort wieder frei", "during the Backward Pass, Reduce-Scatter leaves each Rank with only its Gradient Shard"]],
+    "a2-calcs": [["über wie viele Zeilen er gemittelt wurde, immer dieselbe Größe hat", "always has the same size no matter how many rows"], ["2·(W−1)/W · M", "2·(W−1)/W · M"], ["FSDP holt die Gewichte, Tensor Parallel die Aktivierungen", "FSDP fetches the weights, tensor parallel the activations"]],
+    "a3-scaling": [["Wird N bei gleichem C auf 20 Millionen verdoppelt, bleiben D=5.000 Tokens", "Doubling N to 20 million at the same C leaves D=5,000 Tokens"], ["Fitte eine Gerade durch gültige IsoFLOPs-Minima", "Fit a line through valid IsoFLOPs minima"], ["Die Brücke ist dein gemessener Durchsatz", "measured throughput"], ["nur er wird mit Λ multipliziert", "it alone is multiplied by Λ"]],
+    "a4-filters": [["den maskierten Text und die Zahl der Ersetzungen", "the masked text and the number of replacements"], ["mit weniger als 50 oder mehr als 100000 Wörtern", "fewer than 50 or more than 100000"], ["Ein Schwellenwert übersetzt diesen Score in Keep, Review oder Drop", "A threshold turns this score into Keep, Review, or Drop"]],
+    "a4-quality": [["durch dieselbe Textextraktion laufen", "through the same text extraction"], ["lies genau diese Grenzfälle von Hand", "read exactly these borderline cases by hand"]],
+    "a4-dedup": [["die korpusweit mehr als 1-mal vorkommen", "retains only lines whose corpus-wide count is exactly one"], ["s* = (1/b)^(1/r)", "s* = (1/b)^(1/r)"]],
+    "a5-pg": [["A5-Zahlenfall mit Rewards [1; 0; 0; 1]", "A5 case with Rewards [1, 0, 0, 1]"], ["Gleiche Rewards liefern kein Signal", "Equal rewards provide no signal"], ["Sie muss zu den shifted labels passen", "It must align with the shifted labels"], ["der Erwartungswert steht bei jeder Baseline auf derselben Zahl", "the expectation reads the same number under every baseline"]],
+    "a5-run": [["Der Format-Reward fragt nur: Steht die Antwort an der Stelle, an der der Parser sie sucht?", "The format reward asks only: is the answer where the parser looks for it?"], ["Standardfehler des geschätzten Trefferanteils", "Standard Error of the estimated hit rate"]],
+    "a5-variants": [["c advantage_normalizer: Gruppen-Std bei GRPO, μ bei MaxRL, eins bei Dr. GRPO und RFT", "c advantage_normalizer: the group std for GRPO, μ for MaxRL, one for Dr. GRPO and RFT"], ["ist in Wahrheit eine Umgewichtung der Prompts", "is in fact a reweighting of the prompts"], ["Es kann eine falsche Antwort nicht bestrafen, sondern nur ignorieren", "it cannot punish a wrong answer, only ignore it"]],
+    "a5-offpolicy": [["Eine weitere Erhöhung von ρ über 1,2 verbessert diesen Term nicht weiter", "Increasing ρ beyond 1.2 no longer improves this term"], ["old_log_probs werden genau einmal pro Rollout-Batch berechnet", "old_log_probs are computed exactly once per rollout batch"], ["geometrischer Mittelwert der Tokenratios", "Geometric mean of Token Ratios"], ["Präfix und spätere Tokens stammen weiterhin überwiegend von der alten Policy", "the Prefix and later tokens still come predominantly from the old Policy"]],
+    "a5s-core": [["ohne Antwortmaske und ohne blockdiagonale Aufmerksamkeit", "with no response mask and no block-diagonal attention"], ["log2≈0,693, dem Loss bei Marge 0", "the loss at margin 0"]]
+  };
+  // The right answer of every question in words, read against the handouts by hand (2026-12-16). Until
+  // v200 the SFT question called "only the response tokens" right, although A5's supplement trains on
+  // the whole token stream, and nothing here could notice: a key is a claim, not a shape.
+  const QP_KEYS = {
+    "a1-bpe": ["lexikografisch größere", "nur innerhalb eines Pre-Tokens", "mehrere Bytes umfassen"],
+    "a1-blocks": ["Benachbarte Paare", "darf diesen Key sehen", "NaN", "x + MHA(RMSNorm(x))"],
+    "a1-accounting": ["16", "2·m·n·p"],
+    "a1-train": ["logsumexp(o − max o) + max o − o_y", "die Norm über alle Parameter zusammen", "sowie die Iterationszahl", "kleinsten Menge", "Direkt auf den Gewichten"],
+    "a2-measure": ["misst die Uhr nur das Einreihen", "Etwa 9,95", "plus den Residuals des einen Segments"],
+    "a2-flash": ["Logsumexp-Vektor L", "mit exp(m − m′) multipliziert", "PyTorch und torch.compile"],
+    "a2-ddp": ["reduce-scatter, gefolgt von all-gather", "broadcasten", "Der Optimizerzustand", "wait() auf jedem Handle", "All-Gather ihrer Gewichte vor der Rechnung"],
+    "a2-calcs": ["Gar nicht", "2·(N − 1)/N · S", "FSDP-Achse Gewichte, über die TP-Achse Aktivierungen"],
+    "a3-scaling": ["D halbiert sich", "Potenzgesetz durch diese Minima", "6ND geteilt durch seine Laufzeit", "die Steigung kaum festlegen"],
+    "a4-filters": ["Ein Paar aus maskiertem Text", "weniger als 50 Wörter", "Aus deinem eigenen Vergleich"],
+    "a4-quality": ["Extraktionsspuren", "zu leicht"],
+    "a4-dedup": ["Keine", "(1/b)^(1/r)"],
+    "a5-pg": ["Positiv für die beiden richtigen", "Alle Advantages sind 0", "Nur die Antworttokens", "je nach Baseline sinken oder steigen"],
+    "a5-run": ["Gesamtreward 0", "über dem Rauschen"],
+    "a5-variants": ["konstanter statt sequenzweiser", "der schwereren Frage", "RFT ignoriert sie"],
+    "a5-offpolicy": ["1,2·A; der Gradient durch ρ ist null", "die die Rollouts erzeugt hat", "geometrische Mittel", "entsteht ein Bias"],
+    "a5s-core": ["Alle Tokens der Sequenz", "log 2 ≈ 0,693"]
+  };
+  const qpKeyVerdict = path => {
+    for (const station of path.stations) for (const [i, check] of station.checks.entries()) {
+      const phrase = QP_KEYS[station.id]?.[i], hits = phrase ? check.opts.flatMap((option, index) => option.de.includes(phrase) ? [index] : []) : [];
+      if (hits.join() !== String(check.a)) return `${station.id} question ${i + 1} calls "${check.opts[check.a].de}" right, but the answer read in the handout is "${phrase}"`;
+    }
+    return "";
+  };
+  if (qpKeyVerdict(QP)) qpFail(qpKeyVerdict(QP));
+  qpChecks += QP.stations.flatMap(station => station.checks).length;
+  const qpTeaches = (text, phrase) => phrase.length >= 12 && text.includes(phrase);
   const qpPct = (part, whole) => Math.round(100 * part / whole);
   const qpNum = (value, locale) => Number.isInteger(value) ? String(value) : value.toFixed(1).replace(".", locale === "de" ? "," : ".");
   const first = QP.stations[0], wrongKey = (first.checks[1].a + 1) % 3;
@@ -21662,6 +21731,46 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
     const other = locale === "de" ? "en" : "de", app = qpSandbox(locale);
     app.setState({});
     const blank = app.markup();
+    // The introduction names the range of questions the stations really have.
+    const qpCounts = QP.stations.map(station => station.checks.length), words = { de: { 2: "zwei", 3: "drei", 4: "vier", 5: "fünf" }, en: { 2: "two", 3: "three", 4: "four", 5: "five" } }[locale];
+    const range = locale === "de" ? `Kurzcheck aus ${words[Math.min(...qpCounts)]} bis ${words[Math.max(...qpCounts)]} Fragen` : `quick check of ${words[Math.min(...qpCounts)]} to ${words[Math.max(...qpCounts)]} questions`;
+    if (!blank.includes(range)) qpFail(`${locale}: the introduction does not say "${range}"`);
+    // Every question answered wrongly and every question answered rightly, station by station.
+    const cut = (html, i) => html.slice(html.indexOf(`data-quick-station="${QP.stations[i].id}"`), i + 1 < QP.stations.length ? html.indexOf(`data-quick-station="${QP.stations[i + 1].id}"`) : undefined);
+    const attempt = shift => { app.setState(Object.fromEntries(QP.stations.map(station => [station.id, { answers: station.checks.map(check => (check.a + shift) % 3) }]))); return app.markup(); };
+    const wrongPage = attempt(1), rightPage = attempt(0), lead = locale === "de" ? "Genau das nachlesen: " : "Read up on exactly this: ";
+    if (rightPage.includes(lead)) qpFail(`${locale}: a right answer still sends the reader to a page`);
+    const kindName = { concept: { de: "Idee", en: "Idea" }, formula: { de: "Formel", en: "Formula" }, lab: { de: "Lab", en: "Lab" } };
+    for (const [index, station] of QP.stations.entries()) {
+      const wrongBlock = cut(wrongPage, index), button = ([type, id], text) => `<button class="button ghost small" type="button" data-open-${type}="${id}">${text}${qpEsc(`${kindName[type][locale]} · ${app.title([type, id])}`)}</button>`;
+      const questions = wrongBlock.split('<fieldset class="question">').slice(1);
+      if (QP_ANCHORS[station.id]?.length !== station.checks.length) qpFail(`${station.id} has ${station.checks.length} questions but ${QP_ANCHORS[station.id]?.length ?? 0} anchors`);
+      for (const [i, check] of station.checks.entries()) {
+        if (!questions[i].split("</fieldset>")[0].includes(button(check.go, lead))) qpFail(`${locale}: ${station.id} question ${i + 1}, answered wrongly, does not offer ${check.go.join(" ")}`);
+        if (!qpTeaches(qpText(app.page(check.go), app), QP_ANCHORS[station.id][i][locale === "de" ? 0 : 1])) qpFail(`${locale}: ${check.go.join(" ")} does not contain "${QP_ANCHORS[station.id][i][locale === "de" ? 0 : 1]}", so it does not answer ${station.id} question ${i + 1}`);
+        qpChecks += 2;
+      }
+      // What the questions leave out, recomputed from the problems themselves.
+      const missing = station.core.filter(id => station.checks.every(check => !check.covers.includes(id))), total = station.core.reduce((sum, id) => sum + HP[`${station.a}:${id}`][0], 0), lost = missing.reduce((sum, id) => sum + HP[`${station.a}:${id}`][0], 0), show = value => String(value).replace(".", locale === "de" ? "," : ".");
+      const line = !missing.length ? (locale === "de" ? "Die Fragen berühren alle Probleme dieser Station." : "The questions touch every problem of this station.")
+        : locale === "de" ? `Die Fragen berühren ${station.core.length - missing.length} von ${station.core.length} Problemen (${show(total - lost)} von ${show(total)} Punkten). Nicht abgefragt: ${missing.join(", ")}.`
+        : `The questions touch ${station.core.length - missing.length} of ${station.core.length} problems (${show(total - lost)} of ${show(total)} points). Not asked: ${missing.join(", ")}.`;
+      const asked = (cut(blank, index).match(/<p class="muted small quick-asked">([\s\S]*?)<\/p>/) || ["", ""])[1].replace(/<[^>]+>/g, "");
+      if (asked !== line) qpFail(`${locale}: ${station.id} says "${asked}" instead of "${line}"`);
+      // The links lead with the pages behind the questions; every other link is folded, none is lost.
+      const links = cut(blank, index).split('<h3 class="quick-step">')[3], [front, folded = ""] = links.split('<details class="answer-disclosure quick-more">');
+      const opened = html => [...html.matchAll(/data-open-(lecture|concept|formula|lab)="([^"]+)"/g)].map(hit => `${hit[1]}:${hit[2]}`);
+      const targets = [...new Set(station.checks.map(check => check.go.join(":")))], everything = ["lecture", "concept", "formula", "lab"].flatMap(type => station[`${type}s`].map(id => `${type}:${id}`));
+      if (opened(front).join() !== targets.join()) qpFail(`${locale}: ${station.id} leads with ${opened(front).join(", ")} instead of ${targets.join(", ")}`);
+      if (opened(folded).sort().join() !== everything.filter(key => !targets.includes(key)).sort().join()) qpFail(`${locale}: ${station.id} folds ${opened(folded).join(", ")}, which is not the rest of its links`);
+      if (!folded.includes(locale === "de" ? `<summary>Vertiefung: ${opened(folded).length} weitere ` : `<summary>Go deeper: ${opened(folded).length} more `)) qpFail(`${locale}: ${station.id} miscounts its folded pages`);
+      qpChecks += 4;
+    }
+    // A record from before a question was added: the old answers keep their verdict, the new question stays open.
+    const grown = QP.stations.findIndex(station => station.checks.length > 3), older = QP.stations[grown];
+    app.setState({ [older.id]: { answers: older.checks.slice(0, 3).map(check => check.a) } });
+    if ((cut(app.markup(), grown).match(/<div class="feedback good">/g) || []).length !== 3 || /<div class="feedback bad">/.test(cut(app.markup(), grown))) qpFail(`${locale}: an older record of ${older.id} with three answers is not shown as three right answers and one open question`);
+    qpChecks += 3;
     const stations = blank.match(/data-quick-station="/g) || [];
     if (stations.length !== QP.stations.length) qpFail(`${locale}: ${stations.length} stations rendered instead of ${QP.stations.length}`);
     for (const station of QP.stations) {
@@ -21719,11 +21828,39 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
     qpBust(p => { p.later["a5:dpo_loss"] = "supplement"; p.stations.at(-1).core = p.stations.at(-1).core.filter(id => id !== "dpo_loss"); p.stations[0].core.push("x"); }), // unknown problem
     qpBust(p => { p.stations.find(s => s.id === "a5-pg").core.push("sft"); delete p.later["a5:sft"]; }), // supplement in the main path
     qpBust(p => { p.stations[2].checks[0].a = 3; }),                                       // answer key out of range
-    qpBust(p => { p.stations[3].checks[1].why.en = p.stations[3].checks[1].why.de; })      // untranslated explanation
+    qpBust(p => { p.stations[3].checks[1].why.en = p.stations[3].checks[1].why.de; }),     // untranslated explanation
+    qpBust(p => { p.stations[0].checks[0].covers = ["rope"]; }),                           // claims a problem of another station
+    qpBust(p => { p.stations[0].checks[0].covers = []; }),                                 // touches nothing
+    qpBust(p => { p.stations[0].checks[0].go = ["lab", "grpo"]; }),                        // sends the reader to an unlinked page
+    qpBust(p => { delete p.stations[0].checks[0].go; }),                                   // sends the reader nowhere
+    (() => { const copy = qpClone(); copy.stations.at(-1).checks[0].a = 0; return qpKeyVerdict(copy) !== ""; })(), // the SFT key as it stood until v200
+    !qpTeaches("ein Text ohne die Antwort", QP_ANCHORS["a1-bpe"][0][0]) && !qpTeaches("der", "der") // a page without the answer, an anchor too short to mean anything
   ];
   if (!qpCaught.every(Boolean)) qpFail(`fixture(s) ${qpCaught.map((c, i) => (c ? "" : i + 1)).filter(Boolean).join(", ")} not caught, so the audit cannot see`);
   qpChecks += qpCaught.length;
   console.log(`quick path OK: ${qpChecks} checks -- ${QP.stations.length} stations partition all ${Object.keys(HP).length} handout problems with nothing placed twice or dropped; without the optional supplement the quick path keeps ${qpSum("corePoints")} of ${qpSum("points")} points (${qpPct(qpSum("corePoints"), qpSum("points"))} %) for ${qpSum("coreGpu")} of ${qpSum("gpu")} GPU hours, per assignment ${qpMain.map(row => `${row.label} ${qpPct(row.corePoints, row.points)} %`).join(", ")}; the page prints these figures in both languages, a stored attempt renders right as right and wrong as wrong, and the next unmarked station is the one that opens`);
+}
+
+// ---- learner prose: what a page says is about the subject, not about its own making (v200) --------
+// Formula cards open with "which problem does this solve?". On 33 of them, and in two lab
+// descriptions, that field had turned into an audit log: which words the app had lacked, how often a
+// token stood in the markup, what an earlier version claimed -- up to 215 words before the first
+// symbol, where the median card needs 21. That record belongs in activity.md and in comments. The
+// phrase list is the defect as it was found; a new way of writing a log would pass it.
+{
+  const lpFail = message => { throw new Error(`learner prose: ${message}`); };
+  const LP_LOG = /Kettenkopf|chain head|\bim Markup\b|\bin the (?:whole )?markup\b|[Dd]ie App (?:hatte|nannte|kannte|führte|sagte|trug) |[Tt]he app (?:had|named|knew|carried|said|only said) |[Bb]isher (?:hatte|nannte|sagte) die App|[Uu]ntil now the app|\bindex\.html|\bi18n-en\.js|null Mal(?! vor –, und Lecture)|zero times(?! in the handout)/gu;
+  const lpFind = text => text.split("\n").flatMap((line, i) => /^\s*(?:\/\/|\*|\/\*|<!--|<script )/.test(line) ? [] : [...line.matchAll(LP_LOG)].map(hit => `line ${i + 1}: "${line.slice(Math.max(0, hit.index - 40), hit.index + 60).trim()}"`));
+  for (const [file, text] of [["index.html", source], ["i18n-en.js", englishSource]]) {
+    const hits = lpFind(text);
+    if (hits.length) lpFail(`${file} tells the reader about the platform's own history instead of the subject -- ${hits.slice(0, 3).join(" | ")}`);
+  }
+  // Fixtures: sentences that stood on a page before v200 are caught, a statement about a source is not.
+  const lpOld = ["Gegen den Kettenkopf geprüft fehlte sie auch in dieser App", "kamen im Markup null Mal vor", "Die App hatte nur die Byte-Zahl des Standardrings", "Until now the app only said that centering usually lowers the variance", "The app carried that table as the card", "appeared zero times in the app"];
+  const lpFine = ["das Wort kommt im Handout null Mal vor –, und Lecture 3 Folie 50", "the word appears zero times in the handout", "FP8 steht in dieser App als Speicherformat", "    // `409` stood zero times in the markup"];
+  const lpMissed = lpOld.filter(text => !lpFind(text).length), lpWrong = lpFine.filter(text => lpFind(text).length);
+  if (lpMissed.length || lpWrong.length) lpFail(`the phrase list misses ${JSON.stringify(lpMissed)} or objects to ${JSON.stringify(lpWrong)}`);
+  console.log(`learner prose OK: no line of the app or the English pack that a reader can see reports what the platform used to lack; ${lpOld.length} sentences of the old kind are caught and ${lpFine.length} legitimate ones pass`);
 }
 
 // ---- card kimi length: the length reward of slide 55 (v140) ----------------------------------
@@ -22290,7 +22427,7 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   const IVFFSIGMA = fig(Math.sqrt(ivSigma2(D, F)), 8), IVSEP = fig(F / D, 6), IVSEPINV = fig(D / F, 7);
 
   const ivExprTokens = () => ["f = d_in·σ²", "b = d_out·σ²", "f/b = d_in/d_out", "σ² = 2/(d_in+d_out) ⟺ f + b = 2"];
-  const ivPurposeTokens = locale => ["A1 §3.3.1", "vanishing or exploding gradients", ivDe(locale) ? "Assignment 3" : "assignment 3", "16384", "std = 1", "scales as sqrt(input_dim)", "Xavier initialization", ivDe(locale) ? "null Mal" : "zero times"];
+  const ivPurposeTokens = locale => ["A1 §3.3.1", "vanishing or exploding gradients", ivDe(locale) ? "Assignment 3" : "assignment 3", "16384", "std = 1", "scales as sqrt(input_dim)", "Xavier initialization"];
   const ivIntuitionTokens = locale => ivDe(locale)
     ? ["Eine Schraube, zwei Enden", "d_in Produkte", "d_out Produkte", "f/b = d_in/d_out", "quadratischen Tabelle", "2/(d_in+d_out)"]
     : ["One screw, two ends", "d_in products", "d_out products", "f/b = d_in/d_out", "square table", "2/(d_in+d_out)"];
@@ -26514,7 +26651,7 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
     bcChecks += bcHold("the pitfall", locale, t.pitfall, bcPitfall(locale));
     bcChecks += bcHold("the answer key", locale, t.answer, bcAnswer(locale));
     bcChecks += bcHold("the self-check", locale, t.check, ["2³³", "2³¹", "2³⁵", de ? "viermal so vielen Tokens" : "four times as many tokens"]);
-    bcChecks += bcHold("the purpose", locale, t.purpose, [`${W} B200`, `${M}`, `${bcGroup(locale, T)}`, "2³³", "train_model", "tokenize_data", "cascade-yield", "batch-windows", bcGroup(locale, C), de ? "mehr Tokens" : "more tokens"]);
+    bcChecks += bcHold("the purpose", locale, t.purpose, [`${W} B200`, `${M}`, `${bcGroup(locale, T)}`, "2³³", "train_model", "tokenize_data", bcGroup(locale, C), "cascade-yield", "batch-windows", de ? "mehr Tokens" : "more tokens"]);
     // The boundary of the model has to stand in the render, not only in a comment: every claim
     // below rests on uniform draws with replacement, and the card has to say so and say what it
     // leaves out, or the figures would read as statements about the real loader.
@@ -27745,7 +27882,7 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
       intuition: ["vLLM", de ? "vier der fünf" : "four of the five"],
       check: [`${K_ACC}`, "1"],
       expr: ["M_train", "M_infer", "M_logits", "V*"],
-      purpose: ["gpu_memory_utilization", "rlvr-systems", "memory-state", "kv-cache", `${MICRO}`]
+      purpose: ["rlvr-systems", "memory-state", "kv-cache", `${MICRO}`]
     };
   };
 
@@ -28165,7 +28302,7 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
       read: ["B·T·D·b", "B·T·V·b", "V/D", "A_head"],
       purpose: [de ? "§3.2 druckt" : "§3.2 prints", `${f(R, 4)} MiB`, `${f(BLOCKS / 1024, 4)} GiB`, `${g(L)}`,
         de ? "§3.1 schaut" : "§3.1 looks", de ? "§3.1.1 fusioniert" : "§3.1.1 fuses", de ? "§3.2.1 rekonstruiert" : "§3.2.1 recomputes",
-        "§9", "[batch, seq_len, vocab_size]", "B·T·V", "resource-accounting", "B·T·L·D", "compile-checkpoint"],
+        "§9", "[batch, seq_len, vocab_size]", "B·T·L·D", "B·T·V"],
       dims: [`${f(R, 4)} MiB`, `B = ${B}`, `T = ${g(T)}`, "FP32", "B·H·T²", "B·T·D", "cross_entropy", "log_softmax", "nll_loss", "m = 1", "m = 2", "checkpoint-segments", "memory-state", "embedding-params", "B·T·V"],
       intuition: ["FlashAttention"],
       check: [`${LB.l}`, `${f(head(B, T, V, BYTES, 1), 4)} MiB`, `${f(BLOCKS / 1024, 4)} GiB`]
@@ -30177,7 +30314,7 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
                   [n("5,0000"), 1], [n("1,000638"), 1], [n("1,010157"), 1], [n("1,078579"), 1]],
         intuition: [[n("1,7204650534"), 1], [n("1,96"), 1], [n("1,202801"), 1], [n("0,876125"), 1], [n("1,000000"), 1]],
         dims: [["Jensen", 1]],
-        purpose: [["scale_depth", 4], ["17", 1], ["mup-transfer", 2], ["mup-derivation", 1]],
+        purpose: [["scale_depth", 3], ["17", 1], ["mup-transfer", 1], ["mup-derivation", 1]],
         answer: [[n("1,7204650534"), 1], [n("1,7000000000"), 2], [n("7,8586"), 2], [n("1,010157"), 1],
                  [n("1,2038"), 1], [n("5,0000"), 1], ["4/3", 1]]
       };
@@ -30687,7 +30824,7 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
     const n = figure => locale === "de" ? figure
       : figure.replace(/\./gu, "\u0000").replace(/,/gu, ".").replace(/\u0000/gu, ",");
     return {
-      purpose: [["5MN + M", 1], ["3MN + 2M", 1], ["torch.compile", 1], ["HBM", 1], ["\u00a73.1", 2]],
+      purpose: [["5MN + M", 1], ["3MN + 2M", 1], ["torch.compile", 1], ["\u00a73.1", 2]],
       intuition: [[locale === "de" ? "exakt auf 2" : "exactly 2", 1],
                   [locale === "de" ? "\u00dcberlebende" : "survivors", 1]],
       pitfall: [["4 + 3/(2N)", 1], [n("4,25"), 1], [n("4,0005859375"), 2], [n("2.560"), 3],
@@ -31170,10 +31307,10 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   if (voOutside.length >= source.length + englishSource.length)
     voFail("the exclusion sweep cut nothing out, so its zero counts are vacuous");
   const voExclusive = [
-    ["0,0977", "0.0977"], ["same_storage", "same_storage"],
+    ["0,0977", "0.0977"],
     ["[[1, 4, 2], [5, 3, 6]]", "[[1, 4, 2], [5, 3, 6]]"],
     ["view size is not compatible", "view size is not compatible"],
-    ["gcd(1, 2) + 1", "gcd(1, 2) + 1"], ["stride(0)", "stride(0)"], ["stride(1)", "stride(1)"],
+    ["gcd(1, 2) + 1", "gcd(1, 2) + 1"],
     ["1·4 + 2·1 = 6", "1·4 + 2·1 = 6"], ["gcd(m−1, m−1) + 1", "gcd(m−1, m−1) + 1"],
     ["768×1024", "768×1024"], ["64×12", "64×12"]
   ];
@@ -31205,8 +31342,7 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   const VO_PINS = {
     expr: [["gcd(m\u22121, n\u22121) + 1", "gcd(m\u22121, n\u22121) + 1", 1],
            ["m = 1", "m = 1", 1], ["m = n", "m = n", 1]],
-    purpose: [["is_contiguous", "is_contiguous", 3], ["same_storage", "same_storage", 1],
-              ["stride(0)", "stride(0)", 1], ["stride(1)", "stride(1)", 1],
+    purpose: [["is_contiguous", "is_contiguous", 2],
               ["einstein_example3", "einstein_example3", 1],
               ["(3.072, 32, 1, 1.024)", "(3,072, 32, 1, 1,024)", 1],
               ["view size is not compatible", "view size is not compatible", 1],
@@ -31299,7 +31435,6 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
     voBust("en", "pitfall", "786,432", "786,431"),                     // the coprime worst case
     voBust("de", "pitfall", "(3.072, 32, 1, 1.024)", "(3.072, 32, 1, 1.025)"), // A1's own strides
     voBust("en", "purpose", "einstein_example3", "einstein_example4"), // the source of the counterexample
-    voBust("de", "purpose", "same_storage", "same_store"),             // a token that stood zero times
     voBust("en", "answer", "r·(n−1) = q·(m−1)", "r·(n−1) = q·(m−2)"),  // the equation F solves
     voBust("de", "answer", "gcd(m−1, m−1) + 1", "gcd(m−1, m−2) + 1"),  // its square specialisation
     voBust("en", "expr", "m = n", "m > n"),                            // the condition itself
@@ -31694,7 +31829,7 @@ ${sliceDeclaration(source, "expNum")}
     read: [["1,96", "1.96", 1]],
     purpose: [["estimated_jaccard", "estimated_jaccard", 1], [de(meModel[100].se, 4), en(meModel[100].se, 4), 1],
       [`X = ${meModel[100].admissible[0]}`, `X = ${meModel[100].admissible[0]}`, 1], [...pct(meModel[100].p), 1],
-      ["101", "101", 1], ["80/100 = 0,8", "80/100 = 0.8", 1]],
+      ["101", "101", 1]],
     vars: [["n = 100", "n = 100", 1], ["3/5 = 0,6", "3/5 = 0.6", 1], ["J = 0,5", "J = 0.5", 1], ["z = 1,96", "z = 1.96", 1]],
     intuition: [["1/√k", "1/√k", 2], ["k = 100", "k = 100", 1], ["0,010000000000000009", "0.010000000000000009", 1],
       ["59 und 61", "59 and 61", 1], ["0,59 − 0,6", "0.59 − 0.6", 1], [...pct(meP002), 1]],
@@ -31787,7 +31922,7 @@ ${sliceDeclaration(source, "expNum")}
     meBust("de", "answer", "24,0345 %", "24,0346 %"),          // why 0.02 barely helps
     meBust("en", "answer", "X = 46 to 74", "X = 45 to 74"),    // the three-SE window
     meBust("de", "pitfall", "0, 0,25, 0,5, 0,75 oder 1", "0, 0,25, 0,6, 0,75 oder 1"), // A4's lattice at k = 4
-    meBust("en", "purpose", "estimated_jaccard", "estimate_jaccard") // the token that stood zero times
+    meBust("en", "purpose", "estimated_jaccard", "estimate_jaccard") // lecture 14's own name for the quantity
   ];
   if (!meCaught.every(Boolean))
     meFail(`fixture(s) ${meCaught.map((caught, index) => caught ? "" : index + 1).filter(Boolean).join(", ")} not caught, so this block cannot see`);
@@ -39782,15 +39917,6 @@ ${sliceDeclaration(source, "expNum")}
     apChecks += 4;
   }
 
-  // The card's own claim about what the app lacked has to stay true of everything that is NOT it:
-  // no other German formula may start computing s*b*h behind its back without this card noticing.
-  {
-    const others = base.formulas.filter(item => item.id !== "activation-parallel-floor");
-    const carriers = others.filter(item => ["expr", "read", "purpose", "example", "pitfall"].some(field => (item[field] || "").includes("s·b·h")));
-    if (carriers.length) apFail(`${carriers.map(c => c.id).join(", ")} now computes s·b·h too, so the card's "kam null Mal vor" needs rewriting`);
-    apChecks++;
-  }
-
   // --- the slides the card leans on, named in both languages ---------------------------------------
   for (const [lang, card] of [["de", apCard], ["en", apEn]]) {
     const word = lang === "de" ? "Folie" : "slide";
@@ -40096,19 +40222,13 @@ ${sliceDeclaration(source, "expNum")}
   if (emCard.cat !== "Evaluation" || emEn.cat !== "Evaluation") emFail("the card is not in the evaluation category in both languages");
   emChecks += 10;
 
-  // The card's own claim about what the app lacked has to stay true of everything that is NOT it: the
-  // words may stand only inside this card and its answer, in either language.
+  // The card names the floor it is about, in both languages.
   {
     const cardLine = source.split("\n").find(line => line.includes('{id:"eval-metric-floor"'));
-    const answerLine = source.split("\n").find(line => line.includes('"eval-metric-floor": "'));
-    if (!cardLine || !answerLine) emFail("could not locate the card's own lines");
+    if (!cardLine) emFail("could not locate the card's own line");
     const germanWords = /Rateboden|Rateniveau|Emergenz|Zufallsniveau/g;
-    const outside = (source.match(germanWords) || []).length - (cardLine.match(germanWords) || []).length - (answerLine.match(germanWords) || []).length;
-    if (outside !== 0) emFail(`${outside} occurrence(s) of the floor's German words now stand outside the card, so its "null Mal" needs rewriting`);
     const enBlock = englishSource.slice(englishSource.indexOf('"eval-metric-floor": {'), englishSource.indexOf('"formulaRefs": {'));
     const englishWords = /guessing floor|guessing level|chance level|emergence/gi;
-    const enOutside = (englishSource.match(englishWords) || []).length - (enBlock.match(englishWords) || []).length;
-    if (enOutside !== 0) emFail(`${enOutside} occurrence(s) of the floor's English words now stand outside the card's English block`);
     if ((cardLine.match(germanWords) || []).length < 3 || (enBlock.match(englishWords) || []).length < 3) emFail("the card itself no longer names the floor it is about");
     emChecks += 3;
   }

@@ -1,6 +1,44 @@
 # Activity
 
-Iteration Counter: 79
+Iteration Counter: 80
+
+## v200 - 2026-12-16 - der Kurzcheck zeigt, was er nicht fragt, und wohin eine falsche Antwort fuehrt
+
+- Status: abgeschlossen. Geplanter Lauf, Zaehler 79 -> 80. Kettenkopf v199 (`f93b7ee`); der zugewiesene
+  Worktree `blissful-germain-321838` stand diesmal genau darauf, gebaut direkt auf seinem Branch
+  `claude/blissful-germain-321838`. Ahnenpruefung ueber alle Refs: nichts ausserhalb von v199.
+- **Frage des Laufs:** Haelt der regulaere Pfad, was sein Kurzcheck verspricht - dass ein "Kann ich" etwas
+  bedeutet und eine Luecke schnell geschlossen ist? Dafuer wurden alle Seiten in DE und EN gerendert und
+  jede der 41 Fragen gegen die Handouts und gegen die verlinkten Seiten gelesen.
+- **Befund 1, ein falscher Antwortschluessel.** Station `a5s-core` nannte "nur die Antworttokens" richtig
+  und verlangte in ihrer Aufgabe eine Antwortmaske. Das A5-Supplement §4.2.1 verlangt das Gegenteil: ein
+  verketteter Tokenstrom, Fenster fester Laenge, Loss auf jedem Token. Schluessel, Begruendung und
+  Aufgabe korrigiert; dazu dieselbe Behauptung in `rlvr-systems` und im Supplement-Themenblock.
+- **Befund 2, der Check schwieg ueber seine Luecken.** Grosse Probleme kamen kaum oder gar nicht vor
+  (Budgetplan und Vorhersage aus A3 `scaling_laws` mit 50 von 55 Punkten, 13 von 17 Punkten in `a2-calcs`, `baseline_calcs` u. a.). Dreizehn neue
+  Fragen; ueber dem Knopf "Kann ich" steht jetzt, wie viele Probleme und Punkte die Fragen beruehren und
+  welche Probleme nicht abgefragt sind.
+- **Befund 3, kein Weg aus der falschen Antwort.** Jede Frage nennt nun die eine Seite, die ihre Antwort
+  lehrt; nach einer falschen Antwort steht dort ein Knopf. Schritt 3 zeigt zuerst diese Seiten und klappt
+  den Rest ein. Gelesen mit 200 Woertern je Minute sind das ueber alle 17 Stationen 5,6 statt 19,2 Stunden.
+- **Befund 4, mehrere Antworten standen auf keiner verlinkten Seite.** Ergaenzt: Broadcast der Startgewichte
+  und Hooks mit wait() (`ddp-zero-fsdp`), Flash-Backward in PyTorch statt Triton (`flash-backward`), gleiche
+  Textextraktion und Grenzfaelle (`filtering-mechanics`), A1s True = erlaubt (`causal-mask`), Ueberlauf
+  ohne Maximum-Abzug (Karte `softmax`), das Rueckgabepaar der Masker (`mask-pii`).
+- **Befund 5, Entwicklungsprotokoll auf Lernseiten.** 33 Formelkarten und 2 Labs erzaehlten im Feld
+  "Welches Problem loest das?", was der App frueher fehlte (bis 215 statt 21 Woerter). Rund 2.050 Woerter
+  ueber beide Sprachen entfernt; eine davon behauptete zudem faelschlich, die App trage noch einen
+  falschen Antwortschluessel.
+- **Guard:** `quick path` prueft Antwortschluessel gegen von Hand gelesene Phrasen, jede Zielseite gegen
+  eine Ankerphrase in DE und EN, die Abdeckungszeile, die Linkaufteilung und alte Antwortstaende. Neuer
+  Block `learner prose` haelt Protokolltext von den Seiten fern. Zwei alte Teilpruefungen, die nur den
+  entfernten Protokolltext stuetzten, sind weg.
+- **Mutationstest: 41 Mutanten, 41 gefangen**, zwei gruene Kontrollen. Grenze: Welche Probleme eine Frage
+  "beruehrt", ist ein redaktionelles Urteil; der Guard prueft nur, dass sie zur Station gehoeren.
+- **Kein Browsertest** (Serverstart braucht eine Freigabe); die Stationen sind headless in beiden Sprachen
+  gerendert, mit leerem, richtigem, falschem und altem Antwortstand.
+- Cache-Bump auf **v176** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## v199 - 2026-12-15 - ZeRO-3 teilt keine Aktivierungen, und Etappe 3 nennt jetzt ihre Zahl
 
