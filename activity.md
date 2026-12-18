@@ -2,6 +2,45 @@
 
 Iteration Counter: 80
 
+## v201 - 2026-12-16 - Deep Review des Shortcuts: Labs, die ihre korrigierte Etappe noch kritisierten
+
+- Status: abgeschlossen. Manueller Lauf auf Nutzerwunsch ("deep review, bugs, UI improvements"), Zaehler
+  unveraendert. Kettenkopf v200 (`de7ba26`), gebaut im Scratchpad-Worktree auf `claude/deep-review-v201`.
+  Ahnenpruefung ueber alle Branches und `git status` aller Worktrees: nichts ueber v200 hinaus.
+- **Browsertest nachgeholt** (offen seit v195): Shortcut-Ansicht, Stationsansicht des regulaeren Pfads und
+  die Labs `causal-invariance`, `kv-equivalence`, `precision-thresholds`, `zero-stage-evidence` in DE und EN,
+  Desktop und 360 px. Keine Konsolenfehler, kein `undefined`, kein horizontaler Ueberlauf; jeder sichtbare
+  Regler bewegt die Anzeige, in `causal-invariance` sind die im jeweiligen Modus inerten Regler ausgeblendet.
+  Kurzcheck -> "Kann ich" -> naechste Etappe klappt auf und wird angescrollt.
+- **Befund 1, Labs widersprachen den Etappen, die sie korrigiert hatten.** v196/v197 haben Etappe 1, 2 und 4
+  berichtigt, die Labs sagten aber weiter, was dort fehle: "Eine der drei fehlt in der Etappe ganz",
+  "keine der beiden Stellen sagt", "Die vierte Zeile ist die, die in der Etappe fehlt", "Was die Zeile
+  nicht sagt", "Die Etappe optimiert den Posten ...", "den die Etappe nicht ausspricht", "nirgends stand",
+  "stand bis zu dieser Version in der Etappe selbst". Acht Saetze in `precision-thresholds` und
+  `kv-equivalence` umformuliert, in DE und EN; die Sache bleibt, die Behauptung ueber die Etappe faellt weg.
+- **Befund 2, Etappe 2 nummerierte (5), (7), (6),** und der eingeschobene Punkt begann mit einem Pruefbefund
+  ("die einzige der vier, die keine nennt"). Jetzt "Gegenprobe zu (5):" an derselben Stelle.
+- **Befund 3, Scheingenauigkeit in der Skizze.** Etappe 4 nannte "16,9 ms" und zwei Zeilen spaeter
+  "16,9408 ms"; neun Zahlen mit vier Nachkommastellen in einer Whiteboard-Skizze. Etappe 2 und 4 runden
+  jetzt auf eine Stelle wie der Rest ihrer Skizze; das Lab behaelt vier.
+- **Befund 4, H/H_kv ohne Bedingung.** Kernsatz und Erklaerung zu Frage 2 in Etappe 2 nannten die
+  Attention-Intensitaet allgemein H/H_kv; Punkt (5) sagt richtig, nur bei BF16-Cache. Angeglichen.
+- **Befund 5, fuenf deutsche Labels auf englischen Seiten:** "KV-Heads H_kv · bei H = 4 Query-Heads",
+  "Decode-Schritte k" (`kv-equivalence`), "A1 · kausale Maske" (`causal-invariance`), "Gewichtstabelle"
+  (`init-scale`), "max_runtime_seconds je Lauf" (`run-budget-ledger`). Ursache: `panel i18n` fragte nur die
+  getippte Wortliste `GERMAN_WORDS`, und ein kurzes Label traegt keines ihrer Funktionswoerter.
+- **UI:** Die Fortschrittszeile des Shortcuts klebte ohne Abstand am Hinweiskasten; jetzt 0,8rem.
+- **Guard:** `panel i18n` nimmt das korpusabgeleitete Vokabular als zweites Signal, beim Erkennen und beim
+  Pruefen der Uebersetzung (197 Labels erkennt nur dieses), mit Mindestzahl und drei Fixtures.
+  `learner prose` kennt die neuen Protokollphrasen (5 neue Fixtures alt, 2 neue legitim). `shortcut path`
+  und `precision-thresholds` verlangen die gerundeten Zahlen, jede in ihrem Satzteil, weil 16,9 und 62,2
+  in Etappe 4 auch anderswo stehen.
+- **Mutationstest: 24 Mutanten (inkl. Kontrolle), 23 gefangen vom zustaendigen Block, Kontrolle gruen;**
+  dazu 5 von 5 entfernte Label-Uebersetzungen von `panel i18n` gefangen.
+- Cache-Bump auf **v177** (sw.js zweimal, index.html, README).
+- Commit und Veroeffentlichung am 2026-12-18 vom Nutzer beauftragt: `origin/main` (`781cdad`, Cache v114) ist
+  Vorfahr der Kette, also Fast-Forward ohne Merge.
+
 ## v200 - 2026-12-16 - der Kurzcheck zeigt, was er nicht fragt, und wohin eine falsche Antwort fuehrt
 
 - Status: abgeschlossen. Geplanter Lauf, Zaehler 79 -> 80. Kettenkopf v199 (`f93b7ee`); der zugewiesene

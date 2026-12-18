@@ -10057,22 +10057,35 @@ if (panelHits.length < 40)
   throw new Error(`panel i18n: only ${panelHits.length} lab panels found, the markup builder must have changed shape`);
 if (panelFunctions.length < 2)
   throw new Error(`panel i18n: only ${panelFunctions.length} function-built panels found, the two known ones must stay swept`);
-let panelNodes = 0, panelGerman = 0;
+// Until v201 this loop asked GERMAN_WORDS alone, and a short control label carries none of its
+// function words: "KV-Heads H_kv · bei H = 4 Query-Heads", "Decode-Schritte k", "Gewichtstabelle"
+// and two more stood German on English screens in four labs. The corpus-derived vocabulary below
+// is the second, independent signal -- on the way in and on the way out.
+const panelIsGerman = text => GERMAN_WORDS.test(text) || germanResidueWords(text).length > 0;
+let panelNodes = 0, panelGerman = 0, panelByCorpus = 0;
 const panelLabs = new Set();
 for (const hit of panelHits) {
   const body = panelStaticText(hit.start);
   for (const node of body.matchAll(/>([^<>]+)</gu)) {
     const text = decodeEntities(node[1].replace(/\s+/gu, " ").trim());
-    if (text.length < 3 || !GERMAN_WORDS.test(text)) continue;
+    if (text.length < 3 || !panelIsGerman(text)) continue;
     panelGerman++;
+    if (!GERMAN_WORDS.test(text)) panelByCorpus++;
     panelLabs.add(hit.id);
     const english = panelTranslator(text);
-    if (GERMAN_WORDS.test(english))
+    if (panelIsGerman(english))
       throw new Error(`panel i18n: the ${hit.id} panel prints "${text.slice(0, 80)}" and an English reader still reads German there`);
     panelNodes++;
   }
 }
-console.log(`panel i18n OK: ${panelGerman} German text nodes across ${panelLabs.size} lab panels reach the DOM without tr(), every one of them translated`);
+// The corpus half has to be doing work, or the word list is back to deciding alone. 197 labels
+// were found by it alone when it was switched on.
+if (panelByCorpus < 150)
+  throw new Error(`panel i18n: only ${panelByCorpus} panel labels were recognised as German by the corpus vocabulary alone, so the second signal has stopped reaching the labels the word list cannot see`);
+for (const label of ["KV-Heads H_kv · bei H = 4 Query-Heads", "Decode-Schritte k", "Gewichtstabelle"])
+  if (GERMAN_WORDS.test(label) || !panelIsGerman(label))
+    throw new Error(`panel i18n: "${label}" is no longer a label only the corpus recognises, so this fixture no longer proves the second signal`);
+console.log(`panel i18n OK: ${panelGerman} German text nodes across ${panelLabs.size} lab panels reach the DOM without tr(), every one of them translated (${panelByCorpus} recognised by the corpus vocabulary alone)`);
 
 
 // ---- English render: what a lab actually prints to an English reader ------------------
@@ -21849,15 +21862,19 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
 // phrase list is the defect as it was found; a new way of writing a log would pass it.
 {
   const lpFail = message => { throw new Error(`learner prose: ${message}`); };
-  const LP_LOG = /Kettenkopf|chain head|\bim Markup\b|\bin the (?:whole )?markup\b|[Dd]ie App (?:hatte|nannte|kannte|führte|sagte|trug) |[Tt]he app (?:had|named|knew|carried|said|only said) |[Bb]isher (?:hatte|nannte|sagte) die App|[Uu]ntil now the app|\bindex\.html|\bi18n-en\.js|null Mal(?! vor –, und Lecture)|zero times(?! in the handout)/gu;
+  const LP_LOG = /Kettenkopf|chain head|\bim Markup\b|\bin the (?:whole )?markup\b|[Dd]ie App (?:hatte|nannte|kannte|führte|sagte|trug) |[Tt]he app (?:had|named|knew|carried|said|only said) |[Bb]isher (?:hatte|nannte|sagte) die App|[Uu]ntil now the app|\bindex\.html|\bi18n-en\.js|null Mal(?! vor –, und Lecture)|zero times(?! in the handout)|bis zu dieser Version|until this version|in der Etappe fehlt|missing from the stage|die keine nennt|that names none|den die Etappe nicht ausspricht|the stage does not spell out|[Ww]as die Zeile nicht sagt|[Ww]hat the line does not say/gu;
   const lpFind = text => text.split("\n").flatMap((line, i) => /^\s*(?:\/\/|\*|\/\*|<!--|<script )/.test(line) ? [] : [...line.matchAll(LP_LOG)].map(hit => `line ${i + 1}: "${line.slice(Math.max(0, hit.index - 40), hit.index + 60).trim()}"`));
   for (const [file, text] of [["index.html", source], ["i18n-en.js", englishSource]]) {
     const hits = lpFind(text);
     if (hits.length) lpFail(`${file} tells the reader about the platform's own history instead of the subject -- ${hits.slice(0, 3).join(" | ")}`);
   }
   // Fixtures: sentences that stood on a page before v200 are caught, a statement about a source is not.
-  const lpOld = ["Gegen den Kettenkopf geprüft fehlte sie auch in dieser App", "kamen im Markup null Mal vor", "Die App hatte nur die Byte-Zahl des Standardrings", "Until now the app only said that centering usually lowers the variance", "The app carried that table as the card", "appeared zero times in the app"];
-  const lpFine = ["das Wort kommt im Handout null Mal vor –, und Lecture 3 Folie 50", "the word appears zero times in the handout", "FP8 steht in dieser App als Speicherformat", "    // `409` stood zero times in the markup"];
+  // v201 adds the second kind: a lab that corrected a shortcut stage and kept saying what the stage
+  // lacked after the stage had been fixed -- five sentences in precision-thresholds and kv-equivalence.
+  const lpOld = ["Gegen den Kettenkopf geprüft fehlte sie auch in dieser App", "kamen im Markup null Mal vor", "Die App hatte nur die Byte-Zahl des Standardrings", "Until now the app only said that centering usually lowers the variance", "The app carried that table as the card", "appeared zero times in the app",
+    "Die zweite Fehlannahme ist feiner und stand bis zu dieser Version in der Etappe selbst", "The fourth row is the one missing from the stage.", "Die vierte Zeile ist die, die in der Etappe fehlt.", "Beide Zahlen stimmen. Was die Zeile nicht sagt: An ihrer eigenen Stellung", "– it is the only one of the four that names none."];
+  const lpFine = ["das Wort kommt im Handout null Mal vor –, und Lecture 3 Folie 50", "the word appears zero times in the handout", "FP8 steht in dieser App als Speicherformat", "    // `409` stood zero times in the markup",
+    "Die vierte Zeile entscheidet, welche Schwelle zuerst kommt.", "Stage 4 recommends FP8 weights, and the weight share of TPOT really does halve"];
   const lpMissed = lpOld.filter(text => !lpFind(text).length), lpWrong = lpFine.filter(text => lpFind(text).length);
   if (lpMissed.length || lpWrong.length) lpFail(`the phrase list misses ${JSON.stringify(lpMissed)} or objects to ${JSON.stringify(lpWrong)}`);
   console.log(`learner prose OK: no line of the app or the English pack that a reader can see reports what the platform used to lack; ${lpOld.length} sentences of the old kind are caught and ${lpFine.length} legitimate ones pass`);
@@ -40476,7 +40493,7 @@ ${sliceDeclaration(source, "expNum")}
         [math, `${f(w16 / 1e9, 1)} GB / ${f(BW / 1e12, 2)} TB/s = ${f(w16 / BW * 1e3, 1)} ms`],
         [math, `${de ? "über" : "over"} 8 GPUs ${f(w16 / (8 * BW) * 1e3, 1)} ms`], [math, `≈ ${Math.round(8 * BW / w16)} ${de ? "Tokens/s" : "tokens/s"}`],
         [math, de ? `ab B ≈ ${Math.round(kneeAt(2))} compute-bound` : `compute-bound from B ≈ ${Math.round(kneeAt(2))}`],
-        [math, `${f(kneeAt(1), 4)}`], [math, `${f(kneeAt(0.5), 4)}`],
+        [math, de ? `In FP8 liegt das Knie bei ≈ ${f(kneeAt(1), 1)}, in W4A16 bei ≈ ${f(kneeAt(0.5), 1)}.` : `In FP8 the knee sits at ≈ ${f(kneeAt(1), 1)}, in W4A16 at ≈ ${f(kneeAt(0.5), 1)}.`],
         [math, de ? `ab B ≈ ${Math.round(w16 / (kv * ctx4))} mehr Byte als die Gewichte` : `more bytes than the weights from B ≈ ${Math.round(w16 / (kv * ctx4))}`],
         [math, de ? `Intensität ${attnAt(2)} memory-bound` : `memory-bound at intensity ${attnAt(2)}`],
         [math, `D = ${f(tokens / 1e12, 2)} ${de ? "Billionen" : "trillion"}`], [math, `C = 6ND = ${s(flops, 2)} FLOPs`],
@@ -41308,17 +41325,22 @@ ${sliceDeclaration(source, "expNum")}
     const mathBody = locale => [...scpMath.solution.map(line => line[locale]), ...scpMath.focus.map(item => item.d[locale])].join(" ");
     let pthNeedles = 0;
     for (const locale of ["de", "en"]) {
+      // v201: the stage prints these at one decimal, like every other figure of its sketch, and the
+      // lab keeps four. A one-decimal figure is not unique in the stage (16,9 also stands in the line
+      // above, 62,2 twice in this one), so each is required inside the clause that names it.
+      const de = locale === "de", r1 = value => fx(value, 1, locale);
+      const drop1 = r1(num(mul(F(100n), add(one, mul(F(-1n), div(serve[1].floor, serve[0].floor))))));
+      const [floor0, floor1, floor2] = serve.map(row => r1(num(row.floor) * 1e3));
+      const [share0, share1] = [serve[0].share, serve[1].share].map(value => r1(num(value)));
+      const cross0 = r1(num(exact(two, two, 64n, 4096n, 4n).crossover)), cross1 = r1(num(fp8.crossover));
+      const knee1 = r1(num(exact(one, two, 1n, 1n, 1n).knee)), knee2 = r1(num(exact(half, two, 1n, 1n, 1n).knee));
       const needles = [
-        [serveBody, fx(num(mul(F(100n), add(one, mul(F(-1n), div(serve[1].floor, serve[0].floor))))), 4, locale), "the drop at FP8 weights"],
-        [serveBody, fx(num(serve[0].floor) * 1e3, 4, locale), "the BF16 floor"],
-        [serveBody, fx(num(serve[1].floor) * 1e3, 4, locale), "the FP8 floor"],
-        [serveBody, fx(num(serve[2].floor) * 1e3, 4, locale), "the floor with both halved"],
-        [serveBody, fx(num(serve[0].share), 4, locale), "the BF16 weight share"],
-        [serveBody, fx(num(serve[1].share), 4, locale), "the FP8 weight share"],
-        [serveBody, fx(num(exact(two, two, 64n, 4096n, 4n).crossover), 4, locale), "the BF16 crossover"],
-        [serveBody, fx(num(fp8.crossover), 4, locale), "the FP8 crossover"],
-        [mathBody, fx(num(exact(one, two, 1n, 1n, 1n).knee), 4, locale), "the FP8 knee"],
-        [mathBody, fx(num(exact(half, two, 1n, 1n, 1n).knee), 4, locale), "the W4A16 knee"],
+        [serveBody, de ? `nur um ${drop1} % (${floor0} → ${floor1} ms)` : `by only ${drop1} % (${floor0} → ${floor1} ms)`, "the drop at FP8 weights, with the BF16 and FP8 floors"],
+        [serveBody, de ? `mit quantisiertem Cache (${floor2} ms)` : `with a quantised cache (${floor2} ms)`, "the floor with both halved"],
+        [serveBody, de ? `von ${share0} % auf ${share1} %` : `from ${share0} % to ${share1} %`, "the BF16 and FP8 weight shares"],
+        [serveBody, de ? `wieder bei ${share0} %` : `back at ${share0} %`, "the weight share restored by a quantised cache"],
+        [serveBody, de ? `von B ≈ ${cross0} auf ${cross1}` : `from B ≈ ${cross0} to ${cross1}`, "the BF16 and FP8 crossovers"],
+        [mathBody, de ? `bei ≈ ${knee1}, in W4A16 bei ≈ ${knee2}` : `at ≈ ${knee1}, in W4A16 at ≈ ${knee2}`, "the FP8 and W4A16 knees"],
         [mathBody, locale === "de" ? "B_w = I · b_w/2" : "B_w = I · b_w/2", "the general knee formula"],
         [mathBody, "2H/(H_kv · b_kv)", "the general attention-intensity formula"]
       ];
@@ -41569,7 +41591,7 @@ ${sliceDeclaration(source, "expNum")}
   }
 
   // (f) The general formulas have to stand in the stage exactly once each. A needle without a
-  // count is silent about a second copy, and point (7) carries the same formula for its own
+  // count is silent about a second copy, and the cross-check of (5) carries the same formula for its own
   // reason -- so one of the two could be broken while the needle still matched.
   {
     const mathAll = locale => scpMath.solution.map(line => line[locale]).join("\n");

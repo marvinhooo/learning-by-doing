@@ -2403,3 +2403,16 @@
   Loss auf jedem Token). Antwortmasken gehoeren zum RLVR-Teil von A5 und zu anderen SFT-Rezepten.
 - **Pruefbefunde gehoeren nicht in Lerntext.** "Fehlte im Markup", "Kettenkopf", "die App hatte" stehen in
   activity.md und Kommentaren; der Guard `learner prose` haelt sie von den Seiten fern.
+
+## v201 (2026-12-16): ein Lab, das seine Etappe korrigiert, muss nachziehen
+
+- **Korrigiert ein Lauf eine Lernseite, weil ein Lab sie widerlegt hat, muss das Lab im selben Lauf
+  umformuliert werden.** Sonst sagt es weiter "fehlt in der Etappe", waehrend die Etappe es laengst sagt
+  (v196/v197 -> acht Saetze in `precision-thresholds` und `kv-equivalence`). Die Sache bleibt im Lab, die
+  Behauptung ueber die andere Seite faellt weg. `learner prose` kennt diese Phrasen jetzt.
+- **Kurze Labels tragen keine deutschen Funktionswoerter.** `panel i18n` fragt deshalb zusaetzlich das
+  korpusabgeleitete Vokabular (`germanResidueWords`); 197 Panel-Labels erkennt nur dieses.
+- **Skizzen runden wie ein Whiteboard, Labs messen.** Shortcut-Etappen nennen eine Nachkommastelle, das
+  Lab behaelt vier. Eine gerundete Zahl ist in ihrer Etappe nicht eindeutig (16,9 steht zweimal), also
+  verlangt der Guard sie im Satzteil, der sie benennt.
+
