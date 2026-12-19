@@ -1,0 +1,2771 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Interaktive Video-Illustration zu Attention Is All You Need (Vaswani et al., 2017) mit Voiceover auf Deutsch und Englisch.">
+  <meta name="theme-color" content="#060d1f">
+  <title>Attention Is All You Need — Animierter Explainer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-0: #050a18;
+      --bg-1: #09132b;
+      --bg-2: #0c1b3a;
+      --surface: rgba(12, 22, 44, 0.78);
+      --surface-solid: #0d1831;
+      --surface-elev: rgba(19, 34, 66, 0.85);
+      --border: rgba(125, 162, 220, 0.22);
+      --border-strong: rgba(125, 162, 220, 0.42);
+      --text: #f3f6fc;
+      --muted: #9eb0cc;
+      --dim: #6f83a3;
+      --gold: #f7be4a;
+      --gold-soft: rgba(247, 190, 74, 0.16);
+      --gold-glow: rgba(247, 190, 74, 0.45);
+      --cyan: #48c9ff;
+      --cyan-soft: rgba(72, 201, 255, 0.14);
+      --teal: #53dfc6;
+      --teal-soft: rgba(83, 223, 198, 0.14);
+      --violet: #a78bfa;
+      --coral: #ff7b89;
+      --sans: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(62rem 36rem at 14% 8%, rgba(45, 96, 196, 0.16), transparent 60%),
+        radial-gradient(48rem 32rem at 86% 18%, rgba(247, 190, 74, 0.08), transparent 62%),
+        radial-gradient(50rem 36rem at 55% 96%, rgba(72, 201, 255, 0.08), transparent 60%),
+        linear-gradient(180deg, var(--bg-0) 0%, var(--bg-1) 52%, var(--bg-0) 100%);
+      color: var(--text);
+      font-family: var(--sans);
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(148, 179, 226, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 179, 226, 0.035) 1px, transparent 1px);
+      background-size: 46px 46px;
+      mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, #000 35%, transparent 100%);
+      z-index: 0;
+    }
+
+    button, a { font: inherit; color: inherit; }
+    button:focus-visible, a:focus-visible, input:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 2px;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      min-height: 100dvh;
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding:
+        max(14px, env(safe-area-inset-top))
+        max(18px, env(safe-area-inset-right))
+        max(16px, env(safe-area-inset-bottom))
+        max(18px, env(safe-area-inset-left));
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto 1fr auto auto;
+      gap: 10px;
+    }
+    .app > * { min-width: 0; max-width: 100%; }
+
+    /* Top Header Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-decoration: none;
+      white-space: nowrap;
+      max-width: 100%;
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .pill:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+    .pill.back-btn {
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .brand-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 10px var(--gold);
+    }
+    .brand-title {
+      color: var(--text);
+      font-weight: 700;
+    }
+    .chapter-pill {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--text);
+      cursor: pointer;
+      border-color: rgba(247, 190, 74, 0.34);
+      background: rgba(15, 28, 56, 0.88);
+    }
+    .chapter-pill strong {
+      color: var(--gold);
+      font-weight: 700;
+    }
+    .lang-switch {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+    }
+    .lang-switch button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: all 140ms ease;
+    }
+    .lang-switch button.active {
+      background: rgba(72, 201, 255, 0.18);
+      color: var(--cyan);
+      box-shadow: inset 0 0 0 1px rgba(72, 201, 255, 0.45);
+    }
+
+    /* Scene Title */
+    .scene-header {
+      text-align: center;
+      padding: 2px 10px 0;
+    }
+    .scene-header h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 2.75vw, 2.18rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      background: linear-gradient(180deg, #ffffff 0%, #dce7f8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .scene-header p {
+      margin: 6px auto 0;
+      max-width: 760px;
+      color: var(--muted);
+      font-size: clamp(0.86rem, 1.3vw, 1.02rem);
+      line-height: 1.4;
+    }
+
+    /* Canvas Stage */
+    .stage-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 260px;
+      width: 100%;
+    }
+    .stage-frame {
+      position: relative;
+      width: 100%;
+      max-width: 1280px;
+      aspect-ratio: 1280 / 510;
+      border-radius: 20px;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 68% 58% at 50% 48%, rgba(28, 52, 98, 0.28), transparent 72%),
+        rgba(6, 13, 29, 0.46);
+      border: 1px solid rgba(125, 162, 220, 0.14);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+    canvas#stage {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: manipulation;
+    }
+    .stage-overlay-start {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: rgba(5, 10, 24, 0.44);
+      backdrop-filter: blur(2px);
+      transition: opacity 280ms ease;
+      cursor: pointer;
+    }
+    .stage-overlay-start.hidden {
+      display: none;
+    }
+    .big-play {
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      border: 2px solid rgba(247, 190, 74, 0.85);
+      background: radial-gradient(circle at 35% 30%, rgba(247, 190, 74, 0.32), rgba(14, 27, 56, 0.92));
+      color: #fff;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: 0 0 42px rgba(247, 190, 74, 0.35), 0 16px 36px rgba(0, 0, 0, 0.5);
+      transition: transform 180ms ease, box-shadow 180ms ease;
+    }
+    .big-play:hover {
+      transform: scale(1.06);
+      box-shadow: 0 0 56px rgba(247, 190, 74, 0.5), 0 18px 40px rgba(0, 0, 0, 0.55);
+    }
+    .big-play svg { width: 32px; height: 32px; margin-left: 4px; fill: var(--gold); }
+    .start-hint {
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(8, 16, 35, 0.88);
+      border: 1px solid rgba(247, 190, 74, 0.36);
+      font-size: 0.85rem;
+      color: var(--text);
+      font-weight: 600;
+    }
+    .explore-badge {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(9, 19, 43, 0.85);
+      border: 1px solid rgba(72, 201, 255, 0.35);
+      color: var(--cyan);
+      font-size: 0.74rem;
+      font-weight: 600;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 220ms ease;
+    }
+    .explore-badge.visible { opacity: 1; }
+
+    /* Subtitle Caption Pill */
+    .caption-wrap {
+      display: flex;
+      justify-content: center;
+      min-height: 52px;
+      align-items: center;
+      padding: 0 8px;
+    }
+    .caption {
+      max-width: 940px;
+      padding: 10px 20px;
+      border-radius: 14px;
+      background: rgba(8, 16, 34, 0.88);
+      border: 1px solid rgba(125, 162, 220, 0.24);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      color: #f4f7fd;
+      font-size: clamp(0.9rem, 1.38vw, 1.08rem);
+      font-weight: 560;
+      line-height: 1.42;
+      text-align: center;
+      letter-spacing: -0.005em;
+    }
+
+    /* Bottom Video Player Control Bar */
+    .player-bar {
+      width: 100%;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: rgba(9, 18, 38, 0.86);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 14px 42px rgba(0, 0, 0, 0.42);
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 36px;
+      min-width: 36px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(20, 35, 66, 0.7);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 140ms ease;
+    }
+    .ctrl-btn:hover {
+      background: rgba(31, 52, 94, 0.9);
+      border-color: var(--border-strong);
+    }
+    .ctrl-btn.primary {
+      background: linear-gradient(135deg, rgba(247, 190, 74, 0.24), rgba(72, 201, 255, 0.16));
+      border-color: rgba(247, 190, 74, 0.58);
+      color: #fff;
+      min-width: 92px;
+    }
+    .ctrl-btn.primary:hover {
+      background: linear-gradient(135deg, rgba(247, 190, 74, 0.34), rgba(72, 201, 255, 0.24));
+    }
+    .ctrl-btn.icon-only {
+      padding: 0;
+      width: 36px;
+    }
+    .ctrl-btn.muted {
+      color: var(--dim);
+      border-color: rgba(111, 131, 163, 0.24);
+    }
+    .ctrl-btn svg {
+      width: 15px;
+      height: 15px;
+      fill: currentColor;
+      flex-shrink: 0;
+    }
+
+    /* Timeline Scrubber */
+    .timeline-area {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 140px;
+    }
+    .scrubber {
+      position: relative;
+      flex: 1;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+    .scrubber-track {
+      position: relative;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(125, 162, 220, 0.22);
+      overflow: visible;
+    }
+    .scrubber-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--gold) 0%, var(--cyan) 100%);
+      box-shadow: 0 0 12px rgba(72, 201, 255, 0.45);
+    }
+    .scrubber-thumb {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: #fff;
+      border: 2.5px solid var(--gold);
+      box-shadow: 0 0 12px var(--gold-glow);
+      transition: transform 120ms ease;
+      pointer-events: none;
+    }
+    .scrubber:hover .scrubber-thumb { transform: translate(-50%, -50%) scale(1.18); }
+    .scrubber-tick {
+      position: absolute;
+      top: -4px;
+      width: 2px;
+      height: 14px;
+      border-radius: 1px;
+      background: rgba(255, 255, 255, 0.34);
+      transform: translateX(-1px);
+      pointer-events: none;
+    }
+    .scrubber-tooltip {
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 0;
+      transform: translateX(-50%);
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: #0a142b;
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-size: 0.74rem;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 100ms ease;
+      z-index: 10;
+    }
+    .scrubber:hover .scrubber-tooltip { opacity: 1; }
+    .time-readout {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .time-readout strong { color: var(--text); }
+
+    /* Chapters Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.62);
+      backdrop-filter: blur(4px);
+      z-index: 40;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .chapters-modal {
+      width: min(760px, 100%);
+      max-height: 84dvh;
+      overflow: auto;
+      padding: 22px;
+      border-radius: 20px;
+      background: #0b1630;
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6);
+    }
+    .chapters-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .chapters-modal-head h2 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+    .chapter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 10px;
+    }
+    .chapter-card {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(18, 32, 62, 0.72);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+    .chapter-card:hover {
+      border-color: var(--border-strong);
+      background: rgba(24, 42, 80, 0.9);
+    }
+    .chapter-card.active {
+      border-color: rgba(247, 190, 74, 0.65);
+      background: rgba(247, 190, 74, 0.1);
+    }
+    .chapter-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--gold);
+    }
+    .chapter-card-top span:last-child { color: var(--muted); }
+    .chapter-card-title { font-weight: 700; font-size: 0.94rem; }
+    .chapter-card-sub { color: var(--muted); font-size: 0.79rem; line-height: 1.35; }
+
+    /* Mobile Responsive */
+    @media (max-width: 920px) {
+      .player-bar {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+      }
+      .ctrl-group.left { justify-content: center; flex-wrap: wrap; }
+      .ctrl-group.right { justify-content: center; flex-wrap: wrap; }
+      .timeline-area { width: 100%; min-width: 0; }
+      .stage-frame { aspect-ratio: 1280 / 610; }
+      .pill.hide-sm { display: none; }
+    }
+    @media (max-width: 600px) {
+      .app { padding: 10px 10px 14px; gap: 8px; }
+      .topbar { gap: 6px; }
+      .topbar-left, .topbar-right { gap: 6px; min-width: 0; max-width: 100%; }
+      .pill { padding: 5px 10px; font-size: 0.74rem; gap: 6px; }
+      .scene-header { padding: 0 2px; }
+      .scene-header h1 { font-size: 1.24rem; overflow-wrap: anywhere; }
+      .scene-header p { font-size: 0.78rem; }
+      .explore-badge { top: 6px; right: 8px; font-size: 0.64rem; padding: 3px 8px; max-width: calc(100% - 16px); }
+      .ctrl-btn { min-height: 40px; padding: 0 10px; }
+      .ctrl-btn.icon-only { width: 40px; }
+      .ctrl-btn.primary { min-width: 82px; }
+      .caption-wrap { padding: 0; min-height: 44px; }
+      .caption { padding: 8px 12px; font-size: 0.82rem; width: 100%; max-width: 100%; }
+      .big-play { width: 66px; height: 66px; }
+      .time-readout { font-size: 0.7rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a class="pill back-btn" href="./index.html#dashboard" id="backLink">← CS336</a>
+        <div class="pill">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-title">Attention Is All You Need</span>
+          <span class="hide-sm">· Vaswani et al. 2017</span>
+        </div>
+        <a class="pill hide-sm" id="paperLink" href="https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf" target="_blank" rel="noopener">PDF ↗</a>
+      </div>
+      <div class="topbar-right">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" data-lang="de" id="langDe" class="active">DE</button>
+          <button type="button" data-lang="en" id="langEn">EN</button>
+        </div>
+        <button type="button" class="pill chapter-pill" id="chapterPill" aria-haspopup="dialog">
+          <strong>01 / 08</strong> <span id="chapterPillLabel">Das Problem</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="scene-header" aria-live="polite">
+      <h1 id="sceneTitle">Warum alte Modelle warten mussten</h1>
+      <p id="sceneSubtitle">RNNs lesen Wort für Wort — Transformer verarbeiten den ganzen Satz auf einmal</p>
+    </section>
+
+    <main class="stage-wrap">
+      <div class="stage-frame">
+        <canvas id="stage" aria-label="Animated Transformer and Self-Attention illustration"></canvas>
+        <div class="explore-badge" id="exploreBadge"></div>
+        <div class="stage-overlay-start" id="startOverlay">
+          <button type="button" class="big-play" id="bigPlayBtn" aria-label="Play video explainer">
+            <svg viewBox="0 0 24 24"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+          </button>
+          <div class="start-hint" id="startHint">Mit Voiceover starten · 8 Kapitel</div>
+        </div>
+      </div>
+    </main>
+
+    <div class="caption-wrap">
+      <div class="caption" id="captionBar" aria-live="polite">
+        Bevor es Transformer gab, lasen Sprachmodelle wie RNNs einen Satz streng Wort für Wort.
+      </div>
+    </div>
+
+    <footer class="player-bar" role="region" aria-label="Video player controls">
+      <div class="ctrl-group left">
+        <button type="button" class="ctrl-btn primary" id="playPauseBtn">
+          <svg viewBox="0 0 24 24" id="playPauseIcon"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+          <span id="playPauseLabel">Play</span>
+        </button>
+        <button type="button" class="ctrl-btn icon-only" id="prevBtn" title="Vorheriges Kapitel" aria-label="Previous chapter">
+          <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </button>
+        <button type="button" class="ctrl-btn icon-only" id="nextBtn" title="Nächstes Kapitel" aria-label="Next chapter">
+          <svg viewBox="0 0 24 24"><path d="M16 18h2V6h-2zm-11 0l8.5-6L5 6z"/></svg>
+        </button>
+        <button type="button" class="ctrl-btn icon-only" id="replayBtn" title="Von vorne" aria-label="Replay">
+          <svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+        </button>
+      </div>
+
+      <div class="timeline-area">
+        <div class="scrubber" id="scrubber" role="slider" aria-label="Video timeline" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+          <div class="scrubber-track" id="scrubberTrack">
+            <div class="scrubber-fill" id="scrubberFill"></div>
+            <div class="scrubber-thumb" id="scrubberThumb"></div>
+          </div>
+          <div class="scrubber-tooltip" id="scrubberTooltip">01 · Das Problem</div>
+        </div>
+        <div class="time-readout"><strong id="timeCurrent">00:00</strong> / <span id="timeTotal">00:00</span></div>
+      </div>
+
+      <div class="ctrl-group right">
+        <button type="button" class="ctrl-btn" id="voiceBtn" title="Voiceover an/aus" aria-pressed="true">
+          <svg viewBox="0 0 24 24" id="voiceIcon"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+          <span id="voiceLabel">Voice</span>
+        </button>
+        <button type="button" class="ctrl-btn" id="speedBtn" title="Geschwindigkeit">1×</button>
+        <button type="button" class="ctrl-btn" id="chaptersBtn">Kapitel</button>
+        <button type="button" class="ctrl-btn icon-only" id="fsBtn" title="Vollbild" aria-label="Fullscreen">
+          <svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <div class="drawer-backdrop" id="chaptersModal" role="dialog" aria-modal="true" aria-labelledby="chaptersModalTitle">
+    <div class="chapters-modal">
+      <div class="chapters-modal-head">
+        <h2 id="chaptersModalTitle">Alle 8 Kapitel</h2>
+        <button type="button" class="ctrl-btn" id="closeModalBtn">✕ Schließen</button>
+      </div>
+      <div class="chapter-grid" id="chapterGrid"></div>
+    </div>
+  </div>
+
+  <script src="assets/attention-explainer/manifest.js"></script>
+  <script>
+  (() => {
+    "use strict";
+
+    const MANIFEST = window.ATTENTION_EXPLAINER_MANIFEST;
+    if (!MANIFEST || !Array.isArray(MANIFEST.chapters)) {
+      document.getElementById("captionBar").textContent = "Manifest missing (assets/attention-explainer/manifest.js).";
+      return;
+    }
+
+    const params = new URLSearchParams(location.search);
+    function detectInitialLang() {
+      const q = params.get("lang");
+      if (q === "de" || q === "en") return q;
+      try {
+        const stored = localStorage.getItem("cs336-language-v1");
+        if (stored === "de" || stored === "en") return stored;
+      } catch {}
+      return "de";
+    }
+
+    const COLORS = {
+      gold: "#f7be4a",
+      goldBright: "#ffd877",
+      cyan: "#48c9ff",
+      teal: "#53dfc6",
+      violet: "#b096ff",
+      coral: "#ff7b89",
+      text: "#f4f7fd",
+      muted: "#9eb0cc",
+      dim: "#5e7294",
+      boxBg: "rgba(13, 27, 54, 0.92)",
+      boxBgHi: "rgba(42, 34, 22, 0.95)",
+      boxBorder: "rgba(116, 152, 210, 0.38)",
+      pillBg: "rgba(10, 20, 42, 0.92)",
+    };
+
+    const SPEEDS = [0.85, 1, 1.25, 1.5];
+    const LOGICAL_W = 1280;
+    const LOGICAL_H = 510;
+
+    // UI Strings
+    const UI = {
+      de: {
+        back: "← CS336",
+        play: "Play",
+        pause: "Pause",
+        voiceOn: "Voice",
+        voiceOff: "Stumm",
+        chapters: "Kapitel",
+        allChapters: "Alle 8 Kapitel",
+        close: "✕ Schließen",
+        startHint: (tot) => `Mit Voiceover starten · 8 Kapitel · ${fmtTime(tot)}`,
+        replayHint: "Nochmal ansehen",
+        exploreSA: "Tipp: Klicke ein Wort zum Erkunden",
+        exploreMH: "Tipp: Klicke einen Head (1–4)",
+        exploreMask: "Tipp: Klicke Encoder / Decoder oder eine Zeile",
+        prevTitle: "Vorheriges Kapitel",
+        nextTitle: "Nächstes Kapitel",
+        replayTitle: "Von vorne",
+        sentenceSA: ["Das", "Tier", "lief", "nicht", "über", "die", "Straße,", "weil", "es", "müde", "war"],
+        focusSA: 8,
+        whoIsIt: "Wer ist „es“?",
+        focusPill: (w) => `Fokuswort: „${w}“`,
+        distPill: "Distanz egal — jede Verbindung ist nur 1 Schritt weit",
+        rnnLabel: "RNN · Sequenziell (nacheinander)",
+        tfLabel: "Transformer · Parallel (gleichzeitig)",
+        waitLabel: "muss warten …",
+        stepBadgeRnn: "O(n) Schritte · O(n) Pfad",
+        stepBadgeTf: "O(1) Schritte · O(1) Pfad",
+        tblLabels: [
+          ["Rechenaufwand / Layer", "O(n²·d)", "O(n·d²)"],
+          ["Sequenzielle Schritte", "O(1) — parallel", "O(n) — langsam"],
+          ["Max. Pfadlänge", "O(1) — direkt", "O(n) — weit"],
+        ],
+        qkvSteps: ["1. Projektion (Q, K, V)", "2. Skalarprodukt ÷ √d_k", "3. Softmax (%)", "4. Summe über V"],
+        qkvAsk: "„Was suche ich?“",
+        qkvCand: ["Tier", "müde", "Straße"],
+        qkvOut: "Neues „es“",
+        qkvScaleNote: "√d_k = √4 = 2  (bei d_k=64: ÷8 gegen Sättigung)",
+        mhHeads: [
+          { name: "Head 1 · Bezug", desc: "Pronomen → Subjekt", color: COLORS.gold, arcs: [[8, 1, 0.72], [8, 9, 0.18], [8, 6, 0.08]] },
+          { name: "Head 2 · Grammatik", desc: "Verb → Subjekt / Verneinung", color: COLORS.cyan, arcs: [[2, 1, 0.66], [3, 2, 0.56], [10, 8, 0.44]] },
+          { name: "Head 3 · Zustand", desc: "Eigenschaft → Träger", color: COLORS.teal, arcs: [[9, 8, 0.62], [9, 1, 0.46], [9, 10, 0.3]] },
+          { name: "Head 4 · Nachbarn", desc: "Lokaler Phrasen-Kontext", color: COLORS.violet, arcs: [[5, 6, 0.62], [4, 6, 0.44], [8, 7, 0.52], [0, 1, 0.48]] },
+        ],
+        mhOthers: "+ Heads 5–8",
+        mhCost: "h = 8 × 64 = 512 Dim  ·  ≈ gleiche Rechenkosten wie 1×512",
+        mhConcat: "Concat(head₁…head₈) · Wᴼ  →  512 Dim",
+        mhBleu: "Paper Table 3:  8 Heads 25.8 BLEU   vs.   1 Head 24.9 BLEU  (+0.9)",
+        posA: ["Der", "Hund", "jagt", "die", "Katze"],
+        posB: ["Die", "Katze", "jagt", "den", "Hund"],
+        posWarn: "Ohne Position: gleiche Wortmenge — wer jagt wen?",
+        posWaveLabel: "Sinus & Kosinus in verschiedenen Frequenzen",
+        posHeatLabel: "Eindeutiger Fingerabdruck pro Position (pos × d)",
+        posEq: "x_in = Embedding · √d_model  +  PE(pos)    ·    Wellenlängen 2π bis 10000·2π",
+        posFast: "schnell (Nachbarn)",
+        posSlow: "langsam (Position)",
+        maskTokens: ["[BOS]", "Das", "Tier", "lief", "nicht", "über", "Straße"],
+        maskEnc: "Encoder (Bidirektional)",
+        maskDec: "Decoder (Kausal maskiert)",
+        maskInspector: "Inspektion Zeile",
+        maskAllowed: "Erlaubt",
+        maskBlocked: "Maskiert → −∞ → 0%",
+        maskSum: "Zeilensumme = 100%",
+        maskNote: "e^(−∞) = 0  ·  Zukunft unsichtbar, Training bleibt parallel",
+        archEnc: "Encoder × 6",
+        archDec: "Decoder × 6",
+        archBlocksEnc: ["Input + PE", "Multi-Head Self-Attention", "Add & LayerNorm", "FFN (512 → 2048 → 512)", "Add & LayerNorm"],
+        archBlocksDec: ["Output (verschoben) + PE", "Masked Self-Attention", "Add & LayerNorm", "Cross-Attention (Q←Dec, K/V←Enc)", "Add & LayerNorm", "FFN (512 → 2048 → 512)", "Linear + Softmax"],
+        archBridge: "K & V aus Encoder",
+        archResid: "Residual\nx + Sublayer(x)",
+        archSpec: "Base-Modell:  N = 6  ·  d_model = 512  ·  d_ff = 2048  ·  h = 8  ·  ≈ 65M Params",
+        actSrc: ["The", "animal", "didn't", "cross", "the", "street"],
+        actTgt: ["Das", "Tier", "ging", "nicht", "über", "die", "Straße"],
+        actEncBadge: "Encoder: 1 paralleler Schritt",
+        actDecBadge: "Decoder: Token für Token (autoregressiv)",
+        actProbs: [
+          [["Das", 0.78], ["Ein", 0.14], ["Es", 0.05]],
+          [["Tier", 0.84], ["Vieh", 0.07], ["Hund", 0.04]],
+          [["ging", 0.46], ["lief", 0.34], ["querte", 0.14]],
+          [["nicht", 0.91], ["nie", 0.05], ["kaum", 0.02]],
+          [["über", 0.82], ["durch", 0.1], ["auf", 0.04]],
+          [["die", 0.88], ["eine", 0.07], ["der", 0.03]],
+          [["Straße", 0.93], ["Bahn", 0.03], ["Brücke", 0.02]],
+        ],
+        actTopLabel: "Top-3 Softmax",
+        actCards: [
+          ["28.4", "BLEU EN→DE", "+2.0+ über bisherigen Ensembles"],
+          ["41.0", "BLEU EN→FR", "Single Model · < ¼ Trainingskosten"],
+          ["12 h", "Base Training", "8 × P100 GPUs · Big: 3.5 Tage"],
+        ],
+        actFinale: "Self-Attention + Causal Mask + FFN  =  Bauprinzip moderner LLMs (GPT, Llama, Claude, Gemini)",
+      },
+      en: {
+        back: "← CS336",
+        play: "Play",
+        pause: "Pause",
+        voiceOn: "Voice",
+        voiceOff: "Muted",
+        chapters: "Chapters",
+        allChapters: "All 8 Chapters",
+        close: "✕ Close",
+        startHint: (tot) => `Start with voiceover · 8 chapters · ${fmtTime(tot)}`,
+        replayHint: "Watch again",
+        exploreSA: "Tip: Click any word to explore",
+        exploreMH: "Tip: Click a head (1–4)",
+        exploreMask: "Tip: Toggle Encoder / Decoder or click a row",
+        prevTitle: "Previous chapter",
+        nextTitle: "Next chapter",
+        replayTitle: "Replay from start",
+        sentenceSA: ["The", "animal", "didn't", "cross", "the", "street", "because", "it", "was", "too", "tired"],
+        focusSA: 7,
+        whoIsIt: "Who is “it”?",
+        focusPill: (w) => `Focus word: “${w}”`,
+        distPill: "Distance doesn't matter — every connection is 1 step away",
+        rnnLabel: "RNN · Sequential (one at a time)",
+        tfLabel: "Transformer · Parallel (all at once)",
+        waitLabel: "waiting …",
+        stepBadgeRnn: "O(n) steps · O(n) path",
+        stepBadgeTf: "O(1) steps · O(1) path",
+        tblLabels: [
+          ["Complexity / Layer", "O(n²·d)", "O(n·d²)"],
+          ["Sequential Ops", "O(1) — parallel", "O(n) — serial"],
+          ["Max Path Length", "O(1) — direct", "O(n) — long"],
+        ],
+        qkvSteps: ["1. Project (Q, K, V)", "2. Dot Product ÷ √d_k", "3. Softmax (%)", "4. Weighted Sum V"],
+        qkvAsk: "“What do I look for?”",
+        qkvCand: ["animal", "tired", "street"],
+        qkvOut: "New “it”",
+        qkvScaleNote: "√d_k = √4 = 2  (for d_k=64: ÷8 avoids saturation)",
+        mhHeads: [
+          { name: "Head 1 · Coref", desc: "Pronoun → Subject", color: COLORS.gold, arcs: [[7, 1, 0.72], [7, 10, 0.18], [7, 5, 0.08]] },
+          { name: "Head 2 · Grammar", desc: "Verb → Subject / Negation", color: COLORS.cyan, arcs: [[3, 1, 0.66], [2, 3, 0.56], [8, 7, 0.48]] },
+          { name: "Head 3 · State", desc: "Adjective → Entity", color: COLORS.teal, arcs: [[10, 7, 0.62], [10, 1, 0.46], [9, 10, 0.34]] },
+          { name: "Head 4 · Local", desc: "Neighboring phrase clues", color: COLORS.violet, arcs: [[4, 5, 0.62], [3, 5, 0.42], [7, 6, 0.52], [0, 1, 0.48]] },
+        ],
+        mhOthers: "+ Heads 5–8",
+        mhCost: "h = 8 × 64 = 512 dim  ·  ≈ same compute cost as 1×512",
+        mhConcat: "Concat(head₁…head₈) · Wᴼ  →  512 dim",
+        mhBleu: "Paper Table 3:  8 Heads 25.8 BLEU   vs.   1 Head 24.9 BLEU  (+0.9)",
+        posA: ["The", "dog", "chases", "the", "cat"],
+        posB: ["The", "cat", "chases", "the", "dog"],
+        posWarn: "Without position: identical bag of words — who chases whom?",
+        posWaveLabel: "Sines & cosines at geometric wavelengths",
+        posHeatLabel: "Unique fingerprint per slot (pos × d)",
+        posEq: "x_in = Embedding · √d_model  +  PE(pos)    ·    wavelengths 2π to 10000·2π",
+        posFast: "fast (neighbors)",
+        posSlow: "slow (broad slot)",
+        maskTokens: ["[BOS]", "The", "animal", "didn't", "cross", "the", "street"],
+        maskEnc: "Encoder (Bidirectional)",
+        maskDec: "Decoder (Causal Mask)",
+        maskInspector: "Inspect Row",
+        maskAllowed: "Allowed",
+        maskBlocked: "Masked → −∞ → 0%",
+        maskSum: "Row sum = 100%",
+        maskNote: "e^(−∞) = 0  ·  Future invisible, training stays parallel",
+        archEnc: "Encoder × 6",
+        archDec: "Decoder × 6",
+        archBlocksEnc: ["Input + PE", "Multi-Head Self-Attention", "Add & LayerNorm", "FFN (512 → 2048 → 512)", "Add & LayerNorm"],
+        archBlocksDec: ["Shifted Output + PE", "Masked Self-Attention", "Add & LayerNorm", "Cross-Attention (Q←Dec, K/V←Enc)", "Add & LayerNorm", "FFN (512 → 2048 → 512)", "Linear + Softmax"],
+        archBridge: "K & V from Encoder",
+        archResid: "Residual\nx + Sublayer(x)",
+        archSpec: "Base Model:  N = 6  ·  d_model = 512  ·  d_ff = 2048  ·  h = 8  ·  ≈ 65M params",
+        actSrc: ["Das", "Tier", "ging", "nicht", "über", "die", "Straße"],
+        actTgt: ["The", "animal", "didn't", "cross", "the", "street"],
+        actEncBadge: "Encoder: 1 parallel pass",
+        actDecBadge: "Decoder: Token by token (autoregressive)",
+        actProbs: [
+          [["The", 0.86], ["That", 0.08], ["An", 0.04]],
+          [["animal", 0.79], ["creature", 0.12], ["beast", 0.05]],
+          [["didn't", 0.71], ["did", 0.18], ["wouldn't", 0.06]],
+          [["cross", 0.84], ["walk", 0.08], ["pass", 0.04]],
+          [["the", 0.92], ["a", 0.04], ["that", 0.02]],
+          [["street", 0.88], ["road", 0.08], ["lane", 0.02]],
+        ],
+        actTopLabel: "Top-3 Softmax",
+        actCards: [
+          ["28.4", "BLEU EN→DE", "+2.0+ above prior ensembles"],
+          ["41.0", "BLEU EN→FR", "Single model · < ¼ training cost"],
+          ["12 h", "Base Training", "8 × P100 GPUs · Big: 3.5 days"],
+        ],
+        actFinale: "Self-Attention + Causal Mask + FFN  =  the blueprint of modern LLMs (GPT, Llama, Claude, Gemini)",
+      },
+    };
+
+    // Realistic interactive attention weights for Chapter 2 (11x11 patterns keyed by focus word)
+    function getSAWeights(lang, focusIdx) {
+      const n = 11;
+      const w = Array(n).fill(0.03);
+      if (lang === "de") {
+        // 0:Das 1:Tier 2:lief 3:nicht 4:über 5:die 6:Straße, 7:weil 8:es 9:müde 10:war
+        const map = {
+          0: [[1, 0.72], [2, 0.1]],
+          1: [[0, 0.24], [2, 0.3], [8, 0.18], [9, 0.14]],
+          2: [[1, 0.48], [3, 0.22], [4, 0.14], [6, 0.08]],
+          3: [[2, 0.56], [4, 0.16], [1, 0.12]],
+          4: [[6, 0.44], [2, 0.3], [5, 0.14]],
+          5: [[6, 0.74], [4, 0.12]],
+          6: [[5, 0.28], [4, 0.26], [2, 0.18], [8, 0.12]],
+          7: [[8, 0.34], [9, 0.28], [2, 0.2]],
+          8: [[1, 0.54], [9, 0.21], [6, 0.08], [7, 0.06], [10, 0.05]],
+          9: [[8, 0.38], [1, 0.32], [10, 0.16], [7, 0.06]],
+          10: [[9, 0.5], [8, 0.28], [1, 0.1]],
+        };
+        (map[focusIdx] || [[1, 0.4]]).forEach(([j, v]) => { w[j] = v; });
+      } else {
+        // 0:The 1:animal 2:didn't 3:cross 4:the 5:street 6:because 7:it 8:was 9:too 10:tired
+        const map = {
+          0: [[1, 0.72], [3, 0.1]],
+          1: [[0, 0.24], [3, 0.28], [7, 0.2], [10, 0.14]],
+          2: [[3, 0.54], [1, 0.22], [7, 0.08]],
+          3: [[1, 0.46], [2, 0.22], [5, 0.18]],
+          4: [[5, 0.74], [3, 0.12]],
+          5: [[4, 0.26], [3, 0.28], [7, 0.14], [10, 0.08]],
+          6: [[7, 0.34], [10, 0.28], [3, 0.2]],
+          7: [[1, 0.54], [10, 0.22], [5, 0.08], [6, 0.06], [8, 0.04]],
+          8: [[7, 0.42], [10, 0.34], [1, 0.1]],
+          9: [[10, 0.72], [8, 0.12]],
+          10: [[7, 0.36], [1, 0.3], [9, 0.18], [8, 0.08]],
+        };
+        (map[focusIdx] || [[1, 0.4]]).forEach(([j, v]) => { w[j] = v; });
+      }
+      w[focusIdx] = Math.max(w[focusIdx], 0.04);
+      const sum = w.reduce((a, b) => a + b, 0);
+      return w.map(v => v / sum);
+    }
+
+    // Raw deterministic scores for Chapter 6 7x7 matrix
+    const MASK_RAW = [
+      [1.8, 0.6, 0.4, 0.2, 0.1, 0.3, 0.2],
+      [0.9, 1.5, 0.8, 0.4, 0.3, 0.2, 0.4],
+      [0.4, 1.1, 1.9, 0.9, 0.5, 0.4, 0.7],
+      [0.2, 0.5, 2.2, 1.4, 1.1, 0.7, 0.9],
+      [0.2, 0.4, 1.3, 2.1, 1.2, 0.6, 0.8],
+      [0.1, 0.3, 0.9, 1.6, 0.8, 1.5, 2.0],
+      [0.1, 0.4, 1.2, 1.0, 0.6, 1.7, 2.2],
+    ];
+
+    function softmax(arr) {
+      const finite = arr.filter(x => Number.isFinite(x));
+      if (!finite.length) return arr.map(() => 0);
+      const m = Math.max(...finite);
+      const ex = arr.map(x => (Number.isFinite(x) ? Math.exp(x - m) : 0));
+      const s = ex.reduce((a, b) => a + b, 0) || 1;
+      return ex.map(v => v / s);
+    }
+
+    // Player State
+    let lang = detectInitialLang();
+    let chIndex = 0;
+    let chTime = 0;
+    let playing = false;
+    let voiceEnabled = true;
+    let speedIdx = 1;
+    let startedOnce = false;
+    let ended = false;
+    let dragging = false;
+    let lastFrameTs = 0;
+    let animClock = 0;
+
+    // Interactive Overrides (only take effect when clicked; cleared cleanly on chapter change)
+    let userSAFocus = null;
+    let userMHHead = null;
+    let userMaskMode = null; // "enc" | "dec" | null
+    let userMaskRow = null;
+    let hitboxes = [];
+
+    // Audio Manager
+    const audioPool = new Map(); // `${lang}:${idx}` -> HTMLAudioElement
+    let activeAudio = null;
+
+    function getAudio(l, idx) {
+      const key = `${l}:${idx}`;
+      if (!audioPool.has(key)) {
+        const a = new Audio();
+        a.preload = "auto";
+        a.src = MANIFEST.chapters[idx][l].audio;
+        a.playbackRate = SPEEDS[speedIdx];
+        a.addEventListener("ended", () => {
+          if (playing && l === lang && idx === chIndex && voiceEnabled) {
+            advanceChapterOrEnd();
+          }
+        });
+        audioPool.set(key, a);
+      }
+      return audioPool.get(key);
+    }
+
+    function stopAudio() {
+      if (activeAudio) {
+        try { activeAudio.pause(); } catch {}
+      }
+      activeAudio = null;
+    }
+
+    function applyAudioSeek(a, seekTime, idx) {
+      const targetDur = Number.isFinite(a.duration) && a.duration > 0 ? a.duration : chapterDuration(idx);
+      const safe = Math.max(0, Math.min(seekTime, Math.max(0, targetDur - 0.05)));
+      try {
+        if (Math.abs(a.currentTime - safe) > 0.15 || safe === 0) {
+          a.currentTime = safe;
+        }
+      } catch {}
+    }
+
+    function syncAndPlayAudio(seekTime) {
+      stopAudio();
+      if (!playing || !voiceEnabled) return;
+      const targetLang = lang;
+      const targetIdx = chIndex;
+      const a = getAudio(targetLang, targetIdx);
+      a.playbackRate = SPEEDS[speedIdx];
+      if (a.readyState >= 1) {
+        applyAudioSeek(a, seekTime, targetIdx);
+      } else {
+        const onMeta = () => {
+          if (activeAudio === a && lang === targetLang && chIndex === targetIdx) {
+            applyAudioSeek(a, seekTime, targetIdx);
+          }
+        };
+        a.addEventListener("loadedmetadata", onMeta, { once: true });
+      }
+      activeAudio = a;
+      const p = a.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          // Audio blocked — fall back smoothly to silent timer clock
+          if (activeAudio === a) activeAudio = null;
+        });
+      }
+      // Preload next chapter audio
+      if (chIndex + 1 < MANIFEST.chapters.length) {
+        getAudio(lang, chIndex + 1).load();
+      }
+    }
+
+    // Helper math & timing
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const easeOut = (t) => 1 - Math.pow(1 - clamp(t), 3);
+    const easeInOut = (t) => {
+      t = clamp(t);
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    };
+    const subProg = (t, a, b) => clamp((t - a) / Math.max(0.001, b - a));
+    const fmtTime = (sec) => {
+      const s = Math.max(0, Math.floor(sec || 0));
+      return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+    };
+
+    function chapterDuration(idx, l = lang) {
+      return MANIFEST.chapters[idx][l].duration;
+    }
+    function chapterOffsets(l = lang) {
+      const offs = [];
+      let acc = 0;
+      for (let i = 0; i < MANIFEST.chapters.length; i++) {
+        offs.push(acc);
+        acc += chapterDuration(i, l);
+      }
+      return { offs, total: acc };
+    }
+    function currentCueInfo(idx = chIndex, t = chTime, l = lang) {
+      const cues = MANIFEST.chapters[idx][l].cues;
+      let active = 0;
+      for (let i = 0; i < cues.length; i++) {
+        if (t >= cues[i].start) active = i;
+      }
+      const c = cues[active];
+      const localT = clamp((t - c.start) / Math.max(0.05, c.end - c.start));
+      return { index: active, cue: c, localT, total: cues.length };
+    }
+
+    // DOM Elements
+    const canvas = document.getElementById("stage");
+    const ctx = canvas.getContext("2d");
+    const sceneTitle = document.getElementById("sceneTitle");
+    const sceneSubtitle = document.getElementById("sceneSubtitle");
+    const chapterPill = document.getElementById("chapterPill");
+    const chapterPillLabel = document.getElementById("chapterPillLabel");
+    const captionBar = document.getElementById("captionBar");
+    const exploreBadge = document.getElementById("exploreBadge");
+    const startOverlay = document.getElementById("startOverlay");
+    const startHint = document.getElementById("startHint");
+    const bigPlayBtn = document.getElementById("bigPlayBtn");
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const playPauseIcon = document.getElementById("playPauseIcon");
+    const playPauseLabel = document.getElementById("playPauseLabel");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const replayBtn = document.getElementById("replayBtn");
+    const voiceBtn = document.getElementById("voiceBtn");
+    const voiceIcon = document.getElementById("voiceIcon");
+    const voiceLabel = document.getElementById("voiceLabel");
+    const speedBtn = document.getElementById("speedBtn");
+    const chaptersBtn = document.getElementById("chaptersBtn");
+    const fsBtn = document.getElementById("fsBtn");
+    const scrubber = document.getElementById("scrubber");
+    const scrubberTrack = document.getElementById("scrubberTrack");
+    const scrubberFill = document.getElementById("scrubberFill");
+    const scrubberThumb = document.getElementById("scrubberThumb");
+    const scrubberTooltip = document.getElementById("scrubberTooltip");
+    const timeCurrent = document.getElementById("timeCurrent");
+    const timeTotal = document.getElementById("timeTotal");
+    const chaptersModal = document.getElementById("chaptersModal");
+    const chaptersModalTitle = document.getElementById("chaptersModalTitle");
+    const chapterGrid = document.getElementById("chapterGrid");
+    const closeModalBtn = document.getElementById("closeModalBtn");
+    const backLink = document.getElementById("backLink");
+    const langDe = document.getElementById("langDe");
+    const langEn = document.getElementById("langEn");
+
+    // Canvas Retina Setup
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.round(rect.width * dpr));
+      canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    }
+    new ResizeObserver(resizeCanvas).observe(canvas);
+    resizeCanvas();
+
+    function clientToLogical(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const nx = (clientX - rect.left) / Math.max(1, rect.width);
+      const ny = (clientY - rect.top) / Math.max(1, rect.height);
+      return { x: nx * LOGICAL_W, y: ny * LOGICAL_H };
+    }
+
+    canvas.addEventListener("mousemove", (e) => {
+      const pt = clientToLogical(e.clientX, e.clientY);
+      const hit = hitboxes.find(h => pt.x >= h.x && pt.x <= h.x + h.w && pt.y >= h.y && pt.y <= h.y + h.h);
+      canvas.style.cursor = hit ? "pointer" : "default";
+    });
+    canvas.addEventListener("click", (e) => {
+      const pt = clientToLogical(e.clientX, e.clientY);
+      const hit = hitboxes.find(h => pt.x >= h.x && pt.x <= h.x + h.w && pt.y >= h.y && pt.y <= h.y + h.h);
+      if (hit && typeof hit.onClick === "function") {
+        hit.onClick();
+      }
+    });
+
+    // Build ticks & chapter modal
+    function buildTimelineTicks() {
+      scrubberTrack.querySelectorAll(".scrubber-tick").forEach(el => el.remove());
+      const { offs, total } = chapterOffsets();
+      for (let i = 1; i < offs.length; i++) {
+        const tick = document.createElement("div");
+        tick.className = "scrubber-tick";
+        tick.style.left = `${(offs[i] / total) * 100}%`;
+        scrubberTrack.appendChild(tick);
+      }
+    }
+
+    function buildChapterModal() {
+      const t = UI[lang];
+      chaptersModalTitle.textContent = t.allChapters;
+      closeModalBtn.textContent = t.close;
+      chapterGrid.innerHTML = "";
+      MANIFEST.chapters.forEach((ch, idx) => {
+        const info = ch[lang];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chapter-card" + (idx === chIndex ? " active" : "");
+        btn.innerHTML = `<div class="chapter-card-top"><span>${ch.num} / 08</span><span>${fmtTime(info.duration)}</span></div><div class="chapter-card-title">${info.title}</div><div class="chapter-card-sub">${info.subtitle}</div>`;
+        btn.onclick = () => {
+          chaptersModal.classList.remove("open");
+          goToChapter(idx, true);
+        };
+        chapterGrid.appendChild(btn);
+      });
+    }
+
+    function syncUI() {
+      const t = UI[lang];
+      const ch = MANIFEST.chapters[chIndex];
+      const info = ch[lang];
+      const { offs, total } = chapterOffsets();
+      const globalT = offs[chIndex] + chTime;
+
+      document.documentElement.lang = lang;
+      langDe.classList.toggle("active", lang === "de");
+      langEn.classList.toggle("active", lang === "en");
+      backLink.textContent = t.back;
+      sceneTitle.textContent = info.title;
+      sceneSubtitle.textContent = info.subtitle;
+      chapterPill.innerHTML = `<strong>${ch.num} / 08</strong> <span id="chapterPillLabel">${info.short}</span>`;
+      chaptersBtn.textContent = t.chapters;
+      prevBtn.title = t.prevTitle;
+      nextBtn.title = t.nextTitle;
+      replayBtn.title = t.replayTitle;
+
+      const cueInfo = currentCueInfo();
+      captionBar.textContent = cueInfo.cue.text;
+
+      // Explore tip pill for interactive scenes
+      let tip = "";
+      if (ch.id === "self-attention") tip = t.exploreSA;
+      else if (ch.id === "multi-head") tip = t.exploreMH;
+      else if (ch.id === "masking") tip = t.exploreMask;
+      exploreBadge.textContent = tip;
+      exploreBadge.classList.toggle("visible", Boolean(tip) && startedOnce);
+
+      // Start/Replay overlay
+      startOverlay.classList.toggle("hidden", playing || (startedOnce && !ended));
+      startHint.textContent = ended ? t.replayHint : t.startHint(total);
+
+      // Play/Pause button
+      playPauseLabel.textContent = playing ? t.pause : t.play;
+      playPauseIcon.innerHTML = playing
+        ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
+        : '<path d="M8 5.14v14l11-7-11-7z"/>';
+
+      // Voice button
+      voiceLabel.textContent = voiceEnabled ? t.voiceOn : t.voiceOff;
+      voiceBtn.setAttribute("aria-pressed", String(voiceEnabled));
+      voiceBtn.classList.toggle("muted", !voiceEnabled);
+      voiceIcon.innerHTML = voiceEnabled
+        ? '<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>'
+        : '<path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>';
+
+      // Progress
+      const pct = total > 0 ? clamp(globalT / total) * 100 : 0;
+      scrubberFill.style.width = `${pct}%`;
+      scrubberThumb.style.left = `${pct}%`;
+      scrubber.setAttribute("aria-valuenow", String(Math.round(pct)));
+      timeCurrent.textContent = fmtTime(globalT);
+      timeTotal.textContent = fmtTime(total);
+    }
+
+    function clearOverrides() {
+      userSAFocus = null;
+      userMHHead = null;
+      userMaskMode = null;
+      userMaskRow = null;
+    }
+
+    function goToChapter(idx, autoPlay = playing, localStart = 0) {
+      chIndex = clamp(idx, 0, MANIFEST.chapters.length - 1);
+      chTime = clamp(localStart, 0, Math.max(0, chapterDuration(chIndex) - 0.01));
+      ended = false;
+      clearOverrides();
+      if (autoPlay) {
+        startedOnce = true;
+        playing = true;
+        syncAndPlayAudio(chTime);
+      } else {
+        stopAudio();
+      }
+      buildChapterModal();
+      syncUI();
+    }
+
+    function advanceChapterOrEnd() {
+      if (chIndex + 1 < MANIFEST.chapters.length) {
+        goToChapter(chIndex + 1, true, 0);
+      } else {
+        playing = false;
+        ended = true;
+        chTime = chapterDuration(chIndex);
+        stopAudio();
+        syncUI();
+      }
+    }
+
+    function togglePlay() {
+      if (ended) {
+        goToChapter(0, true, 0);
+        return;
+      }
+      playing = !playing;
+      if (playing) {
+        startedOnce = true;
+        syncAndPlayAudio(chTime);
+      } else {
+        stopAudio();
+      }
+      syncUI();
+    }
+
+    function seekGlobal(globalSec) {
+      const { offs, total } = chapterOffsets();
+      const target = clamp(globalSec, 0, Math.max(0, total - 0.05));
+      let idx = 0;
+      for (let i = 0; i < offs.length; i++) {
+        if (target >= offs[i]) idx = i;
+      }
+      const localT = target - offs[idx];
+      const changedChapter = idx !== chIndex;
+      chIndex = idx;
+      chTime = clamp(localT, 0, chapterDuration(idx));
+      ended = false;
+      if (changedChapter) clearOverrides();
+      if (playing && voiceEnabled) {
+        syncAndPlayAudio(chTime);
+      } else if (activeAudio) {
+        try { activeAudio.currentTime = chTime; } catch {}
+      }
+      syncUI();
+    }
+
+    function setLanguage(newLang) {
+      if (newLang === lang) return;
+      const oldDur = Math.max(0.01, chapterDuration(chIndex, lang));
+      const ratio = clamp(chTime / oldDur);
+      stopAudio();
+      lang = newLang;
+      chTime = ratio * chapterDuration(chIndex, lang);
+      clearOverrides();
+      buildTimelineTicks();
+      buildChapterModal();
+      if (playing && voiceEnabled) {
+        syncAndPlayAudio(chTime);
+      }
+      syncUI();
+    }
+
+    // Event Bindings
+    bigPlayBtn.addEventListener("click", () => {
+      if (ended) goToChapter(0, true, 0);
+      else togglePlay();
+    });
+    startOverlay.addEventListener("click", (e) => {
+      if (e.target === startOverlay) {
+        if (ended) goToChapter(0, true, 0);
+        else togglePlay();
+      }
+    });
+    playPauseBtn.addEventListener("click", togglePlay);
+    prevBtn.addEventListener("click", () => {
+      if (chTime > 3) goToChapter(chIndex, playing, 0);
+      else goToChapter(Math.max(0, chIndex - 1), playing, 0);
+    });
+    nextBtn.addEventListener("click", () => {
+      if (chIndex + 1 < MANIFEST.chapters.length) goToChapter(chIndex + 1, playing, 0);
+    });
+    replayBtn.addEventListener("click", () => goToChapter(0, true, 0));
+    voiceBtn.addEventListener("click", () => {
+      voiceEnabled = !voiceEnabled;
+      if (voiceEnabled && playing) syncAndPlayAudio(chTime);
+      else stopAudio();
+      syncUI();
+    });
+    speedBtn.addEventListener("click", () => {
+      speedIdx = (speedIdx + 1) % SPEEDS.length;
+      const spd = SPEEDS[speedIdx];
+      speedBtn.textContent = `${spd}×`;
+      audioPool.forEach(a => { a.playbackRate = spd; });
+    });
+    let lastModalTrigger = null;
+    const openChaptersModal = (trigger) => {
+      lastModalTrigger = trigger || null;
+      buildChapterModal();
+      chaptersModal.classList.add("open");
+      closeModalBtn.focus();
+    };
+    const closeChaptersModal = () => {
+      chaptersModal.classList.remove("open");
+      lastModalTrigger?.focus?.();
+    };
+    chaptersBtn.addEventListener("click", () => openChaptersModal(chaptersBtn));
+    chapterPill.addEventListener("click", () => openChaptersModal(chapterPill));
+    closeModalBtn.addEventListener("click", closeChaptersModal);
+    chaptersModal.addEventListener("click", (e) => {
+      if (e.target === chaptersModal) closeChaptersModal();
+    });
+    fsBtn.addEventListener("click", () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
+    });
+    langDe.addEventListener("click", () => setLanguage("de"));
+    langEn.addEventListener("click", () => setLanguage("en"));
+
+    // Scrubber pointer interactions
+    function scrubberRatio(clientX) {
+      const r = scrubberTrack.getBoundingClientRect();
+      return clamp((clientX - r.left) / Math.max(1, r.width));
+    }
+    function updateScrubberTooltip(clientX) {
+      const ratio = scrubberRatio(clientX);
+      const { offs, total } = chapterOffsets();
+      const sec = ratio * total;
+      let idx = 0;
+      for (let i = 0; i < offs.length; i++) if (sec >= offs[i]) idx = i;
+      const ch = MANIFEST.chapters[idx];
+      scrubberTooltip.style.left = `${ratio * 100}%`;
+      scrubberTooltip.textContent = `${ch.num} · ${ch[lang].short}  (${fmtTime(sec)})`;
+    }
+    scrubber.addEventListener("pointermove", (e) => {
+      updateScrubberTooltip(e.clientX);
+      if (dragging) {
+        const { total } = chapterOffsets();
+        seekGlobal(scrubberRatio(e.clientX) * total);
+      }
+    });
+    scrubber.addEventListener("pointerdown", (e) => {
+      dragging = true;
+      scrubber.setPointerCapture(e.pointerId);
+      const { total } = chapterOffsets();
+      seekGlobal(scrubberRatio(e.clientX) * total);
+      updateScrubberTooltip(e.clientX);
+    });
+    scrubber.addEventListener("pointerup", () => { dragging = false; });
+    scrubber.addEventListener("pointercancel", () => { dragging = false; });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      if (e.key === "Escape") { if (chaptersModal.classList.contains("open")) closeChaptersModal(); return; }
+      if (e.key === " ") { e.preventDefault(); togglePlay(); }
+      else if (e.key === "ArrowRight") {
+        const { offs } = chapterOffsets();
+        seekGlobal(offs[chIndex] + chTime + 5);
+      } else if (e.key === "ArrowLeft") {
+        const { offs } = chapterOffsets();
+        seekGlobal(offs[chIndex] + chTime - 5);
+      } else if (e.key === "]") goToChapter(chIndex + 1, playing, 0);
+      else if (e.key === "[") goToChapter(chIndex - 1, playing, 0);
+      else if (e.key.toLowerCase() === "m") voiceBtn.click();
+      else if (e.key.toLowerCase() === "r") replayBtn.click();
+      else if (e.key.toLowerCase() === "f") fsBtn.click();
+    });
+
+    // ================= Canvas Drawing Primitives =================
+    function roundRect(x, y, w, h, r) {
+      r = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawPill(cx, cy, text, opts = {}) {
+      const font = opts.font || "600 13.5px Inter, -apple-system, sans-serif";
+      ctx.save();
+      ctx.font = font;
+      const padX = opts.padX ?? 16;
+      const h = opts.h ?? 32;
+      const tw = ctx.measureText(text).width;
+      const w = Math.max(opts.minW ?? 0, tw + padX * 2);
+      const x = cx - w / 2;
+      const y = cy - h / 2;
+      ctx.globalAlpha = opts.alpha ?? 1;
+      if (opts.glow) {
+        ctx.shadowColor = opts.glow;
+        ctx.shadowBlur = opts.glowBlur ?? 18;
+      }
+      roundRect(x, y, w, h, h / 2);
+      ctx.fillStyle = opts.bg || COLORS.pillBg;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = opts.borderW ?? 1.4;
+      ctx.strokeStyle = opts.border || COLORS.boxBorder;
+      ctx.stroke();
+      ctx.fillStyle = opts.color || COLORS.text;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, cx, cy + 0.5);
+      ctx.restore();
+      return { x, y, w, h };
+    }
+
+    function drawTokenBox(cx, cy, w, h, label, opts = {}) {
+      ctx.save();
+      ctx.globalAlpha = opts.alpha ?? 1;
+      const x = cx - w / 2;
+      const y = cy - h / 2;
+      if (opts.glow) {
+        ctx.shadowColor = opts.glow;
+        ctx.shadowBlur = opts.glowBlur ?? 24;
+      }
+      roundRect(x, y, w, h, opts.r ?? 12);
+      ctx.fillStyle = opts.bg || COLORS.boxBg;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = opts.borderW ?? 1.6;
+      ctx.strokeStyle = opts.border || COLORS.boxBorder;
+      ctx.stroke();
+      ctx.font = opts.font || "700 17px Inter, -apple-system, sans-serif";
+      ctx.fillStyle = opts.color || COLORS.text;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, cx, cy + 0.5);
+      ctx.restore();
+      return { x, y, w, h };
+    }
+
+    function bezierPoint(p0, cp, p1, t) {
+      const u = 1 - t;
+      return {
+        x: u * u * p0.x + 2 * u * t * cp.x + t * t * p1.x,
+        y: u * u * p0.y + 2 * u * t * cp.y + t * t * p1.y,
+      };
+    }
+
+    function drawArc(x0, y0, x1, y1, peakH, color, alpha, width, pulsePos = -1, label = null) {
+      if (alpha <= 0.01) return;
+      const p0 = { x: x0, y: y0 };
+      const p1 = { x: x1, y: y1 };
+      const cp = { x: (x0 + x1) / 2, y: Math.min(y0, y1) - peakH };
+      ctx.save();
+      // Soft outer glow
+      if (width >= 2.2) {
+        ctx.globalAlpha = alpha * 0.28;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width + 7;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.quadraticCurveTo(cp.x, cp.y, p1.x, p1.y);
+        ctx.stroke();
+      }
+      // Core curve
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.quadraticCurveTo(cp.x, cp.y, p1.x, p1.y);
+      ctx.stroke();
+
+      // Traveling energy sphere
+      if (pulsePos >= 0 && pulsePos <= 1) {
+        const pt = bezierPoint(p0, cp, p1, pulsePos);
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = "#fff";
+        ctx.globalAlpha = clamp(alpha * 1.15);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, Math.max(2.6, width * 0.92 + 1.3), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      if (label) {
+        const mid = bezierPoint(p0, cp, p1, 0.5);
+        drawPill(mid.x, mid.y - 16, label, {
+          h: 22, padX: 8, font: "700 11.5px ui-monospace, monospace",
+          color, border: color, bg: "rgba(6, 13, 29, 0.92)", borderW: 1.2, alpha: clamp(alpha * 1.1),
+        });
+      }
+      ctx.restore();
+    }
+
+    function drawArrow(x0, y0, x1, y1, color, width = 2, alpha = 1) {
+      const ang = Math.atan2(y1 - y0, x1 - x0);
+      const len = 8 + width;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 - len * Math.cos(ang - 0.42), y1 - len * Math.sin(ang - 0.42));
+      ctx.lineTo(x1 - len * Math.cos(ang + 0.42), y1 - len * Math.sin(ang + 0.42));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function layoutTokens(words, y, marginX = 56, gap = 10, maxBoxW = 112) {
+      const totalAvail = LOGICAL_W - marginX * 2 - gap * (words.length - 1);
+      const widths = words.map(w => clamp(w.length * 10.6 + 26, 62, maxBoxW));
+      const sumW = widths.reduce((a, b) => a + b, 0);
+      const scale = sumW > totalAvail ? totalAvail / sumW : 1;
+      const finalW = widths.map(w => w * scale);
+      const used = finalW.reduce((a, b) => a + b, 0) + gap * (words.length - 1);
+      let x = (LOGICAL_W - used) / 2;
+      return words.map((w, i) => {
+        const cx = x + finalW[i] / 2;
+        x += finalW[i] + gap;
+        return { word: w, cx, cy: y, w: finalW[i], h: 52 };
+      });
+    }
+
+    // ================= 8 Chapter Scene Renderers =================
+
+    function renderBottleneck(t, cue) {
+      const u = UI[lang];
+      const words = u.sentenceSA.slice(0, 9); // 9 clean tokens
+      const rnnBoxY = 148;
+      const tfBoxY = 312;
+
+      // Section headers + badges
+      const rnnActive = easeOut(subProg(cue.index + cue.localT, 0, 0.25));
+      const tfActive = easeOut(subProg(cue.index + cue.localT, 1.85, 2.35));
+
+      ctx.save();
+      ctx.globalAlpha = 0.95;
+      ctx.font = "700 15px Inter, sans-serif";
+      ctx.fillStyle = COLORS.coral;
+      ctx.textAlign = "left";
+      ctx.fillText(u.rnnLabel, 74, 92);
+      ctx.restore();
+      drawPill(1100, 88, u.stepBadgeRnn, {
+        color: COLORS.coral, border: "rgba(255,123,137,0.45)", bg: "rgba(58,18,30,0.68)", h: 28, font: "700 12px ui-monospace, monospace",
+      });
+
+      const rnnTokens = layoutTokens(words, rnnBoxY, 74, 24, 108);
+      const seqStep = cue.index === 0
+        ? cue.localT * (words.length - 0.5)
+        : cue.index === 1
+          ? (words.length - 1) + Math.sin(animClock * 1.4) * 0.08
+          : ((animClock * 1.35) % (words.length + 1.5));
+
+      // Chain arrows between RNN boxes
+      for (let i = 0; i < rnnTokens.length - 1; i++) {
+        const a = rnnTokens[i], b = rnnTokens[i + 1];
+        const lit = seqStep >= i + 0.5;
+        drawArrow(a.cx + a.w / 2 + 2, rnnBoxY, b.cx - b.w / 2 - 2, rnnBoxY, lit ? COLORS.coral : COLORS.dim, lit ? 2.4 : 1.5, lit ? 0.9 : 0.45);
+      }
+
+      // Fading memory arc above RNN showing long-range decay
+      if (cue.index >= 1) {
+        const fade = easeOut(subProg(cue.index + cue.localT, 1.0, 1.4));
+        const grad = ctx.createLinearGradient(rnnTokens[1].cx, rnnBoxY - 30, rnnTokens[8].cx, rnnBoxY - 30);
+        grad.addColorStop(0, "rgba(255, 123, 137, 0.78)");
+        grad.addColorStop(0.55, "rgba(255, 123, 137, 0.25)");
+        grad.addColorStop(1, "rgba(255, 123, 137, 0.05)");
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 4;
+        ctx.setLineDash([7, 7]);
+        ctx.beginPath();
+        ctx.moveTo(rnnTokens[1].cx, rnnBoxY - 29);
+        ctx.quadraticCurveTo((rnnTokens[1].cx + rnnTokens[8].cx) / 2, rnnBoxY - 78, rnnTokens[8].cx, rnnBoxY - 29);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      rnnTokens.forEach((tk, i) => {
+        const reached = seqStep >= i;
+        const active = Math.abs(seqStep - i) < 0.65;
+        const age = Math.max(0, seqStep - i);
+        const memoryFade = reached ? Math.max(0.28, 1 - age * 0.095) : 0.35;
+        drawTokenBox(tk.cx, tk.cy, tk.w, 46, tk.word, {
+          alpha: lerp(0.45, 1, rnnActive) * (reached ? 1 : 0.52),
+          border: active ? COLORS.coral : reached ? `rgba(255,123,137,${memoryFade.toFixed(2)})` : COLORS.boxBorder,
+          bg: active ? "rgba(62, 22, 34, 0.94)" : COLORS.boxBg,
+          glow: active ? "rgba(255,123,137,0.45)" : null,
+          color: reached ? COLORS.text : COLORS.muted,
+          font: "700 15px Inter, sans-serif",
+        });
+        if (!reached && cue.index <= 1 && i === Math.min(words.length - 1, Math.floor(seqStep) + 1)) {
+          ctx.save();
+          ctx.font = "600 11px Inter, sans-serif";
+          ctx.fillStyle = "rgba(255,123,137,0.8)";
+          ctx.textAlign = "center";
+          ctx.fillText(u.waitLabel, tk.cx, tk.cy + 36);
+          ctx.restore();
+        }
+      });
+
+      // Divider
+      ctx.save();
+      ctx.strokeStyle = "rgba(125,162,220,0.16)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(74, 218);
+      ctx.lineTo(1206, 218);
+      ctx.stroke();
+      ctx.restore();
+
+      // Transformer lane
+      ctx.save();
+      ctx.globalAlpha = lerp(0.28, 1, tfActive);
+      ctx.font = "700 15px Inter, sans-serif";
+      ctx.fillStyle = COLORS.cyan;
+      ctx.textAlign = "left";
+      ctx.fillText(u.tfLabel, 74, 256);
+      ctx.restore();
+      drawPill(1100, 252, u.stepBadgeTf, {
+        alpha: lerp(0.25, 1, tfActive),
+        color: COLORS.teal, border: "rgba(83,223,198,0.45)", bg: "rgba(10,42,46,0.72)", h: 28, font: "700 12px ui-monospace, monospace",
+      });
+
+      const tfTokens = layoutTokens(words, tfBoxY, 74, 24, 108);
+      const tfGlow = cue.index >= 2 ? easeOut(subProg(cue.index + cue.localT, 2.0, 2.65)) : 0;
+
+      // Parallel glowing arches between distant tokens
+      if (tfGlow > 0.01) {
+        const pairs = [[1, 8, COLORS.gold, 86, 3.2], [1, 2, COLORS.cyan, 36, 1.8], [2, 6, COLORS.cyan, 56, 1.7], [4, 6, COLORS.teal, 36, 1.5], [0, 8, COLORS.cyan, 108, 1.1]];
+        pairs.forEach(([i, j, col, h, lw], k) => {
+          const p = (animClock * 0.55 + k * 0.21) % 1;
+          drawArc(tfTokens[i].cx, tfBoxY - 24, tfTokens[j].cx, tfBoxY - 24, h, col, tfGlow * (k === 0 ? 0.95 : 0.45), lw, p);
+        });
+      }
+
+      tfTokens.forEach((tk, i) => {
+        const isFocus = i === 1 || i === 8;
+        drawTokenBox(tk.cx, tk.cy, tk.w, 46, tk.word, {
+          alpha: lerp(0.26, 1, tfActive),
+          border: tfGlow > 0.4 ? (isFocus ? COLORS.gold : COLORS.cyan) : COLORS.boxBorder,
+          bg: tfGlow > 0.4 && isFocus ? COLORS.boxBgHi : COLORS.boxBg,
+          glow: tfGlow > 0.5 ? (isFocus ? "rgba(247,190,74,0.4)" : "rgba(72,201,255,0.28)") : null,
+          glowBlur: isFocus ? 20 : 12,
+          font: "700 15px Inter, sans-serif",
+        });
+      });
+
+      // Bottom Table-1 summary strip
+      const tableAlpha = easeOut(subProg(cue.index + cue.localT, 2.6, 3.3));
+      if (tableAlpha > 0.01) {
+        const cols = u.tblLabels;
+        const cardW = 350;
+        const startX = (LOGICAL_W - (cardW * 3 + 28 * 2)) / 2;
+        cols.forEach(([lbl, tfVal, rnnVal], i) => {
+          const x = startX + i * (cardW + 28);
+          const y = 408;
+          ctx.save();
+          ctx.globalAlpha = tableAlpha;
+          roundRect(x, y, cardW, 74, 14);
+          ctx.fillStyle = "rgba(10, 20, 42, 0.88)";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(125,162,220,0.26)";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.font = "600 12px Inter, sans-serif";
+          ctx.fillStyle = COLORS.muted;
+          ctx.textAlign = "center";
+          ctx.fillText(lbl, x + cardW / 2, y + 20);
+          ctx.font = "700 15px ui-monospace, monospace";
+          ctx.fillStyle = COLORS.teal;
+          ctx.fillText(`TF: ${tfVal}`, x + cardW / 2, y + 42);
+          ctx.font = "600 12.5px ui-monospace, monospace";
+          ctx.fillStyle = "rgba(255,123,137,0.85)";
+          ctx.fillText(`RNN: ${rnnVal}`, x + cardW / 2, y + 61);
+          ctx.restore();
+        });
+      }
+    }
+
+    function renderSelfAttention(t, cue) {
+      const u = UI[lang];
+      const words = u.sentenceSA;
+      const baseFocus = u.focusSA;
+      const targetIdx = lang === "de" ? 1 : 1; // Tier / animal
+      const clueIdx = lang === "de" ? 9 : 10; // müde / tired
+
+      // Auto-shift focus during final cue to show EVERY word attends in parallel
+      let focusIdx = baseFocus;
+      if (userSAFocus !== null) {
+        focusIdx = userSAFocus;
+      } else if (cue.index === 4) {
+        if (cue.localT < 0.48) focusIdx = clueIdx;
+        else if (cue.localT < 0.78) focusIdx = lang === "de" ? 2 : 3;
+        else focusIdx = baseFocus;
+      }
+
+      const tokens = layoutTokens(words, 268, 48, 10, 108);
+      const weights = getSAWeights(lang, focusIdx);
+      const arcReveal = userSAFocus !== null ? 1 : easeOut(subProg(cue.index + cue.localT, 1.5, 2.35));
+      const highlightStrength = userSAFocus !== null ? 1 : easeOut(subProg(cue.index + cue.localT, 2.65, 3.35));
+
+      // Draw arcs from focus token to every other token
+      tokens.forEach((tk, j) => {
+        if (j === focusIdx) return;
+        const w = weights[j];
+        const dist = Math.abs(j - focusIdx);
+        const peak = 42 + dist * 23;
+        const isPrimary = (userSAFocus === null && focusIdx === baseFocus && j === targetIdx) || (w >= 0.4);
+        const isClue = (userSAFocus === null && focusIdx === baseFocus && j === clueIdx) || (w >= 0.2 && !isPrimary);
+
+        const baseCol = isPrimary ? COLORS.gold : isClue ? COLORS.cyan : "rgba(130, 175, 240, 0.78)";
+        const alpha = arcReveal * lerp(
+          0.28 + w * 0.48,
+          isPrimary ? 0.98 : isClue ? 0.88 : clamp(0.24 + w * 0.95),
+          highlightStrength
+        );
+        const lw = lerp(1.2, isPrimary ? 4.8 : isClue ? 3.0 : 1.0 + w * 4.5, highlightStrength);
+        const speed = 0.32 + (j % 3) * 0.08;
+        const pulse = (isPrimary || isClue || w > 0.14) ? ((animClock * speed + j * 0.19) % 1) : -1;
+        const label = (highlightStrength > 0.55 && (isPrimary || isClue)) ? `${Math.round(w * 100)}%` : null;
+
+        drawArc(tokens[focusIdx].cx, tokens[focusIdx].cy - 26, tk.cx, tk.cy - 26, peak, baseCol, alpha, lw, pulse, label);
+      });
+
+      // Draw token boxes + interactive hitboxes
+      tokens.forEach((tk, i) => {
+        const isFocus = i === focusIdx;
+        const w = weights[i];
+        const isStrong = highlightStrength > 0.45 && !isFocus && w >= 0.38;
+        const isMid = highlightStrength > 0.45 && !isFocus && w >= 0.18 && w < 0.38;
+        const rect = drawTokenBox(tk.cx, tk.cy, tk.w, tk.h, tk.word, {
+          border: isFocus ? COLORS.gold : isStrong ? COLORS.gold : isMid ? COLORS.cyan : COLORS.boxBorder,
+          borderW: isFocus ? 2.6 : isStrong ? 2.2 : isMid ? 1.8 : 1.4,
+          bg: isFocus ? "rgba(68, 49, 18, 0.95)" : isStrong ? "rgba(44, 34, 18, 0.92)" : isMid ? "rgba(15, 36, 58, 0.92)" : COLORS.boxBg,
+          glow: isFocus ? "rgba(247,190,74,0.65)" : isStrong ? "rgba(247,190,74,0.42)" : isMid ? "rgba(72,201,255,0.34)" : null,
+          glowBlur: isFocus ? 30 : 20,
+          color: isFocus || isStrong ? "#fff" : COLORS.text,
+          font: isFocus ? "800 17px Inter, sans-serif" : "700 16px Inter, sans-serif",
+        });
+        hitboxes.push({ ...rect, onClick: () => { userSAFocus = i; } });
+      });
+
+      // Floating callout pills directly inspired by reference screenshot
+      if (userSAFocus === null && focusIdx === baseFocus) {
+        const whoAlpha = easeOut(subProg(cue.index + cue.localT, 0.9, 1.4));
+        if (whoAlpha > 0.01) {
+          drawPill(tokens[targetIdx].cx, 336, u.whoIsIt, {
+            alpha: whoAlpha, color: COLORS.goldBright, border: "rgba(247,190,74,0.52)",
+            bg: "rgba(40, 29, 14, 0.88)", h: 32,
+          });
+        }
+      }
+
+      const focusPillAlpha = easeOut(subProg(cue.index + cue.localT, 0.4, 0.95));
+      drawPill(tokens[focusIdx].cx, 336, u.focusPill(tokens[focusIdx].word), {
+        alpha: userSAFocus !== null ? 1 : focusPillAlpha,
+        color: COLORS.goldBright, border: "rgba(247,190,74,0.7)",
+        bg: "rgba(46, 33, 14, 0.92)", h: 32, glow: "rgba(247,190,74,0.22)",
+      });
+
+      const distAlpha = userSAFocus !== null ? 1 : easeOut(subProg(cue.index + cue.localT, 2.7, 3.2));
+      if (distAlpha > 0.01) {
+        drawPill(LOGICAL_W / 2, 422, u.distPill, {
+          alpha: distAlpha, color: "#dce7fa", border: "rgba(125,162,220,0.34)",
+          bg: "rgba(12, 24, 48, 0.9)", h: 36, padX: 24, font: "600 14px Inter, sans-serif",
+        });
+      }
+    }
+
+    function renderQKV(t, cue) {
+      const u = UI[lang];
+      const ex = MANIFEST.mathExample; // verified {q, dk, scale, candidates}
+      const p1 = easeOut(subProg(cue.index + cue.localT, 0.1, 1.0));
+      const p2 = easeOut(subProg(cue.index + cue.localT, 1.9, 2.7));
+      const p3 = easeOut(subProg(cue.index + cue.localT, 3.0, 3.6));
+      const p4 = easeOut(subProg(cue.index + cue.localT, 3.9, 4.55));
+
+      // Top step badges
+      const stepX = [175, 488, 792, 1100];
+      const activeStep = cue.index <= 1 ? 0 : cue.index === 2 || cue.index === 3 ? 1 : p4 > 0.35 ? 3 : 2;
+      stepX.forEach((cx, i) => {
+        const hi = i === activeStep;
+        drawPill(cx, 48, u.qkvSteps[i], {
+          h: 30, font: "700 12.5px Inter, sans-serif",
+          color: hi ? COLORS.goldBright : COLORS.muted,
+          border: hi ? "rgba(247,190,74,0.65)" : "rgba(125,162,220,0.22)",
+          bg: hi ? "rgba(52,38,16,0.9)" : "rgba(10,20,42,0.7)",
+        });
+      });
+
+      // Column 1: Query (gold) & Candidate K/V vectors
+      drawTokenBox(175, 116, 170, 48, lang === "de" ? "Fokus: „es“" : "Focus: “it”", {
+        border: COLORS.gold, bg: COLORS.boxBgHi, glow: "rgba(247,190,74,0.4)", font: "800 16px Inter, sans-serif",
+      });
+      drawPill(175, 162, `Q = [${ex.q.join(", ")}]`, {
+        alpha: p1, color: COLORS.goldBright, border: COLORS.gold, bg: "rgba(42,32,14,0.92)",
+        font: "700 13.5px ui-monospace, monospace", h: 30, glow: "rgba(247,190,74,0.2)",
+      });
+      ctx.save();
+      ctx.globalAlpha = p1;
+      ctx.font = "600 11.5px Inter, sans-serif";
+      ctx.fillStyle = COLORS.muted;
+      ctx.textAlign = "center";
+      ctx.fillText(u.qkvAsk, 175, 190);
+      ctx.restore();
+
+      const candY = [242, 314, 386];
+      const vColors = ["#53dfc6", "#48c9ff", "#798eae"];
+      const dotDetails = ["4+2+0+0 = 6", "2+1+0+1 = 4", "0+0+0+0 = 0"];
+
+      candY.forEach((cy, i) => {
+        const c = ex.candidates[i];
+        const wPct = (c.weight * 100).toFixed(1);
+
+        // Candidate word + Key pill
+        ctx.save();
+        ctx.globalAlpha = lerp(0.3, 1, p1);
+        drawTokenBox(96, cy, 86, 40, u.qkvCand[i], {
+          border: i === 0 ? COLORS.cyan : COLORS.boxBorder, font: "700 14px Inter, sans-serif", r: 10,
+        });
+        drawPill(228, cy, `K=[${c.k.join(",")}]`, {
+          h: 28, padX: 10, font: "700 12px ui-monospace, monospace",
+          color: COLORS.cyan, border: "rgba(72,201,255,0.45)", bg: "rgba(10,28,50,0.92)",
+        });
+        ctx.restore();
+
+        // Arrow col1 -> col2
+        drawArrow(304, cy, 342, cy, COLORS.cyan, 1.8, p2 * 0.75);
+
+        // Column 2: Dot Product / sqrt(dk)
+        ctx.save();
+        ctx.globalAlpha = lerp(0.18, 1, p2);
+        roundRect(348, cy - 22, 276, 44, 11);
+        ctx.fillStyle = "rgba(11, 23, 46, 0.9)";
+        ctx.fill();
+        ctx.strokeStyle = i === 0 ? "rgba(247,190,74,0.48)" : "rgba(125,162,220,0.22)";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.font = "600 12.5px ui-monospace, monospace";
+        ctx.fillStyle = COLORS.muted;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`q·k: ${dotDetails[i]}`, 364, cy);
+
+        const divReveal = easeOut(subProg(cue.index + cue.localT, 2.95, 3.45));
+        if (divReveal > 0.05) {
+          ctx.globalAlpha = lerp(0.18, 1, divReveal);
+          ctx.fillStyle = COLORS.goldBright;
+          ctx.font = "800 13.5px ui-monospace, monospace";
+          ctx.textAlign = "right";
+          ctx.fillText(`÷2 → ${c.scaled.toFixed(1)}`, 608, cy);
+        }
+        ctx.restore();
+
+        // Arrow col2 -> col3
+        drawArrow(630, cy, 666, cy, COLORS.gold, 1.8, p3 * 0.8);
+
+        // Column 3: Softmax probability bar
+        ctx.save();
+        ctx.globalAlpha = lerp(0.15, 1, p3);
+        const bx = 672, bw = 236, bh = 38;
+        roundRect(bx, cy - bh / 2, bw, bh, 10);
+        ctx.fillStyle = "rgba(12, 24, 48, 0.9)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(125,162,220,0.22)";
+        ctx.stroke();
+        const fillW = Math.max(8, bw * c.weight * p3);
+        roundRect(bx, cy - bh / 2, fillW, bh, 10);
+        const barCol = i === 0 ? COLORS.gold : i === 1 ? COLORS.cyan : "rgba(120,145,180,0.55)";
+        ctx.fillStyle = i === 0 ? "rgba(247,190,74,0.34)" : i === 1 ? "rgba(72,201,255,0.28)" : "rgba(120,145,180,0.22)";
+        ctx.fill();
+        ctx.strokeStyle = barCol;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.font = "800 14px ui-monospace, monospace";
+        ctx.fillStyle = i === 0 ? COLORS.goldBright : COLORS.text;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`${wPct}%`, bx + 12, cy);
+        ctx.font = "600 11.5px ui-monospace, monospace";
+        ctx.fillStyle = "#dbe7fa";
+        ctx.textAlign = "right";
+        ctx.fillText(`e^${c.scaled.toFixed(0)} = ${c.exp.toFixed(1)}`, bx + bw - 12, cy);
+        ctx.restore();
+
+        // Curve col3 -> col4 weighted V fusion
+        if (p4 > 0.05) {
+          drawArc(914, cy, 1018, 314, (i - 1) * -18, vColors[i], p4 * (0.28 + c.weight * 0.8), 1.5 + c.weight * 4, ((animClock * 0.65 + i * 0.3) % 1));
+        }
+      });
+
+      // Column 2 scaling note pill
+      const scaleNoteAlpha = easeOut(subProg(cue.index + cue.localT, 2.85, 3.35));
+      if (scaleNoteAlpha > 0.05) {
+        drawPill(486, 200, u.qkvScaleNote, {
+          alpha: scaleNoteAlpha, h: 26, font: "600 11.5px ui-monospace, monospace",
+          color: COLORS.goldBright, border: "rgba(247,190,74,0.38)", bg: "rgba(38,28,12,0.88)",
+        });
+      }
+
+      // Column 4: Final fused Value vector z_es
+      ctx.save();
+      ctx.globalAlpha = lerp(0.2, 1, p4);
+      const outX = 1022, outY = 236, outW = 196, outH = 156;
+      ctx.shadowColor = "rgba(83,223,198,0.32)";
+      ctx.shadowBlur = p4 * 26;
+      roundRect(outX, outY, outW, outH, 16);
+      ctx.fillStyle = "rgba(12, 32, 48, 0.94)";
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = COLORS.teal;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.font = "800 15px Inter, sans-serif";
+      ctx.fillStyle = COLORS.text;
+      ctx.textAlign = "center";
+      ctx.fillText(u.qkvOut, outX + outW / 2, outY + 30);
+
+      // Visual weighted mixture bar
+      const stackW = 150, stackX = outX + (outW - stackW) / 2, stackY = outY + 56, stackH = 26;
+      let sx = stackX;
+      ex.candidates.forEach((c, i) => {
+        const seg = stackW * c.weight;
+        ctx.fillStyle = vColors[i];
+        ctx.fillRect(sx, stackY, seg, stackH);
+        sx += seg;
+      });
+      ctx.strokeStyle = "rgba(255,255,255,0.4)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(stackX, stackY, stackW, stackH);
+
+      ctx.font = "600 11.5px ui-monospace, monospace";
+      ctx.fillStyle = COLORS.muted;
+      ctx.fillText("0.71·V₁ + 0.26·V₂", outX + outW / 2, outY + 108);
+      ctx.fillText("+ 0.04·V₃", outX + outW / 2, outY + 128);
+      ctx.restore();
+
+      // Bottom general formula pill
+      drawPill(LOGICAL_W / 2, 456, "Attention(Q, K, V)  =  softmax( Q Kᵀ / √d_k ) · V", {
+        h: 40, padX: 28, font: "700 16px ui-monospace, monospace",
+        color: "#ffffff", border: "rgba(247,190,74,0.46)", bg: "rgba(11, 22, 44, 0.94)", glow: "rgba(72,201,255,0.16)",
+      });
+    }
+
+    function renderMultiHead(t, cue) {
+      const u = UI[lang];
+      const words = u.sentenceSA;
+      const tokens = layoutTokens(words, 266, 48, 10, 108);
+
+      // Active head cycles automatically during cue 2, or follows click
+      let activeHead = 0;
+      if (userMHHead !== null) activeHead = userMHHead;
+      else if (cue.index === 2) activeHead = Math.min(3, Math.floor(cue.localT * 4));
+      else if (cue.index >= 3) activeHead = Math.floor((animClock * 0.6) % 4);
+
+      // Top split bar: 512 -> 8 x 64
+      drawPill(LOGICAL_W / 2, 46, u.mhCost, {
+        h: 30, font: "700 12.5px ui-monospace, monospace",
+        color: "#dce8fb", border: "rgba(72,201,255,0.38)", bg: "rgba(10, 24, 48, 0.9)",
+      });
+
+      // Head selector chips (interactive!)
+      const chipW = 196, chipGap = 14;
+      const totalChipsW = chipW * 4 + 122 + chipGap * 4;
+      let cx0 = (LOGICAL_W - totalChipsW) / 2;
+      u.mhHeads.forEach((hd, i) => {
+        const hi = i === activeHead;
+        const x = cx0 + i * (chipW + chipGap);
+        ctx.save();
+        roundRect(x, 78, chipW, 50, 12);
+        ctx.fillStyle = hi ? "rgba(20, 36, 68, 0.96)" : "rgba(10, 20, 42, 0.72)";
+        ctx.fill();
+        ctx.shadowColor = hi ? hd.color : "transparent";
+        ctx.shadowBlur = hi ? 18 : 0;
+        ctx.strokeStyle = hi ? hd.color : "rgba(125,162,220,0.22)";
+        ctx.lineWidth = hi ? 2 : 1.2;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.font = "800 13px Inter, sans-serif";
+        ctx.fillStyle = hi ? hd.color : COLORS.text;
+        ctx.textAlign = "center";
+        ctx.fillText(hd.name, x + chipW / 2, 98);
+        ctx.font = "500 11px Inter, sans-serif";
+        ctx.fillStyle = COLORS.muted;
+        ctx.fillText(hd.desc, x + chipW / 2, 115);
+        ctx.restore();
+        hitboxes.push({ x, y: 78, w: chipW, h: 50, onClick: () => { userMHHead = i; } });
+      });
+      drawPill(cx0 + 4 * (chipW + chipGap) + 61, 103, u.mhOthers, {
+        h: 42, minW: 122, font: "700 12px ui-monospace, monospace",
+        color: COLORS.muted, border: "rgba(125,162,220,0.22)", bg: "rgba(10,20,42,0.62)",
+      });
+
+      // Draw all heads subtly, active head vividly!
+      u.mhHeads.forEach((hd, hIdx) => {
+        const isHi = hIdx === activeHead;
+        hd.arcs.forEach(([from, to, w], aIdx) => {
+          const dist = Math.abs(from - to);
+          const peak = 38 + dist * 16 + hIdx * 11;
+          const pulse = isHi ? ((animClock * 0.48 + aIdx * 0.25) % 1) : -1;
+          drawArc(tokens[from].cx, tokens[from].cy - 26, tokens[to].cx, tokens[to].cy - 26, peak, hd.color, isHi ? 0.94 : 0.14, isHi ? 2.4 + w * 3 : 1.2, pulse);
+        });
+      });
+
+      // Token boxes
+      const activeSet = new Set();
+      u.mhHeads[activeHead].arcs.forEach(([a, b]) => { activeSet.add(a); activeSet.add(b); });
+      const hiCol = u.mhHeads[activeHead].color;
+      tokens.forEach((tk, i) => {
+        const hi = activeSet.has(i);
+        drawTokenBox(tk.cx, tk.cy, tk.w, 48, tk.word, {
+          border: hi ? hiCol : COLORS.boxBorder,
+          borderW: hi ? 2.2 : 1.3,
+          bg: hi ? "rgba(18, 32, 60, 0.96)" : COLORS.boxBg,
+          glow: hi ? hiCol : null,
+          glowBlur: hi ? 18 : 0,
+          font: "700 15.5px Inter, sans-serif",
+        });
+      });
+
+      // Concat -> Linear projection W^O visual
+      const mergeP = easeOut(subProg(cue.index + cue.localT, 2.8, 3.45));
+      const boxY = 368;
+      const smallW = 72, smallGap = 8;
+      const totalSmall = smallW * 8 + smallGap * 7;
+      let sx = (LOGICAL_W - totalSmall) / 2;
+      const headCols = [COLORS.gold, COLORS.cyan, COLORS.teal, COLORS.violet, "#5fa8ff", "#ffaa5c", "#74e29a", "#d28eff"];
+      for (let i = 0; i < 8; i++) {
+        const lit = i === activeHead || mergeP > 0.3;
+        ctx.save();
+        roundRect(sx, boxY - 18, smallW, 36, 9);
+        ctx.fillStyle = lit ? "rgba(18, 34, 62, 0.9)" : "rgba(10, 20, 42, 0.6)";
+        ctx.fill();
+        ctx.strokeStyle = lit ? headCols[i] : "rgba(125,162,220,0.22)";
+        ctx.lineWidth = i === activeHead ? 2.2 : 1.3;
+        ctx.stroke();
+        ctx.font = "700 11.5px ui-monospace, monospace";
+        ctx.fillStyle = lit ? headCols[i] : COLORS.muted;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`h${i + 1} (64)`, sx + smallW / 2, boxY);
+        ctx.restore();
+        sx += smallW + smallGap;
+      }
+      drawPill(LOGICAL_W / 2, 424, u.mhConcat, {
+        alpha: lerp(0.45, 1, mergeP), h: 32, font: "700 13.5px ui-monospace, monospace",
+        color: "#ffffff", border: "rgba(72,201,255,0.45)", bg: "rgba(12, 26, 52, 0.94)",
+      });
+      drawPill(LOGICAL_W / 2, 468, u.mhBleu, {
+        alpha: lerp(0.3, 1, mergeP), h: 28, font: "600 12.5px Inter, sans-serif",
+        color: COLORS.goldBright, border: "rgba(247,190,74,0.35)", bg: "rgba(38,28,12,0.8)",
+      });
+    }
+
+    function renderPositional(t, cue) {
+      const u = UI[lang];
+      const showWaves = easeOut(subProg(cue.index + cue.localT, 1.85, 2.5));
+
+      // Top half: Word-swap demonstration
+      const rowY = showWaves > 0.1 ? 84 : 165;
+
+      // Left sentence (A)
+      const leftX = 340, rightX = 940;
+      const makeMini = (words, cx, y, hiCol) => {
+        const w = 82, g = 8, tot = words.length * w + (words.length - 1) * g;
+        let x0 = cx - tot / 2;
+        words.forEach((wd, i) => {
+          const isSwapped = i === 1 || i === 4;
+          drawTokenBox(x0 + w / 2, y, w, 40, wd, {
+            border: isSwapped ? hiCol : COLORS.boxBorder,
+            bg: isSwapped ? "rgba(42, 32, 16, 0.92)" : COLORS.boxBg,
+            glow: isSwapped ? hiCol : null, glowBlur: 12,
+            font: "700 13.5px Inter, sans-serif", r: 9,
+          });
+          x0 += w + g;
+        });
+      };
+
+      makeMini(u.posA, leftX, rowY, COLORS.gold);
+      makeMini(u.posB, rightX, rowY, COLORS.cyan);
+
+      // Equal sign showing bare Self-Attention can't tell them apart
+      ctx.save();
+      ctx.font = "800 22px ui-monospace, monospace";
+      ctx.fillStyle = showWaves > 0.5 ? COLORS.teal : COLORS.coral;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(showWaves > 0.5 ? "≠" : "≈", LOGICAL_W / 2, rowY);
+      ctx.restore();
+
+      if (showWaves < 0.85) {
+        drawPill(LOGICAL_W / 2, rowY + 56, u.posWarn, {
+          alpha: 1 - showWaves, h: 32, color: COLORS.coral,
+          border: "rgba(255,123,137,0.48)", bg: "rgba(54,18,30,0.88)",
+        });
+      }
+
+      // Animated sinusoidal waves + heatmap matrix!
+      if (showWaves > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = showWaves;
+
+        // Left: 4 glowing sinusoids
+        const wx = 86, wy = 160, ww = 540, wh = 210;
+        roundRect(wx, wy, ww, wh, 16);
+        ctx.fillStyle = "rgba(8, 17, 36, 0.9)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(125,162,220,0.22)";
+        ctx.stroke();
+
+        ctx.font = "700 13px Inter, sans-serif";
+        ctx.fillStyle = COLORS.cyan;
+        ctx.textAlign = "left";
+        ctx.fillText(u.posWaveLabel, wx + 18, wy + 24);
+
+        const freqs = [
+          { f: 1.0, col: COLORS.gold, label: "i=0 sin", off: 0 },
+          { f: 0.55, col: COLORS.cyan, label: "i=2 cos", off: Math.PI / 2 },
+          { f: 0.28, col: COLORS.teal, label: "i=8 sin", off: 0 },
+          { f: 0.14, col: COLORS.violet, label: "i=20 cos", off: Math.PI / 2 },
+        ];
+        const phase = animClock * 0.7;
+        freqs.forEach((fr, fi) => {
+          const baseY = wy + 64 + fi * 38;
+          ctx.strokeStyle = fr.col;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          for (let px = 0; px <= ww - 110; px += 4) {
+            const pos = (px / (ww - 110)) * 10;
+            const y = baseY - Math.sin(pos * fr.f * 1.45 + fr.off + phase * 0.25) * 12;
+            if (px === 0) ctx.moveTo(wx + 20 + px, y);
+            else ctx.lineTo(wx + 20 + px, y);
+          }
+          ctx.stroke();
+          ctx.font = "600 11px ui-monospace, monospace";
+          ctx.fillStyle = fr.col;
+          ctx.textAlign = "right";
+          ctx.fillText(fr.label, wx + ww - 16, baseY + 4);
+        });
+        ctx.font = "600 10.5px Inter, sans-serif";
+        ctx.fillStyle = COLORS.muted;
+        ctx.textAlign = "left";
+        ctx.fillText(`↑ ${u.posFast}`, wx + 20, wy + wh - 12);
+        ctx.textAlign = "right";
+        ctx.fillText(`↓ ${u.posSlow}`, wx + ww - 18, wy + wh - 12);
+
+        // Right: Positional Encoding Heatmap (8 pos x 16 dims)
+        const hx = 656, hy = 160, hw = 538, hh = 210;
+        roundRect(hx, hy, hw, hh, 16);
+        ctx.fillStyle = "rgba(8, 17, 36, 0.9)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(125,162,220,0.22)";
+        ctx.stroke();
+
+        ctx.font = "700 13px Inter, sans-serif";
+        ctx.fillStyle = COLORS.goldBright;
+        ctx.textAlign = "left";
+        ctx.fillText(u.posHeatLabel, hx + 18, hy + 24);
+
+        const rows = 7, cols = 16;
+        const gx0 = hx + 72, gy0 = hy + 44, cw = (hw - 96) / cols, ch = (hh - 62) / rows;
+        const scanRow = Math.floor((animClock * 1.1) % rows);
+        for (let r = 0; r < rows; r++) {
+          ctx.font = "600 10.5px ui-monospace, monospace";
+          ctx.fillStyle = r === scanRow ? COLORS.goldBright : COLORS.muted;
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`pos ${r}`, gx0 - 10, gy0 + r * ch + ch / 2);
+          for (let c = 0; c < cols; c++) {
+            const pair = Math.floor(c / 2);
+            const denom = Math.pow(10000, (2 * pair) / 16);
+            const val = c % 2 === 0 ? Math.sin(r / denom) : Math.cos(r / denom); // -1..1
+            const normV = (val + 1) / 2;
+            const red = Math.round(lerp(28, 247, normV));
+            const grn = Math.round(lerp(90, 194, normV));
+            const blu = Math.round(lerp(185, 74, normV));
+            ctx.fillStyle = `rgb(${red},${grn},${blu})`;
+            roundRect(gx0 + c * cw + 1.5, gy0 + r * ch + 1.5, cw - 3, ch - 3, 3);
+            ctx.fill();
+            if (r === scanRow) {
+              ctx.strokeStyle = "rgba(255,255,255,0.45)";
+              ctx.lineWidth = 1;
+              ctx.stroke();
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      drawPill(LOGICAL_W / 2, 434, u.posEq, {
+        alpha: lerp(0.25, 1, showWaves), h: 38, padX: 26,
+        font: "700 14.5px ui-monospace, monospace",
+        color: "#ffffff", border: "rgba(247,190,74,0.45)", bg: "rgba(11, 22, 44, 0.94)",
+      });
+    }
+
+    function renderMasking(t, cue) {
+      const u = UI[lang];
+      const labels = u.maskTokens;
+      const N = labels.length;
+
+      const isMasked = userMaskMode !== null ? userMaskMode === "dec" : cue.index >= 1;
+      const maskReveal = userMaskMode !== null ? (isMasked ? 1 : 0) : easeOut(subProg(cue.index + cue.localT, 1.35, 2.35));
+      const focusRow = userMaskRow !== null ? userMaskRow : (cue.index >= 2 ? Math.min(N - 1, 3 + Math.floor((animClock * 0.35) % 4)) : 3);
+
+      // Encoder / Decoder interactive toggle pills
+      const encX = 285, decX = 505;
+      const b1 = drawPill(encX, 54, u.maskEnc, {
+        h: 34, padX: 18, font: "700 13px Inter, sans-serif",
+        color: !isMasked ? COLORS.cyan : COLORS.muted,
+        border: !isMasked ? COLORS.cyan : "rgba(125,162,220,0.25)",
+        bg: !isMasked ? "rgba(14, 42, 66, 0.94)" : "rgba(10, 20, 42, 0.72)",
+      });
+      const b2 = drawPill(decX, 54, u.maskDec, {
+        h: 34, padX: 18, font: "700 13px Inter, sans-serif",
+        color: isMasked ? COLORS.coral : COLORS.muted,
+        border: isMasked ? COLORS.coral : "rgba(125,162,220,0.25)",
+        bg: isMasked ? "rgba(58, 18, 30, 0.94)" : "rgba(10, 20, 42, 0.72)",
+      });
+      hitboxes.push({ ...b1, onClick: () => { userMaskMode = "enc"; } });
+      hitboxes.push({ ...b2, onClick: () => { userMaskMode = "dec"; } });
+
+      // 7x7 Attention Score Matrix
+      const gx = 166, gy = 114, cell = 46;
+      for (let c = 0; c < N; c++) {
+        ctx.save();
+        ctx.font = "600 11.5px Inter, sans-serif";
+        ctx.fillStyle = c > focusRow && isMasked ? COLORS.coral : COLORS.muted;
+        ctx.textAlign = "center";
+        ctx.fillText(labels[c], gx + c * cell + cell / 2, gy - 12);
+        ctx.restore();
+      }
+      for (let r = 0; r < N; r++) {
+        const isRowHi = r === focusRow;
+        ctx.save();
+        ctx.font = isRowHi ? "800 12.5px Inter, sans-serif" : "600 11.5px Inter, sans-serif";
+        ctx.fillStyle = isRowHi ? COLORS.goldBright : COLORS.muted;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText(labels[r], gx - 12, gy + r * cell + cell / 2);
+        ctx.restore();
+
+        const rawRow = MASK_RAW[r].map((v, c) => (isMasked && c > r ? -Infinity : v));
+        const probs = softmax(rawRow);
+
+        for (let c = 0; c < N; c++) {
+          const x = gx + c * cell, y = gy + r * cell;
+          const future = c > r;
+          const blocked = future && maskReveal > 0.05;
+          ctx.save();
+          roundRect(x + 2, y + 2, cell - 4, cell - 4, 7);
+          if (blocked) {
+            ctx.fillStyle = `rgba(120, 26, 44, ${lerp(0.18, 0.78, maskReveal)})`;
+            ctx.fill();
+            ctx.strokeStyle = `rgba(255, 123, 137, ${lerp(0.15, 0.55, maskReveal)})`;
+          } else {
+            const p = probs[c];
+            ctx.fillStyle = isRowHi
+              ? `rgba(247, 190, 74, ${(0.14 + p * 0.74).toFixed(2)})`
+              : `rgba(72, 201, 255, ${(0.1 + p * 0.62).toFixed(2)})`;
+            ctx.fill();
+            ctx.strokeStyle = isRowHi ? COLORS.gold : "rgba(125,162,220,0.2)";
+          }
+          ctx.lineWidth = isRowHi ? 1.8 : 1;
+          ctx.stroke();
+
+          ctx.font = blocked ? "700 13px ui-monospace, monospace" : "700 11px ui-monospace, monospace";
+          ctx.fillStyle = blocked ? COLORS.coral : (probs[c] > 0.34 ? "#07111f" : COLORS.text);
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(blocked ? (cue.index >= 3 ? "0%" : "−∞") : `${Math.round(probs[c] * 100)}`, x + cell / 2, y + cell / 2 + 0.5);
+          ctx.restore();
+        }
+        hitboxes.push({ x: gx - 70, y: gy + r * cell, w: N * cell + 70, h: cell, onClick: () => { userMaskRow = r; } });
+      }
+
+      // Right Side: Live Row Inspector Card
+      const rx = 560, ry = 108, rw = 640, rh = 310;
+      ctx.save();
+      roundRect(rx, ry, rw, rh, 18);
+      ctx.fillStyle = "rgba(9, 19, 41, 0.92)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(125,162,220,0.26)";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.font = "800 16px Inter, sans-serif";
+      ctx.fillStyle = COLORS.goldBright;
+      ctx.textAlign = "left";
+      ctx.fillText(`${u.maskInspector}: „${labels[focusRow]}“`, rx + 26, ry + 34);
+      ctx.font = "600 12.5px ui-monospace, monospace";
+      ctx.fillStyle = COLORS.teal;
+      ctx.textAlign = "right";
+      ctx.fillText(u.maskSum, rx + rw - 26, ry + 34);
+
+      const rawSel = MASK_RAW[focusRow].map((v, c) => (isMasked && c > focusRow ? -Infinity : v));
+      const probSel = softmax(rawSel);
+
+      for (let c = 0; c < N; c++) {
+        const y = ry + 62 + c * 33;
+        const blocked = isMasked && c > focusRow;
+        ctx.font = "700 12.5px Inter, sans-serif";
+        ctx.fillStyle = blocked ? COLORS.coral : COLORS.text;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(labels[c], rx + 26, y + 10);
+
+        const barX = rx + 116, barMax = 350;
+        roundRect(barX, y - 1, barMax, 22, 6);
+        ctx.fillStyle = blocked ? "rgba(85, 22, 34, 0.55)" : "rgba(25, 42, 74, 0.7)";
+        ctx.fill();
+        if (!blocked) {
+          roundRect(barX, y - 1, Math.max(6, barMax * probSel[c]), 22, 6);
+          ctx.fillStyle = c === focusRow ? COLORS.gold : COLORS.cyan;
+          ctx.fill();
+        }
+        ctx.font = "700 12px ui-monospace, monospace";
+        ctx.fillStyle = blocked ? COLORS.coral : COLORS.text;
+        ctx.textAlign = "right";
+        ctx.fillText(blocked ? "−∞ → 0.0%" : `${(probSel[c] * 100).toFixed(1)}%`, rx + rw - 26, y + 10);
+      }
+      ctx.restore();
+
+      drawPill(LOGICAL_W / 2, 464, u.maskNote, {
+        h: 34, padX: 24, font: "700 13.5px ui-monospace, monospace",
+        color: COLORS.text, border: isMasked ? "rgba(255,123,137,0.45)" : "rgba(72,201,255,0.4)",
+        bg: "rgba(10, 20, 42, 0.94)",
+      });
+    }
+
+    function renderArchitecture(t, cue) {
+      const u = UI[lang];
+      const focusEnc = cue.index === 0;
+      const focusRes = cue.index === 1;
+      const focusDec = cue.index === 2;
+      const focusCross = cue.index === 3;
+      const focusSpec = cue.index === 4;
+
+      // Encoder Stack Box (left)
+      const ex = 158, ey = 56, ew = 360, eh = 352;
+      ctx.save();
+      roundRect(ex, ey, ew, eh, 18);
+      ctx.fillStyle = "rgba(10, 23, 48, 0.86)";
+      ctx.fill();
+      ctx.strokeStyle = focusEnc || focusSpec ? COLORS.cyan : "rgba(125,162,220,0.28)";
+      ctx.lineWidth = focusEnc ? 2.4 : 1.5;
+      if (focusEnc) { ctx.shadowColor = "rgba(72,201,255,0.35)"; ctx.shadowBlur = 22; }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.font = "800 15px Inter, sans-serif";
+      ctx.fillStyle = COLORS.cyan;
+      ctx.textAlign = "center";
+      ctx.fillText(u.archEnc, ex + ew / 2, ey + 24);
+      ctx.restore();
+
+      // Encoder internal blocks (bottom to top flow)
+      const encBlocks = u.archBlocksEnc; // 5 blocks
+      encBlocks.forEach((lbl, i) => {
+        const y = ey + eh - 52 - i * 58;
+        const isSA = i === 1, isLN = i === 2 || i === 4, isFFN = i === 3;
+        const hi = (focusEnc && (isSA || isFFN)) || (focusRes && isLN);
+        drawTokenBox(ex + ew / 2, y, 286, 40, lbl, {
+          border: hi ? (focusRes ? COLORS.gold : COLORS.cyan) : (isSA ? "rgba(72,201,255,0.5)" : isFFN ? "rgba(83,223,198,0.45)" : COLORS.boxBorder),
+          bg: isSA ? "rgba(16, 42, 72, 0.94)" : isFFN ? "rgba(14, 42, 46, 0.92)" : isLN ? "rgba(38, 30, 18, 0.88)" : COLORS.boxBg,
+          glow: hi ? (focusRes ? "rgba(247,190,74,0.4)" : "rgba(72,201,255,0.35)") : null,
+          font: "700 12.5px Inter, sans-serif", r: 10,
+        });
+        if (i < encBlocks.length - 1) {
+          drawArrow(ex + ew / 2, y - 21, ex + ew / 2, y - 35, COLORS.cyan, 1.8, 0.75);
+        }
+      });
+
+      // Residual skip brackets around SA & FFN
+      const resCol = focusRes ? COLORS.gold : "rgba(247,190,74,0.55)";
+      const drawSkip = (bx, yBot, yTop) => {
+        ctx.save();
+        ctx.strokeStyle = resCol;
+        ctx.lineWidth = focusRes ? 3 : 1.8;
+        if (focusRes) { ctx.shadowColor = COLORS.gold; ctx.shadowBlur = 12; }
+        ctx.beginPath();
+        ctx.moveTo(bx + 28, yBot);
+        ctx.lineTo(bx, yBot);
+        ctx.lineTo(bx, yTop);
+        ctx.lineTo(bx + 24, yTop);
+        ctx.stroke();
+        ctx.restore();
+        drawArrow(bx + 18, yTop, bx + 28, yTop, resCol, focusRes ? 2.6 : 1.6, 1);
+      };
+      drawSkip(ex + 14, ey + eh - 74, ey + eh - 168);
+      drawSkip(ex + 14, ey + eh - 190, ey + eh - 284);
+      if (focusRes) {
+        drawPill(86, 224, "x + Sublayer(x)", {
+          h: 28, font: "700 11.5px ui-monospace, monospace",
+          color: COLORS.goldBright, border: COLORS.gold, bg: "rgba(42,32,12,0.92)",
+        });
+      }
+
+      // Decoder Stack Box (right)
+      const dx = 738, dy = 56, dw = 388, dh = 352;
+      ctx.save();
+      roundRect(dx, dy, dw, dh, 18);
+      ctx.fillStyle = "rgba(10, 23, 48, 0.86)";
+      ctx.fill();
+      ctx.strokeStyle = focusDec || focusCross || focusSpec ? COLORS.gold : "rgba(125,162,220,0.28)";
+      ctx.lineWidth = focusDec || focusCross ? 2.4 : 1.5;
+      if (focusDec || focusCross) { ctx.shadowColor = "rgba(247,190,74,0.32)"; ctx.shadowBlur = 22; }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.font = "800 15px Inter, sans-serif";
+      ctx.fillStyle = COLORS.goldBright;
+      ctx.textAlign = "center";
+      ctx.fillText(u.archDec, dx + dw / 2, dy + 24);
+      ctx.restore();
+
+      const decBlocks = u.archBlocksDec; // 7 compact blocks
+      decBlocks.forEach((lbl, i) => {
+        const y = dy + dh - 36 - i * 44;
+        const isMask = i === 1, isCross = i === 3, isLN = i === 2 || i === 4, isOut = i === 6;
+        const hi = (focusDec && isMask) || (focusCross && isCross) || (focusRes && isLN) || (focusSpec && isOut);
+        drawTokenBox(dx + dw / 2, y, 322, 32, lbl, {
+          border: hi ? (isCross ? COLORS.gold : COLORS.coral) : isCross ? "rgba(247,190,74,0.52)" : isMask ? "rgba(255,123,137,0.48)" : isOut ? "rgba(83,223,198,0.5)" : COLORS.boxBorder,
+          bg: isCross ? "rgba(48, 36, 16, 0.94)" : isMask ? "rgba(52, 20, 32, 0.92)" : isOut ? "rgba(14, 46, 46, 0.92)" : COLORS.boxBg,
+          glow: hi ? (isCross ? "rgba(247,190,74,0.55)" : "rgba(255,123,137,0.42)") : null,
+          font: "700 11.8px Inter, sans-serif", r: 9,
+        });
+        if (i < decBlocks.length - 1) {
+          drawArrow(dx + dw / 2, y - 16, dx + dw / 2, y - 27, COLORS.gold, 1.5, 0.7);
+        }
+      });
+
+      // Center Cross-Attention Bridge: Encoder top -> Decoder Cross-Attention (K & V)
+      const bridgeFrom = { x: ex + ew, y: ey + 66 };
+      const bridgeTo = { x: dx + 32, y: dy + dh - 36 - 3 * 44 };
+      const bridgeAlpha = lerp(0.55, 1, focusCross ? 1 : 0);
+      ctx.save();
+      ctx.globalAlpha = bridgeAlpha;
+      ctx.strokeStyle = focusCross ? COLORS.goldBright : COLORS.teal;
+      ctx.lineWidth = focusCross ? 4 : 2.6;
+      if (focusCross) { ctx.shadowColor = COLORS.gold; ctx.shadowBlur = 18; }
+      ctx.beginPath();
+      ctx.moveTo(bridgeFrom.x, bridgeFrom.y);
+      ctx.bezierCurveTo(630, bridgeFrom.y, 610, bridgeTo.y, bridgeTo.x, bridgeTo.y);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.restore();
+      drawArrow(bridgeTo.x - 10, bridgeTo.y, bridgeTo.x + 2, bridgeTo.y, focusCross ? COLORS.goldBright : COLORS.teal, 2.8, bridgeAlpha);
+
+      // Animated K,V packets traveling across the bridge
+      for (let k = 0; k < 2; k++) {
+        const s = (animClock * 0.45 + k * 0.5) % 1;
+        const u1 = 1 - s;
+        const px = u1 ** 3 * bridgeFrom.x + 3 * u1 ** 2 * s * 630 + 3 * u1 * s ** 2 * 610 + s ** 3 * bridgeTo.x;
+        const py = u1 ** 3 * bridgeFrom.y + 3 * u1 ** 2 * s * bridgeFrom.y + 3 * u1 * s ** 2 * bridgeTo.y + s ** 3 * bridgeTo.y;
+        ctx.save();
+        ctx.shadowColor = COLORS.teal;
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(px, py, focusCross ? 5 : 3.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      drawPill(628, 178, u.archBridge, {
+        h: 30, font: "700 12px ui-monospace, monospace",
+        color: focusCross ? COLORS.goldBright : COLORS.teal,
+        border: focusCross ? COLORS.gold : COLORS.teal, bg: "rgba(9, 20, 42, 0.94)",
+      });
+
+      // Bottom spec bar
+      drawPill(LOGICAL_W / 2, 456, u.archSpec, {
+        h: 36, padX: 28, font: "700 13.5px ui-monospace, monospace",
+        color: focusSpec ? COLORS.goldBright : "#e2ebfa",
+        border: focusSpec ? COLORS.gold : "rgba(125,162,220,0.34)", bg: "rgba(10, 21, 44, 0.94)",
+      });
+    }
+
+    function renderAction(t, cue) {
+      const u = UI[lang];
+      const src = u.actSrc;
+      const tgt = u.actTgt;
+      const phaseAlpha = 1 - easeOut(subProg(cue.index + cue.localT, 2.82, 3.04));
+      const showResults = easeOut(subProg(cue.index + cue.localT, 3.04, 3.36));
+
+      // Phase A: Live autoregressive translation
+      if (phaseAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = phaseAlpha;
+
+        // Source row (Encoder)
+        drawPill(LOGICAL_W / 2, 48, u.actEncBadge, {
+          h: 28, font: "700 12px Inter, sans-serif",
+          color: COLORS.cyan, border: "rgba(72,201,255,0.45)", bg: "rgba(10, 28, 52, 0.9)",
+        });
+        const srcTok = layoutTokens(src, 114, 150, 14, 116);
+        const encFlash = easeOut(subProg(cue.index + cue.localT, 0.0, 0.55));
+        srcTok.forEach((tk) => {
+          drawTokenBox(tk.cx, tk.cy, tk.w, 44, tk.word, {
+            border: COLORS.cyan, glow: encFlash < 0.95 ? "rgba(72,201,255,0.45)" : null,
+            bg: "rgba(12, 32, 60, 0.94)", font: "700 15px Inter, sans-serif",
+          });
+        });
+
+        // Target autoregressive step
+        const maxSteps = tgt.length;
+        const stepFloat = cue.index === 0
+          ? 0
+          : cue.index === 1
+            ? cue.localT * 2.5
+            : cue.index === 2
+              ? 2.5 + cue.localT * (maxSteps - 2.5)
+              : maxSteps;
+        const curCount = Math.min(maxSteps, Math.floor(stepFloat));
+        const activeIdx = Math.min(maxSteps - 1, curCount);
+
+        drawPill(LOGICAL_W / 2, 210, u.actDecBadge, {
+          h: 28, font: "700 12px Inter, sans-serif",
+          color: COLORS.goldBright, border: "rgba(247,190,74,0.48)", bg: "rgba(42, 30, 12, 0.9)",
+        });
+
+        const tgtTok = layoutTokens(tgt, 276, 110, 14, 114);
+        // Cross-attention beam linking active target token to source alignment
+        if (cue.index >= 1) {
+          const srcIdx = Math.min(src.length - 1, Math.round((activeIdx / Math.max(1, maxSteps - 1)) * (src.length - 1)));
+          const a = srcTok[srcIdx], b = tgtTok[activeIdx];
+          drawArrow(a.cx, a.cy + 24, b.cx, b.cy - 24, COLORS.gold, 3, 0.88);
+          for (let j = 0; j < src.length; j++) {
+            if (j === srcIdx) continue;
+            drawArrow(srcTok[j].cx, srcTok[j].cy + 24, b.cx, b.cy - 24, COLORS.cyan, 1, 0.14);
+          }
+        }
+
+        tgtTok.forEach((tk, i) => {
+          const generated = i < curCount || (cue.index >= 3);
+          const isCur = i === activeIdx && cue.index >= 1 && cue.index < 3;
+          drawTokenBox(tk.cx, tk.cy, tk.w, 46, generated || isCur ? tk.word : "?", {
+            alpha: generated ? 1 : isCur ? 0.92 : 0.25,
+            border: isCur ? COLORS.gold : generated ? COLORS.teal : COLORS.boxBorder,
+            bg: isCur ? "rgba(58, 42, 16, 0.95)" : generated ? "rgba(12, 38, 46, 0.92)" : COLORS.boxBg,
+            glow: isCur ? "rgba(247,190,74,0.55)" : null,
+            font: "700 15px Inter, sans-serif",
+          });
+        });
+
+        // Top-3 Softmax probability bars card
+        const top3 = u.actProbs[activeIdx] || u.actProbs[0];
+        const px = 390, py = 336, pw = 500, ph = 132;
+        roundRect(px, py, pw, ph, 14);
+        ctx.fillStyle = "rgba(9, 19, 41, 0.92)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(247,190,74,0.34)";
+        ctx.stroke();
+        ctx.font = "700 12px ui-monospace, monospace";
+        ctx.fillStyle = COLORS.goldBright;
+        ctx.textAlign = "left";
+        ctx.fillText(u.actTopLabel, px + 18, py + 22);
+        top3.forEach(([wd, pr], k) => {
+          const by = py + 44 + k * 28;
+          ctx.font = "700 13px Inter, sans-serif";
+          ctx.fillStyle = k === 0 ? "#fff" : COLORS.muted;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(wd, px + 18, by + 8);
+          roundRect(px + 114, by - 2, 290, 20, 6);
+          ctx.fillStyle = "rgba(24,40,72,0.75)";
+          ctx.fill();
+          roundRect(px + 114, by - 2, Math.max(8, 290 * pr), 20, 6);
+          ctx.fillStyle = k === 0 ? COLORS.gold : COLORS.cyan;
+          ctx.fill();
+          ctx.font = "700 12px ui-monospace, monospace";
+          ctx.fillStyle = k === 0 ? COLORS.goldBright : COLORS.muted;
+          ctx.textAlign = "right";
+          ctx.fillText(`${Math.round(pr * 100)}%`, px + pw - 18, by + 8);
+        });
+        ctx.restore();
+      }
+
+      // Phase B: Paper Impact Cards & Modern LLM Bridge
+      if (showResults > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = showResults;
+        const cw = 326, gap = 28;
+        const x0 = (LOGICAL_W - (cw * 3 + gap * 2)) / 2;
+        const accents = [COLORS.gold, COLORS.cyan, COLORS.teal];
+        u.actCards.forEach(([big, title, sub], i) => {
+          const x = x0 + i * (cw + gap), y = 136 + (1 - showResults) * 24;
+          roundRect(x, y, cw, 184, 20);
+          ctx.fillStyle = "rgba(10, 22, 46, 0.94)";
+          ctx.fill();
+          ctx.shadowColor = accents[i];
+          ctx.shadowBlur = 22;
+          ctx.strokeStyle = accents[i];
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+
+          ctx.font = "900 54px Inter, sans-serif";
+          ctx.fillStyle = accents[i];
+          ctx.textAlign = "center";
+          ctx.fillText(big, x + cw / 2, y + 74);
+
+          ctx.font = "800 17px Inter, sans-serif";
+          ctx.fillStyle = "#fff";
+          ctx.fillText(title, x + cw / 2, y + 122);
+
+          ctx.font = "500 13px Inter, sans-serif";
+          ctx.fillStyle = COLORS.muted;
+          ctx.fillText(sub, x + cw / 2, y + 150);
+        });
+
+        drawPill(LOGICAL_W / 2, 396, u.actFinale, {
+          h: 44, padX: 30, font: "700 15.5px Inter, sans-serif",
+          color: "#ffffff", border: "rgba(247,190,74,0.58)",
+          bg: "rgba(28, 24, 16, 0.92)", glow: "rgba(247,190,74,0.28)",
+        });
+        ctx.restore();
+      }
+    }
+
+    const RENDERERS = {
+      "bottleneck": renderBottleneck,
+      "self-attention": renderSelfAttention,
+      "qkv": renderQKV,
+      "multi-head": renderMultiHead,
+      "positional": renderPositional,
+      "masking": renderMasking,
+      "architecture": renderArchitecture,
+      "action": renderAction,
+    };
+
+    function drawFrame() {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      // Fit logical 1280x510 smoothly inside current canvas aspect ratio
+      const scale = Math.min(w / LOGICAL_W, h / LOGICAL_H);
+      const offX = (w - LOGICAL_W * scale) / 2;
+      const offY = (h - LOGICAL_H * scale) / 2;
+      ctx.setTransform(scale, 0, 0, scale, offX, offY);
+
+      hitboxes = [];
+      const ch = MANIFEST.chapters[chIndex];
+      const cue = currentCueInfo();
+      const fn = RENDERERS[ch.id];
+      if (fn) fn(chTime, cue);
+
+      ctx.restore();
+    }
+
+    // Main Animation Loop
+    let lastUiSync = 0;
+    function tick(now) {
+      if (!lastFrameTs) lastFrameTs = now;
+      const dt = Math.min(0.08, (now - lastFrameTs) / 1000);
+      lastFrameTs = now;
+      animClock += dt;
+
+      if (playing && !dragging) {
+        const dur = chapterDuration(chIndex);
+        if (activeAudio && !activeAudio.paused && Number.isFinite(activeAudio.currentTime)) {
+          chTime = activeAudio.currentTime;
+        } else {
+          chTime += dt * SPEEDS[speedIdx];
+        }
+        if (chTime >= dur) {
+          advanceChapterOrEnd();
+        }
+      }
+
+      drawFrame();
+      if (now - lastUiSync > 90) {
+        syncUI();
+        lastUiSync = now;
+      }
+      requestAnimationFrame(tick);
+    }
+
+    // Initialize (support deep links like ?ch=2&t=18&lang=de)
+    buildTimelineTicks();
+    const initCh = parseInt(params.get("ch") || "", 10);
+    if (Number.isFinite(initCh) && initCh >= 1 && initCh <= MANIFEST.chapters.length) {
+      chIndex = initCh - 1;
+      const initT = parseFloat(params.get("t") || "");
+      if (Number.isFinite(initT) && initT > 0) {
+        chTime = clamp(initT, 0, Math.max(0, chapterDuration(chIndex) - 0.05));
+        startedOnce = true;
+      }
+    }
+    buildChapterModal();
+    syncUI();
+    requestAnimationFrame(tick);
+  })();
+  </script>
+</body>
+</html>

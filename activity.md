@@ -2,6 +2,22 @@
 
 Iteration Counter: 17
 
+## Feature - 2026-12-19 - Animierter Attention-Is-All-You-Need-Explainer im Shortcut-Bereich
+
+- Status: abgeschlossen, auf Nutzerwunsch. Eigenstaendiger, zweisprachiger Video-Explainer
+  (`attention-explainer.html`, `assets/attention-explainer/`) nach Vaswani et al. (NeurIPS 2017)
+  mit neuronaler Sprachausgabe (DE `de-DE-ChristophNeural` / EN `en-US-AndrewMultilingualNeural`),
+  8 Kapiteln und interaktiven Ansichten (Self-Attention, Multi-Head Attention, Causal Masking).
+- Integration direkt in `foundationSprintMarkup()` (**Optionale Abkuerzung** / *Optional shortcut*)
+  auf der Uebersicht in `index.html`; `scripts/build-site.mjs` kopiert Explainer und `assets/` nach
+  `_site/`; `sw.js` cacht HTML und Manifest und reicht `.mp3` fuer zuverlaessiges Range-Seeking
+  direkt durch.
+- Gefundene Bugs vor dem Push behoben: `TF`/`RNN`-Werte in Tabelle 1 (Kapitel 1) enttauscht,
+  `ch03`-Untertitel-Cues auf exakte VTT-Zeitstempel zusammengefuehrt, Kapitel-8-Ueberblendung
+  entzerrt, `loadedmetadata`-Seek-Behandlung fuer Audio ergänzt, unbenutzte Variable entfernt,
+  Fokus-Rueckgabe im Kapitel-Dialog ergänzt, Mobil-Layout (`390x844`) ohne horizontalen Ueberlauf.
+- Cache-Bump auf **v115** (`sw.js` zweimal, `index.html`, `README.md`).
+
 ## Merge - 2026-10-07 - Leseposition-Sync in die Lernkette uebernommen
 
 - Status: abgeschlossen, auf Nutzerwunsch. `dce0496` (*Sync reading position across signed-in

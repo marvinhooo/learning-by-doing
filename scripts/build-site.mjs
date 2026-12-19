@@ -22,10 +22,10 @@ if (requiredInCi && new URL(config.supabaseUrl).protocol !== "https:") {
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 
-for (const file of ["index.html", "i18n-en.js", "manifest.webmanifest", "sw.js"]) {
+for (const file of ["index.html", "attention-explainer.html", "i18n-en.js", "manifest.webmanifest", "sw.js"]) {
   await cp(path.join(root, file), path.join(output, file));
 }
-for (const directory of ["icons", "vendor"]) {
+for (const directory of ["icons", "vendor", "assets"]) {
   await cp(path.join(root, directory), path.join(output, directory), { recursive: true });
 }
 

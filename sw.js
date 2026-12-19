@@ -1,8 +1,10 @@
-const CACHE_NAME = "cs336-shell-v114";
+const CACHE_NAME = "cs336-shell-v115";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./i18n-en.js?v=114",
+  "./attention-explainer.html",
+  "./assets/attention-explainer/manifest.js",
+  "./i18n-en.js?v=115",
   "./config.js",
   "./manifest.webmanifest",
   "./vendor/supabase.js",
@@ -59,6 +61,11 @@ self.addEventListener("fetch", event => {
         })
         .catch(() => caches.match(event.request))
     );
+    return;
+  }
+
+  // Let audio media stream directly so HTTP Range seeking stays reliable.
+  if (url.pathname.endsWith(".mp3")) {
     return;
   }
 
