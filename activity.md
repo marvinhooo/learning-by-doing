@@ -2,6 +2,39 @@
 
 Iteration Counter: 17
 
+## UX - 2026-12-19 - 3-Zonen-Editorial-Layout & Zwei-Wege-Navigation mit Station X / 10 (v117)
+
+- Status: abgeschlossen, auf Nutzerwunsch.
+- **Linke Hauptnavigation neu strukturiert (`index.html`):**
+  1. `Übersicht` oben als Startpunkt.
+  2. **1 · Shortcut-Weg** (zuerst, standardmaessig offen): eigener Schritt-fuer-Schritt-Strang mit
+     `▶ Attention & Transformer (Video)` und allen 10 geordneten Grundlagen-Stationen `01`..`10`.
+     Die aktive Station wird live im Menue hervorgehoben (`aria-current="step"`,
+     Badge `Station X / 10`), und die untere Orientierungsbox zeigt `Station X / 10` samt
+     Direktknopf zur naechsten Station.
+  3. **2 · Langer Weg**: gebuendelt mit `Lectures 1–17`, `Labs` und `Assignments` inkl. live
+     `Lecture N`-Badge.
+  4. **Allgemein · Beide Wege**: `Formeln & Symbole` prominent als genereller Hauptpunkt fuer beide
+     Wege zusammen mit `Abruftraining`, `Glossar` und `Notizen`.
+- **Detailseiten entruempelt (3-Zonen-Editorial-Docs-Architektur):**
+  - **Kopfzeile (`.detail-topbar`):** Zurueck-Link links, kompakte Aktionen (`☆ Speichern`,
+    `✎ Notizen` bzw. `LaTeX kopieren` / `Lecture ueben`) rechts ohne eigene Box.
+  - **Orientierung (`conceptOrientationMarkup`):** Die 3 schmalen Nebeneinander-Karten
+    (`Worum geht es?`, `Wo ordnet sich das ein?`, `Warum ist das wichtig?`) zu einem ruhigen,
+    liniengegliederten 2-Spalten-Briefing vereint; `Begriffe vor dem ersten Schritt` als kompakte
+    aufklappbare `<details>`-Schublade mit Begriffs-Chips und Zaehler statt langer Vorab-Wand.
+  - **Voraussetzungen (`lecturePrerequisitesMarkup`):** Von 3 schmalen Karten auf ruhige,
+    liniengegliederte Editorial-Zeilen umgestellt.
+  - **Rechte Seitenleiste (`.detail-aside`):** Die gestapelten Panel-Boxen durch eine schmale,
+    rahmenlose Sticky-Leiste mit feiner Trennlinie ersetzt — oben interaktive
+    **Auf dieser Seite / On this page**-Gliederung mit Scroll-Spy (`initPageOutline`), darunter
+    kompakte Kontext-, Verwendungs- und Quellen-Links.
+- **Uebersicht (`renderDashboard`) neu gegliedert:** Hero mit direkter Zwei-Wege-Auswahl
+  (Weg 1 Shortcut als Hauptkonzept links, Weg 2 Langer Weg rechts), direkt darunter der
+  Shortcut-Pfad (Video + Stationen 01–10), danach gemeinsame Referenz (`Formeln & Symbole im Kontext`),
+  gefolgt vom langen Weg (erste Lectures + 5-Schritte-Methode).
+- Cache-Bump auf **v117** (`sw.js` zweimal, `index.html`, `README.md`).
+
 ## Review & Fix - 2026-12-19 - Vollstaendiger Repo- und Shortcut-Audit (v116)
 
 - Status: abgeschlossen, auf Nutzerwunsch. Systematischer Audit von Shortcut-Pfad, Service Worker,
