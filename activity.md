@@ -1,6 +1,16 @@
 # Activity
 
-Iteration Counter: 17
+Iteration Counter: 81
+
+## v202 - 2026-12-19 - Die veroeffentlichte Linie (v115/v116) und die Lernkette (v201) zusammengefuehrt
+
+- Status: in Arbeit. Geplanter Lauf, Zaehler 80 -> 81.
+- **Ausgangslage:** `main` und `origin/main` standen auf `5a95cf5` (Cache v116). Diese Linie wurde am 19.12.
+  auf `781cdad` (v114) gebaut und kennt die 131 Commits der Lernkette bis `1427e88` (v201) nicht: regulaerer
+  Pfad, Shortcut mit vier Etappen, 12 Labs, alle Korrekturen seit Oktober. Umgekehrt fehlte der Kette der
+  vertonte Attention-Explainer.
+- **Merge** auf `claude/sharp-nash-659b5a`, drei Konflikte, alle drei nur die Cache-Nummer.
+- Cache-Bump auf **v178** (sw.js zweimal, index.html, README).
 
 ## Review & Fix - 2026-12-19 - Vollstaendiger Repo- und Shortcut-Audit (v116)
 
@@ -47,6 +57,4408 @@ Iteration Counter: 17
   entzerrt, `loadedmetadata`-Seek-Behandlung fuer Audio ergänzt, unbenutzte Variable entfernt,
   Fokus-Rueckgabe im Kapitel-Dialog ergänzt, Mobil-Layout (`390x844`) ohne horizontalen Ueberlauf.
 - Cache-Bump auf **v115** (`sw.js` zweimal, `index.html`, `README.md`).
+
+## v201 - 2026-12-16 - Deep Review des Shortcuts: Labs, die ihre korrigierte Etappe noch kritisierten
+
+- Status: abgeschlossen. Manueller Lauf auf Nutzerwunsch ("deep review, bugs, UI improvements"), Zaehler
+  unveraendert. Kettenkopf v200 (`de7ba26`), gebaut im Scratchpad-Worktree auf `claude/deep-review-v201`.
+  Ahnenpruefung ueber alle Branches und `git status` aller Worktrees: nichts ueber v200 hinaus.
+- **Browsertest nachgeholt** (offen seit v195): Shortcut-Ansicht, Stationsansicht des regulaeren Pfads und
+  die Labs `causal-invariance`, `kv-equivalence`, `precision-thresholds`, `zero-stage-evidence` in DE und EN,
+  Desktop und 360 px. Keine Konsolenfehler, kein `undefined`, kein horizontaler Ueberlauf; jeder sichtbare
+  Regler bewegt die Anzeige, in `causal-invariance` sind die im jeweiligen Modus inerten Regler ausgeblendet.
+  Kurzcheck -> "Kann ich" -> naechste Etappe klappt auf und wird angescrollt.
+- **Befund 1, Labs widersprachen den Etappen, die sie korrigiert hatten.** v196/v197 haben Etappe 1, 2 und 4
+  berichtigt, die Labs sagten aber weiter, was dort fehle: "Eine der drei fehlt in der Etappe ganz",
+  "keine der beiden Stellen sagt", "Die vierte Zeile ist die, die in der Etappe fehlt", "Was die Zeile
+  nicht sagt", "Die Etappe optimiert den Posten ...", "den die Etappe nicht ausspricht", "nirgends stand",
+  "stand bis zu dieser Version in der Etappe selbst". Acht Saetze in `precision-thresholds` und
+  `kv-equivalence` umformuliert, in DE und EN; die Sache bleibt, die Behauptung ueber die Etappe faellt weg.
+- **Befund 2, Etappe 2 nummerierte (5), (7), (6),** und der eingeschobene Punkt begann mit einem Pruefbefund
+  ("die einzige der vier, die keine nennt"). Jetzt "Gegenprobe zu (5):" an derselben Stelle.
+- **Befund 3, Scheingenauigkeit in der Skizze.** Etappe 4 nannte "16,9 ms" und zwei Zeilen spaeter
+  "16,9408 ms"; neun Zahlen mit vier Nachkommastellen in einer Whiteboard-Skizze. Etappe 2 und 4 runden
+  jetzt auf eine Stelle wie der Rest ihrer Skizze; das Lab behaelt vier.
+- **Befund 4, H/H_kv ohne Bedingung.** Kernsatz und Erklaerung zu Frage 2 in Etappe 2 nannten die
+  Attention-Intensitaet allgemein H/H_kv; Punkt (5) sagt richtig, nur bei BF16-Cache. Angeglichen.
+- **Befund 5, fuenf deutsche Labels auf englischen Seiten:** "KV-Heads H_kv · bei H = 4 Query-Heads",
+  "Decode-Schritte k" (`kv-equivalence`), "A1 · kausale Maske" (`causal-invariance`), "Gewichtstabelle"
+  (`init-scale`), "max_runtime_seconds je Lauf" (`run-budget-ledger`). Ursache: `panel i18n` fragte nur die
+  getippte Wortliste `GERMAN_WORDS`, und ein kurzes Label traegt keines ihrer Funktionswoerter.
+- **UI:** Die Fortschrittszeile des Shortcuts klebte ohne Abstand am Hinweiskasten; jetzt 0,8rem.
+- **Guard:** `panel i18n` nimmt das korpusabgeleitete Vokabular als zweites Signal, beim Erkennen und beim
+  Pruefen der Uebersetzung (197 Labels erkennt nur dieses), mit Mindestzahl und drei Fixtures.
+  `learner prose` kennt die neuen Protokollphrasen (5 neue Fixtures alt, 2 neue legitim). `shortcut path`
+  und `precision-thresholds` verlangen die gerundeten Zahlen, jede in ihrem Satzteil, weil 16,9 und 62,2
+  in Etappe 4 auch anderswo stehen.
+- **Mutationstest: 24 Mutanten (inkl. Kontrolle), 23 gefangen vom zustaendigen Block, Kontrolle gruen;**
+  dazu 5 von 5 entfernte Label-Uebersetzungen von `panel i18n` gefangen.
+- Cache-Bump auf **v177** (sw.js zweimal, index.html, README).
+- Commit und Veroeffentlichung am 2026-12-18 vom Nutzer beauftragt: `origin/main` (`781cdad`, Cache v114) ist
+  Vorfahr der Kette, also Fast-Forward ohne Merge.
+
+## v200 - 2026-12-16 - der Kurzcheck zeigt, was er nicht fragt, und wohin eine falsche Antwort fuehrt
+
+- Status: abgeschlossen. Geplanter Lauf, Zaehler 79 -> 80. Kettenkopf v199 (`f93b7ee`); der zugewiesene
+  Worktree `blissful-germain-321838` stand diesmal genau darauf, gebaut direkt auf seinem Branch
+  `claude/blissful-germain-321838`. Ahnenpruefung ueber alle Refs: nichts ausserhalb von v199.
+- **Frage des Laufs:** Haelt der regulaere Pfad, was sein Kurzcheck verspricht - dass ein "Kann ich" etwas
+  bedeutet und eine Luecke schnell geschlossen ist? Dafuer wurden alle Seiten in DE und EN gerendert und
+  jede der 41 Fragen gegen die Handouts und gegen die verlinkten Seiten gelesen.
+- **Befund 1, ein falscher Antwortschluessel.** Station `a5s-core` nannte "nur die Antworttokens" richtig
+  und verlangte in ihrer Aufgabe eine Antwortmaske. Das A5-Supplement §4.2.1 verlangt das Gegenteil: ein
+  verketteter Tokenstrom, Fenster fester Laenge, Loss auf jedem Token. Schluessel, Begruendung und
+  Aufgabe korrigiert; dazu dieselbe Behauptung in `rlvr-systems` und im Supplement-Themenblock.
+- **Befund 2, der Check schwieg ueber seine Luecken.** Grosse Probleme kamen kaum oder gar nicht vor
+  (Budgetplan und Vorhersage aus A3 `scaling_laws` mit 50 von 55 Punkten, 13 von 17 Punkten in `a2-calcs`, `baseline_calcs` u. a.). Dreizehn neue
+  Fragen; ueber dem Knopf "Kann ich" steht jetzt, wie viele Probleme und Punkte die Fragen beruehren und
+  welche Probleme nicht abgefragt sind.
+- **Befund 3, kein Weg aus der falschen Antwort.** Jede Frage nennt nun die eine Seite, die ihre Antwort
+  lehrt; nach einer falschen Antwort steht dort ein Knopf. Schritt 3 zeigt zuerst diese Seiten und klappt
+  den Rest ein. Gelesen mit 200 Woertern je Minute sind das ueber alle 17 Stationen 5,6 statt 19,2 Stunden.
+- **Befund 4, mehrere Antworten standen auf keiner verlinkten Seite.** Ergaenzt: Broadcast der Startgewichte
+  und Hooks mit wait() (`ddp-zero-fsdp`), Flash-Backward in PyTorch statt Triton (`flash-backward`), gleiche
+  Textextraktion und Grenzfaelle (`filtering-mechanics`), A1s True = erlaubt (`causal-mask`), Ueberlauf
+  ohne Maximum-Abzug (Karte `softmax`), das Rueckgabepaar der Masker (`mask-pii`).
+- **Befund 5, Entwicklungsprotokoll auf Lernseiten.** 33 Formelkarten und 2 Labs erzaehlten im Feld
+  "Welches Problem loest das?", was der App frueher fehlte (bis 215 statt 21 Woerter). Rund 2.050 Woerter
+  ueber beide Sprachen entfernt; eine davon behauptete zudem faelschlich, die App trage noch einen
+  falschen Antwortschluessel.
+- **Guard:** `quick path` prueft Antwortschluessel gegen von Hand gelesene Phrasen, jede Zielseite gegen
+  eine Ankerphrase in DE und EN, die Abdeckungszeile, die Linkaufteilung und alte Antwortstaende. Neuer
+  Block `learner prose` haelt Protokolltext von den Seiten fern. Zwei alte Teilpruefungen, die nur den
+  entfernten Protokolltext stuetzten, sind weg.
+- **Mutationstest: 41 Mutanten, 41 gefangen**, zwei gruene Kontrollen. Grenze: Welche Probleme eine Frage
+  "beruehrt", ist ein redaktionelles Urteil; der Guard prueft nur, dass sie zur Station gehoeren.
+- **Kein Browsertest** (Serverstart braucht eine Freigabe); die Stationen sind headless in beiden Sprachen
+  gerendert, mit leerem, richtigem, falschem und altem Antwortstand.
+- Cache-Bump auf **v176** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v199 - 2026-12-15 - ZeRO-3 teilt keine Aktivierungen, und Etappe 3 nennt jetzt ihre Zahl
+
+- Status: abgeschlossen. Zweiter Teil desselben geplanten Laufs wie die Bergung von v198 (`87cf342`),
+  gebaut auf `claude/deep-review-v199`.
+- **Befund 1, ein sachlicher Fehler.** Die Karte `activation-parallel-floor` schrieb in ihrer Grenze (3),
+  die Schichtzahl L teile beim Aktivierungsspeicher "eine zweite Achse - Pipeline oder ZeRO-3". ZeRO-3
+  shardet Gewichte, Gradienten und Optimizerzustand; jeder Rank rechnet weiter alle L Schichten auf seinem
+  Teil des Batches. Lecture 7 Folie 27 sagt es woertlich ("does not reduce activation memory"), und zwei
+  Labs der App (`shard-ledger`, seit v198 `zero-stage-evidence`) sagten es schon - Letzteres verwies dafuer
+  sogar auf genau diese Karte. Grenze (3) und Fallstrick sind in DE und EN korrigiert, Folie 27 steht jetzt
+  im Seitenverweis.
+- **Befund 2, eine fehlende Zahl.** Shortcut-Etappe 3 verlangt "jede Zahl mit Speicher je GPU begruendet",
+  nannte fuer die Aktivierungen aber keine; sie schrieb nur, dass sie die Microbatch-Groesse bestimmen. Neue
+  Zeile der Loesungsskizze fuer genau das 70B-Modell der Etappe 2 (SwiGLU, 8 KV-Heads, FlashAttention,
+  BF16, 4k, ohne Dropout): 20,25 Werte je Token und Einheit von d und Schicht, davon teilt TP 16,25 und
+  erst Sequence-Parallelismus die uebrigen 4. Bei TP = 8 sind das je Sequenz und GPU 32,4 GB ohne und
+  13,6 GB mit Sequence-Parallelismus, in Variante A also 1 gegen 4 Sequenzen je Microbatch.
+- **Was dabei herausfaellt:** Pipeline-Parallelismus spart an dieser Stelle nichts. Eine Stage hat L/p
+  Schichten, 1F1B haelt an der ersten aber bis zu p Microbatches, am Peak also wieder L. Variante B hat
+  wegen ZeRO-1 ausserdem mehr Zustand (30,9 statt 17,6 GB) und fasst deshalb 3 statt 4 Sequenzen.
+- **Etappe 3 damit durchgeprueft** (die letzte der vier): alle uebrigen Zahlen stimmen - 17,6 / 13,2 / 30,9
+  GB, Bubble 1/17, Faktor 9 NVLink gegen InfiniBand, 8N statt 6N.
+- **Guard:** der Block `shortcut path` rechnet die Zeile aus der Konfiguration der Etappe-2-Aufgabe nach
+  (8 neue Anker je Sprache) und prueft die drei Sequenzzahlen bei 80 GB und bei 90 % davon. Die Zaehlung
+  ist an die Karte gebunden: dieselbe Formel ergibt fuer eine GPT-3-Schicht ohne Dropout deren 24 und 8
+  Byte. `card activation parallel floor` haelt die Korrektur in beide Richtungen fest.
+- **Mutationstest: 35 Mutanten, 35 gefangen, 0 entkommen**, zwei gruene Kontrollen, Kontrolle vor und nach
+  dem Lauf gruen (Schlankfassung mit beiden Bloecken).
+- **Kein Browsertest** (geplanter Lauf); der Block `shortcut path` rendert die Etappe in beiden Sprachen
+  durch die echte App.
+- Cache-Bump auf **v175** (sw.js zweimal, index.html, README).
+- **Grenze, die offen bleibt:** Erweitert ein Framework K und V vor der Attention auf alle 64 Heads
+  (repeat_kv), haelt jede Schicht 22 statt 20,25 Werte, und bei 90 % nutzbarem Speicher passen in Variante A
+  nur noch 3 statt 4 Sequenzen. Die Skizze rechnet mit nicht erweiterten K und V.
+
+## v198 - 2026-12-15 - die Tabelle, die ihre eigene Behauptung nicht belegt
+
+- Status: abgeschlossen. Geplanter Lauf, Zaehler 77 -> 78. Kettenkopf v197 (`57918dd`,
+  `claude/deep-review-v197`); der zugewiesene Worktree `xenodochial-babbage-467452` stand auf v136
+  (`781cdad`, Vorfahre), gebaut per `git worktree add -b claude/deep-review-v198` im Scratchpad.
+  Ahnenpruefung ueber `refs/heads` und `refs/remotes` vor dem Lauf: **nichts ausserhalb von v197**.
+  Haupt-Checkout seit dem 6. Oktober unberuehrt (keine aktive Codex-Session).
+- **Geborgen, nicht neu gebaut (zweiter geplanter Lauf am selben Tag, 09:24, Zaehler 78 -> 79).** Der
+  erste Lauf (07:14) hatte alles fertig und die volle Suite gruen, lief aber ins Wochenlimit, bevor er
+  committete; sein Scratchpad-Worktree war danach geloescht und `claude/deep-review-v198` stand auf der
+  v197-SHA. Die Arbeit lag nur noch im Sitzungstranskript. Alle Schreibbefehle wurden der Reihe nach in
+  einem neuen Worktree auf demselben Branch nachgespielt; jeder Zwischenstand kam identisch heraus,
+  auch die drei Fehler, die der Guard damals beim Schreiben fand, und der Mutationstest (53/53). Danach
+  einmal die volle Suite auf dem geborgenen Stand: 153 Bloecke, exit 0.
+- **Erledigt: einer der beiden offenen Lab-Kandidaten aus dem v197-Report.** Von den beiden
+  Formelkarten ohne eigenes Lab, `eval-metric-floor` und `activation-parallel-floor`, fuehrte die
+  Spur der zweiten auf ein Nachbarthema mit einem staerkeren Beleg: Die Karte
+  **`zero-stage-ceiling` schreibt in ihrem eigenen Fallstrick, dass keine Flaeche dieser Plattform
+  die Reihenfolge der ZeRO-Stufen 2 und 3 belegen kann.** Das ist ein von der App selbst
+  gedrucktes Versprechen, und es war nachpruefbar wahr.
+- **Gemessen, bevor gebaut wurde.** Folie 19 sagt, ZeRO-2 teile zusaetzlich die Gradienten, Folie
+  21, erst ZeRO-3 teile auch die Parameter. Folie 25 druckt daneben vier Zahlen (6,66.. / 16 /
+  24,62 / 53,33 Mrd. Parameter auf 8 A100 80G). In **jedem** Format, das Kurs oder App rechnen,
+  wiegen Gewichte und Gradienten gleich viel: Folie 14 gibt beiden 2 Byte, Folie 25 ebenfalls, A2
+  und `shard-ledger` beiden 4 Byte, und Shortcut-Etappe 3 rechnet mit "BF16-Gewichte und
+  -Gradienten 4 Byte" zusammen. Vertauscht man die beiden Posten, liefert Folie 25s Tabelle Zeile
+  fuer Zeile dieselben Zahlen. Die Behauptung der Folien 19 und 21 steht in der App als Zitat da,
+  nicht als Rechnung.
+- **Was die Karte offenliess, ist die Bedingung.** Der Abstand der beiden Lesarten steht allein an
+  der Stufe-2-Zeile und betraegt dort exakt **(b_g − b_p)(1 − 1/G)**. Er verschwindet an genau zwei
+  Stellen und an keiner dritten: bei gleich breiten Posten und bei G = 1. Die drei anderen Zeilen
+  koennen ihn prinzipiell nicht tragen, weil Gewichte und Gradienten dort auf derselben Seite der
+  Teilung liegen und eine Summe ihre Summanden nicht auseinanderhaelt - die Tabelle hat vier
+  Zeilen und nur eine davon ist eine Pruefung. Keine Wahl, die Lecture 7 selbst anbietet, verletzt
+  die erste Bedingung; auch das "4 (or 2)" der Folie 14 bewegt nur die Momente.
+- **Die Gegenintuition, die dabei herausfaellt:** Der Unterschied zwischen den beiden Entwuerfen
+  waescht sich mit mehr GPUs nicht aus, sondern wird schaerfer. Der geteilte Anteil faellt mit 1/G,
+  also bleibt am Ende genau der ungeteilte stehen - und der ist der vertauschte. Das Verhaeltnis
+  laeuft monoton gegen b_g/b_p (bei BF16-Gewichten mit FP32-Gradienten: 1,000000 bei G = 1,
+  1,437500 bei G = 8, 1,982692 bei G = 512), und die beiden Obergrenzen M/b_p und M/b_g sind genau
+  dieser Grenzwert: 40,0000 gegen 20,0000 Mrd. Parameter, ohne G und ohne den Optimizerzustand.
+- **Neues Lab `zero-stage-evidence`** (DE/EN, Modul `distributed`, 14 min, Praefix `zev` vorher
+  gegreppt): drei Regler (Format, World Size, Budget), 75 Zustaende, alles in geschlossener Form.
+  Fuenf Formate - Folie 25, Folie 14, A2s FP32 und **zwei Messinstrumente in entgegengesetzter
+  Richtung**, BF16-Gewichte mit FP32-Gradienten und FP32-Gewichte mit BF16-Gradienten. Die zweite
+  Richtung ist kein Schmuck: Bei FP32-Gradienten sieht der vertauschte Entwurf schlechter aus, und
+  wer nur diese Richtung prueft, hat eine Rangfolge bestaetigt, die er ohnehin erwartet haette.
+  Verdrahtet in Lecture 7, Modul `distributed`, Aufgabe `a2-ddp` und der Derive-Station
+  `sharding-fsdp`.
+- **Die Karte bekommt ihre Bedingung.** Der Fallstrick von `zero-stage-ceiling` sagt jetzt in
+  beiden Sprachen, wo der Abstand steht, wann er verschwindet und wohin er laeuft, statt der
+  Plattform pauschal die Beweisfaehigkeit abzusprechen.
+- **Guard `zero-stage-evidence` mit 12.175 Checks:** exakte Rationalarithmetik in BigInt (kein
+  Float) auf einer **von Hand und anders geschriebenen Stufentabelle** - das Lab akkumuliert die
+  fuenf Kopien einzeln, der Guard bildet b_fix und b_shard als Summen und teilt einmal, also kann
+  keine Route die Buchfuehrung der anderen bestaetigen; Folie 25s vier Zahlen in der Schreibweise
+  der Folie selbst (6,66.. abgeschnitten, die drei anderen gerundet - ein Unterschied innerhalb
+  einer Tabelle); A2s Zeile aus `shard-ledger`s eigener gedruckter Bilanz gelesen statt zweitgetippt,
+  und die Koinzidenz "Folie 14 und A2 teilen die 16 Byte verschieden auf" als solche bewiesen; der
+  Satz in beiden Richtungen (sichtbar in 24 Zustaenden, unsichtbar in 51, beide Haelften also
+  belegt); beide Richtungen jeder Invarianz; der Drift streng monoton und seinen Grenzwert nie
+  erreichend; eine eigene, von Hand gebaute Zifferngruppierung statt der Rundung des Labs ein
+  zweites Mal; der ganze Bildschirm in beiden Sprachen zurueckgelesen; Negativkontrollen.
+- **Einen echten Anzeigefehler fand der Guard beim Schreiben:** Bei b_g < b_p und G = 1 ist die
+  geschlossene Form das Produkt (−2)·0, in Gleitkomma die **negative Null**, und der Bildschirm
+  schrieb "−0,0000" - ein Vorzeichen, das es nicht gibt. Behoben, und "-0.0000" steht jetzt neben
+  NaN und undefined in der Gesundheitspruefung des Blocks.
+- **Mutationstest: 53 Mutanten, 53 gefangen, 0 entkommen, 0 inert**, Kontrolle vor und nach dem
+  Lauf gruen, dazu zwei gruene Kontrollmutationen. Zwei zunaechst entkommene waren echte Luecken:
+  die Spalte "davon erreicht" wurde gedruckt und von keinem Needle gelesen, und A2s Format liess
+  sich eine Masterkopie geben, ohne dass etwas widersprach - beides ist jetzt verankert.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: der Guard rendert alle 75 Zustaende in DE und EN
+  durch den echten Uebersetzer und liest jede Zelle zurueck; die volle Suite (153 Bloecke, exit 0)
+  prueft das Lab zusaetzlich in `lab prose anchors`, `panel i18n`, `english render` und
+  `concept experiments`. `lab prose anchors` fand dabei zwei echte Luecken: eine Zahl der
+  `observe`-Prosa (13,9130) stand auf keinem Schirm, weil die Zwillingszeile die vertauschte
+  Parameterzahl nicht druckte, und die `misconception` zitierte Folie 25s gerundete 24,62 statt
+  der 24,6154, die das Lab selbst rechnet.
+- Cache-Bump auf **v174** (sw.js zweimal, index.html, README; README-Labzaehlung 75 -> 76).
+- **Offen / naechster Kandidat (gemessen, nicht gebaut):** `eval-metric-floor` hat weiterhin kein
+  eigenes Lab. Und die Gegenrichtung dieses Laufs ist ungeprueft: Verwechselt jemand nicht
+  Gewichte mit Gradienten, sondern einen der drei Optimizer-Posten mit ihnen, ist der Abstand in
+  FP32 nicht null (b_fix 12 gegen 8) - welche Verwechslungen A2s eigene Messstellung ueberhaupt
+  sehen kann, ist eine eigene Tabelle und steht nirgends.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v197 - 2026-12-13 - zwei der drei Zahlen in Etappe 2 sind Konventionen
+
+- Status: abgeschlossen. Geplanter Lauf, Zaehler 76 -> 77. Kettenkopf v196 (`844db8a`,
+  `claude/competent-hawking-73bfb1`); der zugewiesene Worktree `nice-murdock-d2e220` stand auf v136
+  (`781cdad`, Vorfahre), gebaut per `git worktree add -b claude/deep-review-v197` im Scratchpad.
+  Ahnenpruefung ueber `refs/heads` und `refs/remotes` vor dem Lauf: **nichts ausserhalb von v196**,
+  `main` (`1461c41`) und `dce0496` sind Vorfahren.
+- **Erledigt: Punkt 3 aus dem v196-Report.** Shortcut-Etappen 2 bis 4 auf dieselbe Frage geprueft,
+  die v196 fuer Etappe 1 gestellt hatte. Etappe 2 ist die einzige der vier, die ueberhaupt keine
+  Pruefung nennt - ihr ganzer Nachweis ist der Selbstvergleich mit der Loesungsskizze, und der kann
+  eine Formel von einer Koinzidenz grundsaetzlich nicht trennen, weil er nur eine Konfiguration
+  kennt.
+- **Befund: zwei der drei Schwellen in Punkt (5) sind BF16-Koinzidenzen.** Die Etappe druckt
+  "compute-bound ab B ~ 295", "ab B ~ 105 liest der Cache mehr Byte als die Gewichte" und
+  "Intensitaet 8 memory-bound". Die 295 ist die Maschinenintensitaet 989/3,35 und die 8 ist
+  H/H_kv = 64/8 - beides nur, weil in BF16 ein Wert genau so viele Byte wiegt, wie ein
+  Multiply-Accumulate FLOPs kostet. Allgemein sind es B_w = I * b_w/2 (FP8 147,6119, W4A16
+  73,8060) und I_attn = 2H/(H_kv * b_kv) (FP8-Cache 16). Punkt (2) derselben Etappe fuehrt FP8 und
+  W4A16 selbst ein und verbindet sie mit Punkt (5) nirgends.
+- **Die Zeile, die ganz fehlte: die Reihenfolge.** B_c/B_w = 2N/(I * Cache je Token * S) kuerzt b_w
+  vollstaendig heraus, also dreht keine Gewichtsquantisierung die Reihenfolge der beiden
+  Batch-Schwellen. Bei 4k Kontext liegt der Wendepunkt bei 105,1332 und das Knie bei 295,2239 - das
+  Knie ist dort in keinem Gewichtsformat erreichbar. Erst unter S* = 2N/(I * Cache je Token) =
+  1.458,6 Tokens wird es die bindende Schwelle.
+- **Befund an Etappe 4, an ihren eigenen Zahlen.** Sie empfiehlt FP8-Gewichte bei B = 64, 4k und
+  TP = 4 und schreibt "halbiert den Gewichtsanteil am TPOT (10,5 -> 5,3 ms)". Beide Zahlen stimmen.
+  Was fehlte: FP8 senkt den Wendepunkt auf 52,5666, und B = 64 liegt darueber - der Gewichtsanteil
+  faellt von 62,1600 % auf 45,0958 %, der Cache wird also der groessere Strom, und der TPOT-Boden
+  faellt nur um 31,0800 % statt um die Haelfte. Exakt 50 % gibt es erst mit quantisiertem Cache
+  (8,4704 ms), und dann steht der Gewichtsanteil wieder bei 62,1600 %, weil nur b_w/b_kv zaehlt.
+  Die Etappe optimiert den Posten in dem Moment, in dem er aufhoert, der groessere zu sein.
+- **Befund an der eigenen Pruefung.** Der Guard `shortcut path` rechnete beide Zahlen durch genau
+  die kuerzende Route nach (`Math.round(P / BW)` und `group = H / Hkv`) und **zertifizierte die
+  Koinzidenz damit als Formel**. Beide Routen sind jetzt allgemein geschrieben (`kneeAt`, `attnAt`),
+  und die Koinzidenz wird in beiden Richtungen zugesichert statt unterstellt.
+- **Neues Lab `precision-thresholds`** (DE/EN, Modul `inference`, 15 min, Praefix `pth` vorher
+  gegreppt): fuenf Regler (b_w, b_kv, B, S, t), 288 Zustaende, alles in geschlossener Form aus der
+  Konfiguration der Etappe - kein simuliertes Modell, also keine Spielzeugmodell-Falle (Punkt 4 des
+  v196-Reports). Kern ist eine **gemessene** Abhaengigkeitstabelle: jede Groesse wird bei
+  verdoppelter Achse neu gerechnet, der Exponent ist der Zweierlogarithmus des Verhaeltnisses. Fuenf
+  der sechs Zeilen sind reine Potenzen, der TPOT-Boden ist keine - und genau deshalb halbiert eine
+  halbierte Haelfte keine Summe. Verdrahtet in Lecture 10, Modul `inference` und Etappe 2 selbst.
+- **Etappe 2 bekommt die fehlende Pruefung** als siebte Zeile ihrer Loesungsskizze: jede Zahl aus
+  (5) ein zweites Mal in FP8 rechnen. Bewegt sich eine nicht, fehlt ein kuerzender Faktor.
+- **Guard `precision-thresholds` mit 27.515+ Checks:** exakte Rationalarithmetik in BigInt (kein
+  Float) auf einer Konfiguration, die aus der Etappe-2-Aufgabe in beiden Sprachen zurueckgelesen
+  wird; eine von Hand geschriebene Exponententabelle; beide Richtungen jeder Invarianz; die zwei
+  Koinzidenzen in BF16 zugesichert und in jedem anderen Format als gebrochen; S* von den eigenen
+  Kontextoptionen umschlossen; der Etappe-4-Befund Zahl fuer Zahl in der korrigierten Prosa beider
+  Sprachen; der Bildschirm in beiden Sprachen zurueckgelesen; Negativkontrollen, die durch dieselben
+  Vergleichsfunktionen laufen.
+- **Mutationstest: 63 Mutanten, 61 gefangen, 0 entkommen, 2 inert** mit gemessenem Grund (die
+  Reduktion in `F` ist gegen BigInt-Wachstum und nie gegen ein falsches Urteil, weil `cmp`
+  kreuzmultipliziert; und `<` gegen `<=` an der 50-%-Grenze ist dasselbe Test, weil der
+  Gewichtsanteil 4,9042 Punkte davon entfernt liegt). Drei Mutanten, die nur eine Zusicherung
+  abschalten, sind per Konstruktion nicht fangbar und nicht gezaehlt. Kontrolle vor und nach dem
+  Lauf gruen (Schlankfassung, 1,4 s statt 15 min).
+- **Fuenf echte Verdrahtungs- und Inhaltsluecken fand die volle Suite:** README zaehlte 74 Labs
+  statt 75; `sw.js` nennt die Cache-Version zweimal; der `aria-label` der Buehne war unuebersetzt
+  (dieselbe Falle wie v196); `concept experiments` verlangte, dass Lab und Konzept in einem echten
+  Container zusammen stehen; und `lab prose anchors` zeigte, dass die Buehne ihre eigene
+  Reglerstellung nicht druckte und die Transferantwort eine Laenge nannte, die das Lab nicht
+  erreichen konnte - daher die neue Option S = 8.192 und die Zeile mit B, S und t.
+- **Cache-Bump auf v173** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v196 - 2026-12-12 - drei Pruefungen, drei verschiedene Fragen: das KV-Cache-Lab
+
+- Status: abgeschlossen und committet (`35b7f20`). Geplanter Lauf,
+  Zaehler 75 -> 76. Kettenkopf v195 (`c0ccdab`, `claude/deep-review-v195`); der zugewiesene Worktree
+  `competent-hawking-73bfb1` stand auf v136 (`781cdad`, Vorfahre) und wurde per `git merge --ff-only`
+  auf den Kopf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes` vor dem Lauf: nichts
+  ausserhalb von v195. Der Worktree `learning-platform-80-20-cbec17` traegt weiter seine uncommittete
+  Nutzerarbeit, deren Inhalt v195 bereits geborgen hat (mtime 2026-12-10 16:18, also vor der Bergung).
+- **Erledigt: der offene Punkt 4 aus dem v195-Report.** Die drei anderen "welcher Test findet was"-Labs
+  (`target-shift`, `init-scale`, `decode-sampling`) auf dieselbe Frage geprueft, die v195 bei
+  `causal-invariance` gefunden hatte - hat das Spielzeugmodell die Abhaengigkeit, ueber die der Fehler
+  leckt? Alle drei sind sauber, und zwar aus einem gemeinsamen Grund: ihre Modelle sind exakt statt
+  simuliert. `decode-sampling` bekommt die Logits direkt vorgegeben, `target-shift` rechnet die
+  empirische bedingte Entropie eines Zaehlmodells, `init-scale` die zentralen Momente der
+  abgeschnittenen Normalverteilung in geschlossener Form. Keines hat eine verborgene Abhaengigkeit,
+  ueber die ein Urteil lecken koennte.
+- **Neues Lab `kv-equivalence`: "Der KV-Cache: welcher Test welchen Fehler findet".** Punkt 2 des
+  v195-Reports, dort entworfen und nicht gebaut. Shortcut-Etappe 1 nennt drei Pruefungen - Shape-Asserts,
+  den Aequivalenztest (Prefill gegen Prefill plus Decode) und seit v195 eine unabhaengige Referenz -
+  und sagt nirgends, welche welchen Fehler findet. Das Lab rechnet fuenf Fehler, die alle schweigen,
+  gegen sechs Lesarten der drei Pruefungen: RoPE-Position 0 im Decode, Maske nach dem Softmax, fehlende
+  Skalierung mit der Wurzel aus d_head, GQA-Zuordnung `repeat` statt `repeat_interleave`, und Erweitern
+  vor dem Cachen. Keine einzelne Lesart findet alle fuenf, und der Grund ist strukturell: Der
+  Aequivalenztest vergleicht zwei Wege, ist also blind fuer alles, was beide teilen (Skalierung,
+  Zuordnung, Erweiterung - drei von fuenf); die Referenz prueft den vollen Forward, ist also blind fuer
+  den Fehler, der nur im Decode sitzt; der Shape-Assert sieht allein, was eine Achsenlaenge aendert.
+- **Zwei Reglerstellungen machen einen Fehler fuer alle sechs Lesarten unsichtbar.** Bei H_kv = 1 und
+  H_kv = H sind `h mod H_kv` und `h div (H/H_kv)` dieselbe Abbildung - der Zuordnungsfehler existiert
+  dort nicht, statt nur unentdeckt zu bleiben. Und bei k = 1 besteht "Maske nach dem Softmax" die auf
+  die Decode-Zeilen verkuerzte Aequivalenz, weil die einzige Decode-Zeile die letzte der Sequenz ist
+  und fuer die letzte Zeile nichts zu maskieren bleibt (gemessen exakt 0,00e+0 bei jedem T, gegen
+  1,36e-1 bei k = 2). Bei H_kv = H wird zusaetzlich das Erweitern vor dem Cachen gratis, der Faktor
+  H/H_kv ist eins - zwei der fuenf Fehler sind in dieser Stellung von nichts mehr zu sehen.
+- **Befund an der eigenen Etappe, eine Ebene tiefer als v195.** Die fuenfte Zeile der Loesungsskizze von
+  Etappe 1 - von v195 selbst eingefuegt - schlug als unabhaengige Referenz
+  `F.scaled_dot_product_attention mit is_causal=True auf den erweiterten K und V` vor. Sind das *deine*
+  erweiterten K und V, erbt die Referenz die GQA-Zuordnung und schweigt zu genau dem Fehler, den sonst
+  nichts findet (gemessen: `refShared` 0, `refOwn` 8,57e-1 bei H_kv = 2). Die Zeile ist korrigiert und
+  nennt jetzt die Bedingung: die Referenz muss K und V selbst aus K_kv erweitern.
+- **Verifiziert:** Guard `kv-equivalence` mit 1.987 Checks — jedes Verdikt gegen eine Regeltabelle,
+  die aus der Frage jeder Pruefung abgeleitet ist statt aus der Messung, und jede Abweichung gegen
+  eine zweite, andersherum geschriebene Attention (Softmax ohne Max-Verschiebung, Zuordnung als
+  Tabelle, geteilter Weg mit eigenem Cache). Die Toleranz ist von beiden Seiten an die gemessene
+  Distanz gebunden: die zwei Implementierungen stimmen auf 2,220446e-16 ueberein, die kleinste
+  Abweichung, die die Tabelle "durchgefallen" nennt, ist 3,453708e-2.
+- **Volle Suite auf dem Endstand gruen: 151 Bloecke, exit 0.** Zwei echte Verdrahtungsluecken fand
+  sie: die README zaehlte 73 Labs statt 74, und der `bon kl ledger`-Guard prueft in
+  `OBJECTIVE_LAB_IDS` die woertliche Adjazenz `'"bon-kl-ledger",...Object.keys(LAB_OBJECTIVES)'` —
+  die neue ID steht jetzt davor. Dieser Anker ist eine vorbestehende Sproedigkeit und trifft jedes
+  naechste Lab, das am Ende der Menge eingefuegt wird.
+- **Mutationstest: 48 Mutanten, 48 gefangen, 0 entkommen, 0 inert**, Kontrolle vor und nach dem Lauf
+  gruen, davon zehn Mutationen am Guard-Modell selbst. Zwei zunaechst entkommene Mutanten waren
+  echte Luecken: `kveNumericKey` war wirkungslos (die Erweiterung trifft keinen Zweig in `kveAttend`,
+  die Absicht war nirgends zugesichert) und die Toleranz war nur von unten gebunden.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: der Render-Sweep rendert alle 162 Zustaende des Labs
+  in DE und EN durch den echten Uebersetzer; `panel i18n`, `attribute i18n` und `english render`
+  deckten zwei fehlende Uebersetzungen auf (unter anderem den `aria-label` der Buehne).
+- **Cache-Bump auf v172** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v195 - 2026-12-11 - Bergung des Shortcuts; die kausale Maske, die doch nicht kausal war
+
+- Status: abgeschlossen. Geplanter Lauf, Zaehler 74 -> 75. Kettenkopf v194 (`ca119ed`,
+  `claude/infallible-kilby-9ee553`); der zugewiesene Worktree `eloquent-jennings-fb194b` stand auf v136
+  (`781cdad`, Vorfahre) und wurde per `git merge --ff-only` auf den Kopf gezogen, gebaut auf Branch
+  `claude/deep-review-v195`. Ahnenpruefung ueber `refs/heads` und `refs/remotes` vor dem Lauf: nichts
+  ausserhalb von v194.
+- **Uncommittete Nutzerarbeit gefunden:** der Worktree `learning-platform-80-20-cbec17` trug den
+  Shortcut und die Umbenennung "Regulaerer Pfad" (mtime 2026-12-10 16:28, eigener Eintrag weiter unten:
+  "gebaut und geprueft, noch nicht committet", Suite gruen auf v193) - beide Arbeitslinien gingen von
+  v193 (`c52fd08`) aus. Geborgen per `git diff c52fd08` aus jenem Worktree und `git apply -3` auf v194;
+  der fremde Worktree bleibt unberuehrt. Vier Konflikte: Cache-Version in README, index.html, sw.js
+  (v169 gegen v170) und die zwei ans Ende von `check-i18n.mjs` angehaengten Guard-Bloecke (beide
+  behalten, schliessende Klammer zwischen ihnen eingefuegt).
+- **Cache-Bump auf v171** (sw.js zweimal, index.html, README) - wie der Shortcut-Eintrag es fuer das
+  Zusammenfuehren vorsah: v170 wurde nie ausgeliefert, v169 traegt anderen Inhalt. Volle Suite nach der
+  Bergung gruen (150 Bloecke, 9:20 min), sofort committet (`8fc165f`).
+- **Befund: das A1-Lab `causal-invariance` lehrte einen Satz, den ein echtes Modell widerlegt.** Beim
+  Entwurf eines KV-Cache-Labs fuer Shortcut-Etappe 1 nachgerechnet: Die Variante "nach Softmax
+  maskiert" sei "vollkommen kausal", der von A1s Mission genannte Invarianztest finde sie nicht, und
+  Kurzcheck-Frage 1 verlangte genau diese Begruendung. Das galt nur im Spielzeugmodell des Labs: Q und K
+  hingen dort allein an der Position, die Sonde bewegte also nur den Value. In echter Attention haengt
+  der Key am Token, und der Softmax-Nenner jeder frueheren Zeile enthaelt den Score gegen den Key an p -
+  mit Keys aus dem Token faellt "nach Softmax maskiert" an jeder Sondenposition durch (|Delta| 2,3e-3 bis
+  6,9e-2). Der Guard zertifizierte den Irrtum woertlich ("must pass invariance and fail only the row sum").
+- **Korrektur als Lehrinhalt statt als stille Zahl:** neuer Regler "Was die Sonde aendert" - das Token
+  (Query, Key, Value an p; Standard, wie die Mission es formuliert) oder nur den Value (die Abkuerzung
+  eines Unit-Tests auf `scaled_dot_product_attention`, reproduziert das alte Verhalten bitgenau). Neue
+  Tabelle "Drei Lesarten desselben Tests": woertlich findet der Test alle drei Fehler, die ein Urteil
+  zulassen; die Value-Sonde verliert "nach Softmax maskiert", die enge Tiefe p - 1 ab p = 2 die
+  vergessene Diagonale mit -1e9 - jede Verkuerzung einen anderen. Dazu der Ausschlag des Nenner-Lecks
+  gegen das umgedrehte Dreieck (1,58e-2 gegen 4,51e-1 bei T = 6, p = 5, Faktor 28,6): eine Toleranz
+  muss am kleineren gemessen werden. Kurzcheck-Frage 1, Karte (desc, observe, transferAnswer,
+  transferQuestion), Variantennotiz, Erfolgs- und Hinweistext in DE und EN neu; der Ehrlichkeitskasten
+  nennt die fruehere Fassung und ihren Fehler. Nebenbefund dabei: "mehr als acht Groessenordnungen"
+  zwischen Schwelle und kleinster Verletzung wurde zu "mehr als sechs" (kleinste jetzt 2,284e-3).
+  Die Basissequenz behaelt alle Zahlen: Modus B (Loss) und alle Value-Sonden-Werte sind unveraendert.
+- Shortcut-Etappe 1: fuenfte Zeile der Loesungsskizze - der Aequivalenztest prueft, dass Prefill und
+  Decode dasselbe rechnen, nicht dass es stimmt; ein gemeinsamer Fehler (vergessene Skalierung) bleibt
+  unsichtbar, also einmal gegen `F.scaled_dot_product_attention` halten.
+- Guard `causal-invariance` umgebaut (9.925 Werte): Abdeckung je Sondenart; zweiter Rechenweg fuer beide
+  Sonden (Scores als Skalarprodukte aus der Key-Tabelle, Softmax und Masse neu getippt, |Delta| auf
+  1e-12); Strukturpruefung "die Token-Sonde bewegt Query und Key an p und sonst nichts"; die drei
+  Lesarten Zelle fuer Zelle bei jeder Laenge und Position; Rueckleseprobe der Tabelle und der
+  sondenabhaengigen Spalte vom Bildschirm; Antwortschluessel von Frage 1 aus der gemessenen Menge der
+  Lesarten abgeleitet; die Groessenordnungs-Prosa an die gemessene Marge gebunden; Kartenzahlen an ihre
+  Phrase statt ans nackte Wort ("drei" steht zweimal); der alte Satz verboten ausser im qualifizierten
+  Geschichtssatz. Render-Sweep-Eintrag: neuer Regler, vier neue Anker, alle Zustaende mit `cmKind`.
+- **Mutationstest** (Schlankfassung: Setup + Helfer + Block + Render-Sweep nur dieses Labs, in einer
+  Kopie im Scratchpad, damit die parallele volle Suite unberuehrt bleibt): **32 Mutanten, 32 gefangen,
+  0 entkommen, 0 inert**, Kontrolle vor und nach gruen. Die eine scheinbar inerte war ein Fehler der
+  Mutationsliste (0 Treffer), korrigiert und dann gefangen.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: 1.680 headless Renders (840 Zustaende x 2 Sprachen),
+  153.160 Datenzellen gelesen, 0 Probleme (keine fehlende Uebersetzung, kein Deutsch im englischen
+  Render, kein NaN ausserhalb der -Infinity-Zellen, Tags balanciert); der Scanner schlaegt nachweislich
+  an, sobald eine Uebersetzung entfernt wird.
+- Kein Zaehlerwechsel: 138 Formeln, 73 Labs; 150 Guard-Bloecke.
+- **Volle Suite auf dem Endstand gruen: 150 OK-Zeilen, exit 0, 9:14 min.** Ahnenpruefung nach dem Lauf
+  ueber `refs/heads` und `refs/remotes`: siehe Report.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v194 - 2026-12-10 - der Boden, unter dem eine Accuracy nichts meldet
+
+- Status: abgeschlossen. Geplanter Lauf, Zaehler 73 -> 74. Kettenkopf v193 (`c52fd08`); der zugewiesene
+  Worktree `infallible-kilby-9ee553` stand auf v136 (`781cdad`, Vorfahre) und wurde per
+  `git merge --ff-only` auf den Kopf gezogen. Branch `claude/deep-review-v194` stand leer auf der
+  v193-SHA, sein Scratchpad-Worktree `wt194` ist geloescht - ein leerer Abbruch, nichts zu bergen.
+- **Cache-Bump auf v169** (sw.js zweimal, index.html, README; README-Zaehlung 138 Formeln).
+- **Gebaut: der von v193 vorbereitete Kandidat, nach Gegenlesen gegen die Quellen.** Lecture 12 ist die
+  duennste Lecture der App, und ihre eine rechenbare Aussage - Z. 121 auf S. 6, Perplexity sei
+  "Smoother than downstream task accuracy (for fitting scaling laws)" - stand ohne Zahl. Zwei Zahlen
+  aus v193 hielten nicht: die **"exakt 30" bei Humanity's Last Exam** hing an p = 0,10, das fuer HLE
+  nirgends steht (HLE mischt laut Z. 173 Multiple-Choice und Kurzantwort); die **GPQA-Gegenprobe**
+  brauchte eine Optionszahl, die L12 nicht druckt, und rechnete den SE bei 0,39 statt am Boden. Beide
+  raus.
+- **Drei Anker, die v193 nicht hatte.** (1) **Lecture 1 S. 3** ist die Emergenz-Grafik von Wei et al.
+  2022, gerendert und angesehen: Panel (G) "Multi-task NLU" (MMLU) auf der gestrichelten
+  "Random"-Linie bei 25 %, (H) bei 50 %, und in (F) liegen Modelle **unter** der Linie - der Boden ist
+  ein Niveau und keine untere Schranke. (2) **L12 Z. 123** nennt bedingte Perplexity auf der Aufgabe
+  als Ausweg; die Karte rechnet ihn an einer Frage (q 0,20 -> 0,24, Accuracy bleibt 0, -ln q faellt um
+  0,182322 Nats). (3) **A5 §4.3 (S. 24)** verlangt mindestens 1.024 Validierungsbeispiele, "as CoT/RL
+  evaluations can be noisy"; GSM8K hat keinen Boden 1/C, und das Verhaeltnis von Rauschband zu Stufe ist
+  dort hoechstens sqrt(n) = **32**, exakt bei p = 0,5 - die verankerte Zahl ersetzt die unverankerte 30.
+- **Befund, der die Folie praezisiert:** Im Kopfraum 1 - 1/C gemessen ist das Band am Boden exakt
+  **2/sqrt((C-1)*n)**. Daraus: MMLU-Pros Wechsel von 4 auf 10 Antworten (Z. 156) wirkt am Boden wie
+  eine **Verdreifachung von n** (9/3 = 3), was Z. 158 (nur Saettigung) nicht sagt; und der naheliegende
+  Nenner "relativ zum Rateniveau" rankt **jedes** Paar von Optionszahlen bei **jedem** n falsch herum
+  (n = 100: 34,6410 % gegen 60,0000 %, im Kopfraum 0,115470 gegen 0,066667). Die Stufigkeit bindet nie
+  (n* = 4/3 bzw. 25/9). Die Uebung hat eine exakte Grenze: 0,30 bei vier Optionen braucht n > 300, also
+  301.
+- Formelkarte **`eval-metric-floor`** (DE/EN), Kategorie Evaluation, in Lecture 12 **angehaengt** und im
+  Konzept `perplexity-eval` als dritte Formel (dessen Detailtext behauptete schon "glatt", ohne Zahl).
+  Seitenverweis "L12 S. 6-9 · L1 S. 3 · A5 S. 24 · A3 S. 1-2". **137 -> 138 Formeln.**
+- Guard-Block `card eval metric floor` (**148 -> 149 Bloecke, 1.917 Pruefungen**): exakte Bruchrechnung
+  (BigInt) ueber 9 Optionszahlen x 12 Aufgabenzahlen fuer die Identitaet der vierten Zeile, die
+  Verdreifachung, die Rangumkehr der beiden Nenner, n* und die sqrt(n)-Schranke; die Uebung strikt und
+  nicht strikt (301 gegen 300); jede gedruckte Zahl auf zwei Rechenwegen und in Reihenfolge in beiden
+  Sprachen, mit festgeschriebener Fundstellenzahl und verbotener Schreibweise der anderen Sprache; Zeilen,
+  Seiten, Panels und beide Zitate in beiden Sprachen; die Behauptung "null Mal im Markup" als Invariante
+  (die Woerter des Bodens duerfen nur in der Karte stehen); vier eingebaute Fixtures.
+- **Mutationstest:** 64 Mutationen an einer Kopie, Schlankfassung je Mutation neu gebaut, Fang nur bei
+  `^Error: card eval metric floor:` - **62 gefangen, 0 entkommen, 0 inert, 2 gruene Kontrollen**,
+  Kontrolle vor und nach gruen; darunter 13 Mutationen am Guard-Modell selbst. Ein erster Durchlauf
+  meldete eine Mutation als inert: falscher Suchstring des Treibers, keine Luecke.
+- **Kein Browsertest** (geplanter Lauf). Die volle Suite rendert die Karte in `accordion route` und prueft
+  sie in `formula field fallthrough`, `card numerals` und `card comma lists`.
+- Ein erster voller Suite-Lauf wurde durch eine Unterbrechung der Sitzung nach 31 gruenen Bloecken
+  abgebrochen. Der zweite war **rot an Block 44, `formula sources`**: die Karte nennt `l01` als Quelle,
+  Lecture 1 kuratiert sie aber nicht - derselbe Fall wie `activation-parallel-floor:l03` in v192. Die
+  Karte gehoert zu Lecture 12 (dort steht Z. 121); Lecture 1 liefert nur das Bild. Deshalb nicht L1
+  kuratieren lassen, sondern die Ausnahme `eval-metric-floor:l01` mit dem woertlichen Beleg (S. 3, Z. 86
+  "emergence of behavior with scale [Wei+ 2022]", Panels G, H, F) in die gefuehrte Liste eingetragen.
+  Der dritte war **rot an Block 71, `accordion route`**: der Quellkommentar ueber `formulaAccordion` muss
+  die Zaehlungen der Daten nennen - jetzt 138 Detailseiten gegen 427 Akkordeon-Instanzen (138 Tafelwerk,
+  134 in den 17 Lectures, 155 auf Konzeptseiten) und 432 im Maximum, mit der Logik des Blocks selbst
+  nachgerechnet statt geschaetzt.
+- **Volle Suite gruen: 149 OK-Zeilen, exit 0, 9:50 min** (der vierte Lauf; Block `card eval metric floor`
+  1.917 Pruefungen, `formula sources` 146 Lecture-Zitate ueber 138 Karten, `accordion route` 2.290).
+- Weiter offen: Lab zu `eval-metric-floor` (Praefix `emf` ist frei), Lab zu `activation-parallel-floor`,
+  das `moe-capacity`-Zitat.
+- Report: `tmp/deep-review-2026-12-10-claude.md`.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## Shortcut - 2026-12-10 - ein dritter Weg: LLM-Systeme in vier Etappen
+
+- Status: **gebaut und geprueft, noch nicht committet.** Manuelle Nutzeranfrage, Zaehler bleibt bei 73. Gebaut auf v193 (`c52fd08`) im
+  zugewiesenen Worktree `learning-platform-80-20-cbec17` (stand auf v136, per `git merge --ff-only`
+  nachgezogen). Parallel lief ein geplanter v194-Lauf in `infallible-kilby-9ee553` mit Cache-Bump auf
+  v169 (uncommittet, mtime 09:58).
+- **Cache-Bump auf v170** (sw.js zweimal, index.html, README) - bewusst nicht v169, damit zwei Staende mit
+  verschiedenem Inhalt nie dieselbe Cache-Version tragen; beim Zusammenfuehren mit v194 kollidieren die
+  Zeilen sichtbar, statt still identisch zu verschmelzen.
+- Anlass: der Nutzer will einen noch schnelleren Weg und hat einen 4-Wochen-80/20-Plan (Interview- und
+  Praxiswert, 6-8 h je Woche) zur Pruefung und Korrektur gegeben. Kursweg und Schnellpfad bleiben.
+- Korrekturen am Plan: Quelle Woche 1 (A1 hat weder GQA noch KV-Cache, 0 Treffer im Handout) ->
+  Lecture 3 + 10; Shape-Asserts allein fangen den RoPE-Offset im Decode nicht -> Aequivalenztest
+  Prefill + Decode = voller Forward; MoE nur einmal (Etappe 3 statt Woche 1 und 3); fehlende
+  Rechnung 6ND/MFU/Chinchilla in Etappe 2; FlashAttention spart HBM-Verkehr, nicht FLOPs; Megatron
+  braucht zwei All-Reduces je Schicht im Forward, nicht eines; 1F1B hat dieselbe Bubble wie GPipe;
+  Batching hilft beim Decode den Gewichts-GEMMs, nicht der Attention; Disaggregation und Goodput
+  stammen aus dem DistServe-Blog (Hao AI Lab), nicht aus dem vLLM-Blog; Stas Bekman nur zum
+  Nachschlagen; Loesungsskizzen mit Zahlen fuer jede Aufgabe; "Wochen" -> Etappen ohne Termin.
+- Umsetzung: `SHORTCUT_PATH` (4 Etappen, Ids mit Praefix `sc-`, teilt `user.quickPath`), Nav-Eintrag
+  `shortcut`, Knopf auf der Uebersicht; `bindQuick`/`quickRefresh` nehmen Liste und View als Parameter.
+- Neuer Guard `shortcut path` (485 Pruefungen): liest die Llama-3-70B-Konfiguration, die H100-Zahlen und
+  die SLA-Ziele aus den Aufgaben (DE und EN muessen dieselben nennen), rechnet jede Zahl der
+  Loesungsskizzen selbst nach (102 Schreibweisen) und haelt die Urteile als Ungleichungen; Antwortschluessel
+  gegen eine eigene Tabelle; Render ueber die echte App in DE und EN; 10 eingebaute Fixtures.
+- Mutationstest in der schlanken Suite: 34 Mutanten, 32 vom neuen Block gefangen, 2 (Nav-Eintrag entfernt)
+  vom Block `nav`, Kontrolle bleibt gruen; 0 escaped, 0 inert. Vorher entkommen und geschlossen: ein
+  verschobener Antwortschluessel und ein geaendertes TPOT-Ziel.
+- Browser (Port 8347): Kurzcheck, "kann ich", Zaehler, naechste Etappe offen, Schnellpfad unberuehrt,
+  keine Konsolenfehler, 375 px ohne Querscroll. **Volle Suite gruen: 149 Bloecke, 9:35 min.**
+- Beim Zusammenfuehren mit v194 (Cache v169): Cache auf die naechste freie Version (>= v171) heben.
+- **Zweites Review (gleicher Tag, auf Nutzerwunsch) und Umbenennung.** Funde und Korrekturen:
+  NVLink-Vergleich stellte NVIDIAs bidirektionale 900 GB/s gegen 50 GB/s InfiniBand je Richtung ->
+  450 GB/s je Richtung, Abstand rund 9x statt 18x; 80 GiB ohne GQA sind *mehr* als eine H100
+  (80 GB = 74,5 GiB); Pipeline-Bubble sinkt auch durch Zero-Bubble-Schedules, nicht "nur" durch
+  Microbatches und Interleaving; "selektives Checkpointing, sonst sprengen die Aktivierungen 80 GB"
+  ersetzt durch FlashAttention + SP + volles Checkpointing (8N statt 6N, +33 %); MoE kostet je
+  Richtung zwei All-to-All; TPOT (Mittel je Anfrage) gegen ITL (jeder Abstand) getrennt; RoPE-Keys
+  werden gedreht gecacht; KV-Budget "auf den vier GPUs zusammen"; neuer Kernsatz "Langsames
+  Training" (MFU gegen die 40 % aus Etappe 2, Profiler, Abhilfen) mit Links `profiling` und `mfu`.
+  Zweitmeinung per `localsub` brach mit `fetch failed` ab, nicht wiederholt.
+- Umbenennung: Schnellpfad heisst in der Oberflaeche "Regulaerer Pfad" / "Regular path" (Nav,
+  Uebersicht, Kopf, Tabelle, Texte, EN-Pack, README); Ids und Guard-Namen bleiben.
+- Guard `shortcut path` erweitert (503 Pruefungen, 110 Schreibweisen); Mutationstest 40 Mutanten:
+  38 vom neuen Block, 2 vom Block `nav`, Kontrolle gruen, 0 escaped, 0 inert. Browser DE/EN ohne
+  Konsolenfehler (der alte v170-Cache der Vorschau musste geleert werden, ausgeliefert war v170 nie).
+  **Volle Suite gruen: 149 Bloecke, 8:51 min.**
+
+## v193 (Analyse) - 2026-12-05 - die Metrik, die unterhalb des Ratens nichts meldet
+
+- Status: **Analyselauf ohne Build.** Geplanter Lauf, Zaehler 72 -> 73. `AGENTS.md` setzt fuer den
+  05.12.2026 eine einmalige Ruhezeit von 03:00 bis 11:00 Uhr (Europe/Berlin), ausdruecklich auch fuer
+  delegierte und automatische Aufgaben. Der Lauf startete um 07:15 CET, also im Fenster: **keine volle
+  Suite (8:41 min), kein Mutationstest, kein Headless-Render, kein `localsub`**. Eine Version ohne
+  diese Pruefungen zu committen haette die Disziplin der Kette gebrochen, deshalb liefert der Lauf die
+  Analysehaelfte und einen verifizierten Kandidaten fuer den Lauf ab 11:00.
+- Kettenkopf v192 (`70e1bdc`). Der zugewiesene Worktree `agitated-engelbart-03d473` stand auf v136
+  (`781cdad`, Vorfahre). Analysiert in einem neuen Worktree per `git worktree add -b` im Scratchpad,
+  Branch `claude/deep-review-v193`. Ahnenpruefung ueber alle Spitzen von `refs/heads`: **keine** Spitze
+  ausserhalb der Kette. Keine aktive Codex-Session im CS336-Repo; Haupt-Checkout unberuehrt auf
+  `1461c41`.
+- **Abdeckung gemessen statt geschaetzt:** 17 Lectures, 75 Konzepte, 137 Formeln, 73 Labs (davon 57
+  objektiv auswertbar), **124 Handout-Probleme mit 0 fehlenden Konzeptzuordnungen**, Schnellpfad mit 17
+  Stationen, Diagnose 36 Fragen ueber 12 Gebiete. Der Prerequisite-Pfad existiert und ist lebendig
+  verdrahtet: Modul `foundations` (`n: "00"`, `stage: "Prerequisite Sprint"`, 330 Minuten, 10 Konzepte,
+  6 Labs), sechs Lesestellen im Code. Auf der Prerequisite-Achse ist keine Luecke zu finden.
+- **Der neue Hebel: Lecture 12 ist mit 2 Konzepten / 3 Formeln / 4 Labs die duennste Lecture der App**,
+  bei 22 Seiten Quellumfang. Anders als die uebrigen Trace-PDFs druckt sie **alle elf Abschnittskoerper**
+  (die "nur ~3 Koerper"-Regel aus [[cs336-lecture-toc-from-traces]] greift hier nicht) und enthaelt
+  **kein `assert` und keine Arithmetik**. Ihre eine rechenbare Stelle ist Zeile 121: "Smoother than
+  downstream task accuracy (for fitting scaling laws)" - eine **qualitative Aussage ohne Zahl**, und
+  zugleich die Begruendung fuer A3s Entscheidung, den Scaling-Law-Fit auf Loss statt auf Accuracy zu
+  legen. Die App hat beide Haelften (`perplexity`, `accuracy-se`) und verbindet sie nicht. Gegen den
+  Kettenkopf gegrept, alle **null** Treffer: `chance level`, `Zufallsniveau`, `Rateniveau`, `Ratestufe`,
+  `emergen`, `smoother`, `discontinuous metric`.
+- **Befund, der die Folie praezisiert statt sie zu wiederholen: die naheliegende Erklaerung ist falsch
+  gewichtet.** Nicht die Stufigkeit von k/n bindet, sondern das Rauschen. Verhaeltnis von Rauschband zu
+  Aufloesungsschritt ist 2*SE/(1/n) = **2*sqrt(n*p*(1-p))**; gleich waeren sie bei n* = 1/(4p(1-p)),
+  also **1,3333** bei p = 0,25 und **2,7778** bei p = 0,10. Fuer jedes realistische n ist die Stufigkeit
+  damit **nie** die bindende Schranke, und sie wird mit wachsendem n relativ unwichtiger. An L12s
+  eigenen gedruckten Zahlen: MMLU 4 Antworten (Z. 156) bei n = 100 -> 8,660254; MMLU-Pro 10 Antworten
+  bei n = 100 -> 6,000000; Humanity's Last Exam mit **2.500 Fragen** (Z. 173) bei p = 0,10 -> **exakt
+  30**, denn 2*sqrt(2500*0,09) = 2*15.
+- **Und die Umkehrung, die der Name "Emergenz" verdeckt:** Accuracy hat einen Boden, den kein Skalieren
+  senkt. Unterhalb der Schwelle traegt sie null Information ueber Skalierung, waehrend der Loss
+  weiterfaellt. Bei MMLU und n = 100 muss die wahre Accuracy erst ueber 0,25 + 2*0,043301 = **0,336603**
+  steigen (**34,6410 %** relativ ueber dem Rateniveau), bevor ein Sweep-Punkt vom Raten unterscheidbar
+  ist - der Sweep zeigt davor **Steigung exakt null** und danach einen scheinbaren Sprung. Dazu die
+  Designentscheidung, die die Lecture nur halb begruendet: MMLU-Pros 4 -> 10 Antworten (Z. 156) wird mit
+  Saettigung begruendet, senkt aber **auch** das Rauschen am Boden von 0,433013 auf 0,300000, Faktor
+  **0,692820** (= 0,4*sqrt(3)). Gegenproben aus derselben Lecture: GPQA (Z. 166-168) gibt GPT-4 14
+  Prozentpunkte ueber dem Raten, unterscheidbar erst ab **n >= 49**; die einzige Perplexity-Paarung
+  (Z. 112, 1BW 51,3 -> 30,0) ist in Loss ein Schritt von **0,536493** Nats/Token.
+- **`moe-capacity` zitiert L4 S. 34 - Verdacht aus v192 bestaetigt und belegt.** Das Wort "capacity"
+  kommt im extrahierbaren Text **aller 48 Seiten** von Lecture 4 **null Mal** vor. Seite 34 gerendert und
+  angesehen: Die Folie heisst "Fun side issue - stochasticity of MoE models"; `capacity_factor=1` und
+  "Drop tokens that exceed expert capacity." stehen **ausschliesslich als Beschriftungen innerhalb der
+  eingebetteten Grafik**. Die eigene Zeile der Folie ist der Batch-Level-Satz, also ist
+  `moe_drop_ledger: "L4 S. 34"` **korrekt** und `moe_capacity: "L4 S. 34"` **ueberzogen**.
+- **Status eines offenen Punkts korrigiert: der repo-weite `toFixed`-Sweep ist erledigt.** In
+  `index.html` verbleiben genau **2** Vorkommen - ein Kommentar (Z. 6284) und `rcSame` (Z. 12961), ein
+  Vergleich auf 12 Dezimalen, keine Anzeige; in `i18n-en.js` **0**. Der Punkt faellt aus der Liste.
+- Weiter offen, Reihenfolge fuer den Lauf ab 11:00: (1) Formelkarte **`eval-metric-floor`** plus Lab mit
+  Reglern fuer Antwortzahl, n und wahre Accuracy - groesster inhaltlicher Hebel und das einzige Lab, das
+  die **Wahl** der Metrik statt ihrer Mechanik uebt; (2) das von v192 benannte **Lab zu
+  `activation-parallel-floor`** (Karte liegt bereit, Lab fehlt - gegen alle 73 Labs geprueft); (3) das
+  `moe-capacity`-Zitat. Die Zahlen aus diesem Lauf sind **gerechnet, aber nicht guard-geprueft** und
+  muessen wie ueblich auf zwei Wegen nachgerechnet werden.
+- Report: `tmp/deep-review-2026-12-05-claude.md`.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v192 - 2026-12-04 - der Boden, den kein Zukauf an GPUs senkt
+
+- Status: abgeschlossen. Geplanter Lauf, Zaehler 71 -> 72. Der zugewiesene Worktree
+  `exciting-khayyam-697f35` stand auf v136 (`781cdad`); gebaut auf dem Kettenkopf v191 (`4f32f62`,
+  Branch `claude/deep-review-v191`) in einem neuen Worktree per `git worktree add -b` im Scratchpad,
+  Branch `claude/deep-review-v192`. Ahnenpruefung ueber alle Spitzen von `refs/heads`: **keine**
+  Spitze ausserhalb der Kette. Der v191-Worktree `wt191` ist clean, nichts Uncommittetes verloren.
+- **Cache-Bump auf v168** (sw.js zweimal, index.html, README; README-Zaehlung 137 Formeln).
+- **Zuerst die offene Stelle aus v191 geschlossen: der bestaetigende volle Lauf war rot, und zwar
+  schon auf dem unveraenderten Kettenkopf.** Zur Sicherheit auf einer reinen Kopie von `4f32f62`
+  nachgefahren (`git archive`): identische Meldung, exit 1. Zwei Ankerliterale des Render-Sweeps von
+  `bon-kl-ledger` waren von der **Anzeige** abgeschrieben statt vom **Attribut**: `bklKey` schreibt
+  `String(Math.round(v*1e6)/1e6)`, also sechs Dezimalen **ohne nachlaufende Null**, waehrend der Kasten
+  `fixedNum(v,4)` anzeigt. `data-bkl-over="8.5587"` ist in Wahrheit `8.558714`, und
+  `data-bkl-ratio="94.3010"` ist `94.300952` - letzteres war schon durch die nachlaufende Null
+  unerreichbar, denn `String` druckt keine. Beide Literale korrigiert, der Grund im Code notiert. Die
+  Fehlermeldung des Sweeps lautet „is missing from the render", was wie ein Zustand aussieht, den das
+  Panel nicht erzeugen kann - der Zustand war in Ordnung, das Literal war vertippt.
+- **Der neue Hebel: Lecture 7 Folien 40-45, der einzige Block des Decks, den die App zweimal
+  versprach und nie rechnete.** `LECTURE_PAGES.l07` nennt „7-45", und das Concept
+  `model-parallelism` heisst „Tensor-, Pipeline- & Sequenzparallelismus" und sagte ueber Sequence
+  Parallelism nur, es shardet punktweise Operationen „um Aktivierungsspeicher zu sparen" - eine
+  qualitative Aussage ohne Zahl, gestuetzt von genau **einer** Formel, und die war
+  `pipeline-efficiency`. Gegen den Kettenkopf gegrept: `s·b·h` null Treffer, `Korthikanti` null,
+  `sbh` null. Der erste Verdacht (L7 habe nur einen Seitenverweis) war falsch - `zero-stage-ceiling`
+  deckt Folie 25 ab und zitiert sie als „Folie 25" statt „L7 S. 25"; die Treffermessung nach
+  Lecture-Praefix ist kein Abdeckungsmass.
+- **Befund, der die Folien praezisiert statt sie zu wiederholen: die absolute Ersparnis des Sequence
+  Parallelism ist konfigurationsfrei, die der Rekomputation nicht - deshalb kreuzen sich die beiden
+  Massnahmen.** A_TP(t) − A_TP+SP(t) = 10·s·b·h·(1 − 1/t) enthaelt **kein** a und **kein** s/d_head;
+  was Folie 42 per Rekomputation spart, ist 5·a·s/(h·t) und waechst mit der Sequenz. Gleich sind sie
+  bei s* = (10/5)·d_head·(t − 1) = 1.792 bei t = 8 und d_head = 128. **Ohne Dropout** heisst das
+  Buch 32 + 2·a·s/h mit Boden 8 (die geteilten 24 bleiben 24), und s* wandert auf
+  (8/2)·d_head·(t − 1) = 3.584. Die Sequenzlaenge des Kurses, A2s eigene 2.048, liegt **zwischen den
+  beiden Schwellen** - also entscheidet eine Architekturentscheidung, die Folie 42 nicht nennt,
+  welche der beiden Massnahmen der groessere Hebel ist. GPT-3 hat Dropout, A1s Modell nicht (das Wort
+  kommt im Handout **null Mal** vor, und Lecture 3 Folie 50 fuehrt LLaMA, PaLM und T5 v1.1 mit 0).
+- **Und die Umkehrung, die der Name verdeckt:** Sequence Parallelism hilft dort am wenigsten, wo die
+  Sequenz am laengsten ist, weil der Posten, der mit der Sequenz waechst, derjenige ist, den Tensor
+  Parallelism schon teilt. Das Verhaeltnis A_TP/A_TP+SP ist bei t = 8 gleich 1,6140 bei s = 2.048 und
+  nur 1,1977 bei s = 8.192 - nach der Rekomputation dagegen 3,0588, und dort kommen s, h und a
+  ueberhaupt nicht mehr vor. Drei Zahlen fuer eine Massnahme, weil sich der Nenner bewegt. Dazu der
+  Boden als Rechnung statt als Faustregel: 43,4783 % des Postens bei t = 8, deshalb kauft eine
+  Verdopplung auf t = 16 nur 28,2609 % statt 50,0000 %.
+- Formelkarte `activation-parallel-floor` (DE/EN), Kategorie Parallelismus, kuratiert in Lecture 7
+  (**angehaengt**, nicht vorangestellt - die Reihenfolge in `CONCEPTS[].formulas` ist tragend) und im
+  Concept `model-parallelism`, dort als **zweite** Formel. **136 -> 137 Formeln.** Seitenverweis
+  „L7 S. 40-45, 52 · L3 S. 43, 45, 50 · A2 S. 11-12"; `l03` als Quelle des Concepts nachgetragen.
+  Die Konfiguration des Beispiels ist vollstaendig aus dem Kurs geholt: Lecture 3 Folie 43 gibt
+  96 Koepfe, Kopfbreite 128 und d_model 12.288, Folie 45 das Verhaeltnis d_model/n_layer = 128 (also
+  96 Schichten), A2 die Sequenzlaenge 2.048.
+- **Die 34 steht auf keiner Folie, und die Karte sagt das.** Das Deck druckt nur die 10 und ihre
+  Zerlegung 4 + 2 + 4 und nennt seine Quelle (Korthikanti et al. 2022, Folie 41). Der Guard leitet
+  alle vier Koeffizienten aus einem **15-zeiligen Posten-Ledger** her, was eine Schicht aufhebt, und
+  verankert das Ledger an genau den vier Zahlen, die die Folien drucken: 4 + 2 + 4 = 10 von Folie 43
+  und die 5 von Folie 42. Erst daraus 34 = 4 (LayerNorms) + 11 (Attention) + 19 (MLP) und 24 = 8 + 16.
+- Guard-Block `card activation parallel floor` (147 -> 148 Bloecke, **10.648 Pruefungen**): ueber 504
+  Konfigurationen in **exakter Bruchrechnung** (BigInt-Zaehler und -Nenner, also **keine Toleranz zu
+  begruenden**) - A_TP+SP ist exakt A_1/t, A_TP erreicht den Boden nie, die Ersparnis ist exakt
+  10(1 − 1/t); das Verhaeltnis **faellt** mit s und **steigt** mit t; die Schwelle s* mit
+  Vorzeichenprobe auf **beiden** Seiten an jeder Einstellung; beide Ledger ranken die zwei Massnahmen
+  bei s = 2.048 **verschieden**. Dazu jede gedruckte Zahl in Reihenfolge in beiden Sprachen, mit
+  festgeschriebener Fundstellenzahl, wo eine zweimal steht, und mit **Verbot der Schreibweise der
+  anderen Sprache** - 25.165.824 steht auch in `adamw-peak-memory` und 8,75 in den muP-Exponenten,
+  deshalb zaehlt die Pruefung nur innerhalb der Karte.
+- **Mutationstest:** 79 Mutationen, **76 gefangen, 0 entkommen, 0 inert**, 3 gruene Kontrollen,
+  Kontrolle vor und nach dem Lauf gruen; an einer Kopie gefahren, Schlankfassung nach jeder Mutation
+  neu gebaut, Fang nur bei `^Error: card activation parallel floor:`. Darunter alle 15 Ledger-Zeilen
+  einzeln (Koeffizient, Punktweise-Flagge, Blockzuordnung, Dropout-Flagge) und **acht Mutationen am
+  Guard selbst** (die vier von den Folien abgeschriebenen Zahlen, beide Rechenwege, die
+  Kreuzungsformel ohne ihr (t − 1), die invertierte Bruchvergleichsfunktion, beide Sprachen deutsch
+  formatiert, das auf eine Sequenzlaenge geschrumpfte Gitter) - die Gegenprobe ist also selbst
+  geprueft. Ein erster Anlauf meldete 17 Mutationen als mehrdeutig statt als gefangen: die
+  Suchstrings waren im File nicht eindeutig, und eine mehrdeutige Mutation ist **keine** bestandene.
+  Praezisiert und nachgefahren.
+- **Drei weitere vorbestehende Suite-Defekte, alle von derselben Bauart, und alle erst sichtbar,
+  nachdem der Anker-Fehler vorne weg war** (Lehre: ein Fehler in Block 32 verdeckt alles ab 33).
+  (1) `card depth residual scaling` baute `new RegExp(\`s:\\s*${declared[0]}...\`)` mit
+  **unmaskiertem Punkt**, also „beliebiges Zeichen": `s: 1.4` traf damit die drei Ziffern von
+  „s: 114/8" in der neuen Karte und meldete eine zweite Deklaration von MiniCPMs 1,4. Punkt
+  maskiert. (2) Vier Quelltext-Slices endeten an einem Marker, der **damals** der naechste war:
+  `speculative-sampling` -> `lsh-bands` umspannte seit v185 fuenf spaeter gebaute Labs (410 statt 46
+  `tr()`-Literale), ebenso `mla-cache`, `moe-batch-drop` und `bon-difficulty-filter`. Jeder Block
+  beurteilte damit die Uebersetzungen fremder Labs nach **seiner eigenen** Regel - hier: gleiche
+  Zahlen in gleicher **Reihenfolge** -, und genau daran fiel ein korrekter v191-Satz („schon bei
+  n = 64 nicht mehr von 100 % zu unterscheiden" gegen „indistinguishable from 100 % at n = 64").
+  Alle vier Slices enden jetzt am Marker des Labs, das wirklich folgt, und jeder Block prueft
+  zusaetzlich, dass er nicht wieder darueber hinausreicht. (3) Dieselbe Bauart im Panel-Slice von
+  `card bon dead group`: v191 schob seinen Panel-Zweig zwischen `bon-difficulty-filter` und
+  `moe-batch-drop`, der Slice wuchs von 31 auf 62 `localizedUi`-Strings, und der Block meldete einen
+  deutschen Textknoten des **anderen** Panels. **Lehre, die in die Memory gehoert: ein Slice von
+  „meinem Marker" bis „dem naechsten Marker" ist eine Wette darauf, dass niemand dazwischen baut -
+  und in diesem Repo baut jede Version dazwischen.**
+- **Kein Browsertest** (geplanter Lauf); die Karte hat kein Lab. Ersatz: `accordion route` rendert
+  jede Karte in beiden Sprachen (jetzt 424 Akkordeon-Instanzen, 137 Tafelwerk-Seiten), und
+  `formula field fallthrough`, `card numerals`, `card comma lists` und `english numerals` pruefen
+  die englische Karte und ihre Zahlformate. `card numerals` hat dabei selbst gefangen, dass „T5
+  v1.1" in der deutschen Prosa als Dezimalpunkt gelesen wird - die Modellnamen stehen jetzt ohne
+  Versionsnummer da, in beiden Sprachen.
+- **Volle Suite gruen: 148 OK-Zeilen, exit 0, 8:41 min** - der erste gruene volle Lauf seit v188.
+- Weiter offen: ein **Lab** zu dieser Karte (die drei Zeilen mit Reglern fuer t, s, Dropout und
+  Rekomputation waeren der naechste Hebel); `moe-capacity` zitiert L4 S. 34 fuer eine Gleichung, die
+  dort nur als Grafikbeschriftung steht; der repo-weite `toFixed`-Hebel aus
+  [[cs336-german-decimal-sweep]].
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v191 - 2026-12-03 - zwei Rewardstufen lassen Best-of-n nichts mehr zu verbessern
+
+- Status: abgeschlossen. Geplanter Lauf, Zaehler 70 -> 71. Der zugewiesene Worktree
+  `upbeat-swirles-e3a345` stand auf v136 (`781cdad`); gebaut auf dem Kettenkopf v190 (`601e08c`,
+  Branch `claude/quirky-mclaren-77cc05`) in einem neuen Worktree per `git worktree add -b` im
+  Scratchpad, Branch `claude/deep-review-v191`. Ahnenpruefung ueber `refs/heads` und
+  `refs/remotes`: **keine** Spitze ausserhalb der Kette - `origin/main` (`dce0496`) ist seit dem
+  v136-Merge Vorfahre. Haupt-Checkout seit dem 29. Juli auf `1461c41` mit uncommitteter
+  Codex-Arbeit, nur per `git status` angesehen und nicht angefasst.
+- **Der Hebel, den v190 selbst notiert hat, umgesetzt: das Lab zu `bon-kl-budget`.** Die Karte
+  druckte drei Zahlen fuer n = 1024 und nannte die eigentliche Frage nur als Fallstrick. Vor dem
+  Bauen nachgemessen statt geglaubt: die anderen notierten Hebel (L11 S. 48, Lingle Tab. 7) sind
+  abgedeckt - `RMSNorm-Gain` hat 33 Treffer im Markup, Lingle Tab. 6 und 7 werden beide zitiert.
+  Offen war allein das Lab.
+- **Befund, der die Karte praezisiert statt sie zu wiederholen: wovon haengt die Ausnutzung ab?**
+  Nicht von n, sondern von der **Form** des Rewards. Bei einem **binaeren Verifier** - dem Fall von
+  Lecture 16 und A5 - ist Best-of-n nicht nahe an der Optimalpolicy von S. 56, sondern **exakt
+  dieselbe Verteilung**: ein zweistufiger Reward hat nur eine Kennzahl zu verschieben, die
+  Trefferrate, und der Tilt `pi_ref*exp(r/beta)` verschiebt genau die und laesst die Verhaeltnisse
+  innerhalb beider Klassen unberuehrt. Zu jedem n gehoert ein beta mit e^(1/beta) =
+  q(1-p)/((1-q)p); bei p = 0,5 ist das exakt 2^n - 1. Die Ausnutzung ist dort bei **jedem** p und
+  **jedem** n genau 100 %, nicht fast. Die 5,6990 Prozentpunkte des stetigen Falls sind damit keine
+  Aussage ueber Best-of-n.
+- **Die Gegenrichtung gemessen, nicht behauptet:** auf einer gleichverteilten Leiter mit L Stufen
+  (Rewards 0 .. L-1, Gewinn ueber dem Referenzmittel) ist die Ausnutzung bei L = 2 exakt 1 und bei
+  jedem L > 2 echt darunter - bei L = 16 und n = 2 sind es 94,9672 %. Sie ist schon bei n = 64 nicht
+  mehr von 100 % zu unterscheiden, weil die Leiter nach oben beschraenkt ist; der stetige
+  normalverteilte Fall ist es nicht und liegt bei n = 4096 noch 5,2179 Prozentpunkte darunter
+  (90,7749 % bei n = 2 bis 94,7821 % bei n = 4096). Die Zahl der Stufen ist der Regler, die
+  Beschraenktheit der Flanke die Geschwindigkeit.
+- **Zwei eigene Ueberclaims gefunden und korrigiert, beide in der Prosa der Kaesten.** (1) Die erste
+  Fassung sagte, Best-of-n erreiche die Grenze „nie". Falsch: E[max von n] ~ sqrt(2 ln n) und
+  sqrt(2 KL) = sqrt(2 ln n - 2 + 2/n) teilen ihren fuehrenden Term, die Ausnutzung laeuft gegen eins,
+  nur sehr langsam. Der Satz wurde eine Aussage ueber die **Rate**: bei jeder angebotenen Breite
+  unter eins, Vierfachschritt 1024 -> 4096 bringt 0,4811 Prozentpunkte, der naechste nur 0,4012.
+  (2) Die erste Korrektur nannte „97,5371 % bei n ~ 10^12" - auch die musste raus, weil der Guard
+  meldete, dass die beiden Integrationswege bei n = 2^40 um 2,5 Prozentpunkte auseinanderliegen
+  (97,54 gegen 99,99); bis n = 10^6 stimmen sie auf acht Stellen, deshalb ist 16.384 belastbar und
+  der Block prueft diese Uebereinstimmung jetzt statt sie zu unterstellen. **Eine Zahl, die zwei
+  Wege verschieden ausrechnen, darf nicht gedruckt werden, auch wenn beide plausibel aussehen.**
+- **Und der zweite Preis:** fuer denselben Gewinn braucht der Tilt bei n = 1024 nur Gewinn²/2 =
+  5,275530 statt 5,932448 Nats, also **11,0733 % weniger Budget** - und eine Generierung statt
+  1024. Im Verifier-Fall faellt die erste Haelfte weg und nur die zweite bleibt: GRPO kauft dort
+  nicht Reward je Nat, sondern den Zeitpunkt der Zahlung.
+- **Fund beim Bauen, in der Arithmetik statt im Modell.** Die erste Fassung rechnete die Odds als
+  Verhaeltnis und meldete bei p = 0,5 und n >= 1024 einen **entarteten** Tilt. Das war ein
+  Gleitkomma-Artefakt: die Fehlwahrscheinlichkeit 5,56e-309 ist darstellbar, ihr Kehrwert nicht, und
+  das Verhaeltnis lief auf `Infinity`. In Logs gerechnet (ln((1-p)^n) = n*ln(1-p)) ist beta an
+  **jeder** Einstellung endlich und positiv - bei p = 0,5 und n = 4096 ganz gewoehnliche 0,000352.
+  Der entartete Zweig ist geloescht; wo e^(1/beta) den Double-Bereich verlaesst, druckt das Lab die
+  Potenz von e statt des Wortes „unbeschraenkt". Der Guard verlangt jetzt die **staerkere** Aussage
+  (endliches positives beta ueberall), die vorher falsch war, und verbietet den alten Zweig.
+- Lab `bon-kl-ledger` (Modul `alignment`, drei Ansichten: Budget, was es kauft, die Grenze), DE/EN,
+  mit Transfer-Kurzcheck und Antwortschluessel. **72 -> 73 Labs.** Kuratiert in Lecture 15 und im
+  Alignment-Modul (Stage A5) - dieselbe Verdrahtung, die `bon-difficulty-filter` hat; die
+  `missions`-Listen fuehren keine Labs. Der erste Entwurf des Guards verlangte einen Eintrag in
+  `ASSIGNMENTS`, und das war die falsche Konstante: `alignment` ist eine **Modul**-ID, die
+  Assignments heissen a1 bis a5.
+- Guard-Block `lab bon kl ledger` (146 -> 147 Bloecke, **983 Pruefungen**): die Kartenformel gegen
+  die Beta(n,1)-Erwartung, die sie abkuerzt; E[max] gegen die geschlossenen Formen n = 2..5 und
+  gegen ein zweites (Tail-)Integral; der K-Atom-KL gegen eine **exakte BigInt-Zaehlung aller K^n
+  Zugtupel**, deren Rangzaehlung selbst fuer K <= 4 brute-force geprueft ist; die Trefferrate gegen
+  eine Aufzaehlung aller 2^n Zugfolgen (in BigInt, weil die Float-Summe bei p = 0,3 und n = 6 1,1e-15
+  daneben lag - mehr als die geschlossene Form selbst); die Identitaet **vorwaerts** ueber den Tilt
+  statt ueber die Umkehrung, sonst waere sie zirkulaer; die Leiter mit der Forderung, dass der
+  bisektierte Tilt das gematchte Budget wirklich traegt und dass sein KL in theta monoton ist.
+  Decken werden als **erreicht** verlangt, nicht nur als respektiert. Jede Toleranz mindestens
+  50-fach ueber ihrem gemessenen Abstand - der Block misst das selbst und faellt sonst; eine erste
+  Fassung war bei `routes` nur 9-fach.
+- **Beide Zahl-Locales gerendert**, nach dem Muster von `dhDeApi`: `renderApi` verdrahtet `en-US`
+  fest, also sieht ein darauf gebauter Guard den deutschen Render nie - und Deutsch schreibt
+  0,040656, wo Englisch 0.040656 schreibt. Der Block baut einen zweiten Kontext mit getauschtem
+  Locale-Stub und verlangt, dass die beiden Renders **verschieden** sind, sonst waere „beide
+  Locales" ein zweimal gezaehlter Render. Nebenbefund dabei: `data-`Anker aus `fixedNum` sind
+  locale-abhaengig (1024 -> „1.024" im Deutschen); die sieben ganzzahligen Anker des Labs sind
+  jetzt locale-frei.
+- Registriert in `renderLabs` mit `controls`, also haelt der Render-Sweep die Regel aus
+  [[cs336-mutation-test-blind-spots]]: Das Rewardmodell gehoert nur zur Budget-Ansicht, K nur zum
+  Atom-Modell, p nur dorthin, wo ein Verifier gerechnet wird - und was nichts bewegt, wird
+  ausgeblendet. 416 statt 1.800 Zustaende, weil jeder abhaengige Regler ausserhalb seiner Ansicht
+  zwei Werte anbietet.
+- **Mutationstest:** 40 Mutationen, **40 gefangen, 0 entkommen, 0 inert**, drei gruene Kontrollen,
+  Kontrolle vor und nach dem Lauf gruen; an einer Kopie gefahren, Schlankfassung nach jeder Mutation
+  neu gebaut. Sechs der Mutationen treffen den Guard selbst (geschlossene Form, exakte Rangzaehlung,
+  Nenner der Zugfolgen, vorwaerts gebauter Tilt, beide Render-Kontexte auf Englisch, die
+  Toleranz-Selbstpruefung) - die Gegenprobe ist also selbst geprueft.
+- **Volle Suite:** Der Lauf vor der Anker-Korrektur lief 4:19 min und meldete genau einen Fehler, den
+  die Korrektur behebt (`JSON.stringify` ist einfuegereihenfolge-sensitiv, die Ankerliterale des
+  Render-Sweeps muessen die Schluesselreihenfolge von `options` haben). Die Schlankfassung ist danach
+  mit 983 Pruefungen gruen, `node --check` sauber. **Ein bestaetigender voller Lauf steht noch aus.**
+- Cache-Bump auf **v167** (sw.js zweimal, index.html, README; README-Zaehlung 73 Labs).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v190 - 2026-12-03 - Best-of-1024 als Policy: was Lecture 15 S. 54 in KL kostet
+
+- Status: abgeschlossen, im selben geplanten Lauf wie der Abschluss von v189 (Zaehler dort mitgezaehlt).
+  Gebaut im zugewiesenen Worktree `quirky-mclaren-77cc05` nach `git merge --ff-only` auf v189; der
+  Kettenkopf heisst danach `claude/quirky-mclaren-77cc05`.
+- **Befund: Lecture 15 S. 54 nennt Best-of-n als Policy und rechnet sie nie.** Unter „Some reasonable stuff
+  people thought about" steht „Train a reward model, get 1024 LM outputs, take the best one." S. 56 gibt die
+  geschlossene Optimalpolicy von max E[r] − β·KL, S. 63–64 warnen vor Overoptimization. Die App hatte das
+  Ziel (`rlhf-objective`), die KL-Karte und die DPO-Herleitung, nannte Overoptimization aber nur als
+  Selbstcheck-Frage („Woran wuerdest du Reward Overoptimization … erkennen?") - qualitative Aussage ohne
+  Zahl. `1024 LM`, `ln n − (n−1)/n`, KL eines Best-of-n: null Treffer.
+- **Was die Karte rechnet.** KL(π_BoN ‖ π_ref) ≤ ln n − (n − 1)/n, bei n = 1024 also 5,932448 Nats; der
+  Gewinn bei normalverteiltem Reward ist σ·E[max von n Standardnormalen] = 3,2482·σ; die beste Policy mit
+  derselben KL - der Tilt π_ref·exp(r/β) von S. 56 - holt σ·√(2·KL) = 3,4445·σ. Best-of-1024 erreicht
+  also **94,30 %** der Grenze (90,77 % bei n = 2, steigend). Jede Vervierfachung von n kostet nur
+  ln 4 − 3/(4n) Nats (1,3856 bei n = 1024), aber viermal so viel Inferenz bei jeder Anfrage: Best-of-n ist
+  die ehrliche Baseline eines RLHF-Laufs und selten das Produkt.
+- **Fund beim Bauen der Gegenprobe: mein eigener erster Satz war falsch.** Der Entwurf sagte, die Formel sei
+  „exakt, wenn verschiedene Antworten verschiedene Rewards haben". Fuer endlich viele Antworten stimmt das
+  nicht: bei K gleich wahrscheinlichen Antworten mit verschiedenen Rewards liegt der KL bei jedem K
+  darunter (n = K = 1024: 0,0407 Nats) und naehert sich der Formel erst im Grenzfall. Die Formel ist der
+  stetige Grenzwert, keine Eigenschaft verschiedener Rewards. Bei einem binaeren Verifier ist sie eine
+  schlechte Schranke: dort ist der KL hoechstens ln(1/p), bei p = 0,5 und n = 1024 also 0,6931 statt 5,9324.
+  Karte (Zeile, Lesart, Beispiel, Fallstrick) und `expr` (jetzt ≤) entsprechend geaendert.
+- Formelkarte `bon-kl-budget` (DE/EN), Lecture 15 direkt hinter `dpo`, im Konzept `rlhf`, Seitenverweis
+  „L15 S. 54, 56, 63–64". 135 -> 136 Formeln. Der erste Platz - zwischen `rlhf-objective` und
+  `dpo-derivation`, nach Folienreihenfolge 54 vor 56 - brach die Pruefung `card dpo derivation`, die die
+  Kette Ziel -> Herleitung -> DPO-Loss geschlossen haelt. Das war die richtige Ablehnung: die Karte braucht
+  den Tilt von S. 56, den erst `dpo-derivation` einfuehrt, und hinter `dpo` steht sie dort, wo die Lecture
+  mit S. 63–64 (Overoptimization) weitergeht. Dazu fand die Suite eine deutsche Alias-Liste
+  („ueberoptimierung") ohne englisches Gegenstueck - jetzt mit eigenem englischen `aliases`.
+- Guard-Block `card bon kl budget` (145 -> 146 Bloecke, 275 Pruefungen): KL-Formel gegen den
+  Erwartungswert, den sie abkuerzt; E[max] auf zwei Wegen, verankert an den geschlossenen Formen fuer
+  n = 2 … 5; der Tilt numerisch integriert (Mittel 1/β, KL 1/(2β²)); der binaere KL gegen eine Aufzaehlung
+  aller Ziehungsfolgen; die K-Atome als Grenzwertnachweis; jede Toleranz mindestens 50-fach ueber ihrem
+  gemessenen Abstand; jede gedruckte Zahl in Reihenfolge in beiden Sprachen.
+- **Mutationstest:** 41 Mutationen, **37 vom neuen Block gefangen, 0 entkommen**, 1 von einer vorhandenen
+  Pruefung gefangen (abgeloester deutscher Antwortschluessel - `explanation is too shallow`), 3 gruene
+  Kontrollen, Kontrolle vor und nach gruen; einmal an einer Kopie, dann unveraendert im echten Worktree.
+  Darunter sechs Mutationen am Guard selbst (geschlossene Form, Tilt, KL-Formel, Toleranz ohne Messung,
+  getippter Foliensatz, Knick der Tail-Route) - die Gegenprobe ist also selbst geprueft.
+- **Kein Browsertest** (geplanter Lauf); die Karte hat kein Lab, der eingebaute Render-Sweep und
+  `formula field fallthrough` pruefen die englische Karte.
+- Cache-Bump auf **v166** (sw.js zweimal, index.html, README; README-Zaehlungen 136 Formeln, 72 Labs).
+- Volle Suite gruen: **146 OK-Zeilen, exit 0**, 7:57 min. Commits: `283f531` (feat), danach der Bericht;
+  Branch `claude/quirky-mclaren-77cc05` auf v189 (`8566b01`).
+- Der Iteration Counter wurde nicht erneut erhoeht: v190 entstand im selben geplanten Lauf, der bei v189 gezaehlt ist.
+
+## v189 - 2026-12-01/03 - Die zwei Achten: Best-of-8-Filter gegen Gruppe von 8
+
+- Status: abgeschlossen in drei geplanten Laeufen, Zaehler 67 -> 68 (01.12.), 68 -> 69 (02.12.) und 69 -> 70
+  (03.12.); ein vierter Lauf (02.12., 07:14, Worktree `festive-newton-76e4d4`) hinterliess weder Dateien noch
+  Commits und ist nicht gezaehlt, weil nichts belegt, was er tat.
+  **Lauf 1 (01.12.)** baute auf dem Kettenkopf v188 (`e2ba065`) in einem Scratchpad-Worktree (`wt189`,
+  Branch `claude/deep-review-v189`; der zugewiesene Worktree `jolly-thompson-2a0912` stand auf v136) und
+  endete mitten im Mutationstest ohne Commit. **Lauf 2 (02.12.)** fand ihn ueber das bekannte Signal - neue
+  Versionsnummer auf alter SHA -, sah drei `.mutbak`-Sicherungen inhaltsgleich mit den Arbeitsdateien (also
+  kein mutierter Stand), mtimes seit 24 h ruhend, und schloss ihn an Ort und Stelle ab. Ahnenpruefung ueber
+  `refs/heads` und `refs/remotes`: keine Spitze ausserhalb von v188. Der Haupt-Checkout traegt weiter
+  uncommittete Codex-Arbeit (mtimes Oktober) und wurde nicht angefasst. **Auch Lauf 2 committete nicht:** er
+  endete nach dem zweiten Mutationstest mit einem Report-Entwurf voller Platzhalter (`MUTRESULT`, `SUITE`) in
+  seinem Scratchpad, und ohne diesen `activity.md`-Eintrag schlug die volle Suite an `cache version` fehl
+  (sw.js nannte v165, `activity.md` kein `Cache-Bump auf v165`) - die Suite konnte also nie gruen werden,
+  solange die Doku fehlte. **Lauf 3 (03.12.)** uebernahm beide Entwuerfe, trug den Eintrag ein, fuhr die
+  volle Suite im fremden Worktree und committete dort, wie bei v177.
+- **Befund: Lecture 16 nennt Best-of-n-Schwierigkeitsfilterung dreimal und rechnet sie nie.** S. 52 fuehrt
+  „Dataset construction (difficulty filtering)" als einen von drei „Key steps" von Kimis Long-CoT-Strategie,
+  S. 53 gibt die Regel wortwoertlich („Select only examples that models fail on best-of-8"), S. 63 wiederholt
+  sie fuer Qwen 3 („Filtering for difficulty (by best-of-n, like kimi)", danach „RL with GRPO on only 3995
+  examples"); Seitenzahlen gegen `pdftotext` nachgeprueft. In der App: `best-of` null Treffer,
+  `Schwierigkeitsfilter`/`difficulty filter` null Treffer. Das Konzept `rlvr-systems` nannte die Kimi- und
+  Qwen-Rezepte nur als „konfundierte Fallstudien" - qualitative Aussage ohne Rechnung.
+- **Die Bruecke, die der Kurs nicht schlaegt: A5s optionales Log ist die Gradientendiagnose.** A5 §6.4 faehrt
+  GRPO mit `group_size = 8` und bietet „pass@k for k between 1 and group_size" als Nice-to-have an. Bei k = G
+  ist 1 − pass@G **exakt** der Anteil der Prompts, deren Gruppe lauter gleiche Rewards hat und keinen
+  Gradienten traegt - und nur eine **untere** Schranke, weil kein pass@k die vollstaendig geloesten Gruppen
+  melden kann.
+- **Zwei verschiedene Achten.** Filterbreite n und Gruppengroesse G sind unabhaengig; im Lab zwei Regler.
+- **Was der Filter tut:** gleichverteilter Prior, Keep-Rate 1/9, Posterior Beta(1; 9), stille Gruppen
+  22,2222 % -> 52,9453 % (Faktor 2,3825), Signalband um p = 0,5 von 40 % auf 4,0334 %. Richtung in allen 60
+  Kombinationen, Hoehe eine Aussage ueber den Prior. **Warum er trotzdem richtig sein kann:** mit
+  p′ = p + s·(1 − p) dreht das Urteil bei s* = 0,137078; bei s = 0,4 steht es 1,2162 % gegen 18,7003 %.
+  Die Gruppengroesse ist der teure Hebel (harmonisch, 9/(G + 9) von unten; bei G = 64 vier Prompts).
+- Formelkarte `bon-dead-group` (DE/EN), Lecture 16 hinter `rollout-cost-split`, im Konzept `rlvr-systems`.
+  134 -> 135 Formeln. Lab `bon-difficulty-filter` (Modul `rlvr`, drei Ansichten). 71 -> 72 Labs.
+  Angeschlossen statt wiederholt: `rlvr-system-transfer` rechnet p⁸ + (1−p)⁸ fuer ein eingestelltes p.
+- Guard-Block `card bon dead group` (144 -> 145 Bloecke, 2.788 Pruefungen): jeder Float jedes erreichbaren
+  Zustands gegen exakte BigInt-Brueche; der erste Entwurf des verschobenen Moments alternierte und lieferte
+  4,66 als Wahrscheinlichkeit bei G = 64, deshalb zusaetzlich jede Groesse gegen ihr Bild [0,1].
+- **Abschluss am 02.12.: der Harness war kaputt.** Nach einer Guard-Mutation stellte `restore()` die Datei
+  wieder her, baute die Schlankfassung aber nicht neu; die zwei HTML-Kontrollen hinter den Guard-Mutationen
+  liefen gegen den mutierten Guard und meldeten „gefangen" - mit der Meldung der Vormutation
+  (`9/(G + 9) is 0.75`). Dazu drei mehrdeutige Muster (Konzept/Lecture-Liste, dreifaches Kimi-Zitat,
+  typografische Anfuehrungszeichen im Englischen). Repariert: Neubau nach jedem `restore()`, Zitat-Mutationen
+  ersetzen alle Vorkommen.
+- **Acht entkommene Mutationen, fuenf echte Luecken:** Standardfehler, Boden 2·0,5^G und Faktorspanne hatten
+  keinen Render-Anker (jetzt aus exakten Bruechen an allen 15 bzw. 20 erreichbaren Zustaenden, die Spanne
+  zusaetzlich > 1, weil der Kasten „hebt" sagt); die Hebel-Sprossen waren nicht an die Transferantwort
+  gebunden, die G = 8, 16 und 64 zitiert (`BON_QUOTED_G`); und ein Prior Beta(2; 3) unter dem Label
+  Beta(2; 2) ging durch, weil die Symmetrie-Pruefung nur „es gibt einen symmetrischen Prior" verlangte
+  (jetzt muss jedes Label DE/EN seine Parameter tragen). **Drei inert:** zwei durch toten Code in
+  `bonPassKs` (die Rueckfallzeile war unerreichbar, weil jedes G 256 teilt und Zweierpotenz ist) - geloescht,
+  der Guard verlangt jetzt die Leiter 1, 2, 4 … G und rendert jede pass@k-Zeile gegen exakte Brueche; eine
+  beweisbar (`gap(0) <= 0` gegen `< 0`: der Guard verlangt gap(0) > 0 ueberall, exaktes Minimum 0,0015547
+  bei mittellastig, n = 2, G = 64). Dazu gemessen statt behauptet: der Satz der Transferantwort, der
+  Standardfehler wachse von G = 8 auf 64 (gefilterter Satz 0,0882 -> 0,1644).
+- **Mutationstest (Lauf 2, zweiter Durchgang):** 64 Mutationen, **60 gefangen, 0 echte Luecke entkommen**,
+  1 beweisbar inert (`gap(0) <= 0` gegen `< 0` - der Guard verlangt gap(0) > 0 in allen 60 Zustaenden, das
+  exakte Minimum ist 0,0015547), 3 gruene Kontrollen, Kontrolle vor und nach gruen.
+- **Kein Browsertest** (geplanter Lauf). Ersatz aus Lauf 1: headless Renders aller Zustaende in DE und EN.
+- Cache-Bump auf **v165** (sw.js zweimal, index.html, README; README-Zaehlungen 135 Formeln, 72 Labs).
+- **Was die volle Suite in Lauf 3 noch fand - zwei Luecken, die hinter dem Doku-Fehler lagen.** Lauf 2 sah
+  die Suite nur bis `cache version` laufen. Dahinter standen zwei echte Fehler: (1) `accordion route` - der
+  Quellkommentar ueber dem Akkordeon-Ausgang nannte noch 134 Detailseiten, 415 Instanzen (134/130/151) und
+  420; die Daten sagen jetzt 135, 418 (135/131/152) und 423. (2) `formula field fallthrough` - die Karte
+  `bon-dead-group` hatte **keine englische `expr`**, also stand auf der englischen Karte „P(alle G falsch)
+  … P(Gruppe ohne Signal) … Filter behaelt mit"; dasselbe galt fuer `latex` („Copy LaTeX"). Beide
+  englischen Felder nachgetragen. Lehre: ein Doku-Fehler vorne in der Suite verdeckt Inhaltsfehler
+  hinten - „scheitert nur an der Doku" war eine Vermutung ueber alle folgenden Bloecke, und sie war falsch.
+- Volle Suite gruen (Lauf 3): **145 OK-Zeilen, exit 0**, 7:58 min. Render-Sweep 1.798 Renders ueber 72 von 72
+  Labs. Commits `a7e2106` (feat) und `8566b01` (Bericht) im Worktree `wt189`, Branch `claude/deep-review-v189`.
+- Der Iteration Counter wurde erhoeht, da alle drei gezaehlten Laeufe ueber einen Scheduled Task starteten.
+
+## v188 - 2026-11-30 - Token Dropping: der Batch entscheidet, nicht deine Sequenz
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 66 -> 67. Der zugewiesene Worktree `happy-lalande-d71ab1`
+  stand auf v136 (`781cdad`); gebaut auf dem Kettenkopf v187 (`ae56d20`, Branch `claude/deep-review-v187`)
+  in einem neuen Worktree per `git worktree add -b` in den Scratchpad. Ahnenpruefung ueber alle Spitzen in
+  `refs/heads`: keine ausserhalb der Kette. Der Worktree des Kettenkopfs war sauber und seit dem
+  29. November unberuehrt, also keine laufende Session.
+- **Befund: die Folie war zitiert, ihr Satz war nie gelesen.** L4 S. 34 ist die einzige Folie des Kurses,
+  die sagt, was eine Routinggruppe beim Serving ist, und sie sagt es in echtem PDF-Text: „Token dropping
+  from routing happens at a batch level - this means that other people's queries can drop your token!"
+  Die Plattform zitierte genau diese Folie bereits (`formulaRefs.moe_capacity` = „L4 S. 34") und hatte nur
+  ihr **Bild** uebernommen, die Capacity-Formel. Der Satz stand nirgends; Suche nach `Batch-Ebene`,
+  `batch level`, `Batchzusammensetzung`, `fremde Tokens`: null Treffer. Das bestehende Lab `moe-routing`
+  rechnet Capacity und Overflow durch, aber bei festem T = 8 - ausgerechnet in der Dimension, in der die
+  Batchabhaengigkeit nicht existiert (dieselbe Falle wie v125s Leerlauf-Parameter).
+- Nebenbefund, nicht repariert: `pdftotext` findet im ganzen L4-PDF **kein** Vorkommen von „capacity";
+  `expert_capacity` und `capacity_factor=1` stehen nur in der eingebetteten Grafik. Die Karte
+  `moe-capacity` zitiert also fuer ihre Gleichung eine Folie, die diese Gleichung nie schreibt.
+- Formelkarte `moe-drop-ledger` (DE/EN), D = Σ_e max(0, L_e − C), in L4 direkt hinter `moe-capacity` und
+  im Konzept `moe-routing-capacity` an derselben Stelle. 133 -> 134 Formeln.
+- Neues Lab `moe-batch-drop` mit drei Ansichten: die sechs Tokens der Folie als Ledger (C = 2, Lasten
+  1/2/3, „over" faellt heraus, waehrend bei Expert 0 ein Slot leer bleibt und E·C = 6 exakt T·k = 6 ist);
+  dein Token unter Fremden (bei 3 fremden Tokens und c_f = 1 verlierst du 0 oder 2 deiner sechs, je nach
+  Platz im Batch - gleiche Gewichte, gleiche Eingabe); und die Risiko-Leiter (σ/μ = √((E−1)/T) exakt, der
+  Overflow-Erwartungswert in geschlossener Form, Drop-Rate faellt bei festem c_f von 18,2681 % auf
+  1,6489 %, Faktor 11,0786, waehrend z exakt 0 bleibt). 70 -> 71 Labs.
+- **Die Grenze des Modells steht so hart im Lab wie sein Ergebnis:** unter Unabhaengigkeit waeren Drops bei
+  grossem Batch ausgeschlossen und die Folie haette kein Thema; echtes Routing ist korreliert, die Tabelle
+  ist eine untere Schranke, und die Warnung der Folie ist eine Aussage ueber Korrelation statt ueber
+  Schwankung. Der Guard verlangt alle drei Teile in beiden Sprachen.
+- Guard-Block `card moe drop ledger` (143 -> 144 Bloecke, 303 Pruefungen): Drop-Zahl auf zwei Wegen ohne
+  gemeinsame Zeile, der Antwortschluessel durch Enumeration aller 3⁶ = 729 Routings in beiden Richtungen
+  bewiesen (90 balanciert), σ/μ gegen die aus der pmf summierten Momente statt gegen die geschlossene
+  Form, und der Overflow zusaetzlich gegen die Identitaet E[max(0,L−μ)] = ½E|L−μ|.
+- **Namenskollision, von der vollen Suite gefunden:** das Praefix `mbd` gehoerte schon
+  `microbatch-denominator`, samt eigenem `mbdStageMarkup`. `sliceDeclaration` zog die fremde Funktion
+  (`ReferenceError: mbdRead is not defined`), und dieselbe Kollision hatte vorher einen scheinbar fremden
+  Fehler erzeugt, den ich fast fuer vorbestehend gehalten haette. Namensraum jetzt `bdr`.
+- **Ein Regler, den der Sweep nicht sehen kann:** `lab prose anchors` probiert an einem `type="range"` nur
+  `min`, `max` und `Math.round((min+max)/2)`; bei 0,5 bis 2 sind das 0,5, 1 und 2, denn Math.round(1,25)=1.
+  Ausgerechnet c_f = 1,25, der von der Prosa zitierte Wert, war unerreichbar. Selects werden vollstaendig
+  durchgezaehlt, also ist der Capacity Factor jetzt ein Select.
+- **Die Tabelle widersprach ihrem eigenen Kasten** - gefunden erst beim Lesen des gerenderten Texts, von
+  keinem Zahlen-Guard: Auf der ersten Leiter [8,16,64,256,1024,4096] *steigt* die Drop-Rate bei c_f = 1,25
+  von T = 8 (7,9914 %) auf T = 16 (9,1540 %), weil ⌈1,25·8/8⌉ = 2 statt 1,25 den Abstand vervierfacht.
+  Nachgemessen: bei 4 von 7 Capacity Factors nicht monoton. Neue Sprossen sind Vielfache von 32, damit ist
+  c_f·T/E bei jedem angebotenen c_f ganzzahlig, das ⌈·⌉ rundet nie und die Rate faellt ueberall monoton.
+  Der Guard prueft jetzt beide Haelften bei jedem c_f.
+- Weitere Funde an eigener Arbeit: `max(0,1−2)` las sich auf Deutsch als max(0,1 − 2) (jetzt Semikolon);
+  eine Toleranz enger als der gemessene Abstand (jetzt gemessen, mit 50-facher Schranke); eine Zusicherung
+  `z(4096) > 8·z(64)`, die scheiterte, weil das Verhaeltnis *exakt* 8 ist - das √T-Gesetz selbst; zwei
+  vertauschte Zahlenpaare DE/EN; und eine aus v187 uebernommene Textknoten-Pruefung, die an meinem Panel
+  null Knoten fand und stumm durchgelaufen waere.
+- **Mutationstest:** 45 Mutationen, **41 gefangen, 0 entkommen**, 1 beweisbar inert (der Term bei j = C ist
+  null; der Grund ist gemessen, nicht vermutet), 3 gruene Kontrollen, Kontrolle vor und nach gruen.
+  Alle acht zunaechst entkommenen wurden geschlossen statt gestrichen - darunter Ceiling und k, die in den
+  Einstellungen des Labs selbst beide unsichtbar sind, und `BDR_FOREIGN_EXPERT`, dessen Verschiebung keine
+  einzige Zahl aendert und nur die Prosa kaputtmacht, die „Expert 2" beim Namen nennt.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: 588 headless Renders (294 Zustaende x 2 Sprachen) mit
+  Ruecklesepruefung von 1.960 Daten-Ankern, Sprachparitaet der Zahlen und Umlaut-/Wortsperre im englischen
+  Render; dazu der eingebaute Render-Sweep mit 9 Ankern und 3 `forbid`-Ankern.
+- Cache-Bump auf **v164** (sw.js zweimal, index.html, README; README-Zaehlungen 134 Formeln, 71 Labs).
+- Volle Suite gruen: **144 OK-Zeilen, exit 0**. Commits: `87bc2e5` (feat) und `8675d2b` (Report),
+  Branch `claude/deep-review-v188` auf v187 (`ae56d20`).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v187 - 2026-11-29 - MLA: ein Latentvektor statt Keys und Values
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 65 -> 66. Der zugewiesene Worktree `musing-nobel-454b31`
+  stand auf v136 (`781cdad`); gebaut auf dem Kettenkopf v186 (`0979d74`, Branch
+  `claude/optimistic-hellman-2bfe93`) in einem neuen Worktree per `git worktree add -b` in den Scratchpad.
+  Ahnenpruefung ueber `refs/heads` und `refs/remotes`: keine Spitze ausserhalb. Haupt-Checkout seit dem
+  6. Oktober unberuehrt.
+- **v186s Bauplan umgesetzt.** MLA stand in der App als ein Glossarsatz ohne eine einzige Zahl. Quellen
+  diesmal lokal selbst gelesen: `2025 Lecture 4 - MoEs.pdf` S. 44–45 (die drei Gleichungen, „W^UK can be
+  merged into the Q projection“, der RoPE-Konflikt) und `Trace - lecture_10.pdf` S. 9 (Z. 333–335 die Masse,
+  Tabellen 8 und 9 im Bild).
+- **Neuer Befund ueber v186 hinaus: der gemessene Faktor gehoert einem anderen Zwilling.** Alle vier
+  gedruckten Cachezahlen von Table 9 entstehen exakt als 576 · L und 2 · Breite · L — Small 576 · 27 = 15.552
+  / 2 · 2.048 · 27 = 110.592, Large 576 · 60 = 34.560 / 2 · 7.168 · 60 = 860.160. Die MLA-Seite traegt also
+  DeepSeek-V2s 576, der MHA-Zwilling aber nicht dessen 128 × 128 = 16.384, sondern 7.168: gebaut auf dieselbe
+  Parameterzahl, nicht auf dieselbe Kopfform. Darum misst Table 9 24,8889 statt der gerechneten 56,8889.
+  Drei Faktoren gehoeren zu derselben Folie (32 die Lesart der Folie, 56,8889 vollstaendig, 24,8613 gedruckt
+  gemessen), und nur einer ist gemessen.
+- Formelkarte `mla-latent-cache` (DE/EN), Lecture 10 direkt nach `kv-cache` und Lecture 4 als letzte Formel
+  (deren Bonusfolien 44–45 drucken die Gleichungen); Concept `attention-variants` von „MHA, MQA & GQA“ auf
+  „MHA, MQA, GQA & MLA“ erweitert. 132 -> 133 Formeln. Die volle Suite hat die fehlende L4-Kuratierung
+  gefunden; der Guard haelt jetzt fuer jede genannte Quelle, dass die Lecture die Karte auch fuehrt.
+- Neues Lab `mla-cache` mit drei Ansichten: Cache-Ledger, Table 8/9 mit der Rekonstruktion, und eine
+  Absorptionsprobe auf 2x2-Ganzzahlen bei RoPE-Winkel π/2 (Scores 12, −5, −12, 5 gegen stur 12; entkoppelt
+  15, 13, 9, 11). Die zwei Regler sind in den Tabellenansichten wirkungslos und werden dort ausgeblendet.
+  69 -> 70 Labs.
+- Guard-Block `card mla latent cache` (142 -> 143 Bloecke, 1.374 Pruefungen) mit komplexer Arithmetik als
+  zweitem Rechenweg, Render-Sweep-Registrierung samt `forbid`-Ankern fuer die Falle.
+- **Mutationstest:** 37 Mutationen, **0 entkommen, 0 inert**, zwei gruene Kontrollmutationen, Kontrolle vor
+  und nach gruen. Schlankfassung ~1 s je Lauf. Zwei Funde an eigener Arbeit: die Karte druckte 24,8611
+  statt 24,8613, und 2.048 -> 2.049 entkam zunaechst, weil die auf 0,1K gerundete Tabellenzahl die Breite
+  gar nicht eindeutig festlegt — die Eindeutigkeit kommt erst aus „eine Attention-Breite ist eine ganze
+  Zahl von Koepfen der Breite 128“, und das verlangt der Guard jetzt, statt Eindeutigkeit zu behaupten.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: 72 headless Renders (36 Zustaende x 2 Sprachen) mit
+  Ruecklesepruefung jeder gedruckten Zahl, dazu der eingebaute Render-Sweep samt DOM-Stub-Pfad.
+- Cache-Bump auf **v163** (sw.js zweimal, index.html, README; README-Zaehlungen 133 Formeln, 70 Labs).
+- Commits: `954c020` (feat) und `063d95f` (Report), Branch `claude/deep-review-v187` auf v186 (`0979d74`).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v186 - 2026-11-28 - MLA: nur Befund, durch Usage-Limit vor dem Bauen beendet
+
+- Status: abgebrochen (Usage-Limit), geplanter Lauf, Zaehler 64 -> 65. Worktree `optimistic-hellman-2bfe93`
+  per `git merge --ff-only` auf v185 (`45fc865`) gezogen; Ahnenpruefung ohne Spitze ausserhalb.
+- Keine App-Datei geaendert. Befund und Bauplan in `tmp/deep-review-2026-11-28-claude.md`: MLA (L4 S. 44–45,
+  L10 Z. 331–341) steht nur als Glossarsatz in der App; MHA 32.768 gegen MLA 576 Elemente je Token und Layer
+  = 56,8889x (die Lesart „16.384 -> 512“ vergisst den Faktor 2), 2,25 GQA-Gruppen, RoPE-Matrix R_{j-t}
+  zwischen W^Q und W^UK; die 93,3 % des Abstracts = 82,24 % Elemente mal 6/16 Bit (Rekonstruktion).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v185 - 2026-11-27 - Feine und geteilte Experten: gleiche FLOPs, andere Kombinationen
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 63 -> 64. Gebaut auf dem Kettenkopf v184 (`d49f732`,
+  Branch `claude/zealous-merkle-6be366`), der zugewiesene Worktree `youthful-lewin-e5926b` per
+  `git merge --ff-only` darauf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes`: keine
+  Spitze ausserhalb; der Worktree des Kettenkopfs sauber.
+- **v184s Kandidat L4 (MoE, ein Lab) war der Hebel.** Lecture 4 Folie 20–23 — DeepSeeks feinere und
+  geteilte Experten, DeepSeekMoEs Ablation (Abb. 3), OLMoEs Gegenbefund und die Routing-Tabelle von zwoelf
+  Modellen — kam in der App gar nicht vor: „fine-grained“, „shared expert“, „DeepSeekMoE“ und „OlMoE“
+  0 Treffer. Ebenso DeepSeek v1–v3 (S. 41–43) bis auf einen Satz zum Bias.
+- **Quellen nachgeprueft** (Hilfsagent, HTML-Fassungen): DeepSeekMoE (arXiv 2401.06066) §3.1 C(16, 2) = 120
+  gegen C(64, 8) = 4.426.165.368, §3.2 mN − K_s geroutet / mK − K_s aktiv, §4.4 1/2/4 geteilte bei 64 Experten
+  und 8 aktiven: Pile-Loss 1,808 / 1,806 / 1,811, §4.5 geteilten Expert abschalten 1,808 → 2,414, 16B = 2
+  geteilt + 6 von 64; OLMoE (arXiv 2409.02060) §4.1.2 8/1, 32/4, 64/8: rund 10 % dann 1–2 %, §4.1.3
+  35.960 gegen 4.495, „almost 90%“; Databricks: DBRX „65x“. Folie 21 vergroessert gelesen (Balkenwerte nur
+  qualitativ uebernommen).
+- **Befunde:** Feinere Experten aendern bei gleichem N, K weder Gesamt- noch aktive Parameter, nur
+  C(n, k). Ein geteilter Expert behaelt immer genau k/n der Kombinationen (C(n − 1, k − 1)/C(n, k) = k/n):
+  OLMoEs „almost 90 %“ ist exakt 7/8, und DeepSeeks Schritt (a) → (b) kostet dasselbe Achtel (120 → 15) und
+  gewinnt trotzdem. „1 shared expert“ traegt in Abb. 3 50 / 25 / 12,5 % der aktiven Rechnung. **OLMoEs
+  Konfiguration mit geteiltem Expert ist exakt DeepSeeks Balken (c)** (32 Experten, 4 aktiv, 1 geteilt), den
+  Abb. 3 nie ohne geteilten Expert misst — die Arbeiten widersprechen sich nicht an derselben Stelle. §4.4:
+  1.134,6-mal weniger Kombinationen verschieben den Pile-Loss um 0,003. DBRX 65 = C(16, 4)/C(8, 2).
+- **Formelkarte `moe-fine-grained-shared`** (DE/EN, Quelle L4 S. 20–23), Lecture 4 direkt nach `moe-output`,
+  Concept `moe` (dazu zwei Begriffe: feingranulare und geteilte Experten). 131 -> **132 Formeln**.
+- **Neues Lab `moe-granularity`**: 12 Konfigurationen aus vier Studien (Abb. 3, §4.4, OLMoE Feinheit, OLMoE
+  geteilt) plus Folie 23 als Tabelle mit zwei gerechneten Spalten (Kombinationen, geteilter Anteil);
+  Kurzcheck mit vier Fragen. Modul `architecture`. 68 -> **69 Labs**; Lecture 4 hat damit zwei Labs.
+- **Guard-Block `card moe granularity`** (141 -> 142 Bloecke, 715 Pruefungen, 0,7 s in der Schlankfassung)
+  plus Render-Coverage-Registrierung mit fuenf Ankern: zweiter Rechenweg ueber exakte BigInt-Fakultaeten,
+  alle 13 Zustaende in DE und EN gerendert, Pins und Zwillingspruefung, sieben Fixtures und eine Kontrolle.
+- **Mutationstest 61/0/0/0**, zwei Kontrollmutationen und Kontrolle vor/nach gruen (5 am Guard-Modell); fuenf
+  deutsche Notiz-Mutanten fing der Deutsch-Scan des englischen Schirms statt des Pins, deshalb zusaetzlich
+  **6 gepaarte Mutationen** (DE-Text, EN-Schluessel, EN-Wert zusammen): 6/6 von den Pins selbst gefangen.
+- **Fremde Pruefung angepasst:** `card speculative sampling` (v184) schnitt sein Panel bis zum „Lab folgt“-Fallback
+  und las das neue Panel als seines; der Ausschnitt endet jetzt an seiner eigenen Zeile.
+- **Volle Suite gruen, 142 Bloecke, exit 0** (444 s), render coverage 119.811 Zustaende ueber 26 Labs,
+  Lab-Render-Sweep 69 von 69, `review order` 302 Karten, `accordion route` 409/413. `check-term-examples.py`
+  gruen; `check-reading-sync.mjs` braucht `playwright` (nicht installiert, vorbestehend).
+- **Kein Browsertest** (geplanter Lauf); headless alle 13 Zustaende in DE und EN gerendert.
+- Cache-Bump auf **v162** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v184 - 2026-11-26 - Speculative Sampling: warum die Stichprobe exakt ist und wann es schneller wird
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 62 -> 63. Gebaut auf dem Kettenkopf v183 (`c018559`,
+  Branch `claude/practical-kapitsa-f2a6e8`), der zugewiesene Worktree `zealous-merkle-6be366` per
+  `git merge --ff-only` darauf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes`: keine
+  Spitze ausserhalb; keine neue uncommittete Arbeit in fremden Worktrees.
+- **v183s Kandidaten nicht gebaut** (L11 S. 48, Lingle Tab. 7 λ = 0: Feinheiten einer dicht abgedeckten
+  Lecture). Die Zaehlung je Lecture zeigte L4, L10 und L15 mit je nur einem Lab; in **Lecture 10 fehlte
+  Speculative Sampling** (S. 15–16) ganz: die App nannte die Abhaengigkeiten (Akzeptanzrate, Draft-Kosten,
+  Blocklaenge, parallele Pruefung), aber weder die Regel noch eine Zahl.
+- **Quellen nachgeprueft** (Hilfsagent, HTML-Fassungen): Leviathan et al. 2022 Gl. (1), Thm. 3.8, Kor. 3.9
+  (Target = p, Draft = q, also vertauscht gegen die Lecture); Chen et al. 2023 Alg. 2 (Lecture-Notation,
+  Extra-Token bei voller Annahme). L10 S. 3: 989e12/3,35e12 ≈ 295; S. 5: Intensitaet B·T.
+- **Formelkarte `speculative-sampling`** (DE/EN, Quellen L10 S. 3, 5, 15–16), Lecture 10 nach
+  `mlp-arithmetic-intensity`, Concept `serving-optimizations`. 130 -> **131 Formeln**.
+- **Neues Lab `speculative-sampling`**: 4 Faelle × 5 Pruefregeln (korrekt + vier stille Fehler) exakt an
+  einer Position, Durchsatz ueber γ = 1…8, c ∈ {8/70, 1/8, 0}, B ∈ {1, 64, 256} mit L10s Roofline,
+  Speedup-Zeile je γ, Kurzcheck mit vier Fragen. Modul `inference`. 67 -> **68 Labs**.
+- Befunde: „aus q nachziehen“ und „Residuum vertauscht“ behalten die Annahmerate 0,8 (TV 0,12 / 0,2;
+  vertauscht = Draft-Verteilung), Schwelle q ≥ p TV 0,6, Rauchtest p = q blind fuer drei von vier Fehlern;
+  E(γ = 4) = 3,3616, S = 2,3070 (B = 1), 2,1813 (B = 64), 0,7014 (B = 256, jedes γ verliert).
+- **Guard-Block `card speculative sampling`** (140 -> 141 Bloecke, 45.581 Pruefungen) plus
+  Render-Coverage-Registrierung mit fuenf Ankern. Fand selbst einen Fehler: EN „undefined – the residual
+  is empty“ (das Wort ist ein Render-Gesundheitsmarker) -> „not defined“.
+- **Fremde Pruefung angepasst:** `review order` hatte einen festen Horizont von 30 Sitzungen = 300 Karten;
+  die neue Karte ist die 301. Jetzt ⌈Deck/10⌉.
+- **Mutationstest 54/0/0/0**, zwei Kontrollmutationen und Kontrolle vor/nach gruen (5 am Guard-Modell).
+- **Volle Suite gruen, 141 Bloecke, exit 0** (445 s), render coverage 119.798 Zustaende ueber 25 Labs,
+  Lab-Render-Sweep 68 von 68, `review order` 301 Karten. Zwei Zwischenlaeufe fingen je eine Sache, die der
+  eigene Block nicht sah: `review order` (301. Karte) und `card numerals` („Theorem 3.8“/„Korollar 3.9“ in
+  der deutschen Karte; jetzt beim Namen genannt, das Lab behaelt die Nummern).
+- **Kein Browsertest** (geplanter Lauf); headless alle 1.440 Zustaende in DE und EN gerendert.
+- Cache-Bump auf **v161** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v183 - 2026-11-25 - μP auf dem Prüfstand: ein ✓ ist ein argmin, ein ✗ hat eine Größe
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 61 -> 62. Gebaut auf dem Kettenkopf v182 (`44cb212`,
+  Branch `claude/sweet-easley-8697d1`), der zugewiesene Worktree `practical-kapitsa-f2a6e8` per
+  `git merge --ff-only` darauf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes`: keine
+  Spitze ausserhalb; der Worktree des Kettenkopfs sauber, keine uncommittete Arbeit.
+- **v182s drei Kandidaten nachgemessen.** L11 S. 32 (Loss-Vorhersage) ist durch das Ensemble-Lab mit
+  „Spanne von E“ abgedeckt; S. 30 (DeepSeeks 80/10/10, 31,6 %) ist eine Referenzangabe ohne offene
+  Rechnung, die Kostenfrage rechnet `decay-horizon` Modus B — beide nicht gebaut. **S. 16 („Is it?“)
+  war der Hebel**, weil die Lecture dieselbe Frage auf S. 46–54 mit Lingles Ablationstabellen
+  beantwortet: keine ihrer Zahlen stand in der App (3,846 / 2,953 / 2,511 / 7,247: 0 Treffer), obwohl
+  `mup-derivation` die Folien 49–53 nennt und auf „die Experimente der Lecture“ verweist.
+- **Nachgerechnet** (16 Tabellen von den Folienbildern, Zelle fuer Zelle gegen Lingle, arXiv
+  2404.05728 v6, geprueft): alle zwoelf ✓/✗ der Folien folgen aus der argmin-Regel. Strafe beim
+  Uebertragen 128 → 2048: RMSNorm-Vektor-Gain 0,052 (2,0368 %), Weight Decay λ = 0,1 0,033, Skalar-Gain
+  0,017, Lion 0,008 Nats; SP 4,509 (164,6822 %). SPs 2048er-Minimum steht in der Randspalte 2^−10, das
+  feine Gitter der Arbeit legt es auf 2^−12 (2,574): Optima 2^−6/2^−7/2^−12 keine Gerade, μPs
+  Vorsprung 0,227 → 0,063 (×3,6032). Grosser Lauf mit fuenf Spalten: Optimum bei 600 Mio./10 Mrd. auf
+  2^−5, Strafe 0,006 = 0,2776 %. ln 32.000 = 10,3735 markiert gleichverteilte (divergierte) Laeufe.
+- **Formelkarte `mup-transfer-evidence`** (DE/EN, Quellen L11 S. 16, 46–54 · A3 S. 4–6, 8), Lecture 11
+  nach `deepseek-hparam-band`, Concept `scaling-optima` nach `mup-transfer`, Schnellpfad `a3-scaling`.
+  129 -> **130 Formeln**.
+- **Neues Lab `mup-ablations`**: 16 Tabellen als Heatmap mit ★ je argmin, Urteil gegen Folien-Haekchen,
+  Strafe, Randwarnung, Uebersicht aller Tabellen, Notiz je Tabelle, Kurzcheck mit vier Fragen.
+  66 -> **67 Labs**.
+- **Glossar-Korrektur:** „Stoerfaktoren beim Transfer“ behauptete, Gains „wachsen zu schnell an“ —
+  ersetzt durch die gemessene Wanderung (DE/EN).
+- **Guard-Block `card mup transfer evidence`** (139 -> 140 Bloecke, 1.391 Pruefungen) plus
+  Render-Coverage-Registrierung mit vier Ankern. Mutationstest **65/0/0/0, Kontrolle vor und nach
+  gruen** (5 Mutationen am Guard-Modell). Volle Suite **gruen, 140 Bloecke, exit 0** (429 s), render coverage 118.358 Zustaende ueber 24 Labs,
+  Lab-Render-Sweep 67 von 67. Commits `1c455fa` (feat) und docs.
+- **Kein Browsertest** (geplanter Lauf); headless alle 16 Zustaende in DE und EN gerendert.
+- Cache-Bump auf **v160** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+
+## v182 - 2026-11-24 - DeepSeeks 0,25-%-Band: was du fuer A3 hochrechnen musst und was nicht
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 60 -> 61. Gebaut auf dem Kettenkopf v181 (`41f31a1`,
+  Branch `claude/optimistic-kalam-2e2159`), der zugewiesene Worktree `sweet-easley-8697d1` per
+  `git merge --ff-only` darauf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes`: keine
+  Spitze ausserhalb; die juengsten Worktrees sauber, keine uncommittete Arbeit.
+- **v181s drei Kandidaten nachgemessen.** L9 S. 44 (Kaplans LR-Schedule-Fehler) ist durch
+  `decay-horizon` abgedeckt („ein halbfertiger langer Lauf“), ein Zahlenfall braeuchte ein
+  Schedule-Modell, das die Folie nicht liefert — nicht gebaut. Glossar E = 1,69 „WebText“: Quelle geholt
+  (Hoffmann et al., Anhang A: Table A1 = Datensatz „used for Chinchilla and all scaling runs“ =
+  MassiveText) und korrigiert. **DeepSeeks „within 0.25% of min“ war der Hebel** — dahinter fehlte
+  Lecture 11s ganzer Batch-/LR-Block: S. 15 (MiniCPM, log BS = −6,24·log L + 20,91) und S. 28–29
+  (DeepSeeks zwei Gitter als Bild, Gleichung (1) η_opt = 0,3118·C^−0,1250, B_opt = 0,2920·C^0,3271).
+  0,3118 / 0,2920 / 0,3271 / 6,24 / 20,91 standen 0-mal in der App, obwohl A3 §3.3 als letzte Frage
+  „what hyperparameters would you use?“ stellt.
+- **Nachgerechnet** (Gitter bei 400 dpi transkribiert, die vom Stern verdeckte Zelle bei 800 dpi:
+  2,474): bei 10²⁰ und 0,25 % liegen **20 von 120 Zellen** im Band, LR ×3,3636 (w = 1,75), Batch ×2
+  (w = 1). Der Stern auf S. 28 ist Gleichung (1) bei 10²⁰ (2^−9,9861 / 2^19,9561). Ueber die drei
+  Dekaden zwischen den Gittern wandert das LR-Optimum 1,2457 Zweierpotenzen = **0,7118 Bandbreiten**,
+  das Batch-Optimum 3,2598 = **3,2598 Bandbreiten** — das ist „Learning rate fit looks a bit
+  questionable“ in einer Zahl. Uebernehmen statt hochrechnen geht fuer die LR bis zum **128-Fachen**
+  (7/8 Zweierpotenz bei 1/8 je Verdopplung), fuer den Batch nur bis zum 2,8850-Fachen. A3 (48 gegen 1 h,
+  Δ = 1,6812): LR ÷1,6224 (0,6981 < 0,875, uebernehmen), Batch ×3,5476 (1,8268 > 0,5, hochrechnen).
+  η_opt halbiert sich je 256×, B_opt verdoppelt sich je 8,3234×. Bei 10¹⁷ nur fuenf verstreute Zellen,
+  die Zeile 2^17,5 leer — Rauschen statt Form.
+- **Formelkarte `deepseek-hparam-band`** (DE/EN, Quellen L11 S. 14–16, 28–29 · A3 S. 3–4, 8),
+  kuratiert in Lecture 11 nach `chinchilla-three-methods`, Concept `scaling-optima` nach
+  `mup-transfer`, Schnellpfad `a3-scaling`. 128 -> **129 Formeln**.
+- **Neues Lab `hparam-band`** (Modul scaling, Lecture 11, Schnellpfad a3-scaling, objektiver Kurzcheck
+  mit vier Fragen): Gitter 10²⁰/10¹⁷ × Toleranz 0,1/0,25/0,5/1 % × Abstand 0,5/1/A3/2/3/4 Dekaden =
+  48 Zustaende; Heatmap mit Band und ★, Gleichung (1), Signal gegen Band, Uebernehmen oder
+  hochrechnen. 65 -> **66 Labs**.
+- **Korrektur (Lernfehler):** Glossar-Begriff „Irreduzible Entropie (E)“ nannte Hoffmanns E = 1,69 einen
+  WebText-Wert; jetzt MassiveText, „nicht A3s DCLM-Daten“ (DE/EN), mit Rueckfallschutz im Block.
+- **Neuer Guard-Block `card deepseek hparam band`** (138 -> **139 Bloecke**, 2.820 Pruefungen): Gitter
+  als externe Konstanten, Gleichung (1) gegen die Sterne von S. 29 (als Rundungsintervall — die
+  7B-Mitte gibt 4,2500·10⁻⁴ gegen gedruckt 4,2·10⁻⁴) und S. 28, Bänder auf zweitem Weg (Sortieren),
+  Strecken mit log10, alle 48 Zustaende in DE und EN zurueckgelesen (inkl. ★-Position und Urteilstext),
+  Kurzcheck gegen seine Fakten und Distraktoren, alle Karten-/Notiz-/Label-/Transferzahlen abgeleitet,
+  Ausschluss-Sweep, acht Fixtures und Kontrolle; dazu eine Render-Coverage-Registrierung (vier Anker).
+- **Was der Block beim Bauen fand:** die 10¹⁷-Notiz nannte 3,708 fuer die Zelle unter Gleichung (1) —
+  die Nachbarspalte; richtig 3,715. Und die volle Suite (`lab prose anchors`) fand, dass der Transfertext
+  die Vorfaktoren 0,3118 / 0,2920 nennt, die das Lab nirgends zeigte — jetzt eine eigene Zeile.
+- **Mutationstest: 61 Mutationen, 61 vom neuen Block gefangen, 0 anderswo, 0 entkommen, 0 inert,
+  Kontrolle vor und nach gruen** (5 am Guard-Modell).
+- Cache-Bump auf **v159** (sw.js zweimal, index.html, README); README 128 -> 129 Formeln, 65 -> 66 Labs.
+- **Kein Browsertest** (unbeaufsichtigt gesperrt); Ersatz headless: alle 48 Zustaende in beiden
+  Sprachen gerendert, Deutsch-Scan des englischen Bildschirms.
+- **Volle Suite gruen: 139 Bloecke, exit 0** (393 s); render coverage 118.294 -> **118.342 Zustaende**
+  ueber 23 Labs (genau +48), Lab-Render-Sweep 66 von 66 Labs, Akkordeon 129/400/124/147/404. Bis dahin
+  fand die Suite drei Dinge, die der eigene Block nicht sah: `lab prose anchors` (Transfertext nannte die
+  Vorfaktoren, das Lab zeigte sie nicht — jetzt eine Zeile „Gleichung (1)“), `formula field fallthrough`
+  (ein Umlaut-Alias landet auf der englischen Karte) und `card numerals` (das deutsche Zitat „within
+  0.25% of min“ druckte einen Dezimalpunkt — jetzt „innerhalb von 0,25 % des Minimums“).
+- Commits: `4d082ad` (feat), danach der docs-Commit mit activity, memory und Report
+  (`tmp/deep-review-2026-11-24-claude.md`).
+- **Naechste Kandidaten (ungeprueft):** L11 S. 16 (Cerebras: LR-Optimum ueber 0,04b–2,1b stabil — wie viel
+  Stabilitaet beweist ein flaches Tal?); L11 S. 30 (DeepSeeks Multi-Step 80/10/10 auf 31,6 % = 10^−0,5
+  und 10 %, gegen `decay-horizon`s WSD); L11 S. 32 („Scaling predicts final model loss“) gegen A3s
+  `predicted_final_loss`.
+
+## v181 - 2026-11-23 - Chinchillas drei Methoden: dieselben Laeufe, verschiedene Tokens je Parameter
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 59 -> 60. Gebaut auf dem Kettenkopf v180 (`f09bb77`,
+  Branch `claude/laughing-hertz-a06c05`), der zugewiesene Worktree `optimistic-kalam-2e2159` per
+  `git merge --ff-only` darauf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes`: keine
+  Spitze ausserhalb; die juengsten Worktrees sauber, keine uncommittete Arbeit.
+- **v180s Kandidat nachgemessen und umgelenkt.** L11s Token-je-Parameter-Liste (MiniCPM 192, LLaMA 3
+  39, Hunyuan 96) waere allein eine Referenztabelle (v168-Kriterium). Der Hebel lag eine Lecture
+  frueher: **Lecture 9 S. 45–49** stellt Chinchillas drei Methoden nebeneinander — als Bild (Exponenten
+  a = 0,50 / 0,49 / 0,46, Kaplan 0,73; Projektionen fuer Gophers 5,76·10²³: 67 / 63 / 40 Mrd.) — und
+  nennt Methode 3 „likely flawed“ (S. 49, Besiroglu et al.). Die App lehrte nur Methode 2 und nannte die
+  drei nirgends; **die Wahrheit des Labs `run-plan` ist ausgerechnet Methode 3** (Hoffmanns gedruckte,
+  gerundete Parameter). Alle Kennzahlen unten standen vorher 0-mal in der App.
+- **Nachgerechnet (C = 6ND):** D/N bei C_G: Methode 1 **21,39**, Methode 2 **24,19**, Methode 3 laut
+  Folie **60,00**, gedruckte Parameter **32,19 Mrd. → 92,65** (sie treffen die 40 Mrd. ihrer eigenen
+  Folie nicht), Faustregel 20 → 69,28 Mrd. Streuung 2,1523× in N, **4,6324× in D/N = das Quadrat**.
+  Drift je Dekade 10^(1−2a): 1 / 1,0471 / 1,2023 / 1,2496, Kaplan 0,3467. Hebel in Methode 3:
+  **D*/N* = (βB/(αA))^(2/(α+β))·(C/6)^((α−β)/(α+β))** — 10 % in B/A sind 36 % in D/N. MiniCPM (L11
+  S. 23, α = β = 0,30): (0,292/0,0754)^(1/0,30) = 91,21 gegen gedruckt 95,60; gemeinsamer Exponent in
+  [0,295; 0,305] → 98,46 bis 84,70. Am A3-Ziel von `run-plan` liegt dessen Wahrheit bei **D/N = 42,26**,
+  der Prior (20) um f = 1,4536 daneben (4,20 % Verschwendung auf ihrer Flaeche).
+- **Formelkarte `chinchilla-three-methods`** (DE/EN, Quellen L9 S. 45–50 · L11 S. 23–24, 33 · A3 S. 2–3,
+  8), kuratiert in Lecture 9 (ans Ende, nach der Methode-2-Kette), Lecture 11 direkt nach
+  `minicpm-shape-gap`, Concept `isoflops` vor `wallclock-bridge` (muss letzte bleiben), Schnellpfad
+  `a3-scaling`. Lecture 9 erreicht jetzt `run-plan`. 127 -> **128 Formeln**; Akkordeon-Kommentar
+  128/397/123/146/401.
+- **Lab `run-plan`: Modus C** „Lecture 9s drei Methoden und ihr D/N“ mit zwei Auswahlfeldern (Budget:
+  Gopher / 10²¹ / A3-Ziel; Gerade: Methode 1, 2, 3 laut Folie, 3 gedruckt, Faustregel): Tabelle aller
+  fuenf Geraden (a, N, D/N, Drift, Faktor gegen die Wahrheit, Verschwendung auf ihrer Flaeche), die
+  gewaehlte Gerade ausgerechnet samt **D/N-Probe gegen Methode 2 (q, √q)** und Spreizung als Quadrat,
+  der Hebel Zeile fuer Zeile, MiniCPM, drei Urteile.
+- **Korrekturen (Lernfehler):** `target-config` sagte, Hoffmann lande „mit ihrem Fit nahe 20“ und ein
+  Verhaeltnis **„ueber 30“** bedeute, dass Durchsatz oder Fit falsch sei — aber Hoffmanns Fit liegt am
+  A3-Ziel bei 42,26 und LLaMA 3 findet mit derselben IsoFLOP-Methode 39 (L11 S. 33). Jetzt: Methoden
+  1 und 2 nahe 20, der Fit nicht; Massstab ist das D/N der eigenen gemessenen Minima (Symbolglossar,
+  Durchsatzabsatz, Code-Kommentar, DE/EN). Modus As Ehrlichkeitsnotiz nennt jetzt, dass ihre Wahrheit
+  Methode 3 ist (D/N 42,26 statt 20).
+- **Neuer Guard-Block `card chinchilla three methods`** (137 -> **138 Bloecke**, 1.777 Pruefungen):
+  Folien als externe Konstanten; Optimum auf zweitem Weg (Bisektion auf dem Vorzeichen der
+  IsoFLOP-Steigung statt geschlossener Form — echter Abstand 3,6·10⁻¹⁵, Toleranz 1e-10), Verschwendung
+  auf zweitem Weg (Bisektion nach dem Compute gleichen Losses); geschlossene Form des Hebels gegen das
+  Suchergebnis an drei Budgets; alle 15 Zustaende in DE und EN Zelle fuer Zelle zurueckgelesen;
+  Options-Beschriftungen; Panel; Traegheit in beide Richtungen; die Korrekturen gegen Rueckfall;
+  jede Karten- und Satzzahl abgeleitet; Ausschluss-Sweep; acht Fixtures und Kontrolle.
+- **Render-Sweep:** `run-plan` nach dem `tcOld`/`tcNew`-Muster (`rpOld`/`rpNew`), 19 alte Anker um die
+  neuen Startwerte ergaenzt, vier neue Anker (92.65, 60.00, 1.4536 ×, Spreizung als Quadrat).
+- **Mutationstest: 57 Mutationen, 57 vom neuen Block gefangen, 0 anderswo, 0 entkommen, 0 inert,
+  3 gruene Kontrollen** (Kontrolle vor und nach gruen; 7 davon am Modell des Guards). Zwei Befunde
+  im ersten Durchgang: (1) eine Budget-Verschiebung um 1e-7 entkam, weil die Toleranz an der Praezision
+  einer Goldener-Schnitt-Suche hing (flaches Tal: ~1e-7) — ersetzt durch Bisektion auf der Steigung;
+  (2) ein mehrdeutiger Anker (der A3-Satz und die Kartenantwort teilen „A factor q there is √q in N“).
+- Cache-Bump auf **v158** (sw.js zweimal, index.html, README); README 127 -> 128 Formeln.
+- **Kein Browsertest** (unbeaufsichtigt gesperrt); Ersatz headless: alle 15 Zustaende in beiden
+  Sprachen zurueckgelesen, Deutsch-Scan des englischen Bildschirms, gopher/m2 (DE) und a3/r20 (EN)
+  zusaetzlich als Text gelesen.
+- **Volle Suite zweimal gruen: 138 Bloecke, exit 0** (416 s vor, 414 s nach der Verschaerfung des
+  Blocks); render coverage 118.279 -> **118.294 Zustaende** (genau +15), Akkordeon 128/397/123/146/401.
+- Commits: `3fe5f70` (feat), danach der docs-Commit mit activity, memory und Report
+  (`tmp/deep-review-2026-11-23-claude.md`).
+- **Naechste Kandidaten (ungeprueft):** Glossar „Irreduzible Entropie (E)“ nennt E = 1,69 „fuer den
+  WebText-Datensatz“ (Hoffmann trainierte auf MassiveText; nicht aus den Kurs-PDFs belegbar — Quelle
+  holen); Lecture 9 S. 44 (LR-Schedules: A3s `val_losses`-Zwischenwerte als IsoFLOP-Punkte waeren
+  Kaplans Fehler); DeepSeeks „within 0.25% of min“ (L11 S. 29).
+
+## v180 - 2026-11-22 - MiniCPMs Formtabelle: was fest ist, was waechst und wie weit „~5x“ reicht
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 58 -> 59. Gebaut auf dem Kettenkopf v179 (`8e7968f`,
+  Branch `claude/ecstatic-murdock-307ba7`), der zugewiesene Worktree `laughing-hertz-a06c05` per
+  `git merge --ff-only` darauf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes`: keine
+  Spitze ausserhalb; die juengsten Worktrees sauber, keine uncommittete Arbeit, keine laufende
+  Codex-Session.
+- **v179s notierter Kandidat nachgemessen und gebaut.** Lecture 11 S. 13 schreibt „fix the aspect
+  ratio“ und „the gap between the largest model here and the actual model they train is ~5x“; die
+  Modellgroessen stehen in der PDF, aber **als Bild** — pdftotext liefert nur die Saetze, die Tabelle
+  (N (B), d_m, d_ff, d_h, n_h, L fuer 9M … 0.5B) erst die gerenderte Seite. S. 11 nennt die
+  Ziellaeufe „1-2.5 B“. Gegen den Kopf stand nichts davon in der App.
+- **Nachgerechnet:** N = L·(4d² + 3·d·d_ff) = **11,5·L·d²** (d_ff = 2,5·d) trifft alle sieben gedruckten
+  Zeilen auf drei Stellen; **A3s 12·L·d² (+4,35 %) und ein FFN mit zwei Matrizen (9·L·d², −21,74 %)
+  treffen keine**, die Norm-Gains aendern keine Stelle. Fest sind d_h = 64 und d_ff/d = 2,5; d/L
+  wandert von 40 auf 56 (+40 %). „~5x“ = 2,5/0,499 = **5,01** (0,6998 Dekaden) vom groessten Modell;
+  vom Log-Schwerpunkt **N̄ = 0,0896 Mrd.** sind es **27,89× = 1,4454 Dekaden (2,0653-mal)**, in Compute
+  bei festem D/N 25,10×; in A3 (Suche = 25 % der Ziel-FLOPs) ein groesster Suchlauf mit **15,94 %**
+  des Suchbudgets, die 1-Mrd.-Luecke (2,00×) einer mit 99,60 %.
+- **Formelkarte `minicpm-shape-gap`** (DE/EN, Quellen L11 S. 11, 13–14 · A3 S. 1, 8), kuratiert in
+  Lecture 11 direkt nach `depth-residual-scaling` und im Concept `scaling-optima` nach `mup-transfer`.
+  126 -> **127 Formeln**; Akkordeon-Kommentar 127/393/121/145/397. Lecture 11 erreicht jetzt auch das
+  Lab `target-config`.
+- **Lab `target-config`: Modus D** „Lecture 11s MiniCPM-Tabelle und ihre ~5x“ mit zwei Auswahlfeldern
+  (Suchgitter bis 7 … 2 Zeilen, Ziellauf 2,5 oder 1 Mrd.): ganze Tabelle nachgezaehlt (gedruckt,
+  eigene Zaehlung, A3s Zaehlung, d/L, im Gitter), die groesste Zeile Matrix fuer Matrix, Luecke vom Rand
+  gegen Hebelarm vom Schwerpunkt, Compute-Luecke, Anteil am A3-Suchbudget, drei Urteile. Reine
+  Funktionen `tcMiniRun`/`renderTargetMiniCpm`.
+- **Render-Sweep erweitert, ohne das Produkt zu vervielfachen:** `target-config` ist ein volles
+  Optionsprodukt; zwei neue Regler haetten die Zustaende verzwoelffacht. Stattdessen Funktions-Optionen
+  `tcOld`/`tcNew` (in Modus D stehen die alten Regler auf ihren Startwerten, ausserhalb die neuen),
+  alle 20 alten Anker tragen `tcMiniTop: "m500", tcMiniTarget: "t25"`, vier neue Anker; render coverage
+  118.267 -> **118.279 Zustaende** (genau +12). Die gekreuzten Zustaende rendert der neue Block.
+- **Neuer Guard-Block `card minicpm shape gap`** (136 -> **137 Bloecke**, 1.865 Pruefungen): Folie 13 als
+  externe Konstante; die Tabelle prueft sich selbst (nur 11,5·L·d² rundet auf jede Zeile); Schwerpunkt
+  auf zweitem Weg (k-te Wurzel des Produkts) gegen das Lab in allen 12 Zustaenden; alle 12 Zustaende in
+  DE und EN gerendert und Zelle fuer Zelle zurueckgelesen; Options-Beschriftungen mit Zahl, Zeilenzahl
+  und Richtung in beiden Sprachen; Panel; Traegheit in beide Richtungen; jede Karten- und Satzzahl
+  abgeleitet und gezaehlt; Ausschluss-Sweep; acht Fixtures und Kontrolle.
+- **Mutationstest: 66 Mutationen, 63 vom neuen Block gefangen, 0 anderswo, 0 entkommen, 0 inert,
+  3 gruene Kontrollen** (Kontrolle vor und nach gruen; 6 davon am Modell des Guards). Zwei
+  Werkzeug-Befunde: (1) eine „inerte“ Mutation war ein mehrdeutiger Anker (derselbe Satzteil steht im
+  Urteil und im Fallstrick der Karte), keine Prueflücke; (2) die Fang-Erkennung muss auf
+  `^Error: card minicpm shape gap:` pruefen, nicht auf den Blocknamen — Node druckt bei jedem Wurf die
+  werfende Quellzeile, und die enthaelt den Namen immer, auch bei einem `ReferenceError`. Vorab eine
+  Blindstelle geschlossen: die Options-Beschriftungen waren nur auf Existenz ihrer Uebersetzung geprueft.
+- Erster Volllauf rot an `card numerals`: die deutschen `aliases` trugen „2.5“ und „11.5“; entfernt.
+- Cache-Bump auf **v157** (sw.js zweimal, index.html, README); README 126 -> 127 Formeln.
+- **Kein Browsertest** (unbeaufsichtigt gesperrt); Ersatz headless: alle 12 Zustaende in beiden
+  Sprachen zurueckgelesen, Deutsch-Scan des englischen Bildschirms, m500/t25 (DE) und m30/t10 (EN)
+  zusaetzlich als Text gelesen.
+- **Volle Suite gruen: 137 Bloecke, exit 0** (394 s unter Parallellast).
+- Commits: `22fcbc3` (feat), danach der docs-Commit mit activity, memory und Report
+  (`tmp/deep-review-2026-11-22-claude.md`).
+- **Naechste Kandidaten (ungeprueft, je 0 Treffer):** Lecture 11s Token-je-Parameter-Verhaeltnisse —
+  MiniCPM 192 (S. 24), LLaMA 3 „39-1“ (S. 33), Hunyuan „96-1“ je aktivem Parameter (S. 34) gegen
+  Chinchillas 20 — und was jedes fuer A3s 48-Stunden-Lauf bedeutet (N = √(C/6r)); vorher pruefen, ob
+  das mehr ist als eine Referenztabelle (v168 hat Lecture 3s Vokabulargroessen genau daran verworfen).
+  Daneben DeepSeeks „near optimal (within 0.25% of min)“ (S. 29) als Toleranzfrage.
+- Push nach `origin/main` bleibt Entscheidung des Menschen.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v179 - 2026-11-21 - was Dolmas 1e-15 kostet: exponentiell in Bits je Element, nicht in Rechenzeit allein
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 57 -> 58. Gebaut auf dem Kettenkopf v178
+  (`79edea9`, Branch `claude/amazing-swirles-a036c3`), der zugewiesene Worktree per
+  `git merge --ff-only` darauf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes`: keine
+  Spitze ausserhalb; die juengsten Worktrees sauber, keine uncommittete Arbeit, keine laufende
+  Codex-Session.
+- **v178s notierter Kandidat nachgemessen und gebaut.** Lecture 14 (Trace S. 10–11) sagt in Zeile
+  450, die Rate lasse sich „exponentially with more time/compute“ senken, in Zeile 466, mit mehr Bins
+  falle sie nur „polynomially with memory“, und in Zeile 510 setzt sie fuer Dolma 1e-15 auf Absaetzen,
+  ohne etwas daraus zu rechnen. Gegen den Kopf standen weder 71,8879 noch 4,7925 noch die Rueckrichtung
+  in der App; die Bloom-Karte rechnet nur vorwaerts (m, n -> k*, f).
+- **Nachgerechnet:** beim optimalen k ist die Haelfte der Bits gesetzt, also f* = 2^(−k*) =
+  e^(−(ln 2)²·m/n). Jede Dekade kostet ln 10/(ln 2)² = **4,7925 Bits je Element** und log₂ 10 =
+  **3,3219 Hashes je Anfrage**, beide additiv; Dolmas 1e-15 sind **71,8879 Bits (knapp 9 Bytes) je
+  Absatz mit k = 50** (k* = 49,83, Rate bei k = 50: 1,0001e-15). Mit festem k ist der Speicher eine
+  Potenz von 1/f: k = 1 braucht 10¹⁵ Bits je Absatz (125 TB), k = 2 6,32e7, k = 8 595,91, k = 32 77,06.
+  Und Rechenzeit allein hat eine Untergrenze: in Lecture 14s eigener Analyse (m = 1000, n = 100,
+  m/n = 10) ist k = 7 exakt optimal (0,0082), ihr k = 10 gibt 0,0102 und k = 20 0,0547; kein k
+  unterschreitet e^(−(ln 2)²·10) = 0,0082. Die beiden Saetze halten also verschiedene Partner fest:
+  466 haelt k = 1 fest, 450 laesst den Speicher stillschweigend mitwachsen.
+- **Formelkarte `bloom-bits-per-element`** (DE/EN, Quelle L14 S. 10–11), kuratiert in Lecture 14 und
+  im Concept `bloom-filters` hinter `bloom-measured-rate`. 125 -> **126 Formeln**; Akkordeon-Kommentar
+  126/390/120/144/394.
+- **Lab `bloom-filter`: Modus C** „Dolmas Ziel 1e-15: was eine Rate kostet“ mit einem Regler fuer die
+  Zielrate 10^−d (d = 1 … 18, Start 15): Optimum (k*, Bits, Bytes, Rate bei ganzem k), Tabelle „dieselbe
+  Rate mit festem k“ (k = 1, 2, 4, 8, 16, 32, k, 2k, je mit dem Faktor fuer eine Dekade mehr),
+  Lecture 14s eigene Analyse bei m/n = 10 samt Untergrenze, ob m/n = 10 die Zielrate erreicht (nur
+  d ≤ 2), und das Urteil zu den Zeilen 450/466. Reine Funktionen `bloomDolmaRun`/`bloomDolmaStage`,
+  Render-Sweep um Modus C erweitert (alle alten Anker tragen `bloomTarget: "15"`, drei neue Anker).
+- **Nebenbefund korrigiert:** das 1-%-Beispiel im Concept `bloom-filters` schrieb „9,58 Millionen Bits
+  (ca. 1,14 MB)“; richtig sind 9.585.058 Bits = 9,59 Millionen und 1,198 MB = 1,20 MB (1,14 ist MiB).
+  Es ist genau d = 2 der neuen Karte: 2 · 4,7925 = 9,5851 Bits je Element.
+- **Neuer Guard-Block `card bloom bits per element`** (135 -> **136 Bloecke**): das Modell auf einem
+  zweiten Weg (Bisektion auf der Naeherung mit `expm1` statt der geschlossenen Form mit `log1p`,
+  Goldener-Schnitt-Suche ueber reelles k statt k* = r·ln 2), alle 18 Zielraten in DE und EN gerendert
+  und Zelle fuer Zelle zurueckgelesen, die Erreichbarkeits-Verzweigung gegen das exakte Modell, das
+  Panel, die Traegheit der alten Modi gegen den neuen Regler, das Concept-Beispiel, jede Kartenzahl
+  abgeleitet und je Feld gezaehlt, gleiche Zahlenfolge in beiden Sprachen, Ausschluss-Sweep, acht
+  Fixtures und Kontrolle; 1.761 Pruefungen, Schlankfassung 0,6 s.
+- **Mutationstest: 58 Mutationen, 55 vom neuen Block gefangen, 0 anderswo, 0 entkommen, 0 inert,
+  3 gruene Kontrollen** (Kontrolle vor und nach gruen; 48 am Inhalt, 7 am Modell des Guards). Vorab
+  zwei Blindstellen geschlossen: die Beschriftungen der Analysezeilen und die Ja/Nein-Richtung der
+  englischen Saetze waren nur auf Existenz geprueft. Der erste Durchgang zeigte, dass ein kaputtes
+  Routing als nackter `ReferenceError` aus dem Modell-Modus kam (er greift ohne Bindung nach dem DOM);
+  jetzt faengt der Block den Renderfehler und benennt ihn selbst.
+- Cache-Bump auf **v156** (sw.js zweimal, index.html, README); README 125 -> 126 Formeln.
+- **Kein Browsertest** (unbeaufsichtigt gesperrt); Ersatz headless: Render-Sweep, englischer Render,
+  Zellrueckleseprobe und der Deutsch-Scan des englischen Bildschirms; Modus C bei d = 15 und d = 2
+  zusaetzlich als Text in beiden Sprachen gelesen.
+- **Volle Suite gruen: 136 Bloecke, exit 0** (368 s mit der Vorfassung des Blocks, 371 s mit der
+  endgueltigen); render coverage 118.267 Zustaende ueber 22 Labs.
+- Commits: `d6d5ae7` (feat), danach der docs-Commit mit activity, memory und Report
+  (`tmp/deep-review-2026-11-21-claude.md`).
+- **Naechster Kandidat (ungeprueft):** Lecture 11, MiniCPM-Folie, „the gap between the largest model
+  here and the actual model they train is ~5x" — 0 Treffer in der App. Vor dem Bauen nachmessen, ob
+  die Modellgroessen in der PDF stehen; Werkzeug ist der Hebelarm der Extrapolation.
+- Push nach `origin/main` bleibt Entscheidung des Menschen.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v178 - 2026-11-20 - was Lecture 14 misst und was ihre eigene Tabelle vorhersagt (Bloom-„FPR")
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 56 -> 57. Zuerst **v177 geborgen**: der Lauf vom
+  2026-11-19 hatte alles gebaut und gruen getestet, aber nie committet (Branch
+  `claude/deep-review-v177` stand auf der v176-SHA `1cbf0d6`, die Arbeit lag uncommittet im
+  Scratchpad-Worktree `wt177`, mtimes seit 23 h ruhend). Volle Suite dort nachgefahren (134 Bloecke,
+  exit 0, 360 s) und als `b86bca1` (feat) + `34d4a30` (docs) committet; der zugewiesene Worktree
+  per `git merge --ff-only` darauf gezogen. Ahnenpruefung ueber `refs/heads` und `refs/remotes`:
+  keine Spitze ausserhalb. Keine laufende Codex-Session.
+- **v177s notierter Kandidat nachgemessen und gebaut.** Lecture 14 (Trace S. 10, Zeilen 452–476)
+  misst ihren Bloom Filter auf sieben Fragewoertern und teilt durch `len(items) + num_mistakes`.
+  Gegen den Kopf stand `num_mistakes` null Mal in beiden Dateien; die App hatte nur die generische
+  Nenner-Warnung im Concept `bloom-filters`, und das Lab `bloom-filter` las das DOM selbst, war also
+  fuer jeden Render-Guard unsichtbar.
+- **Nachgerechnet** (eigene MurmurHash3 gegen veroeffentlichte Vektoren; der Trace druckt die
+  `@inspect`-Werte nicht): k = 1 setzt die Bits 1, 2, 4, 7 (B = 4) und 4 der 7 Fragewoerter sind
+  falsch positiv; k = 2 setzt 1, 2, 4, 5, 6, 7 (B = 6) bei 3 Fehlalarmen. Gedruckt werden 4/9 und
+  3/8 = FP/(TP+FP), die FPR derselben Laeufe ist 4/7 und 3/7. **Die Tabelle mit zwei Hashes ist fuer
+  eine neue Anfrage schlechter** ((B/m)^k = 1/2 gegen 9/16), das Modell stimmt zu (f(1) = 0,4138 <
+  f(2) = 0,4308, k* = 1,3863), und „Reduced the false positive rate!" ist eine Anfrage von sieben,
+  also die Aufloesung; die k = 2-Tabelle liefert hoechstens drei Fehlalarme in 36,54 % der Faelle.
+  Allgemein: f(2) − f(1) = x(1 − x)(1 − x − x²) mit x = (1 − 1/m)^n, ein zweiter Hash hilft genau fuer
+  **x > (√5 − 1)/2 = 0,6180** — bei m = 8 nur fuer n ≤ 3, die Lecture hat n = 4.
+- **Formelkarte `bloom-measured-rate`** (DE/EN, Quelle L14 S. 10–11), kuratiert in Lecture 14 und
+  im Concept `bloom-filters` hinter `bloom-filter`. 124 -> **125 Formeln**; Akkordeon-Kommentar
+  125/387/119/143/391.
+- **Lab `bloom-filter`: Modus B** „Lecture 14s eigene Messung bei m = 8" mit k = 1/2/3 und der Zahl
+  positiver Anfragen im Nenner der Lecture (4/5/50; nur die gedruckte Spalte bewegt sich). Dafuer
+  `updateBloomFilter` in reine Funktionen zerlegt (`bloomModelStage`, `bloomLectureStage`,
+  `bloomStageMarkup`); Modus A ist in 64 Zustaenden byte-gleich zum alten DOM-Pfad. Die drei
+  `<output>` tragen `for=` statt `id=`. Das Lab ist dem **Render-Sweep beigetreten** (180 Zustaende,
+  5 Anker). 28 neue ui-Eintraege, `formulaRefs` in beiden Sprachen.
+- **Neuer Guard-Block `card bloom measured rate`** (1.098 Pruefungen, 134 -> **135 Bloecke**):
+  dritte MurmurHash3 in BigInt, Positionen als untere drei Bits (= Pythons `% 8`, weil 8 die 2³²
+  teilt; gehalten), Tabellen und Asserts nachgebaut, jede Rate exakt, die Identitaet an 40
+  rationalen Punkten bewiesen, die Goldener-Schnitt-Bedingung gegen das exakte Modell fuer n ≤ 40,
+  neun Lecture-Zustaende in DE und EN zurueckgelesen, Kartenzahlen abgeleitet und je Feld gezaehlt,
+  Ausschluss-Sweep, elf Fixtures und Kontrolle.
+- **Mutationstest: 58 Mutationen, 58 gefangen, 0 entkommen, 0 inert, 3 gruene Kontrollen**
+  (Kontrolle vor und nach dem Lauf gruen). Der erste Lauf zeigte eine Blindstelle: eine gekuerzte
+  englische Uebersetzung eines Lab-Satzes lief gruen, weil nur ihre Existenz geprueft war. Jetzt
+  tragen die englischen Lab-Saetze dieselben Zahlen in derselben Reihenfolge, und jede Richtung steht
+  in beiden Sprachen als gegen die Rechnung gepruefter Anker.
+- **Kein Browsertest** (unbeaufsichtigt gesperrt); Ersatz headless: Render-Sweep, Panel-i18n,
+  englischer Render und die Zellrueckleseprobe.
+- Cache-Bump auf **v155** (sw.js zweimal, index.html, README); README 124 -> 125 Formeln.
+- **Volle Suite gruen: 135 Bloecke, exit 0, 368 s**; render coverage 117.927 Zustaende ueber 22 Labs.
+  Unterwegs fingen aeltere Bloecke drei eigene Fehler: der fehlende englische `formulaRefs`-Eintrag,
+  die letzte Akkordeon-Zahl (391, nicht 389: alle drei Summanden wachsen) und ein rohes `>` im `expr`
+  der Karte (`expr markup safety`, jetzt `&gt;`, Fix-Commit `7862150`).
+- Commits: `425e97f` (feat), `c2422cc` (docs), `7862150` (fix).
+- **Naechster gemessener Kandidat:** Lecture 14s „polynomially" (Zeile 466) gegen „exponentially
+  with more time/compute" (Zeile 450) und Dolmas Ziel 1e-15: mit optimalem k faellt die Rate
+  exponentiell in **Bits je Element** (nicht in Rechenzeit allein), 1e-15 kostet 71,8879 Bits je
+  Element und k* = 49,83, jede Dekade 4,7925 Bits und 3,3219 Hashes; k = 1 braeuchte rund 10¹⁵ Bits
+  je Element. Nichts davon steht in der App.
+- Push nach `origin/main` bleibt Entscheidung des Menschen.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v177 - 2026-11-19 - zwei Nenner, zwei Indizes (L17 Zeile 555, A5 Gl. (27))
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 55 -> 56, gebaut auf dem Kettenkopf v176
+  (`1cbf0d6`) per `git worktree add -b` im Scratchpad; der zugewiesene Worktree stand auf v136 plus
+  Leseposition-Sync (`781cdad`), also 40 Commits hinter dem Kopf. Ahnenpruefung ueber alle
+  `refs/heads` und `refs/remotes`: keine Spitze ausserhalb des Kopfs. Keine laufende Codex-Session
+  (Haupt-Checkout seit dem 6. Oktober unberuehrt, seine uncommittete Arbeit unangetastet).
+- **v176s notierter Kandidat nachgemessen und gebaut.** Lecture 17 Zeile 555 (Trace S. 11) steht
+  unter dem Lauf mit `deltas_mode = "normalized_rewards"` und begruendet die Std-Normalisierung mit
+  dem Laengenbias: „variants like Dr. GRPO do not perform this normalization to avoid length bias
+  (not an issue here since all responses have the same length. [Liu+ 2025]".
+- **Der Befund, an den Indizes ablesbar.** A5s Gleichung (27) (§4.1.7, S. 12) druckt beide Faktoren
+  in einer Zeile: `std_i` traegt nur den Prompt-Index und ist fuer alle G Antworten einer Gruppe
+  dieselbe Zahl, `len(y^(i,j))` traegt zusaetzlich den Antwort-Index und ist innerhalb der Gruppe
+  verschieden. Zeile 555 begruendet also eine Aenderung am Faktor mit Index i mit dem Bias des
+  Faktors mit Index j. Benotet wird beides getrennt: `think_about_length_normalization` (1 P.,
+  S. 27) und `think_about_advantage_normalization` (2 P., S. 29), zusammen **3 Punkte reiner
+  Diskussionsabgabe**, beide mit der ausdruecklichen Frage nach „specific settings or examples".
+- **Was die App hatte.** Das Lab `advantage-normalizers` rechnete nur das **Gesamtgewicht**
+  (`advSeqWeights`) und druckte darunter das Versprechen „Das ist der ganze Inhalt von
+  think_about_length_normalization" - obwohl A5 §4.1.7 die andere Spalte selbst ausschreibt
+  („tokens in longer sequences are downweighted relative to tokens in shorter sequences"). Ein Scan
+  ueber alle Stringliterale von 40 bis 2600 Zeichen fand **18 Strings** mit einem
+  Normalisierungs- *und* einem Vorzeichenwort, aber **keinen**, der die Antwortlaenge mit dem
+  Vorzeichen des Advantage koppelt; die einzige Stelle, die die Laengengewichtung ueberhaupt nennt
+  (`grpo`s misconception), tut es ohne Vorzeichen und ohne Zahl. Die
+  MaxRL-Begriffserklaerung nannte „um Laengenverzerrungen zu minimieren" / „to prevent length skew"
+  als Zweck eines Normalisierers, der die Schwierigkeit gewichtet, und widersprach damit ihrem
+  eigenen Beispiel zwei Saetze spaeter. Null Treffer fuer `1,511858`, `4/√7`, `Schwierigkeitsbias`,
+  `question-level`.
+- **Die Rechnung, an A5s Defaults** (ein Prompt, G = 8, Dr. GRPO, L_max = 512, Z = 4096, Laengen
+  128 und 512 im Wechsel, zwei richtige Antworten, mu = 0,25): „sequence" macht das Gesamtgewicht
+  flach (3/32 = 0,09375 bzw. −1/32 = −0,03125 bei beiden Laengen) und laesst das Tokengewicht mit
+  1/L fallen (3/4096 = 0,000732421875 gegen 3/16384 = 0,00018310546875); „constant" macht das
+  Tokengewicht flach und laesst das Gesamtgewicht mit L steigen (3/128 = 0,0234375 gegen
+  3/32 = 0,09375). **Das Verhaeltnis ist jedes Mal 4 = 512/128, und keine der beiden ist
+  laengenfrei**, denn Gesamtgewicht ist Tokengewicht mal Laenge. Zwischen den beiden liegt in
+  beiden Spalten derselbe Faktor L_max/L_ij, also sind sie auf einer Antwort mit L_ij = L_max Zahl
+  fuer Zahl gleich - **„constant" ist „sequence", bei dem jede Antwort gezaehlt wird, als haette
+  sie L_max Token**.
+- **Pointe 1 - erst das Vorzeichen macht daraus einen Anreiz.** Eine falsche Antwort von 128 auf
+  512 Token zu verlaengern laesst bei „sequence" die Gesamtstrafe unveraendert und teilt die Strafe
+  je Token durch genau 4; bei „constant" bleibt die Strafe je Token dieselbe und die Gesamtstrafe
+  vervierfacht sich. Also: „sequence" bevorzugt kurz-und-richtig sowie lang-und-falsch, „constant"
+  lang-und-richtig sowie kurz-und-falsch. **Dr. GRPOs fester Nenner nimmt die Laengenpraeferenz
+  nicht weg, er dreht ihr Vorzeichen** in die gewollte Richtung; A5s Default ist „sequence".
+- **Pointe 2 - die Spannweiten stehen umgekehrt zur Begruendung.** Der Schwierigkeitsfaktor
+  1/std_i ist bei binaerem Reward 1/√(K(G−K)/(G(G−1))), symmetrisch in K und G−K (also Unsicherheit
+  statt Schwierigkeit) und bei G = 8 insgesamt nur **4/√7 = 1,511858** weit (1,870829 bei K = 4 bis
+  2,828427 bei K = 1 oder 7). Der Laengenfaktor ist nur durch `sampling_max_tokens` = 512 gedeckelt.
+  Die groessere Spanne gehoert dem Faktor, den Zeile 555 nennt, die kleinere dem, den sie aendert.
+- **Pointe 3 - Lecture 17s eigener Lauf kann keinen der beiden Bias zeigen.**
+  `prompt_length = response_length = 3` und `compute_loss(mode="naive")` teilt durch die Konstante
+  3·10·3 = 90, also L_max/L_ij = 1 in allen 100·10 = 1000 Schritten - den Teil sagt der
+  Klammerzusatz der Zeile selbst. Und `sort_inclusion_ordering_reward` liest den Prompt im
+  Ordnungsterm gar nicht und im Inklusionsterm nur, wie viele seiner Token vorkommen, weshalb die
+  drei Prompts [1; 0; 2]; [3; 2; 4] und [1; 2; 3] ueber ihre je 5³ = 125 Antworten **eine einzige
+  Rewardverteilung** teilen: mu = 333/125 = 2,664 und Populations-Std √(9986/15625) = 0,799440
+  (Gegenrichtung geprueft: ein Prompt mit zwei verschiedenen Token hat eine andere Verteilung).
+  Was `normalized_rewards` dort umgewichtet, ist das Rauschen von std_i ueber zehn Rollouts - und
+  ein je Schritt gleicher Faktor kuerzt sich unter Adam in m̂/√v̂ heraus.
+- **Neue Formelkarte `length-vs-difficulty-bias`** (DE/EN, Antwortschluessel, Quellen A5 S. 12, 27,
+  29 · L16 S. 35 · L17 S. 7, 9, 11), kuratiert in L16 (nach `group-mean-rescaling`), L17 (nach
+  `group-mean-variance`), im Concept `grpo-variants` (nach `pruning-denominator`) und im
+  Schnellpfad-Schritt `a5-variants`. 123 -> **124 Formeln**. Akkordeon-Kommentar jetzt
+  124/384/118/142/388.
+- **Lab `advantage-normalizers`: die zweite Spalte.** Neue Funktion `advTokenWeights`, eine
+  Tabellenzeile „Gewicht je Token kurz/lang" je Variante, im Laengenabschnitt zusaetzlich das
+  Verhaeltnis der Tokengewichte und der Faktor L_max/L beider Antworten; das Versprechen „der ganze
+  Inhalt von …" ist korrigiert und nennt jetzt beide Spalten, das Vorzeichen und die Umkehrung.
+- **Vier Prosastellen korrigiert** (je DE und EN): MaxRL-Begriff, `grpo-variants.pitfalls[0]` und
+  `grpo.details[1]`; die letzten zwei ordnen jetzt jeden Knopf seinem Index zu.
+- **Neuer Guard-Block `card length vs difficulty bias`** (415 Pruefungen, 133 -> **134 Bloecke**).
+  Referenzweg anders als Karte und Lab: A5s zwei Aggregationsregeln als Summen ueber Token gebaut,
+  das Gewicht eines einzelnen Tokens als **zentrale finite Differenz** der Summe in seiner
+  Logwahrscheinlichkeit gemessen - nichts darin schreibt 1/L, L/Z oder L_max/L hin. Gehalten:
+  welche Spalte jede Regel flach macht und dass die andere es nicht ist, der Faktor in beiden
+  Spalten, die Identitaet am Deckel und ihr Ausbleiben daneben, alle vier Vorzeichen-Praeferenzen
+  aus der Messung, die Std-Leiter durch `advSampleStd` des Labs, der Spannenvergleich der Pointe,
+  Lecture 17s Verteilung per Enumeration mit Gegenbeispiel, jede Beispielzahl in beiden Sprachen in
+  Reihenfolge mit in der anderen Sprache gelesener Fundstellenzahl, der Antwortschluessel separat,
+  die neun Rechenschritte samt gedruckten Nummern, die neue Lab-Spalte gerechnet und gerendert,
+  das alte Versprechen als abwesend, die Prosakorrekturen mit altem Wortlaut als abwesend, und
+  sechs Fixtures mit Kontrolle.
+- **Mutationstest: 50 Mutationen, 47 gefangen, 0 entkommen, 0 inert, 3 gruene Kontrollen**,
+  Kontrolle vor und nach dem Lauf gruen (Schlankfassung ~0,9 s je Lauf). Vier Blindstellen zeigte
+  erst der erste Lauf: gedruckte **Schrittnummern** standen nicht in der Reihenfolgepruefung;
+  Lecture 17s Zahlen waren gerechnet und **nie in der Prosa nachgeschlagen**; die vier
+  Vorzeichen-Paarungen wurden im **Feldverbund** gesucht, sodass eine im Beispiel verlorene noch im
+  Antwortschluessel stand; und die Spanne als **Quotienten** zu schreiben druckt beide Randsprossen
+  zweimal, also war eine einzelne Aenderung unsichtbar - derselbe Grund traf den
+  Antwortschluessel, der zunaechst gar nicht gelesen wurde. Eine Mutation war **inert und ihr Grund
+  ist gemessen**: `torch.std`s Nenner G−1 gegen G ist ein **gemeinsamer Faktor** und kuerzt sich in
+  Symmetrie, Monotonie *und* Spanne heraus; die Konvention ist nur an den **absoluten** Sprossen
+  pruefbar, und die externe Quelle dafuer ist die Karte selbst. Dass die `sources`-Pruefung dem
+  neuen Block gehoert, ist mit einer Umsortierung bewiesen, die der Prefix durchlaesst.
+- **Unterwegs fing ein aelterer Block eine echte Asymmetrie:** `worked steps` meldete 41 gerechnete
+  Schritte im deutschen Beispiel gegen 40 im englischen - „bei K = 4 ist std = 0,534522" gegen
+  „at K = 4 the std **is** 0.534522", also eine Gleichung, die nur der deutsche Leser sieht.
+  Englisch auf „the std = 0.534522" gezogen. Ausserdem meldete der Renderer-Sweep im ersten Lauf
+  sofort, dass `advTokenWeights` in den beiden Namenslisten der Render-Harness fehlte, und
+  `card kimi length` verlangte wie vorgesehen, die Karten hinter `kimi-length-reward` in
+  `grpo-variants` **namentlich** zu erweitern (ein Tripwire, kein gepinnter Index - sein eigener
+  Kommentar sagt das). `card pruning denominator` pinnte dieselbe Liste dagegen auf ihren
+  **letzten** Eintrag - genau der in der Audit-Notiz beschriebene Fall, in dem ein Index „es ist
+  die neueste Karte" meint. Er wurde **nicht weitergeschoben, sondern auf die Abhaengigkeit
+  umgeschrieben** (hinter dem Varianten-Tripel, nie Primer des Concepts).
+- **Kein Browsertest** (unbeaufsichtigt gesperrt). Ersatz headless durch die Renderer der Seite
+  selbst: die Karte in `formulaPrimerMarkup`, `formulaLearningSequence`, `formulaMarkup` und dem
+  Selbstcheck-Pfad des Akkordeons in beiden Sprachen (10.463 und 10.359 Zeichen Lernsequenz), alle
+  13 Prosazahlen im gerenderten Markup nachgewiesen, kein `undefined`, kein `NaN`, kein
+  uninterpoliertes Template, acht deutsche Sondenwoerter im englischen Render abwesend; dazu je
+  Sprache 20 Zustaende des Variantenmodus mit 148 Tokengewicht-Zellen, Zelle fuer Zelle aus dem
+  Markup gelesen. Der Scanner ist als sehend belegt (zwei injizierte Defekte einzeln gemeldet).
+- Volle Suite gruen: **134 Bloecke, exit 0**, 360 s (Kettenkopf 133, ebenfalls 360 s).
+- Cache-Bump auf **v154**; README 123 -> 124 Formeln.
+- **Naechster gemessener Kandidat:** L14 Bloom-Filter, `FP/(TP+FP)` statt FPR (seit v175 offen).
+  Push nach `origin/main` bleibt Entscheidung des Menschen.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v176 - 2026-11-17 - die Baseline, die aus der Gruppe selbst kommt (think_about_rfts zweite Frage)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 54 -> 55, gebaut auf dem Kettenkopf v175 (`df8b19f`)
+  per `git worktree add -b` im Scratchpad; der zugewiesene Worktree stand auf v136 plus
+  Leseposition-Sync (`781cdad`). Ahnenpruefung ueber alle `refs/heads` und `refs/remotes`: keine
+  Spitze ausserhalb des Kopfs. Keine laufende Codex-Session (Haupt-Checkout seit dem 6. Oktober
+  unberuehrt, die uncommittete Arbeit dort unangetastet).
+- **v175s notierter Kandidat nachgemessen und gebaut.** `think_about_rft` (A5 §5.2, S. 27, 2 Punkte)
+  stellt drei Fragen an die Gleichungen (35) und (36); v175 beantwortete die erste mit (G-1)/G.
+  Die zweite - welcher Schaetzer weniger streut - rechnete die App nur fuer eine **Konstante**:
+  A5s Problem (baseline_calcs) (S. 9-10) vergleicht b = 0 gegen b = p und b = 1 - p, und Teil (c)
+  findet die Schwelle p = 2/3. Das Handout fuehrt die Gruppenmittel-Baseline erst auf der
+  **naechsten** Seite ein (Gl. (20)) und rechnet ihre Varianz nie - und die App hat die Einladung
+  mitgenommen: die Transferantwort des Labs `baseline-variance` nannte die Konstante b = p
+  „das Gruppenmittel" und ihr 64-Faches dessen Preis.
+- **Der Befund, exakt loesbar.** Bei binaerem Reward und G Antworten auf denselben Prompt schrumpft
+  jeder Schaetzer auf eine Zahl: RFT meldet K(1-p), Dr. GRPO meldet **K(G-K)/G** - die Zahl der
+  geordneten Paare aus Treffer und Fehlschlag, **ohne jedes p**. Erwartungswerte G·p(1-p) gegen
+  (G-1)·p(1-p), also v175s Faktor; vergleichbar ist deshalb die **relative Varianz** Var/E², die
+  zugleich unabhaengig von der Parametrisierung ist. Geschlossen:
+  Var/E²(RFT) = (1-p)/(G·p), monoton fallend; Var/E²(Dr. GRPO) = 1/(G·p(1-p)) - (4G-6)/(G(G-1)),
+  **symmetrisch in p und 1-p**, weil sie von p nur ueber v = p(1-p) abhaengt. Gleichsetzen gibt
+  (3G-5)u² - (4G-6)u + (G-1) = 0 in u = 1-p mit der einzigen Wurzel (G-1)/(3G-5), also
+  **p* = 2(G-2)/(3G-5)**: 0 bei G = 2, **12/19 = 0,631579** bei A5s group_size = 8, Grenzwert 2/3.
+  Teil (c)s 2/3 ist der Grenzwert fuer unendlich viele Antworten je Prompt, nicht die Antwort fuer
+  acht Rollouts.
+- **Und die Asymmetrie ist die Pointe.** Bei G = 8 ist der groesste Gewinn des Gruppenmittels
+  49/13 = 3,769231 (bei p = 6/13), der Verlust bei p = 0,9 schon 466/7 = 66,571429 und bei p -> 1
+  unbeschraenkt. Am schweren Rand verschwindet der Gewinn ebenfalls: das Verhaeltnis geht fuer
+  p -> 0 gegen (1-p)² -> 1. Der Mechanismus: bei p = 0,875 sind 34,36 % der Gruppen einstimmig,
+  dort ist jeder Advantage null und der Schaetzer meldet exakt nichts - das Signal kommt aus den
+  seltenen gemischten Gruppen, und seltene grosse Werte sind Varianz. Bei G = 2 streut das
+  Gruppenmittel an allen 99 Gitterpunkten mehr als RFT.
+- **Neuer Lab-Modus D in `baseline-variance`** („Das Gruppenmittel ist keine Konstante ·
+  think_about_rft"): Regler „Antworten je Prompt G" (2, 4, 8, 16, 64; Vorauswahl 8), die ganze
+  p-Leiter in drei Spalten (RFT, Dr. GRPO, Orakel b = p) mit Anteil stiller Gruppen, Urteil und
+  Faktor je Zeile, markierten Verlustzeilen und fuenf Kennzeilen (p*, Teil (c)s 2/3, Boden
+  2/(G(G-1)), groesster Gewinn, Zahl der Verlustzeilen) plus Gegenrechnung ueber K ~ Bin(G, p).
+  Der Regler n ist dort inert und wird ausgeblendet (neues `bvNField`). Fuenfte
+  Kurzcheck-Frage (`bvCheckGroup`).
+- **Zwei Prosastellen korrigiert, die die Verwechslung trugen:** die Transferantwort des Labs
+  (jetzt „Die Konstante b = p kostet dort das 64-Fache" plus das eigene 66,57-Fache des
+  Gruppenmittels) und die dritte Antwortoption der Kurzcheck-Frage 3; die Fehlannahme des Labs
+  nennt jetzt 2(G-2)/(3G-5).
+- **Neue Formelkarte `group-mean-variance`** (DE/EN, Antwortschluessel, Quellen A5 S. 9-10, 27 ·
+  L17 S. 7-8), kuratiert in der Lecture-17-Station (nach `group-mean-rescaling`), im Concept
+  `policy-gradient` (nach `baseline-two-states`) und im Schnellpfad-Schritt `a5-variants`.
+  122 -> **123 Formeln**. Akkordeon-Kommentar jetzt 123/380/116/141/384.
+- **Neuer Guard-Block `card group mean variance`** (24.038 Pruefungen): Referenz ueber **ganze
+  Rewardvektoren** bis G = 12 (mu aus dem Vektor, jede Antwort mit dem Score einer Bernoulli(p)
+  gewichtet) - ein anderer Rechenweg als die geschlossenen Formen des Labs. Gehalten werden: die
+  Identitaet K(G-K)/G vektorweise und p-frei, Mittelwert und relative Varianz gegen die Referenz
+  auf der Leiter und auf einem 199-Punkte-Gitter, die Invarianz unter Reparametrisierung (und dass
+  die rohe Varianz sich dabei bewegt), Symmetrie und ihr Fehlen in beide Richtungen, die Schwelle
+  per Bisektion fuer **jedes G von 2 bis 64** samt Monotonie und Grenzwert, die G-Freiheit von
+  Teil (c)s 2/3, der Boden 2/(G(G-1)), der groesste Gewinn 49/13 bei 6/13, die stillen Gruppen,
+  10 Renderzustaende zellweise in DE und EN samt Spaltenreihenfolge und markierten Zeilen, die
+  Prosazahlen beider Sprachen mit **gegenseitig gelesener Fundstellenzahl**, die Richtung jedes
+  Faktors, die beiden korrigierten Prosastellen, Frage 5 und fuenf Fixtures mit Kontrolle.
+- **Mutationstest: 53 gefangen, 0 entkommen, 0 inert, 3 gruene Kontrollen**, Kontrolle vor und
+  nach dem Lauf gruen (Schlankfassung ~0,25 s je Lauf). Der erste Lauf hatte **8 Entkommer**, und
+  jeder nannte eine eigene Blindstelle: (1) ein Score, der am falschen Ausgang gelesen wird, ist
+  ein **konstanter Faktor** und in der relativen Varianz unsichtbar - seitdem wird auch der
+  Mittelwert gehalten; (2) die Klammer `Math.max(0, ...)` wird erst bei G = 64 gebraucht, bei
+  G = 8 landet die Summe auf exakter Null; (3) die erwarteten **Spaltenbeschriftungen** standen im
+  Guard als Lesung aus derselben Liste, die der Mutant vertauscht - jetzt stehen sie als eigene
+  Konstante; (4) bis (8) waren alle dieselbe Luecke: **Anwesenheit einer Zahl genuegt nicht**, weil
+  dieselbe Zahl im Beispiel mehrfach steht. Geschlossen ohne getippte Zahlen: die Fundstellenzahl
+  jeder Figur wird in **der anderen Sprache** gelesen, also faengt sie eine Aenderung in einer
+  Sprache, und die Forderung, dass die Schreibweise der Referenz ueberhaupt vorkommt, faengt eine
+  in beiden.
+- Die Toleranz des Zellenvergleichs ist gemessen statt angenommen: 1/128 bei G = 64 und p = 2/3
+  liegt genau auf der Rundungsgrenze und verbraucht **99,8004 %** des halben Anzeigeschritts, den
+  der Vergleich zulaesst; alles andere liegt weit darunter.
+- Unterwegs fingen aeltere Bloecke vier Stellen: die Reihenfolge der `formulaRefs`-IDs beider
+  Sprachen, eine Quelle (`l16`), die keine Lecture kuratiert, eine Prosazahl mit zu wenigen
+  Stellen (0,6316 gegen die angezeigten 0,631579) und die Zaehlungen des Akkordeon-Kommentars.
+- Kein Browsertest (unbeaufsichtigt gesperrt). Ersatz headless: alle 5 G-Zustaende des neuen Modus
+  in DE und EN gerendert und zellweise gelesen, EN auf deutsche Woerter geprueft; die volle Suite
+  rendert den Modus zusaetzlich durch `labMarkup`/`initLab` der Seite selbst in beiden Sprachen.
+- Volle Suite gruen: **133 Bloecke, exit 0**, 386 s (Kettenkopf 132).
+- Cache-Bump auf **v153**; README 122 -> 123 Formeln.
+- Commits: `2525f82` (Inhalt), `c49784c` (Report), `HEAD` (dieser Nachtrag).
+- **Naechster gemessener Kandidat:** L17 Zeile 555 (Std-Normalisierung als Laengenbias bezeichnet),
+  danach L14 Bloom (FP/(TP+FP) statt FPR). Push nach `origin/main` bleibt Entscheidung des Menschen.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v175 - 2026-11-16 - das Gruppenmittel zaehlt die eigene Antwort mit (A5 Gl. (24), endliches G)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 53 -> 54, gebaut auf dem Kettenkopf v174 (`0ff8b89`)
+  im zugewiesenen Worktree `trusting-bun-47f796` (Branch `claude/trusting-bun-47f796`, per
+  `git merge --ff-only` von v136 aufgeholt). Ahnenpruefung ueber alle `refs/heads` und
+  `refs/remotes`: keine Spitze ausserhalb des Kopfs; keine uncommittete Arbeit in den Worktrees der
+  juengsten Laeufe. Keine laufende Codex-Session. Commits: `3d558e1` (Inhalt), Doku als Folgecommit.
+- **v174s Kandidaten nachgemessen:** der A5-Format-Teilpunkt unter MaxRL ist hypothetisch (A5 §3.3
+  gibt keine Teilpunkte); L17 `max_rewards` hatte 0 Treffer und ist mit diesem Lauf geschlossen
+  (unter binaerem Reward exakt `rewards` = RFT); L17 Zeile 555 und L14 Bloom bleiben offen.
+- **Der Befund:** A5 §4.1.5, Gl. (20)-(24), S. 11: die Gruppenmittel-Baseline erhaelt den
+  Erwartungswert nur bis auf (G-1)/G. Die App nannte den Faktor nirgends (0 Treffer fuer (G-1)/G,
+  leave-one-out, RLOO). Lecture 16, Folie 35 ("pretty close to reinforce w/ leave-one-out") ist
+  exakt: r_j - mu = ((G-1)/G)(r_j - mu_-j). Das Lab `advantage-normalizers` druckte unter "G = 8 mit
+  Stichproben-Std · was dein Code rechnet" die Grenzwerte mit getauschter Std-Konvention (Dr. GRPO 1
+  statt 0,875; MaxRL 8 statt 4,8584 bei eta = 0,125; GRPO 2,8284 statt 2,1180), und der alte Guard
+  zertifizierte genau das. Allgemein (binaer, Z = G, eps -> 0): w_G(eta) =
+  E_{m~Bin(G-1,eta)}[A(1,m+1) - A(0,m)]; RFT 1, Dr. GRPO (G-1)/G, MaxRL (1 - (1-eta)^(G-1))/eta =
+  abgebrochene Reihe von 1/eta, < G - 1; GRPO symmetrisch, <= (G-1)/sqrt(G) = 2,4749 bei G = 8;
+  bei G = 2 sind alle Spalten flach.
+- **Lab `advantage-normalizers`, Gewichtungsmodus:** Regler "Gruppengroesse G" (2, 4, 8, 16, 64, inf;
+  Vorauswahl 8) statt der Std-Konvention; exaktes Gewicht bei endlichem G, Grenzfall bei inf;
+  RFT-Spalte; Kasten "Der Gruppenmittelwert zaehlt die eigene Antwort mit"; G-abhaengige Saetze;
+  MaxRL-Randverhaeltnis gerechnet (4,2511 bei G = 8 statt "genau das Siebenfache"); vierte
+  Kurzcheck-Frage (think_about_rft); Symbol mu, Symbol G, Formelzeile und Dr_GRPO-Urteil korrigiert.
+  Render coverage jetzt **21 Labs / 105.747 Zustaende**.
+- **Neue Formelkarte `group-mean-rescaling`** (DE/EN, Antwortschluessel, Seiten A5 S. 11, 28-29 ·
+  L16 S. 35 · L17 S. 7-8), kuratiert in L16 (nach `pruning-denominator`), L17 (nach
+  `grpo-advantage`), Concept `grpo-variants` (nach seiner Primer-Karte) und im Schnellpfad-Schritt
+  `a5-variants`. 121 -> **122 Formeln**. Akkordeon-Kommentar jetzt 122/377/115/140/381.
+- **Neuer Guard-Block `card group mean rescaling`** (32.607 Pruefungen): Referenz ueber ganze Gruppen
+  (jeder binaere Vektor bis G = 16, darueber K ~ Bin(G, eta)), anderer Rechenweg als das Lab;
+  geschlossene Formen, Schranken auf einem 199-Punkte-Gitter, Annaeherung an den Grenzfall,
+  Konventions-Kasten bei endlichem G, Identitaet je Antwort, Lecture 17s vier compute_deltas-Modi,
+  120 Lab-Gewichte, 60 Renderzustaende zellweise in DE und EN samt Spaltenreihenfolge, Kartenzahlen
+  in beiden Sprachen, Frage 4, fuenf Fixtures + Kontrolle. Der alte Block haelt nur noch den
+  Grenzfall und Symmetrie/Monotonie bei jedem G.
+- **Mutationstest: 54 gefangen, 0 entkommen, 0 inert, 2 Kontrollen gruen** (Schlankfassung, ~4 s je
+  Lauf). Vertauschte Spaltenbeschriftungen waren als Blindstelle absehbar (Zellen werden nach
+  Schluessel gelesen) und wurden vor dem Lauf mit einer Reihenfolgepruefung geschlossen.
+- Unterwegs fingen aeltere Bloecke: die Reihenfolge der englischen Formelkarten, die README-Zahl der
+  Formeln. Ein eigener Skriptfehler (der Ankerkommentar "Renderer guards" steht dreimal in der
+  Suite) brach vor dem Schreiben ab.
+- Volle Suite gruen: 132 Bloecke, exit 0, 331 s (Lauf vor der Reihenfolgepruefung) und
+  326 s (finaler Lauf auf dem Commit-Stand, neuer Block 32.607 Pruefungen).
+- Kein Browsertest (unbeaufsichtigt gesperrt). Ersatz headless: alle 60 Zustaende des
+  Gewichtungsmodus in DE und EN gerendert, EN auf deutsche Woerter geprueft.
+- Cache-Bump auf **v152**.
+- **Naechster gemessener Kandidat:** think_about_rfts zweite Teilfrage - bei G = 8 hat Dr. GRPO nur
+  fuer eta < 12/19 = 0,6316 die kleinere relative Varianz als RFT (bei eta = 0,875: 0,6786 gegen
+  0,0179); `baseline-variance` rechnet nur mit dem Orakel b = p. Danach L17 Zeile 555, L14 Bloom.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v174 - 2026-11-15 - die Antwort, die mehr Credit bekommt (Lecture 17s Sortier-Rewards)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 52 -> 53, gebaut auf dem Kettenkopf v173
+  (`87e7be2`) im zugewiesenen Worktree `suspicious-wilson-522915` (Branch
+  `claude/suspicious-wilson-522915`, per `git merge --ff-only` von v136 aufgeholt). Ahnenpruefung
+  ueber alle `refs/heads` und `refs/remotes`: keine Spitze ausserhalb des Kopfs; keine
+  uncommittete Arbeit in den Worktrees der juengsten Laeufe. Keine laufende Codex-Session.
+- **v173s erster notierter Hebel nachgemessen:** Lecture 17s `simple_task` (Trace-Zeilen 144-164)
+  und seine zwei Rewards (`sort_distance_reward`, Zeilen 254-261; `sort_inclusion_ordering_reward`,
+  Zeilen 264-276) kamen in der App null Mal vor, ebenso `simple_task` und `max_rewards`. A5 §3.3
+  stand nur als "keine Teilpunkte" in der App, ohne Begruendung.
+- **Der Befund:** Die Lecture inspiziert die sechs Werte nicht gedruckt (4, 1, 1 und 7, 3, 6) und
+  lobt den zweiten Reward fuer die dritte Antwort [0, 3, 1, 2] - genau diese ist unter ihm eine
+  Falle (keine Einzelaenderung verbessert, Ausweg-Ordnung 3), unter dem Distanz-Reward eine Stufe.
+  Satz: eine Einzelaenderung kann nie beide Nachbarpaare reparieren (Ordnung +1 hoechstens, fuer
+  jede Antwort), und auf einer Permutation kostet sie genau einen Inklusionspunkt - also ist jede
+  der 23 unsortierten Permutationen unverbesserbar. Ziffern 0-7: R_dist 0 Fallen/0 Plateaus, R_io
+  149 Fallen (2 strikt), R_bin 4.067 Plateaus. Aus [0, 3, 1, 2] ist eine bessere Ziehung unter R_io
+  und R_bin exakt gleich wahrscheinlich ((1 - eps)(eps/7)^3 = 2,6239e-6 bei eps = 0,1), aber nur
+  unter R_io sind 32,19 % schlechter. Trainingslauf (vocab 5, G = 10): Gruppen mit Signal 7,7181 %
+  binaer gegen 99,8692 % / 99,9682 %.
+- **Neue Formelkarte `partial-credit-landscape`** (DE/EN, Antwortschluessel, `l17`/`a5`), kuratiert
+  in der Lecture-17-Station (nach `grpo-advantage`) und im Concept `rl-setup` (nach
+  `expected-reward`). 120 -> **121 Formeln**.
+- **Neues Lab `reward-landscape`** ("Teilpunkte im Reward: Signaldichte gegen Fallen", Modul rlvr,
+  Lecture 17): Modus A (9 kuratierte Antworten x 3 eps, drei Reward-Spalten mit Reward, Anteil,
+  Zerlegung, Klasse, beste Einzelaenderung, Ausweg-Ordnung, P(besser), P(schlechter), P(mind. eine
+  bessere unter 10), dazu die Landschaftstabelle aller 4.096 Antworten), Modus B (G-Leiter 2-64:
+  Verteilung, mittlerer Anteil, P(Optimum), P(Gruppe ohne/mit Signal), Klassen der 125 Antworten,
+  die zwei anderen Trainingsprompts). Vier Kurzcheck-Fragen, LAB_CONCEPTS rl-setup/grpo,
+  objektives Lab. 64 -> **65 Labs**.
+- **Neuer Guard-Block `card partial credit landscape`** (18.897 Pruefungen): Prompt und drei
+  Antworten einmal aus dem Trace, die Rewards aus dessen Python transkribiert; Antworten per
+  Rekursion, Klassen per Nachbarschleife und globalem Maximum, Ziehungschancen ueber
+  Hamming-Abstaende, Gruppenchance ueber die alternierende Binomialreihe, binaere Stille gegen
+  p^G + (1 - p)^G; der Permutationssatz Aenderung fuer Aenderung; jede Prosa-Zahl aus der Referenz
+  in DE und EN (Karte, Antwortschluessel, Transferantwort, Notizen, Beobachtungstext, Frage 3); 68
+  Renderzustaende zellweise in beiden Sprachen, Klassen- und Zeilenwoerter gegen feste Woerter; fuenf
+  Fixtures und eine Kontrolle. Dazu Eintrag im Render-Sweep: **21 Labs / 104.947 Zustaende**.
+- **Mutationstest: 48 Mutationen gefangen, 0 entkommen, 0 inert, 2 Kontrollen gruen**
+  (Schlankfassung, ~1 s je Lauf). Der erste Lauf hatte 1 Entkommer (vertauschte
+  Zeilenbeschriftungen der Landschaftstabelle - die Zahlen stimmten, die Beschriftung las niemand)
+  und 1 inerte Mutation (mehrdeutiger Anker im Test selbst); beide geschlossen.
+- Unterwegs fingen aeltere Bloecke sechs Stellen: deutsche Woerter in den englischen Aliases, zwei
+  fehlende EN-Eintraege (`nur`, zwei Funktionsnamen), ein Identitaetseintrag `Position`, der auf der
+  Liste "in beiden Sprachen gleich" steht, die README-Versionszeile, der Akkordeon-Kommentar (jetzt
+  121/373/113/139/377) und **ein echtes rohes `<` im Karten-expr**, das `formulaMarkup` ungeescaped
+  einsetzt (jetzt `&lt;`). Der eigene Block fing eine eigene falsche Annahme (bei eps = 0,01 sind nur
+  3,66 % schlechter; geprueft wird jetzt "schlechter ueberwiegt besser um Groessenordnungen").
+- Kein Browsertest (unbeaufsichtigt gesperrt). Ersatz headless: beide Modi in DE und EN gerendert
+  und gelesen; Render-Sweep und englischer Render ueber den echten Uebersetzer in der vollen Suite.
+- Volle Suite gruen: **131 Bloecke, exit 0**, 319 s (Kettenkopf 130).
+- Cache-Bump auf **v151**; README 120 -> 121 Formeln, 64 -> 65 Labs.
+- Commits: `7092f2e` (Inhalt), `3c1f276` (Report).
+- Offen / naechste Hebel (gemessen, nicht gebaut): L17 Zeile 555 (Std-Normalisierung als
+  Laengenbias bezeichnet), L14 Bloom (FP/(TP+FP) statt FPR), L17 `max_rewards` (unter binaerem
+  Reward gleich RFTs Indikator, unter Teilpunkten "das Gruppenbeste, wie schlecht es auch ist"),
+  A5-Format-Teilpunkt c unter MaxRL (Gewicht 1/p -> (1 - c)/(c + (1 - c)p), gedeckelt bei
+  (1 - c)/c). Push nach `origin/main` bleibt Entscheidung des Menschen.
+
+## v173 - 2026-11-14 - der Nenner, der mitlernt (Lecture 17s freezing_parameters)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 51 -> 52, gebaut auf dem Kettenkopf v172
+  (`0b0ce71`) im zugewiesenen Worktree `quizzical-hodgkin-0f8596` (Branch
+  `claude/quizzical-hodgkin-0f8596`, per `git merge --ff-only` von v136 aufgeholt). Ahnenpruefung
+  ueber alle `refs/heads` und `refs/remotes`: keine Spitze ausserhalb des Kopfs; die Worktrees der
+  juengsten Laeufe (`modest-lamarr`, `dazzling-banach`) sauber. Keine laufende Codex-Session.
+- **v172s erster notierter Hebel nachgemessen:** Lecture 17, `freezing_parameters` (Trace-Zeilen
+  218-235) rechnet `ratio = p/p_old` mit p = p_old = sigma(w) bei w = 2 und inspiziert `w.grad`
+  einmal ohne, einmal mit `torch.no_grad` - die PDF druckt die Werte nicht: **0 und
+  1 - sigma(2) = 0,1192**. A5 schreibt dreimal, man muesse "a few lines to your training script"
+  ergaenzen, um `old_log_probs` zu rechnen, und nirgends, dass sie keinen Graphen tragen duerfen.
+  Die App meinte mit "eingefroren" ueberall nur den **Zeitpunkt** (Modus B, Vertrag "recompute");
+  `no_grad` stand nur in zwei fremden Zusammenhaengen, und `rl-memory-copies` behauptete
+  "an Speicher praktisch nichts" ohne die Bedingung, unter der das gilt.
+- **Der Befund, per PyTorch 2.11 bestaetigt:** grad rho = rho * (grad log pi_theta - grad log pi_old).
+  Eingefroren ist das am ersten inneren Schritt genau grad log pi_theta, also rechnen noclip, grpo
+  und gspo dort exakt den Gradienten von none (Gradientennorm identisch). Mit Graph am selben theta
+  ist rho als Funktion identisch eins: **Schritt 1 Gradient exakt 0 bei identischem Loss, Schritt 2
+  RuntimeError "modified by an inplace operation"** (der Old-Graph der zweiten Gruppe haengt an
+  Gewichten, die optimizer.step() veraendert hat). Vor jedem Schritt neu **und** mit Graph (oder
+  on-policy mit Graph): Gradient 0 an jedem Schritt, nie ein Fehler, die Policy bewegt sich nie.
+  Speicher: mit Graph haelt der Old-Forward mindestens M_logits(k = 1) = 262.144*V Byte fest -
+  genau den Tensor, den gradient_accumulation_steps = 32 teilen soll.
+- **Neue Formelkarte `ratio-freeze-gradient`** (DE/EN, Antwortschluessel, `l17`/`a5`), kuratiert in
+  der Lecture-17-Station (nach `grpo-advantage`), im Concept `off-policy` (nach `importance-ratio`)
+  und in `rlvr-systems` (nach `rl-memory-copies`). 119 -> **120 Formeln**. Lecture 17 bietet
+  jetzt auch das Lab `rlvr-system-transfer` an.
+- **Lab `rlvr-system-transfer` um Modus D erweitert** ("was eingefroren heisst - Zeitpunkt und
+  Graph"): train_batch_size (256/64/32/8) x Zeitpunkt x Graph = 16 Zustaende, exakt statt Modell;
+  Lecture 17s Beispiel (0 gegen 0,119203), die Schrittleiter des ersten Rollout-Batches, Schritte
+  mit Lernsignal, davon korrigiert, Abbruch, Lernschritte ueber den Lauf (6.400 / 6.400 gegen 0),
+  gleichzeitig lebende Old-Graphen; bei 256 sagt der Modus, dass der Zeitpunkt kein Regler ist.
+  Vierte Kurzcheck-Frage, fuenfter Irrtum im Lab-Text.
+- `rl-memory-copies` Beispiel (7) traegt jetzt die Bedingung "solange dieser Forward unter
+  torch.no_grad laeuft" (DE/EN).
+- **Neuer Guard-Block `card ratio freeze gradient`**: w einmal aus dem Trace, alles andere ueber
+  eigene Wege - zentrale Differenzen auf 33 w-Werten, die Identitaet auf 120 Softmax-Faellen, die
+  Schritt-1-Gleichheit von none/noclip/grpo/gspo auf 12 Sequenzen beider Vorzeichen (und ihr Ende,
+  sobald die Policy sich bewegt), ein Replay der Trainingsschleife mit Versionszaehler je
+  optimizer.step() gegen rsFreezePlan in allen 16 Zustaenden, 32 Renderzustaende zellweise
+  zurueckgelesen, Kartenzahlen feldgebunden in beiden Sprachen, vier Fixtures und eine Kontrolle.
+  Der Modus-C-Block zaehlt jetzt vier Modi, der Block `clip fraction` liest die
+  Kurzcheck-Aufloesung mit optionalem viertem Feld; Accordion-Kommentar auf 120/371/112/139/374.
+- **Mutationstest: 48 Mutationen gefangen, 0 entkommen, 0 inert, 2 Kontrollen gruen**
+  (Schlankfassung, 1,7 s je Lauf). Der erste Lauf hatte 3 Entkommer und 1 inerte Mutation, alle
+  echte Blindstellen: Erklaersatz der Speicherzeile ungeprueft; englische Statustexte ueber den
+  Sprachpack verglichen und damit selbstbestaetigend (jetzt Schluesselwort je Status, fremde
+  ausgeschlossen); `value="same"` steht auch in Frage 3 (jetzt im eigenen Select gelesen); eine
+  doppelt stehende EN-Phrase. Zwei redundante Ausdruecke in `rsFreezePlan` vorher entfernt statt
+  als aequivalent gezaehlt.
+- Kein Browsertest (unbeaufsichtigt gesperrt). Ersatz headless: Modus D in DE und EN gerendert und
+  gelesen; Render-Sweep und englischer Render ueber den echten Uebersetzer in der vollen Suite.
+- Volle Suite gruen: **130 Bloecke, exit 0**, 311 s (Kettenkopf 129); render coverage unveraendert
+  20 Labs / 104.569 Zustaende.
+- Cache-Bump auf **v150**; README 119 -> 120 Formeln.
+- **Gemessene naechste Hebel (nicht gebaut):** L17 Sortier-Rewards (dazu: konstante Antworten wie
+  [2, 2, 2, 2] bekommen 4 von 7, mehr als [7, 2, 2, 5] mit 3 - ein lokales Optimum), L17 Zeile 555
+  (Std-Normalisierung als Laengenbias bezeichnet), L14 Bloom (FP/(TP+FP) statt FPR).
+- Report: `tmp/deep-review-2026-11-14-claude.md`. Commit: `c8466dd` (Inhalt, Lab, Guard, Doku).
+  Kettenkopf ist der Branch `claude/quizzical-hodgkin-0f8596`.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v172 - 2026-11-13 - das Mass, das die Baseline nicht sehen kann (Lecture 17s zwei Zustaende)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 50 -> 51, gebaut auf dem Kettenkopf v171
+  (`9215211`) im zugewiesenen Worktree `modest-lamarr-feb5ac` (Branch
+  `claude/modest-lamarr-feb5ac`, per `git merge --ff-only` von v136 aufgeholt). Ahnenpruefung ueber
+  alle `refs/heads` und `refs/remotes`: keine Spitze ausserhalb des Kopfs; die Worktrees der
+  juengsten Laeufe (`dazzling-banach`, `wt171`) sauber. Keine laufende Codex-Session.
+- **v171s notierter Hebel nachgemessen und ausgemessen:** die `@inspect`-Zeilen der neun Traces
+  (312). L01, L02 (143,93 Tage; groesstes Modell auf 8 H100), L10 (Llama 2 13B komplett), L14
+  (Bloom, DSIR, LSH) sind abgedeckt, L06 ist hardwareabhaengig, L08 trivial. Die Luecken liegen
+  in Lecture 17.
+- **Der Befund:** Lecture 17 (Zeilen 84-100) begruendet die Baseline mit `torch.std([11, 9, 0, 2])`
+  = 5,323 gegen `torch.std([1, -1, -1, 1])` = 1,155. `torch.std` ist verschiebungsinvariant: fuer
+  **jede** Konstante c druckt es 5,3229, die "naive" Zahl ist also schon die mit dem globalen
+  Mittel 5,5 als Baseline. Der Schaetzer streut um die Null (Score je Zustand mit Mittelwert null),
+  also zaehlt das zweite Moment: E[(R - c)^2] = innerhalb 1 + zwischen 20,25 + Versatz (5,5 - c)^2.
+  Als Varianz: **51 ohne, 20,75 global, 0,5 je Zustand** (Faktoren 2,4578 und 102), Konstante 10:
+  41, vertauscht: 81,5. Das Lecture-Verhaeltnis 85/3 : 4/3 = 21,25 ist genau global gegen
+  zustandsweise. Policy: ein Logit je Zustand, pi(a1|s) = sigma(2 theta_s), Score +-1 (Autograd);
+  Monte Carlo 200.000 je Baseline trifft. Zustandsmittel = varianzoptimal nur bei Gleichverteilung
+  (bei q = 0,8: 9,4 statt 10,6).
+- **Warum v141 es als abgedeckt fuehrte:** `baseline-variance` ist ein Ein-Zustands-Modell und dort
+  tiefer als die Lecture (b* = 1 - p), traegt den Term zwischen den Zustaenden aber nicht - genau
+  den Grund fuer ein Gruppenmittel je Prompt. Die Karte `advantage` sagte dazu nur "reduziert
+  meist das Rauschen zwischen unterschiedlich schweren Prompts", ohne Zahl.
+- **Neue Formelkarte `baseline-two-states`** (DE/EN, Antwortschluessel, `l17`/`a5`), kuratiert in
+  der Lecture-17-Station und im Concept `policy-gradient` jeweils nach `advantage`. 118 -> **119
+  Formeln**.
+- **Lab `baseline-variance` um Modus C erweitert** ("Zwei Zustaende · Lecture 17s eigenes
+  Beispiel"): fuenf Baselines x vier n = 20 Zustaende, je Stichprobe Beitrag und Richtung, die
+  Zerlegung, Var_1, Var_n, Faktor gegen b = 0 und Lecture 17s `torch.std` daneben; vierte
+  Kurzcheck-Frage. Render-Sweep: Modus C registriert, zehn neue Anker, die 18 alten Anker tragen
+  den neuen (dort inerten) Regler - die volle Suite fing sie zuerst als "state not one the panel
+  can produce".
+- **Neuer Guard-Block `card baseline two states`**: Rewards einmal aus dem Trace, Score per finiter
+  Differenz, `torch.std` mit Bessel gegen die zwei gedruckten Zahlen (Populationsform druckt sie
+  nicht), Invarianz auf 161 Konstanten, Zerlegung und Unverzerrtheit auf 1.369 Baselines, Optimum
+  per Rastersuche bei q = 0,5 und 0,8, Modus C zellweise zurueckgelesen, Lab-Funktionen auf 841
+  Raster-Baselines, Kartenzahlen feldgebunden in beiden Sprachen.
+- **Mutationstest: 59 Mutationen, 56 gefangen, 2 Kontrollen gruen, 1 aequivalent, 0 inert**
+  (Schlankfassung 0,5 s je Lauf). Aequivalent: Versatz-Zeile mit b[1] statt b[0] - sie erscheint
+  nur fuer Konstanten, und das beweist der Block. Zwei Entkommer des ersten Laufs haben den Block
+  verschaerft (Raster fuer die Null-Beitraege; feldgebundene Phrasen statt Gesamttext).
+- **Kein Browsertest** (unbeaufsichtigt gesperrt). Ersatz headless: Render-Sweep und englischer
+  Render ueber den echten Uebersetzer, alle Modus-C-Zustaende.
+- Volle Suite gruen: **129 Bloecke, exit 0**, 306 s (Kettenkopf 128). Unterwegs fingen drei
+  aeltere Bloecke je einen echten Fehler: die Render-Sweep die 18 alten Anker ohne den neuen Regler,
+  `card numerals` die Aliasse "5.323 1.155" in der deutschen Karte (deutsch gelesen
+  Tausendergruppen, jetzt mit Komma), und `data value i18n` die Eigenschaft `title` der neuen
+  Lab-Daten - `tr(x.title)` haette den Scan auf 82 anderswo uebersetzte Titel ausgeweitet; jetzt
+  `heading`, der Scan haelt 723 Werte ueber 35 Eigenschaften. Accordion-Kommentar auf
+  119/369/111/139/372. Render coverage 20 Labs / **104.569** Zustaende (vorher 98.329).
+- Cache-Bump auf **v149**; README 118 -> 119 Formeln.
+- **Gemessene naechste Hebel (nicht gebaut):** L17 `freezing_parameters` (Gradient exakt 0 ohne
+  `no_grad`, sonst 1 - sigma(2) = 0,1192), L17 Sortier-Rewards (Teilpunkte: [0, 3, 1, 2] 1 gegen 6),
+  L17 Zeile 555 (Std-Normalisierung als Laengenbias statt Schwierigkeitsgewicht bezeichnet), L14
+  Bloom (`num_mistakes / (len(items) + num_mistakes)` ist FP/(TP+FP), keine FPR).
+- Report: `tmp/deep-review-2026-11-13-claude.md`. Commit: `558e8f7` (Inhalt, Lab, Guard, Doku).
+  Kettenkopf ist der Branch `claude/modest-lamarr-feb5ac`.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v171 - 2026-11-12 - die Zusicherung, die an ihren Seeds haengt (Lecture 14s MinHash-Toleranz)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 49 -> 50, gebaut auf dem Kettenkopf v170
+  (`ce70024`) im zugewiesenen Worktree `dazzling-banach-a1b04c` (Branch
+  `claude/dazzling-banach-a1b04c`, per `git merge --ff-only` von v136 aufgeholt, also **34
+  Versionen zurueck**). Der Branch `claude/deep-review-v171` existierte schon auf derselben SHA wie
+  v170, sein Scratchpad-Worktree war sauber und ohne Report: ein abgebrochener Lauf vom 11.11. ohne
+  Arbeit, nichts zu bergen. Ahnenpruefung ueber alle `refs/heads` und `refs/remotes`: keine Spitze
+  ausserhalb des Kopfs. Die uncommitteten Altstaende (Haupt-Checkout, `charming-mccarthy` 09.10.,
+  `xenodochial-jones` 28.09., `frosty-swirles` 17.08.) sind bekannt und unberuehrt.
+- **v170s notierter Hebel nachgemessen und bestaetigt.** Lecture 14 prueft ihr MinHash mit
+  `assert abs(estimated_jaccard - jaccard) < 0.01` ueber n = 100 Seeds von `mmh3.hash`, an
+  A = {1,2,3,4} und B = {1,2,3,5} mit J = 3/5. `estimated_jaccard` stand null Mal in der App, und
+  **keine Stelle bezifferte den Fehler der Schaetzung**: die MinHash-Karte nennt eine Komponente
+  „sehr verrauscht" und rechnet 80/100 = 0,8 ohne Streuung, `lsh-bands` sagt, nur MinHash sei eine
+  Schaetzung, und rechnet nur die Bandkurve. A4 verlangt die Verification auf dem *wahren* Jaccard,
+  und die App rechnete nie, warum.
+- **Der Inhalt:** die Treffer sind Bin(100, 3/5), der Standardfehler ist 0,0490, die Toleranz also
+  nur 0,2041 Standardfehler breit — und bei k = 100 ist 0,01 genau die Aufloesung 1/k, also laesst
+  das strikte < von 101 Trefferzahlen nur **X = 60** zu. Bei zufaelligen Seeds haelt die Zeile mit
+  **8,1219 %**. Sie haelt in der Lecture, weil die Seeds 0 bis 99 genau 60 Treffer geben; die
+  naechsten neun Hunderterbloecke geben 57, 64, 64, 53, 62, 67, 58, 58 und 57, keiner besteht.
+  Bei k = 1.000 haelt sie mit 46,0249 %, bei Lee+ 2021s k = 9.000 (derselbe Trace, Zeile 644) mit
+  94,5869 %; die Normalnaeherung sagt 9.220 fuer 95 %, exakt pendelt die Wahrscheinlichkeit wegen
+  des Gitters bis k = 9.300. **Die A4-Seite:** wer auf der Uebereinstimmungsrate statt auf dem
+  wahren Jaccard entscheidet, laesst bei k = 100 und τ = 0,8 ein Paar mit J = 0,75 in 9,9530 % der
+  Faelle durch und verpasst eines mit J = 0,85 in 10,6544 %.
+- **Extern verifiziert, nicht nur hergeleitet.** MurmurHash3 x86_32 zweimal implementiert (Python
+  und JS) und gegen **13 veroeffentlichte Vektoren** gehalten (SMHasher-Liste plus die beiden
+  `mmh3.hash("foo")`-Beispiele der mmh3-Dokumentation); damit ist die Lecture-Zeile mit ihrer
+  eigenen Hashfunktion nachgerechnet: Seeds 0 bis 99 geben **genau 60**. Ueber die erste Million
+  Seeds halten **840 von 10.000** disjunkten Bloecken (8,40 % gegen exakt 8,12 %), die Gesamtrate
+  ist 0,599171 — mmh3-Seeds verhalten sich wie unabhaengige Permutationen, die Praemisse der Lecture.
+- **Ein Befund, den erst der Mutationstest zeigte:** `<` → `<=` in der Zusicherung ist in
+  Gleitkomma **aequivalent**, weil 0,59 − 0,6 und 0,61 − 0,6 den Betrag 0,010000000000000009
+  haben. Das strikte < ist also nicht der Grund, warum 59 und 61 durchfallen — exakt gerechnet
+  liesse ≤ sie zu (dann 24,0345 %). Das steht jetzt in der Karte und ist vom Guard bewiesen.
+- **Neue Formelkarte `minhash-error`** (DE/EN, Antwortschluessel, Quellen `l14`/`a4`, Kategorie
+  Daten), kuratiert in der Lecture-14-Station und im Concept `dedup` jeweils nach `minhash`.
+  117 -> **118 Formeln**. Der Kurzcheck fragt, was ein eigener gruener Test mit dieser Toleranz
+  prueft und warum 0,02 kaum hilft (X = 59, 60, 61: 24,0345 %; drei Standardfehler: 99,7100 %).
+- **Lab `lsh-bands` um Modus C erweitert:** „Wie genau die Schaetzung ist", Regler k (4, 12, 100,
+  1.000, 9.000 — jede Stufe aus einer Quelle ausser 1.000), Seed-Block (0 bis 900) und τ;
+  **150 Zustaende**. Die Lecture-Zeile laeuft live mit MurmurHash3 im Browser (eine Million Seeds,
+  einmal je Sitzung, rund 40 ms), die Wahrscheinlichkeiten exakt aus der Binomialverteilung.
+- **`lsh-bands` in die Render-Sweep aufgenommen: 19 -> 20 Labs**, 95.857 -> **98.329** Zustaende im
+  englischen Render. Dafuer reichen die Stage-Funktionen jetzt ein Binding durch (`lshRead`), und
+  das Ausblenden laeuft ueber `.hidden` statt `style.display`, damit die Sweep die Reglergruppen
+  pruefen kann. Ausserhalb ihres Modus bieten Regler zwei Werte (2.472 statt 44.100 Zustaende).
+  Der aeltere Block `lsh-bands` verlangte Stage-Aufrufe ohne Argument und ist auf drei Stages mit
+  Binding nachgezogen.
+- **Werkzeugbefund:** in `runInNewContext` kostet jede globale Namensaufloesung (`Math`,
+  `Infinity`) ein Vielfaches — dieselbe Hashschleife lief dort in 3,2 s statt 41 ms. Ein lokaler
+  Alias `LSH_IMUL = Math.imul` drueckt sie auf 0,5 s; im Browser ist es ohnehin schnell.
+- **Neuer Guard-Block `card minhash error`** (6.361 Pruefungen): eigene MurmurHash3 in anderem Stil
+  gegen die 13 Vektoren und gegen die des Labs ueber 896 Strings aller Restlaengen; die Million
+  Flags byteweise gegen das Lab; jede Wahrscheinlichkeit **exakt in BigInt** (auch bei k = 9.000);
+  die Toleranz in ganzen Zahlen (|100X − 60k| < k) und der Gleitkomma-Vergleich an jedem k bis 1.000
+  und bei 9.000 als gleich bewiesen; die 95-%-Linie per Lanczos-lgamma bis k = 15.000 abgetastet;
+  alle 150 Zustaende in beiden Locales gerendert und zwoelf Zellen je Zustand zurueckgelesen; die
+  Kartenzahlen aus dem Modell abgeleitet und in beiden Sprachen in derselben Reihenfolge verankert.
+- **Mutationstest: 62 Mutationen in zwei Laeufen, 57 gefangen, 3 Kontrollen gruen,
+  2 aequivalent, 0 entkommen**, Kontrolllauf vor und nach jedem Lauf gruen, Schlankfassung rund
+  7 s gegen gut 4 min. Aequivalent sind `<` → `<=` (der Gleitkomma-Befund oben, jetzt Inhalt und
+  vom Guard ueber den ganzen Bereich bewiesen) und `length===1` → `<=1` im Verdikt (der Null-Zweig
+  steht davor; ersetzt durch `length===0` → `<0`, gefangen). Ein Anker war doppelt — dieselbe
+  Minimum-Zeile steht in einem anderen Lab — und wurde enger gefasst.
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz headless:
+  Render-Sweep und englischer Render ueber 20 Labs, dazu die 150 Modus-C-Zustaende in DE und EN.
+- Volle Suite gruen: **127 Bloecke, exit 0**, 297 s (Kettenkopf 126 Bloecke). Unterwegs fing der
+  aeltere Block `card numerals` ein Python-Literal `< 0.01` in der deutschen Karte; die Stelle ist
+  jetzt Prosa, das woertliche Zitat steht im Lab.
+- Cache-Bump auf **v148**; README 117 -> 118 Formeln; Quellkommentar der Accordion-Route auf
+  118/366/110/138/369.
+- **v170s offene i18n-Frage gemessen und geschlossen (zweiter Commit).** Gemessen ueber alle
+  Datenkonstanten, deren Eigenschaften ein Renderer als Wert an `tr()`/`localizedUi()` gibt, durch
+  den echten Uebersetzer: **11 deutsche Strings erreichten einen englischen Bildschirm** — sechs
+  `<option>`-Labels (`MBD_RULES`, `PS_BREAKS`, `SE_PROBES` ×2, `SE_TUNING` ×2) und fuenf Notizen
+  von `DH_HORIZONS`. Keine Sweep konnte sie sehen. Alle 11 uebersetzt; neuer Block `data value
+  i18n` haelt **703** Werte ueber 34 Eigenschaftsnamen fuer alle Labs, ein blinder Uebersetzer
+  markiert alle 703. Mutationstest 5 von 5 gefangen, Kontrolle gruen; ein erster Entkommer (eine
+  Konstante aus dem Scan genommen) ist durch die Forderung geschlossen, dass der Scan die 11
+  Funde selbst erreicht. **Nur gemeldet:** `FC_PUBLISHED` wird nirgends gelesen (tote Daten).
+  Volle Suite danach gruen: **128 Bloecke, exit 0**, 296 s.
+- Report: `tmp/deep-review-2026-11-12-claude.md`. Commits: `9583ea1` (Inhalt, Lab, Guard),
+  `1ff2257` (Datenwert-Uebersetzungen, Guard `data value i18n`, Doku). Kettenkopf ist der Branch
+  `claude/dazzling-banach-a1b04c`.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v170 - 2026-11-10 - die View, die nichts sagt (Lecture 2s Stride-Zusicherungen)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 48 -> 49, Branch `claude/deep-review-v170`, gebaut
+  auf dem Kettenkopf v169 (`267a6e5`). Der zugewiesene Worktree stand auf v136 (`781cdad` =
+  `origin/main`), also **33 Versionen zurueck**; der Kettenkopf war in einem anderen Worktree
+  ausgecheckt, deshalb `git worktree add -b` im Scratchpad. Ahnenpruefung ueber **alle**
+  `refs/heads` und `refs/remotes`: **keine** Spitze ausserhalb des Kopfs, der zugewiesene Branch ist
+  Vorfahre. Haupt-Checkout unberuehrt (6. Oktober), keine laufende Codex-Session.
+- **v169s notierte Achse ausgemessen, und beide genannten Kandidaten verworfen.** Die Assert-Achse
+  der neun Trace-PDFs hat 95 `assert`-Zeilen. `compression_ratio == 1` ist **bereits vollstaendig
+  abgedeckt** — das Lab `compression-ratio` zitiert die Zeile und rechnet sogar die Pointe aus (auf
+  reinem ASCII sind Byte- und Zeichen-Tokenizer an dieser Zahl nicht zu unterscheiden).
+  `get_memory_usage(torch.empty(12288 * 4, 12288)) == 2304 * 1024 * 1024` ist offen, aber duenn:
+  `numel · element_size` an GPT-3s Form, und die Einheitenfrage dahinter fuehrt die App schon
+  sauber (62 `GiB`, 160 `MiB`). Wieder ein Beleg fuer [[cs336-metric-is-a-suspicion]].
+- **Die Luecke lag im dritten rechnenden Cluster derselben Achse, den v169 nicht aufgefuehrt hatte:
+  Lecture 2s Stride- und View-Zusicherungen.** Gegen den Kettenkopf standen `is_contiguous`,
+  `same_storage`, `stride(0)`, `stride(1)`, die Fehlermeldung und der berechnete Index in beiden
+  Dateien **je null Mal**. Vorhanden war die Prosa samt Adressformel `base + i·stride_i + j·stride_j`
+  und **keine einzige gerechnete Zahl** — die Signatur aus [[cs336-inverted-question-gaps]].
+- **Der staerkste Teil des Befunds ist, dass die App auf der falschen Seite eines Quellenwiderspruchs
+  stand.** `DIAGNOSTIC` bot als **richtige** Antwort „view() schlaegt fehl, **weil die Strides nicht
+  mehr zusammenhaengend sind**". Das ist bei m = n falsch, und **A1 widerlegt es im eigenen
+  Handout**: `einstein_example3` ruft `view` auf einem nicht zusammenhaengenden Tensor auf und
+  bekommt mit den Strides (3.072, 32, 1, 1.024) eine Sicht zurueck. A2 braucht die Eigenschaft
+  dagegen wirklich und sichert sie: `assert x.is_contiguous()`. Vier Quellen, ein Widerspruch — und
+  ein Antwortschluessel, der die falsche Lesart zertifizierte ([[cs336-mutation-test-blind-spots]]).
+- **Der Inhalt ist, dass view nicht die Frage stellt, die man ihr unterstellt.** Nicht „ist dieser
+  Tensor zusammenhaengend", sondern „laesst sich die verlangte Form mit den vorhandenen
+  Schrittweiten beschreiben". Drei Regime: bei m = 1 oder n = 1 aendert sich nichts; **bei m = n
+  gelingt view, kopiert nichts und liefert still die transponierten Werte** (das Ergebnis teilt
+  sogar den Speicher mit dem Original); sonst wirft es. Die Ausnahme der Lecture ist kein Schutz,
+  sondern ein Gluecksfall ihres Beispiels: **2 ≠ 3**. Und der stille Fall ist kein Randfall — jede
+  T×T-Scorematrix und jede D×D-Projektion des Kurses liegt dort.
+- **Eine Zahl traegt beide Haelften: F = gcd(m−1, n−1) + 1**, die Zahl der Eintraege, die stehen
+  bleiben. `F = m·n` ist genau die Aussage „zusammenhaengend"; sonst sagt F, wie viele Werte eine
+  Pruefung unveraendert sieht. **Die praktische Pointe:** Position 0 und Position m·n − 1 sind fuer
+  **jedes** m und n feste Punkte, weil r = q = 0 und r = m−1, q = n−1 die Gleichung
+  r·(n−1) = q·(m−1) immer loesen. Bei 768×1024 bleiben von 786.432 Eintraegen genau **2** stehen —
+  und es sind `y[0,0]` und `y[−1,−1]`, die zwei Stellen, die ein Mensch zur Kontrolle ausdruckt.
+- **Die Koinzidenz, die die zwei Behauptungen trennt:** 2×3 und 3×3 lassen beide exakt 33,3333 %
+  stehen, und nur bei einem knallt es. Rate und Ausnahme sind also unabhaengig; im quadratischen
+  Fall ist die Rate exakt 1/m. Der Guard zeigt, dass das eine gewoehnliche Kollision ist und keine
+  Eigenschaft dieses Paars: **348** Formen des 40×40-Gitters teilen eine Rate mit einer anders
+  beurteilten Form. **Und `reshape` ist keine andere Regel:** es kopiert genau dann, wenn `view`
+  abgelehnt haette, repariert also die Ausnahme und nie die Reihenfolge — bei m = n kopiert es
+  nicht einmal.
+- **Extern verifiziert gegen PyTorch 2.11.0**, nicht nur hergeleitet: Lecture 2s Zusicherungen
+  laufen durch, **A1s `einstein_example3` wurde verbatim ausgefuehrt** (die Strides und das
+  Gelingen des letzten `view` sind gemessen), die drei Regeln stimmen an allen 144 waehlbaren
+  Zustaenden mit PyTorch ueberein und F ueber 1.600 Formen mit einer Brute-Force-Enumeration.
+  **PyTorch hat dabei einen eigenen Entwurf widerlegt:** der erste Ansatz behauptete, view gelinge
+  genau bei Zusammenhang — der quadratische Fall gelingt ohne, und das ist seither der Kern.
+- **Neue Formelkarte `view-order`** (DE/EN, Antwortschluessel, Quellen `l02`/`a1`/`a2`, Kategorie
+  Systems), kuratiert in der Lecture-2-Station und als Beziehung im Concept `pytorch-tensors`.
+  116 -> **117 Formeln**.
+- **Eine falsche Antwort korrigiert.** `DIAGNOSTIC`s Option nennt jetzt in beiden Sprachen die
+  Bedingung, die wirklich geprueft wird; die Erklaerung nennt den quadratischen Fall und verweist
+  auf die Karte. Die zweite, aehnliche Frage („Warum **kann** view(-1) nach transpose
+  **scheitern**?") ist korrekt und wurde nicht angefasst.
+- **Lab `pytorch-debugger` um einen dritten Modus erweitert, nicht umgebaut.** „Modus C: welche View
+  still danebengeht" mit drei Reglern (m, n, der Aufruf nach dem transpose), **144 Zustaende**; alle
+  drei Regler bewegen etwas, Regel gegen inerte Regler eingehalten **und vom neuen Block selbst
+  geprueft**.
+- **`pytorch-debugger` in die Render-Sweep aufgenommen: 18 -> 19 Labs, 69.937 -> 95.857 Zustaende.**
+  Das Lab war vorher von **keinem** Guard renderbar und in **keiner** Panel-Sweep — **deshalb
+  erreichten 15 deutsche Strings seines eigenen Panels einen englischen Bildschirm**, und nichts
+  sagte das. Alle 15 sind jetzt uebersetzt (PRD-Scope 11).
+- **Zwei Werkzeugbefunde nebenbei.** (1) `ptVerdicts` ist rein (gemessen: byte-identisch bei
+  Wiederholung und in umgekehrter Reihenfolge, `PT_FIXTURE` unveraendert), wurde aber bei jedem
+  Reglerwechsel sechsmal neu gerechnet; memoisiert faellt die Sweep von 101 s auf **4,4 s**.
+  (2) `declarationStart` kannte nur die weite `const NAME =`-Form — dieselbe Luecke, zu der
+  `sliceDeclaration` schon einen Kommentar traegt; `PT_D`, `PT_N`, `PT_STEPS` und `PT_LR` sind eng
+  geschrieben und sahen deshalb abwesend aus.
+- **Neuer Guard-Block `card view order`** (18.265 Pruefungen, Suite 125 -> **126 gruene Bloecke**):
+  jede Regel in beiden Richtungen ueber alle **1.600** Formen bis 40×40 statt nur der 36 des
+  Panels; **F auf zwei Wegen erreicht** (gcd gegen einen unabhaengig geschriebenen Euklid, und
+  Enumeration der Permutation), die beiden muessen an jeder Form uebereinstimmen; die beiden Ecken
+  durch dieselbe Enumeration als fest **bewiesen**; alle vier Aufrufe hier aus der Regel abgeleitet
+  und gegen das Lab an allen 144 Zustaenden gehalten; A1s Strides aus (64, 32, 32, 3) **hergeleitet**
+  statt getippt; alle 144 Zustaende gerendert, acht Zellen je Zustand zurueckgelesen, der Anteil
+  **aus den zwei Zahlen der Zelle selbst** nachgerechnet statt zweimal gerundet; 11 Tokens muessen
+  ausserhalb der Karte null Mal stehen — **33,3333 bewusst nicht dabei**, weil das ein nacktes
+  Drittel ist, das drei andere Karten zu Recht drucken.
+- **Mutationstest: 45 Mutationen, 42 echte, 41 von diesem Block gefangen, 0 entkommen,
+  0 unerklaert inert**, 3 Kontrollmutationen blieben gruen, Kontrolllauf vor und nach jeder
+  Mutation gruen. Schlankfassung 3,7 s gegen 284 s. **Zwei Entkommer geschlossen:** (1) `view(−1)`
+  gab `fixed` statt `total` zurueck und war **genuin inert** — die Funktion gelingt nur dort, wo der
+  Tensor schon zusammenhaengend ist, und dort ist F = m·n nach der dritten Behauptung der Karte;
+  die Gleichheit ist jetzt eine **gepruefte Invariante** des Regimes statt einer Koinzidenz zweier
+  Schreibweisen, und die Mutation wurde ersetzt. (2) Die Verdikt-Prosa war nur per **Fragment**
+  verankert: „Es knallt" ueberlebte eine geaenderte Interpunktion, die den englischen Zwilling
+  kostet. Jetzt sind alle vier Verdikt-Saetze als ganze Saetze verankert und muessen einen
+  ui-Eintrag haben. Eine Mutation (Lecture 2 verlaesst die Quellen) faengt der aeltere Block
+  `lecture guides`, dem diese Invariante gehoert.
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz headless:
+  die Render-Sweep faehrt **95.857 Zustaende ueber 19 Labs in beiden Sprachrichtungen**, dazu
+  `panel i18n` und `renderer i18n`. DE/EN-Paritaet der Karte: gleiche Felder, 6 `vars` beidseitig,
+  alle zehn Feld-Figurenfolgen identisch und in derselben Reihenfolge, **7 deutsche
+  Komma-Dezimalstellen gegen 7 englische Punkt-Dezimalstellen** nach Abzug der Code-Formen.
+- Volle Suite gruen: **126 Bloecke, exit 0**, 284 s (Kettenkopf 125 Bloecke, 237 s).
+  Cache-Bump auf **v147**; README 116 -> 117 Formeln; Quellkommentar der Accordion-Route auf
+  117/363/109/137/366.
+- Report: `tmp/deep-review-2026-11-10-claude.md`. Commit: `c688b7c` (Inhalt und Report zusammen).
+- Offener Rest fuer den Menschen: Push nach `origin/main` (steht weiter auf v136, inzwischen 34
+  Versionen zurueck). Die Assert-Achse ist damit an ihrem dritten und letzten rechnenden Cluster
+  abgearbeitet; was bleibt, sind Form- und Typzusicherungen ohne offene Frage. **Naechster
+  pruefbarer Hebel derselben Art:** Lecture 14s `assert abs(estimated_jaccard - jaccard) < 0.01`
+  ist die einzige `assert`-Zeile aller neun Traces mit einer **Toleranzkonstante**, also eine
+  Aussage ueber einen Schaetzfehler statt ueber einen Wert; `estimated_jaccard` kommt null Mal vor,
+  obwohl die App `minhash`, `jaccard` und `lsh-bands` fuehrt. **Notiert, nicht behoben:** ob
+  weitere der 45 Labs ausserhalb der Render-Sweep dasselbe i18n-Problem haben wie
+  `pytorch-debugger`, ist eine eigene, billig messbare Frage.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v169 - 2026-11-09 - der Gewinn, der zweimal gerechnet wird (Fusion hat zwei Buecher)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 47 -> 48, Branch `claude/deep-review-v169`, gebaut
+  auf dem Kettenkopf v168 (`ffe18db`). Der zugewiesene Worktree stand auf v136 (`781cdad` =
+  `origin/main`), also **32 Versionen zurueck**; `git switch` war nicht gesperrt, der Kettenkopf
+  wurde direkt ausgecheckt. Die Ahnenpruefung ueber **alle** `refs/heads` und `refs/remotes` fand
+  **keine** Spitze ausserhalb des Kopfs. Haupt-Checkout unberuehrt, keine laufende Codex-Session.
+- **Vier Achsen gemessen, bevor gebaut wurde**, weil v167 die Zahlen- und v168 die Begriffsachse
+  erschoepft haben. (1) **Problemabdeckung:** alle 122 eindeutigen `Problem (...)` der sechs
+  Assignment-PDFs stehen im Markup, keines fehlt; die Mentionszahl hat einen strukturellen Boden
+  bei 4 und unterscheidet deshalb nichts. (2) **v166s notierter Hebel A2 §8 wurde nachgemessen und
+  verworfen** - die Kommunikationsschranken sind vollstaendig abgedeckt (Formeln `ring-allreduce`
+  und `alternate-ring-allreduce`, ein Lab-Modus, der die Gleichungen (24) bis (30) dreimal
+  wiederverwendet); der `memory.md`-Eintrag war veraltet und ist korrigiert. (3) **Neue
+  Assert-Achse:** die neun Trace-PDFs sind ausfuehrbarer Python-Code mit **95 `assert`-Zeilen**, der
+  haertesten Form einer Lecture-Behauptung; der ganze Intensitaets-Cluster (`intensity == B`,
+  `round(accelerator_intensity) == 295`, `intensity == S*T/(S + T)`, `prefill_intensity == S/2`)
+  ist abgedeckt. (4) **Quellenabdeckung je Lecture:** die duennste Stelle ist **l06 mit 3 Formeln**
+  gegen 12 bei l02 - und dort lag die Luecke.
+- **Die Luecke: beide Quellen rechnen den Gewinn der Kernel-Fusion aus, in zwei verschiedenen
+  Buechern, und keines der beiden stand in der App.** Lecture 6 zaehlt unter „keep track of
+  reads/writes" die fuenf Schritte eines naiven Softmax ab und summiert selbst zu
+  `5MN + M reads, 3MN + 2M writes`, haelt das gegen `MN reads, MN writes` und notiert
+  „speedup of 4x!". A2 §3.1 antwortet auf dieselbe Frage mit der Liste der Tensoren, die Autograd
+  fuer eine RMSNorm aufhebt - sechs Eintraege, drei in voller Aktivierungsgroesse -, §3.1.1 mit
+  derselben Liste nach `torch.compile`: drei Eintraege, einer in voller Groesse. Gegen den
+  Kettenkopf standen `5MN`, `3MN`, `8MN`, `MKN`, `next_power_of_2`, `saved_tensors` und `pack_hook`
+  in beiden Dateien **je null Mal**.
+- **Der staerkste Teil des Befunds ist, was stattdessen dastand.** Die einzige bezifferte
+  Fusionsaussage der App war ein **erfundenes Rundbeispiel** im Concept `fusion-tiling` (ein
+  100-MB-Tensor, 600 MB gegen 200 MB), daneben die qualitative Zusammenfassung „Kernel Fusion
+  reduziert Zwischenverkehr zum HBM" - eine Aussage ohne Zahl, die Signatur aus
+  [[cs336-inverted-question-gaps]]. Und die App **kennt die beiden Sektionen**: der `purpose` von
+  `activation-ledger` sagt „§3.1 schaut in eine RMSNorm, §3.1.1 fusioniert sie" - sie benutzt die
+  beiden als Abgrenzung dafuer, was §3.2 zaehlt, und zaehlt sie selbst nie.
+- **Der Inhalt sind nicht die Faktoren, sondern dass es zwei sind und sie an verschiedenen Groessen
+  haengen.** Verkehr (8N + 3)/(2N) = 4 + 3/(2N): **M kuerzt sich exakt heraus**, Grenze 4 **von
+  oben**. Speicher (3MN + 2M + N)/(MN + M + N): haengt sehr wohl an M, Grenze 3 **von unten**,
+  Abstand (M + 2N)/(MN + M + N). b ist in beiden exakt frei und bewegt jede Bytezahl. Bei A2s Form
+  (M = B·T = 2.048, N = D = 2.560, FP32): 167.796.736 gegen 41.943.040 Bytes = **4,0005859375**;
+  62.941.184 gegen 20.989.952 Bytes = **30.733/10.249 = 2,9986340131**, Abstand zu 3 exakt
+  **14/10.249**. Alles exakte Rationalzahlen, keine Toleranzkonstante, kein Seed.
+- **Zwei Pointen.** Erstens ist die 4 der Lecture eine **Grenze und kein Wert**: der Faktor ist bei
+  jedem endlichen N echt groesser als 4, bei N = 6 genau 4,25, und erreicht 4 nie. Zweitens stehen
+  die beiden Buecher bei **M = 1 maximal auseinander** - Verkehr 4,0005859375, Speicher **exakt 2**,
+  weil dann die Gewichtszeile so gross wie die Aktivierung ist und (4N + 2)/(2N + 1) = 2 fuer jedes
+  N gilt. Dieselbe Fusion, Faktor 2 gegen Faktor 4. Dazu die Vorbedingung, an der das Ideal haengt,
+  und die die Lecture selbst als `assert num_cols <= BLOCK_SIZE` hinschreibt: mit
+  `next_power_of_2(2.560)` = 4.096 startet der Kernel 1.536 maskierte Lanes, **37,5 % Leerlauf, die
+  in keinem der beiden Buecher vorkommen** (knapp ueber einer Zweierpotenz 49,975586 %).
+- **Neue Formelkarte `fusion-ledger`** (DE/EN, Antwortschluessel, Quellen `l06` und `a2`,
+  Kategorie GPU), kuratiert in der Lecture-6-Station und als Beziehung im Concept
+  `fusion-tiling`. 115 -> **116 Formeln**.
+- **Lab `kernel-contracts` um einen dritten Modus erweitert, nicht umgebaut.** „Modus C: was Fusion
+  wirklich spart" mit drei Reglern (Zeilen M, Zeilenlaenge N, Bytes je Element), die **alle drei
+  jede Bytezahl bewegen und keinen der beiden Faktoren** - der Leser dreht drei Knoepfe und sieht,
+  dass M den einen Faktor nicht anfasst und den anderen sehr wohl. Regel gegen inerte Regler
+  eingehalten und **vom neuen Block selbst geprueft**.
+- **Eine Ordnungs-Assertion eines aelteren Blocks praezisiert.** `card tile group order` verlangte,
+  dass `tile-group-order` **letztes** Element von l06s und von `fusion-tiling`s Formelliste ist;
+  gemeint war „es ist die neueste Karte", und das hoerte auf zu stimmen, sobald eine neuere dazukam.
+  Die Pruefung sagt jetzt, was sie meint: die Karte muss nach den Karten stehen, auf denen sie
+  aufbaut. Die Lehre aus [[cs336-audit-status]] ist damit eingetreten statt nur gegriffen.
+- **Neuer Guard-Block `card fusion ledger`** (3.634 Pruefungen, Suite 124 -> **125** gruene
+  Bloecke): Lecture 6s fuenf Schritte in beide Richtungen (jedes Paar gegen seine Zeile *und* die
+  fuenf gegen die Summen, zu denen die Lecture sie selbst addiert - nur die Summen zu pruefen haette
+  eine Verschiebung zwischen zwei Schritten durchgelassen); beide Buecher hier neu geschrieben statt
+  importiert und an allen 90 Zustaenden gegen die app-eigenen Funktionen gehalten; jede Freiheit in
+  beiden Richtungen; beide Schranken mit Richtung *und* exakter Groesse; A2s gedruckte Zahlen aus der
+  allgemeinen Formel reproduziert statt getippt; `next_power_of_2` als Eigenschaft geprueft; alle 90
+  Zustaende gerendert und jede Zelle aus dem Markup zurueckgelesen; die zehn unterscheidenden Zahlen
+  muessen ausserhalb der Karte in beiden Dateien null Mal stehen, und der Schnitt muss nachweislich
+  etwas entfernt haben.
+- **`kernel-contracts` in die Render-Sweep aufgenommen**: 17 -> **18 Labs**, 33.487 -> **69.937
+  Zustaende** in beiden Sprachrichtungen. Das Lab war vorher **von keinem Guard der Datei
+  renderbar**, obwohl es 25 Punkte von A2 beantwortet. Suite dadurch 163 s -> 237 s.
+- **Mutationstest: 58 Mutationen, 55 echte, 55 gefangen, 0 entkommen, 0 unerklaert inert**, 3
+  Kontrollmutationen blieben gruen, Kontrolllauf vor und nach gruen. Schlankfassung 0,5 s gegen
+  237 s. **Zwei echte Entkommer des ersten Durchgangs geschlossen:** (1) zwei Bytebreiten genuegten
+  dem Guard - an zwei Punkten ist „frei von b" nicht von „zufaellig gleich" zu unterscheiden, jetzt
+  werden drei verlangt; (2) **die Verdikt-Prosa des Labs war unbewacht** - „lies strictly below 3"
+  liess sich zu „lies around 3" abschwaechen, weil der Satz ein UI-String und kein Kartenfeld ist
+  und die Kartenpins ihn nicht sehen. Neue Blindstelle fuer
+  [[cs336-mutation-test-blind-spots]].
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz headless:
+  alle 90 Zustaende in beiden Locales, 3.874 Zeichen je Render, kein `undefined`/`NaN`/Template,
+  jede Zelle zurueckgelesen; dazu `english render` ueber 69.937 Zustaende und `panel i18n`.
+  DE/EN-Paritaet der Karte: gleiche Felder, 6 `vars` beidseitig, **454 Ziffern in beiden**.
+- Volle Suite gruen: **125 Bloecke, exit 0**, 237 s. Cache-Bump auf **v146**; README 115 -> 116
+  Formeln; Quellkommentar der Accordion-Route auf 116/360/108/136/363.
+- Report: `tmp/deep-review-2026-11-09-claude.md`. Commit: `c08ab4a` (Inhalt und Report zusammen).
+- Offener Rest fuer den Menschen: Push nach `origin/main` (steht weiter auf v136). Die Assert-Achse
+  ist mit diesem Lauf nur an ihrem Intensitaets-Cluster abgetastet, nicht ausgemessen. Naechster
+  pruefbarer Hebel derselben Art: die uebrigen rechnenden Asserts der Traces, insbesondere
+  `compression_ratio == 1` (Lecture 1, und die App fuehrt dafuer schon das Lab
+  `compression-ratio`, was die Pruefung billig macht) und
+  `get_memory_usage(torch.empty(12288 * 4, 12288)) == 2304 * 1024 * 1024`.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v168 - 2026-11-08 - die Konstante, deren Exponent nirgends steht (Lecture 11s scale_depth)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 46 -> 47, Branch `claude/deep-review-v168`, gebaut
+  auf dem Kettenkopf v167 (`e0ec86f`). Der zugewiesene Worktree stand auf v136 (`781cdad` =
+  `origin/main`), also **31 Versionen zurueck**; der Kettenkopf war in einem anderen Worktree
+  ausgecheckt und dort sauber (letzte Beruehrung 23 h alt, keine laufende Codex-Session), deshalb
+  wurde ueber `git worktree add -b` im Scratchpad gearbeitet. Die Ahnenpruefung ueber **alle**
+  `refs/heads` und `refs/remotes` fand **keine** Spitze ausserhalb des Kopfs; der zugewiesene
+  Branch ist Vorfahre von v167. Haupt-Checkout unberuehrt.
+- **v167s notierter Hebel wurde nachgemessen und verworfen.** Lecture 3s Konsens-Tabellen
+  (Vokabulargroessen) sind tatsaechlich eine Referenztabelle ohne Rechenweg - v167 hatte das selbst
+  so eingeschaetzt, und die Pruefung bestaetigt es. Stattdessen wurde v167s Klassenaussage ernst
+  genommen: offen sind nur noch Lecture-Aussagen **ohne** Zahl.
+- **Das Analogon zum Zahlen-Sweep, auf Begriffe gefahren.** Alle `snake_case`- und
+  `CamelCase`-Token ab sechs Zeichen aus den 23 Quell-PDFs gegen `index.html` + `i18n-en.js`:
+  **849 Token fehlen**, fast alles Rauschen (Bibliotheksnamen, Datensaetze, Paper-Slugs). Vier
+  Treffer stammen aus Lecture 11: `init_std`, `init_base`, `model_size`, `scale_depth`. Drei davon
+  sind Einsetzzahlen. `scale_depth` ist es nicht.
+- **Die Luecke.** Lecture 11s MiniCPM-Folie druckt „Scale_emb = 12, scale_depth = 1.4,
+  init_std = 0.1, lr = 0.01". `scale_depth` kommt in **allen 17 Vorlesungs-PDFs genau einmal** vor,
+  als dieses Literal, und der Exponent, den es multipliziert, steht auf keiner Folie - ohne ihn sagt
+  die Konstante, *wo* der Stream landet, nicht *ob* er mit der Tiefe irgendwo landet. Gegen den
+  Kettenkopf: `scale_depth`, `MiniCPM` und `Cerebras` je **null Mal** in beiden Dateien.
+- **Der staerkste Teil des Befunds ist ein gedruckter Ausschluss.** Das Wort „Tiefenskalierung"
+  stand in `index.html` **genau einmal**: im Fallstrick der Karte `mup-transfer` („gilt nicht
+  automatisch fuer andere Optimizer, Tiefenskalierung oder anders definierte Parameterrollen").
+  Die App nennt die Tiefenskalierung also einmal, um sie auszuschliessen. Die Breitenseite ist voll
+  ausgebaut (`mup-derivation`, `mup-transfer` ueber r = M/M_0), `scaling-transfer` ist der
+  IsoFLOPs-Offset-Fit und hat keine Tiefenachse. Umkehrung der Signatur aus
+  [[cs336-metric-is-a-suspicion]]: nicht ein Versprechen, sondern ein Dementi markiert das Loch.
+- **Neue Formelkarte `depth-residual-scaling`** (DE/EN, Antwortschluessel, Quellen `l11`/`a1`,
+  Kategorie Scaling), kuratiert in der **Lecture-11-Station** (ihr Render-Zuhause) und als Beziehung
+  im Concept `pre-post-norm`. **Beim Zaehlen aufgefallen und praezisiert:** eine Konzeptseite rendert
+  nur die Formeln, die die Lecture kuratiert, *aus der der Leser kommt*. Lecture 3 kuratiert diese
+  Karte nicht, also erscheint sie auf `pre-post-norm` nicht auf dem Standardpfad - deshalb blieb die
+  Zahl „136 auf Konzeptseiten" unveraendert. Kein Defekt, sondern bestehende Praxis: 36
+  Konzept-Formel-Eintraege verhalten sich schon so. Die naheliegende Reparatur (die Karte zusaetzlich
+  in Lecture 3 kuratieren) ist geprueft und **verworfen**, weil alle 107 von Lectures kuratierten
+  Formeln ihre Lecture selbst in `sources` nennen und Lecture 3 nicht in den Quellen dieser Karte
+  steht. Beide Haelften sind im Guard gepinnt.
+- **Der Inhalt ist nicht die Konstante, sondern welches Gesetz ihr Exponent schlagen muss.** Mit
+  alpha = s*L^(-p): kohaerent (Laengen addieren) 1 + L*alpha*cos theta, L-frei bei **p = 1** mit
+  1,7000000000; inkohaerent (Quadrate addieren) sqrt(1 + L*alpha^2), L-frei bei **p = 1/2** mit
+  1,7204650534. Beide Fehlerbilder benannt: p = 1/2 kohaerent waechst weiter (3,4249 -> 7,8586,
+  Faktor 2,294560), p = 1 inkohaerent **stirbt** (1,078579 / 1,010157 / 1,000638 bei 12 / 96 / 1536
+  Bloecken), p = 0 laeuft unter beiden weg. Eindeutigkeit gemessen: ueber 12 -> 1536 Bloecke bewegt
+  sich der inkohaerente Stream bei p = 0,45 um 1,202801, bei p = 0,55 um 0,876125, bei p = 0,5 um
+  exakt 1,000000.
+- **Die Pointe ist eine Koinzidenz, und sie wird ausgerechnet.** Die beiden L-freien Werte liegen
+  **1,2038 %** auseinander, an einem Modell nicht zu trennen - aber das ist eine Eigenschaft dieser
+  Konstante: sqrt(1 + s^2) = 1 + s*cos theta gilt genau bei s = 2*cos theta/(1 - cos^2 theta), bei
+  60 Grad also bei **s = 4/3**, und beide Seiten stehen dort exakt auf **5/3**. MiniCPMs 1,4 ist
+  genau das **1,05-fache** davon. Trennen kann sie nur die Tiefe.
+- **Eine Korrektur am eigenen Entwurf, durch Messung erzwungen.** Der erste Entwurf begruendete die
+  Breitenabhaengigkeit mit „unabhaengige Richtungen sind nur annaehernd orthogonal" und druckte zwei
+  gezogene Zahlen. Beides war nicht haltbar: E|x|^2 = 1 + L*alpha^2 gilt **exakt in jeder Breite**,
+  weil die gemischten Terme im Erwartungswert verschwinden (nachgemessen bei d = 16/64/512/4096).
+  Die Breite kommt erst bei der **mittleren Laenge** ins Spiel - eine Jensen-Luecke, die von
+  8,286542 % bei d = 2 auf 0,307008 % bei d = 64 faellt und sich je Verdopplung halbiert. Die
+  gezogenen Ziffern sind durch eine **exakte Enumeration** ersetzt (Beitraege aus den 2d signierten
+  Achsen, alle (2d)^L Zustaende), also ohne Toleranzkonstante und ohne Seed.
+- **Lab `ablation-controls` um einen dritten Modus erweitert, nicht umgebaut.** „Was eine
+  Tiefenkonstante skaliert" mit drei Reglern: s (1,4 / 4/3 / 0,7), p (0 / 1/2 / 1) und **das
+  Additionsgesetz als eigener Regler**. Das ist der didaktische Kern: der zweite Modus desselben
+  Labs rechnet ein *kohaerentes* Modell, aus dem der **falsche** Exponent folgt (p = 1). Das Lab
+  zeigt korrekt ein Gesetz, aus dem die falsche Schlussfolgerung faellt - deshalb ist das Gesetz
+  hier ein Regler. Eine Brueckenzeile sagt das ausdruecklich. Die Regel gegen inerte Regler ist
+  eingehalten (`abDepthFields` versteckt ausserhalb seines Modus) **und vom neuen Block selbst
+  geprueft**.
+- **Neuer Guard-Block `card depth residual scaling`** (827 Pruefungen, Suite 123 -> 124 gruene
+  Bloecke). Beide Gesetze unabhaengig neu geschrieben und gegen die app-eigenen Funktionen gehalten
+  (3 Konstanten x 3 Exponenten x 6 Sprossen); L-Freiheit **in beiden Richtungen** (richtiger
+  Exponent auf 1e-12 still, 9 Nachbarn bewegen ihn); die Koinzidenz als Gegenbeispiel gerechnet; das
+  inkohaerente Gesetz durch exakte Enumeration ueber 6 Breiten und 2 Tiefen samt Jensen-Luecke mit
+  beiden Enden; **alle 108 Zustaende** des neuen Modus in beiden Sprachen gerendert, jede Zelle aus
+  dem Markup zurueckgelesen, das L-frei-Urteil muss der gerechneten Spannweite folgen.
+  `ablation-controls` war vor diesem Block von **keinem** Guard der Datei renderbar.
+- **Mutationstest: 65 Mutationen, 62 gefangen, 0 entkommen, 0 unerklaert inert**, 3
+  Kontrollmutationen in bewusst ungebundenen Feldern (DE-Titel-Interpunktion, DE-Alias-Reihenfolge,
+  EN-`read`-Formulierung) blieben gruen, Kontrolllauf vor und nach jedem Durchgang gruen.
+  Schlankfassung 0,45 s gegen 103 bis 199 s. **Sieben echte Entkommer des ersten Durchgangs wurden durch
+  Nachschaerfen geschlossen:** eine gelesene Konstanten-/Exponentenliste, von der nichts verlangt
+  wurde; eine ungepinnte Leiter; eine invertierte Spannweite (am L-freien Exponenten beidseitig 1,
+  also unsichtbar, bis die gedruckte Zahl zurueckgelesen wurde); ein umbenannter Modus-Wert, den
+  Panel und Switch nie gegeneinander prueften; und `mup-derivation` -> `mup-derivations`, das eine
+  **Fundstellenzaehlung als Suffix unterlaeuft** - jetzt muss jede genannte ID existieren.
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz headless
+  in beiden Sprachen: Karte DE 12.825 / EN 12.302 Zeichen, **804 Ziffern in beiden**, 9 `vars`-Zeilen
+  in beiden, 58 Komma- gegen genau 58 Punkt-Dezimalstellen, kein `undefined`/`NaN`/Template, kein
+  leeres Feld, kein deutsches Wort im englischen Render; Lab 18 Zustaende je Sprache (88.082 bzw.
+  84.704 Zeichen, laengster 4.928), Tagpaare ueberall balanciert, 46 gegen 46 Dezimaltrenner,
+  0 Leckagen.
+- Cache-Bump auf **v145** (sw.js zweimal, index.html einmal, README); README 114 -> 115 Formeln.
+- Volle Suite gruen: **124 Bloecke**, exit 0. Laufzeit **103 bis 199 s** ueber drei vollstaendige
+  Laeufe derselben Datei auf derselben Maschine - die Suite schwankt um Faktor 1,9, eine einzelne
+  Zeitangabe ist fuer sie keine Kennzahl. Quellkommentar der Accordion-Route auf 115/358/107/136/361.
+- Report: `tmp/deep-review-2026-11-08-claude.md`. Commits: `2afcfbc` (Inhalt), `0c270fa` (Report).
+- Offener Rest fuer den Menschen: Push nach `origin/main` (steht weiter auf v136). Die Begriffsachse
+  ist mit diesem Lauf so ausgemessen wie die Zahlenachse mit v167: von 849 fehlenden Token war genau
+  einer ein Hebel. Die drei Nachbarkonstanten derselben Folie (`init_std` = 0,1, `scale_emb` = 12,
+  `init_base` = 0,08) sind bewusst **nicht** aufgenommen - Einsetzzahlen ohne offene Frage. Naechster
+  pruefbarer Hebel derselben Art: Lecture 11s eigene Aussage, dass MiniCPM die Luecke zwischen
+  groesstem Suchmodell und Ziellauf mit **~5x** ueberbrueckt - eine Verhaeltniszahl ohne Rechnung in
+  der App, fuer die [[cs336-extrapolation-lever-arm]] das Werkzeug schon hat.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v167 - 2026-11-07 - das Byte, das es in zwei Formen gibt (Lecture 2s FP8-Zeile)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 45 -> 46, Branch `claude/deep-review-v167`, gebaut
+  auf dem Kettenkopf v166 (`3a40ede`). Der zugewiesene Worktree stand auf v136 (`781cdad` =
+  `origin/main`), also **30 Versionen zurueck**; `git switch` war nicht gesperrt, der Kettenkopf
+  wurde direkt ausgecheckt. Die Ahnenpruefung ueber **alle** `refs/heads` und `refs/remotes` fand
+  **keine** Spitze ausserhalb des Kopfs. Haupt-Checkout unberuehrt, keine laufende Codex-Session.
+- **Der Hebel aus v166 war schon geschlossen, und das war der erste Befund.** v166 nannte als
+  naechsten Hebel A1s `transformer_accounting` (c)/(d). Nachgemessen: der Modus B des Labs
+  `transformer-ledger` deckt (d) und (e) seit v106 vollstaendig ab, mit den Anteilszahlen
+  (27,1037 % -> 4,6828 % fuer den Kopf) in beiden Sprachen. Ebenso schon geschlossen: A2 §8s
+  Kommunikationsschranken, die das Lab `comm-crossover` samt 2D-Modus, Overlap-Schalter und dem
+  Viertel-Faktor traegt. **Die Notiz in `memory.md` war veraltet** und ist korrigiert.
+- **Danach vier mechanische Sweeps, die alle leer ausgingen** - und genau das ist der
+  Zwischenbefund, der die Suche umgelenkt hat:
+  1. **Alle 122 Problemnamen** der sechs Handouts gegen `index.html`: **keiner fehlt**.
+  2. **Jede Handout-Konstante** mit drei oder mehr Stellen, je Problem extrahiert und gegen beide
+     Dateien geprueft (mit Punkt- und Komma-Gruppierung): die 20 Treffer sind ausnahmslos
+     Jahreszahlen, arXiv-IDs, Ports und zwei verlorene Hochstellungen (`1023` = 10²³,
+     `10242` = 1024²).
+  3. **Die Schnellpfad-Partition**: sie ist seit laengerem per `HANDOUT_PROBLEMS` und
+     `QUICK_PATH.later` vollstaendig und wird vom Block `quick path` erzwungen - jedes Problem
+     genau einmal Kern oder "spaeter" mit Grund, inklusive der 16 Supplement-Probleme.
+  4. **Alle 17 Lecture-PDFs** nach Zahlen mit vier oder mehr Stellen durchgesiebt: 33 Fehlstellen,
+     32 davon Rauschen (URLs, PTX-Konstanten, Code-Points, Portnummern, `ord(" ") == 127757`).
+- **Die eine echte Luecke war die 33. Fehlstelle.** Trace Lecture 2, Zeile 155 des gedruckten
+  Abschnitts `tensors_dtypes`: „H100s support two variants of FP8: E4M3 (range [-448, 448]) and
+  E5M2 ([-57344, 57344])". `E4M3`, `E5M2` und `57344` kamen in `index.html` und `i18n-en.js`
+  **null Mal** vor; das Einzige zu FP8 war der Glossareintrag „8-Bit-Gleitkommaformat mit sehr
+  geringer Praezision und begrenztem Wertebereich" - ein Satz ohne eine einzige Zahl. Die Sprosse
+  darueber war dagegen voll ausgebaut (Lab `mixed-precision` mit echter FP16-/BF16-Arithmetik,
+  65.504, 6,103515625·10⁻⁵, zehn gegen sieben Mantissenbits).
+- **Neue Formelkarte `float-format-range`** (DE/EN, Antwortschluessel, Quellen `l02`/`a2`,
+  Kategorie Numerik), kuratiert in Lecture 2 und im Concept `pytorch-tensors` hinter
+  `memory-state` - dort, wo die Bytes je Parameter schon gezaehlt sind und die Frage „was passt in
+  ein Byte" als Naechstes kommt. `matmul` bleibt der Primer der Seite.
+- **Die Regel:** x_max = 2^(e_top − bias)·m_top mit bias = 2^(E−1) − 1, dazu
+  x_norm = 2^(1−bias), x_sub = 2^(1−bias−M) und ulp(1) = 2^(−M). Alle fuenf Formate des Kurses
+  fallen daraus: FP32 3,4028·10³⁸, BF16 3,3895·10³⁸, FP16 65.504, E5M2 57.344 und E4M3 448 - die
+  zwei Zahlen der Folie fallen aus der Rechnung statt aus einer Tabelle.
+- **Die Pointe ist die Konvention, nicht die Ziffer.** Dieselbe IEEE-Regel
+  x_max = 2^(2^E − 2 − bias)·(2 − 2^(−M)) trifft FP32, BF16, FP16 und E5M2 **exakt** und gibt fuer
+  E4M3 2⁷·1,875 = **240** statt 448 - **Faktor 1,8667 = 28/15 zu klein**. Vier von fuenf Formaten
+  bestaetigen die Regel; das fuenfte bricht sie, und nicht um eine Rundung, weil E4M3 keine
+  Unendlichkeit hat und nur das Muster S.1111.111 an NaN opfert. Wer die Regel am 16-Bit-Teil
+  dieser App prueft, bekommt dreimal recht.
+- **Der Umtauschkurs eines Bits, in Zahlen.** Oben 57.344/448 = **128**, unten
+  0,001953125/0,0000152587890625 = **128**, das Fenster x_max/x_sub also um **16.384** weiter (von
+  229.376 auf 3.758.096.384) gegen genau **Faktor 2** groebere Aufloesung. Die Zweierpotenz ist
+  dabei eine Koinzidenz: beide Varianten erreichen denselben Mantissenfaktor **1,75**, E5M2 weil es
+  seine zwei Bits ausschoepft, E4M3 weil es von drei das oberste Muster verliert. Unter einer
+  gemeinsamen Konvention waere das Verhaeltnis 57.344/240 = 238,9333 und keine Zweierpotenz - der
+  Guard rechnet dieses Gegenbeispiel aus, statt die Erklaerung zu behaupten.
+- **Das Unterlaufbeispiel der Lecture ist fuer diese Wahl blind.** Lecture 2 zeigt 10⁻⁸: in FP16
+  null, in BF16 nicht. In **beiden** FP8-Varianten ebenfalls null. Unterscheiden kann nur ein Wert
+  zwischen den beiden Unterlaufschwellen: **10⁻⁴** wird in E5M2 zu 7·2⁻¹⁶ = 0,0001068115234375 und
+  in E4M3 zu exakt null.
+- **Und E5M2 ist kein neuer Bereich.** E = 5 und bias 15 wie FP16, also dieselbe kleinste normale
+  Zahl 0,0000610351562500; oben nur der Mantissenfaktor, 65.504 gegen 57.344 (Faktor 1,1423). Nur
+  E4M3 verengt wirklich, und an **beiden** Enden - seine kleinste normale Zahl ist **256-fach**
+  groesser als die von FP16.
+- **Die Umkehrung im Antwortschluessel.** Bei Werten zwischen 10⁻⁴ und 300 entscheidet das
+  **untere** Ende: oben halten beide (448 und 57.344), und dort ist E4M3 sogar die feinere - 300
+  wird zu 288 gegen E5M2s 320, also 4 % gegen 6,6667 % relativer Fehler. Genau das Format mit dem
+  feineren oberen Ende verliert das untere. Ein zu gross gerundeter Wert bleibt ein relativer
+  Fehler, eine exakte Null ist ein lautloser Totalverlust.
+- **Lab `mixed-precision` erweitert, nicht umgebaut.** `PREC_DTYPES` traegt jetzt fuenf Zeilen mit
+  ihrer Bitaufteilung (`exponent`, `mantissa`, `topField`) und die zwei FP8-Varianten als
+  `storageOnly`; die Tabelle heisst „Die fuenf Formate im Vergleich", zeigt Bitaufteilung,
+  kleinste normale Zahl und den Marker „nur Speicherformat". Die neue Funktion `precRangeOf`
+  rechnet die Raender aus der Aufteilung. **Der autocast-Regler bleibt bei FP16 und BF16**, weil
+  torchs autocast-Listen fuer diese zwei geschrieben sind - und dass FP8 ihn nie erreicht und
+  `precRound` nie erreicht, prueft der neue Block selbst (die Regel gegen inerte Regler darf nicht
+  geliehen sein).
+- **Neuer Guard-Block `card float format range`** (494 Pruefungen, Suite 122 -> 123 gruene
+  Bloecke). Drei unabhaengige Wege auf dieselben Raender: die Gleichung der Karte hier neu
+  geschrieben, die app-eigene `precRangeOf` und das Literal jeder `PREC_DTYPES`-Zeile - fuenf
+  Formate mal vier Raender. Extern verankert auf 65.504, 3,4028·10³⁸, 3,3895·10³⁸ und FP16s
+  kleinste normale Zahl. Jede Aussage ueber Werte wird **gerundet statt behauptet**: ein
+  Round-to-Nearest-Even allein aus der Bitaufteilung, das zuerst die app-eigene FP16-/BF16-
+  Arithmetik auf zehn Werten reproduzieren muss, ehe seine FP8-Urteile zaehlen. 38 Zahlen im
+  Beispiel, 21 im Fallstrick, 10 in der Intuition und 18 im Antwortschluessel in Reihenfolge mit
+  festgeschriebener Fundstellenzahl, Token fuer Token zwischen den Sprachen abgeglichen; 16
+  eingebaute Fixtures plus Kontrolle.
+- **Getippt sind nur die zwei Zahlen der Folie** (448 und 57.344). Das steht als Grenze im Block,
+  und `57344` in ungruppierter Schreibweise darf ausserhalb der Karte genau einmal stehen: in der
+  `PREC_DTYPES`-Zeile, die der Guard nachrechnet. Fuer `448` geht das nicht (es ist auch A3s
+  d_model 448 und steht 25-mal in der Datei) - deshalb prueft der Block dort die Zahl der
+  **Deklarationen** (`maxFinite:448`) statt die der Vorkommen. Das ist die Lehre aus
+  [[cs336-mutation-test-blind-spots]], angewandt beim Schreiben statt im Nachhinein.
+- **Mutationstest: 68 Mutationen, 65 gefangen, 0 entkommen, 0 unerklaert inert**, 3
+  Kontrollmutationen in bewusst ungebundenen Feldern (DE-Titel-Interpunktion, erstes Alias-Wort,
+  EN-`read`-Einstieg) blieben gruen, Kontrolllauf vor und nach jedem Durchgang gruen. Fuenf
+  Suchstrings des ersten Durchgangs waren mehrdeutig (zwei Fundstellen) und wurden praezisiert,
+  nicht gestrichen. Schlankfassung 0,3 s je Lauf.
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz: die
+  volle Suite rendert die Karte in `accordion route`, `formula field fallthrough`, `card numerals`,
+  `card comma lists`, `english numerals`, `content numerals` und `worked steps`, und das erweiterte
+  Lab in `lab render sweep` (beide Sprachen), `panel decimal point`, `panel i18n`,
+  `render coverage` und `lab prose anchors`.
+- **Zwei Funde beim Schreiben, beide vor dem Guard behoben:** (1) Der englische Antwortschluessel
+  rechnete einen Schritt weniger als der deutsche, weil „so e_top stays 2^E − 1" das Gleichheits-
+  zeichen verlor, das das Deutsche setzt - `worked steps` hat es gefangen. (2) Zwei deutsche Saetze
+  stellten eine Ziffer direkt hinter einen Formatnamen („bei E5M2 64", „FP16 10"), wodurch der
+  Ziffernvergleich „264" und „1610" sah; beide umformuliert. Das ist derselbe Mechanismus wie in
+  [[cs336-german-decimal-sweep]], nur an einer neuen Stelle.
+- Cache-Bump auf **v144** (sw.js zweimal, index.html einmal, README); README 113 -> 114 Formeln,
+  Quellkommentar der Accordion-Route auf 114/356/114/106/136/359.
+- Volle Suite gruen: **123 Bloecke**, 194 s gemessen. Headless-Render der Karte: DE 17.767 und
+  EN 17.269 Zeichen, alle Zahlen jedes Feldes erreichen den Leser, Tagpaare balanciert, kein
+  `undefined`, kein uninterpoliertes Template, kein vom Rendern erzeugtes NaN, geschlossene Karte
+  ohne Gleichung, Beispiel vor der allgemeinen Regel, kein deutsches Wort im englischen Render.
+- Report: `tmp/deep-review-2026-11-07-claude.md`. Commits: `4c699f2` (Inhalt), `96089ce` (Report).
+- Offener Rest fuer den Menschen: Push nach `origin/main` (steht weiter auf v136). Fachlich offen
+  bleibt nach den vier leeren Sweeps keine Handout-Luecke mehr, die eine Zahl benennt; der
+  naechste Hebel derselben Art sind die Lecture-Aussagen **ohne** Zahl - die Konsens-Tabellen aus
+  Lecture 3 (Vokabulargroessen 100.276, 152.064, 250.000, 255.000, 256.000) sind die naechste
+  pruefbare Stelle, und sie ist eine Referenztabelle und kein Rechenweg, also ein schwaecherer
+  Hebel als alles bisher.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v166 - 2026-11-06 - der Posten, der die Batchgroesse nicht traegt (A1s Compute-Seite)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 44 -> 45, Branch `claude/deep-review-v166`, gebaut
+  auf dem Kettenkopf v165 (`7138ba8`). Commit: `67c522f`. Der zugewiesene Worktree stand auf v136
+  (`781cdad` = `origin/main`), also **29 Versionen zurueck**; `git switch` war diesmal nicht
+  gesperrt, der Kettenkopf wurde direkt ausgecheckt. Die Ahnenpruefung ueber **alle** `refs/heads`
+  und `refs/remotes` fand **keine** Spitze ausserhalb des Kopfs. Haupt-Checkout seit dem 6. Oktober
+  unberuehrt, keine laufende Codex-Session.
+- **Der offene Hebel aus v165 ist geschlossen.** v165 endete mit: „Fachlich offen bleibt die zweite
+  Haelfte desselben Problems: (c) FLOPs je AdamW-Schritt und (d) 400.000 Schritte, Batch 1.024,
+  H100 mit 495 TFLOP/s bei 50 % MFU - `495` kommt in der App weiter null Mal vor." Nachgemessen
+  gegen `7138ba8`: `495` als eigenstaendige Zahl (nicht als Teil einer laengeren) stand in
+  `index.html` und `i18n-en.js` **null Mal**, und ebenso keine der Antwortzahlen. Vorhanden war die
+  Speicherseite (`adamw-peak-memory`), die FLOPs-Stueckliste einer Sequenz (`transformer-ledger`)
+  und die MFU als Definition (`mfu`) - aber keine Karte verband eine FLOPs-Zahl mit einer
+  Stundenzahl auf dieser Hardware. `wallclock-bridge` tut das fuer A4s **gemessenen** B200-Lauf;
+  A1 verlangt die Gegenrichtung, die Vorhersage eines geplanten Laufs.
+- **Neue Formelkarte `adamw-step-flops`** (DE/EN, Antwortschluessel, Quellen `a1`/`l02`), kuratiert
+  im Concept `resource-accounting` hinter `adamw-peak-memory` und in Lecture 2 an derselben Stelle.
+  Die Position ist wieder nicht frei: v165s Guard verlangt, dass die **erste** Formel von
+  `resource-accounting`, die Lecture 2 ebenfalls kuratiert, `training-flops` bleibt, und aeltere
+  Guards verriegeln den Schwanz (`eval-overhead` direkt nach `mfu`, `wallclock-bridge` zuletzt).
+  Hinter `adamw-peak-memory` ist das einzige Fenster, das beides respektiert.
+- **(c):** `F_step = c·P` mit c = 14, zeilenweise aus A1s Algorithm 1 gezaehlt (Zeile 8: 2, Zeile 9:
+  3, Zeile 10: 4, Zeile 11: 5; Zeile 7 ist ein Skalar und O(1)). Fuer GPT-2 XL
+  F_step = 22.966.339.200 FLOPs. **(d):** ein Schritt kostet 10.803.517.115.596.800 FLOPs,
+  400.000 Schritte 4,3214·10²¹, geteilt durch 2,475·10¹⁴ FLOP/s sind das 17.460.229,6818 s =
+  **4.850,0638 Stunden** = 202,0860 Tage.
+- **Die Pointe ist die Form der Antwort, nicht ihre Ziffer.** In `14·P` steht **kein B und kein T**.
+  Das ist der einzige Posten des ganzen Problems `adamw_accounting`, der die Batchgroesse nicht
+  traegt - (a) und (b) sind `a·B + b`, die Gradientenrechnung ist proportional zu B, der
+  AdamW-Schritt ist konstant. Der Guard beweist das durch **Variation** statt durch Behauptung:
+  F_step bleibt ueber vier Batchgroessen und vier Kontextlaengen unveraendert, waehrend F_train
+  sich bei jeder bewegt.
+- **Die Groessenordnung, in der Waehrung des Modells.** Eine Sequenz kostet vorwaerts
+  3.516.769.894.400 FLOPs, also 10.303.036.800 je Token vorwaerts plus rueckwaerts. Der ganze
+  AdamW-Schritt ueber 1,64 Mrd. Parameter kostet damit so viel wie **2,2291 Token**; bei 1.048.576
+  Token je Schritt ist sein Anteil 0,0002126 %, und seine **Gesamtarbeit ueber alle 400.000
+  Schritte sind 37,1173 Sekunden** von 4.850 Stunden.
+- **Die Konventionsfrage ist gemessen statt weggeredet.** c haengt an der Zaehlweise (fused
+  multiply-add, Wurzel, vorab gebildete Skalare). Ueber die Spanne c = 8 bis 30 bleibt der Anteil
+  zwischen 0,0001215 % und 0,0004555 % und die Gesamtarbeit zwischen 21,2099 und 79,5371 Sekunden.
+  Man braeuchte c = 1.357,8568, damit der Optimizer eine Stunde kostet, und c = 66.522,1429, damit
+  er 1 % eines Schritts erreicht - deshalb ist (c)s Deliverable ein Ausdruck und keine Ziffer, und
+  die Robustheit steht als **gemessene Spanne** im Fallstrick.
+- **Der Widerspruch, den A1 selbst aufmacht, und seine Aufloesung.** (b) sagt, in 80 GB passen
+  **3** Sequenzen; (d) verlangt Batch **1.024** auf einer **einzigen** H100.
+  M(1.024) = 16.792.599.997.440 Byte = 15.639,3275 GiB, also **210 Karten statt einer**. Die
+  Teilfragen widersprechen sich trotzdem nicht: Gradient Accumulation zerlegt den Batch in 342
+  Mikrobatches (341 mal 3 plus einmal 1 = 1.024) und aendert den **Speicher, nicht die FLOPs** -
+  der Guard rechnet beide Wege und verlangt FLOPs-Gleichheit. Die 4.850,0638 Stunden stehen
+  deshalb unveraendert, und der AdamW-Schritt bleibt **einer je Schritt** statt einer je
+  Mikrobatch, weshalb (c) durch die Zerlegung noch kleiner wird.
+- **6ND als Wall-Clock-Fehler, nicht als FLOPs-Fehler.** `transformer-ledger` lehrt drei Stufen der
+  Abkuerzung in FLOPs; dreifach genommen und durch denselben Durchsatz geteilt sind sie
+  **4.633,3722 / 4.406,2550 / 4.850,5022** Stunden gegen die exakten 4.850,0638. Die beliebteste
+  liegt nur **4,4678 %** zu niedrig - und damit **216,6916 Stunden = 9,0288 Tage** zu kurz. Ein
+  kleiner relativer Fehler auf einem grossen Hebel. Die Zerlegung ist als **Identitaet** gehalten,
+  nicht am gedruckten Punkt: ueberzaehltes Eingabe-Embedding (164.682.137.600) plus ueberzaehlte
+  Norm-Gains (317.849.600) minus fehlender Attention-Term (322.122.547.200) = −157.122.560.000 =
+  2PT − F_fwd, exakt.
+- **Die 50 % MFU sind eine Annahme, keine Messung - und die Karte sagt, was das wert ist.** Die
+  Invariante `t·MFU = 2.425,0319 h` ist ueber sechs MFU-Werte bewiesen. Bei 100 % waeren es
+  2.425,0319 Stunden (eine Moeglichkeits-, keine Plausibilitaetsgrenze); bei der **einzigen MFU,
+  die der Kurs gemessen hat** - A4s 17,1003 % aus `wallclock-bridge`, aus jener Karte **gelesen**
+  statt getippt - waeren es **14.181,2243 Stunden**, das 2,9239-Fache.
+- **Die Selbstcheck-Antwort haengt an einer Schwelle, die die App schon druckt.** Die
+  Token-Aequivalenz faellt streng ueber die vier Groessen (2,6568 → 2,3401 → 2,2524 → 2,2291) und
+  laeuft gegen **14/6 = 2,3333**, den Wert bei F_fwd = 2PT. Auf welcher Seite eine Groesse liegt,
+  entscheidet genau `tlThresholds().exact = (V + 2L + 1)/(2L)` (2.095,0833 / 1.048,0417 / 699,0278
+  / 524,5208) gegen T = 1.024 - der Guard haelt die Aequivalenz `(T < Schwelle) ⟺ (Wert > 14/6)`
+  fuer **alle vier** Groessen in beide Richtungen. Medium liegt nur knapp darueber (1.048,0417
+  gegen 1.024).
+- **Nebenbefund, mit umgesetzt:** die Schnellpfad-Station `a1-accounting` nennt
+  `adamw_accounting` als Kern und versprach „Weggelassen: nichts", beschrieb in `task` aber nur
+  (a) und (b) und fuehrte in `formulas` weder `adamw-peak-memory` (v165) noch die neue Karte. Beide
+  ergaenzt und `task` zweisprachig um die zwei Compute-Teile erweitert.
+- **Neuer Guard-Block `card adamw step flops`** (485 Pruefungen, Suite 121 -> 122 gruene Bloecke). V, L, D, H, F und T
+  werden aus `TL_V` / `TL_MODELS` / `TL_ROUND64` / `TL_CTX` gelesen, P ueber die in
+  `transformer-ledger.expr` deklarierte Formel, die vier FLOPs-Terme ueber die vom Lab selbst
+  deklarierten `term`-Strings, A4s MFU aus `wallclock-bridge` und a/b aus dem Modell, das
+  `adamw-peak-memory` druckt. Getippt sind nur A1s eigene Handout-Zahlen (495, 50 %, 400.000,
+  1.024, 80 GB) - und das steht als Grenze im Block.
+- Cache-Bump auf **v143** (sw.js zweimal, index.html einmal, README); README 112 -> 113 Formeln,
+  Quellkommentar der Accordion-Route auf 113/353/105/17/135/356.
+- **Mutationstest: 187 Mutationen, 182 von diesem Block gefangen, 0 entkommen, 0 unerklaert
+  inert**, 5 Kontrollmutationen in bewusst ungebundenen Feldern (`title`, `aliases`, `read`-Einstieg,
+  `intuition`-Einstieg) blieben gruen, Kontrolllauf vor und nach jedem Durchgang gruen.
+  Schlankfassung 0,3 s je Lauf.
+- **Zwei echte Guard-Luecken, die erst der Mutationstest zeigte, beide geschlossen:** (1) Die
+  `intuition` druckte 2,2291 und 1.048.576, und nichts hielt sie - der Block prueft sie jetzt als
+  gebundenes Feld. (2) „Liegt T darunter, wiegt das Embedding schwerer" nach „darueber" zu kippen
+  liess **jede Zahl an ihrem Platz** und entkam; jetzt ist jede Richtungshaelfte an die Folge
+  gebunden, die sie behauptet.
+- **Ein echter Fehler in der Karte, vor dem Guard gefunden:** der Fallstrick schrieb 79,5370, wo der
+  Wert 79,5371 ist. In beiden Sprachen korrigiert.
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz: die Karte
+  durch die app-eigenen Renderer (`formulaSummaryPrimer`, `formulaPrimerMarkup`,
+  `formulaLearningSequence`, `formulaNotationMarkup`, `formulaMarkup`, `formulaText`) headless
+  gerendert - DE 10.786 und EN 10.508 Zeichen, **alle 58 bzw. 62 Zahlen erreichen den Leser**, zehn
+  Tagpaare balanciert, kein `undefined`, kein uninterpoliertes Template, kein NaN, die geschlossene
+  Karte zeigt keine Gleichung, das Beispiel steht vor der allgemeinen Regel, und im englischen
+  Render steht kein deutsches Wort. Die volle Suite ist gruen (122 Bloecke) und prueft die Karte
+  zusaetzlich in `accordion route`, `formula field fallthrough`, `card numerals`,
+  `card comma lists` und `english numerals`.
+- Report: `tmp/deep-review-2026-11-06-claude.md`.
+- Offener Rest fuer den Menschen: Push nach `origin/main` (steht weiter auf v136). Fachlich ist
+  `adamw_accounting` damit vollstaendig; der naechste Hebel derselben Art ist A1s
+  `transformer_accounting` (c)/(d).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v165 - 2026-11-05 - die Summe, die A1 selbst auflistet (A1s Speicherseite)
+
+- Status: abgeschlossen, geplanter Lauf, Zaehler 43 -> 44, Branch `claude/deep-review-v165`, gebaut
+  auf dem Kettenkopf v164 (`190895f`). Commit: `acaaa24`. Der zugewiesene Worktree stand auf v136
+  (`781cdad` = `origin/main`), also **28 Versionen zurueck**; weil `git switch` dort gesperrt ist,
+  wurde per `git worktree add -b` in den Scratchpad gearbeitet. Die Ahnenpruefung ueber **alle**
+  `refs/heads` und `refs/remotes` fand keine Spitze ausserhalb des Kopfs. Haupt-Checkout seit dem
+  6. Oktober unberuehrt, keine laufende Codex-Session.
+- **Der offene Hebel aus v164 ist geschlossen.** v164 hatte den Befund gemessen und endete am
+  Usage-Limit, ohne Inhalt oder Guard. Alle Zahlen des Reports wurden vor der Umsetzung unabhaengig
+  nachgerechnet und bestaetigt; **eine Korrektur**: die Tabelle des v164-Reports nannte b als
+  `24,4453` GiB, richtig ist `24,4447` (so auch die Prosa desselben Reports).
+- **Neue Formelkarte `adamw-peak-memory`** (DE/EN, Antwortschluessel, Quellen `a1`/`l02`), kuratiert
+  im Concept `resource-accounting` zwischen `training-flops` und `mfu` und in Lecture 2 hinter
+  `memory-state`. Die Position im Concept ist nicht frei: zwei aeltere Guards verriegeln den
+  Schwanz (`eval-overhead` direkt nach `mfu`, `wallclock-bridge` zuletzt *und* direkt nach
+  `eval-overhead`), und der erste Eintrag, den Lecture 2 ebenfalls kuratiert, ist deren Worked
+  Example (`training-flops`) — es bleibt genau ein Fenster. Die Regel „eine neue Karte gehoert ans
+  Ende" in `card wallclock bridge` widerspricht damit der seit v160 gueltigen Vorgaenger-Ankerung;
+  nicht angefasst, weil sie einem fremden Block gehoert, aber vermerkt. Fuer GPT-2 XL: b = 16·P = 26.247.244.800 Byte (24,4447 GiB),
+  a = 16.373.391.360 Byte (15,2489 GiB) je Sequenz, also M(B) = a·B + b und **B_max = 3**.
+- **Die Pointe ist ein Widerspruch, den die App selbst aufbaut.** `transformer-ledger` lehrt zu
+  Recht, das Verhaeltnis des quadratischen Terms zu den Projektionen sei T/(2D) und falle mit der
+  Breite (0,6667 / 0,5000 / 0,4000 / 0,3200 ueber die vier GPT-2-Groessen). Im **Speicher** ist
+  dasselbe Verhaeltnis 2HT²/(8TD) = **T/(4·d_head)**, enthaelt d_model gar nicht und ist bei
+  T = 1.024 **exakt 4 fuer alle vier Groessen**, weil jede d_head = 64 hat. Derselbe Term traegt
+  61,4798 % der Aktivierungen gegen 9,1596 % der Vorwaerts-FLOPs (Faktor 6,7121) — und (b) haengt
+  an der Speicherseite. Umschlagpunkt T* = 641,5875, A1s T = 1.024 liegt darueber.
+- **Die Robustheit ist eine Eigenschaft, kein Satz, und die Karte beweist das.** Alle acht Lesarten
+  von A1s mehrdeutiger Liste („RMSNorm(s)", Cross-Entropy als zweiter [B,T,V]-Tensor) und von
+  „80GB" (80·10⁹ gegen 80·2³⁰) geben B_max = 3; Quotienten 3,2829 bis 3,7628, die ganze Spanne von
+  a nur 3,2828 %. Nimmt man die zwei T×T-Tensoren heraus (FlashAttention), fallt a auf 5,8739 GiB
+  (Faktor 2,5960) und **die Einheitenfrage allein kippt die Antwort: 8 gegen 9**. Im Selbstcheck
+  zeigt small dasselbe (33 gegen 35).
+- Dazu: eine einzige Sequenz kostet a/(4·P) = 2,4953-mal die Gewichte allein; bei B = 3 stehen
+  70,1914 GiB, davon 65,1743 % Aktivierungen. Der Posten der Breite V ist hier benannt und bleibt
+  mit 2,5145 % klein — das Spiegelbild von `activation-ledger` (v163), wo A2 ihn verschweigt und er
+  bis 76 % wiegt.
+- **Neuer Guard-Block `card adamw peak memory`** (438 Pruefungen, Suite 119 -> 120 Bloecke). V, L,
+  D, H, F, T und die 16 Byte je Parameter werden aus `TL_V` / `TL_MODELS` / `TL_ROUND64` /
+  `TL_CTX` / `TL_PRECISIONS` gelesen, P ueber die in `transformer-ledger.expr` deklarierte Formel;
+  die FLOPs-Seite ist **nicht getippt**, sondern gegen die Zahl gehalten, die `transformer-ledger`
+  selbst fuer XL bei T = 1.024 druckt. Die Identitaet T/(4·d_head) wird in beiden Richtungen
+  geprueft: die geschlossene Form gegen die Terme je Groesse, und das FLOPs-Verhaeltnis muss sich
+  je Groesse **bewegen** (sonst gaebe es keinen Kontrast zu lehren). T* als Vorzeichenwechsel
+  beidseitig statt als Ziffer; die acht Lesarten gegen *eine* Batchzahl; das Kippen nach
+  FlashAttention als Beweis, dass die Robustheit kein Satz ist. Drei zitierte Saetze auf je ein
+  Vorkommen gepinnt, mit dieser Karte aus beiden Dateien herausgeschnitten.
+- **Blindstelle geschlossen, die der Mutationstest aufdeckte:** eine geordnete Tokenpruefung ist
+  gegen eine Mehrfachzahl blind — `4.093.347.840` steht dreimal im Beispiel, und eine Mutation in
+  einer der drei Stellen wird von den anderen beantwortet. Zuerst mit einer handgetippten
+  Zaehlliste geflickt, dann strukturell ersetzt: eine **Vorkommenszaehlung** ueber alle gehaltenen
+  Tokens, die (1) Token fuer Token zwischen DE und EN gleich sein muss und (2) je Feld eine
+  gepinnte Gesamtzahl hat (expr 5, example 85, answer 57, pitfall 24). Holds, Zaehlung und
+  Fixtures laufen jetzt durch **einen** Verifier — ein Fixture-Harness, der nur die Holds
+  wiederholte, meldete die Mutation als gefangen, obwohl nichts hingesehen hatte.
+- **Mutationstest:** 109 Mutationen, **0 entkommen, 0 inert**, drei Kontrollmutationen blieben
+  gruen, Kontrolle vor und nach gruen. Die Schlankfassung (Setup bis `englishFormulas` plus nur
+  der neue Block) laeuft in 0,3 s gegen 184 s der vollen Suite. Der Guard fand dabei auch einen
+  echten Fehler im eigenen Code: `bmax` schloss ueber b von XL, sodass die Batchzahl von small im
+  Antwortschluessel als 23 statt 33 herauskam.
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz: die
+  volle Suite rendert die Karte in beiden Sprachen und prueft sie in `formula field fallthrough`,
+  `card numerals`, `card comma lists` und `english numerals`; alle gruen.
+- Cache-Bump auf **v142** (sw.js zweimal, index.html einmal, README); README 111 -> 112 Formeln.
+- Offener Rest fuer den Menschen: Push nach `origin/main`. Fachlich offen bleibt die zweite Haelfte
+  desselben Problems: (c) FLOPs je AdamW-Schritt und (d) 400.000 Schritte, Batch 1.024, H100 mit
+  495 TFLOP/s bei 50 % MFU — `495` kommt in der App weiter null Mal vor.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## Offener Hebel - 2026-11-04 - A1s `adamw_accounting` (b) hat keine Zahl in der App
+
+- Status: **nur Analyse, nichts umgesetzt** (Usage-Limit des Laufs). Branch
+  `claude/deep-review-v164` auf dem Kettenkopf v163 (`898cb74`), keine Spitze ausserhalb des
+  Kopfs, kein Inhalt und kein Guard geaendert. Report:
+  `tmp/deep-review-2026-11-04-claude.md`.
+- **Befund:** A1 §4.3 `adamw_accounting` (b) verlangt `a·batch_size + b` und die maximale
+  Batchgroesse in 80 GB. Gegen `898cb74` geprueft kommen `16.373`, `15,2490`, `24,4453`,
+  `26.247`, `4.093.347` und `83.099.648` in `index.html` und `i18n-en.js` **null Mal** vor.
+  Vorhanden ist die Parameterseite (`memory-state`) und die FLOPs-Seite
+  (`transformer-ledger`, dessen Stufe `train` selbst sagt „noch immer ohne eine einzige
+  Aktivierung"); `activation-ledger` ist A2s Grobmodell und schliesst Parameter, Gradienten
+  und Optimizerzustand ausdruecklich aus. Die Schnellpfad-Station `a1-accounting` nennt beide
+  Probleme als Kern und verspricht „Weggelassen: nichts".
+- Gerechnet: a = 16.373.391.360 Byte (15,2489 GiB je Sequenz), b = 26.247.244.800 Byte
+  (24,4447 GiB), a/b = 0,6238, **max. Batchgroesse 3** — und zwar unter allen acht Lesarten
+  von A1s zweideutiger Liste und von „80GB" (Quotienten 3,2829 bis 3,7628). Grund: der Posten
+  2HT² ist 61,4798 % aller Aktivierungen, waehrend derselbe Term in den Forward-FLOPs 9,1596 %
+  traegt. Das Verhaeltnis Scores zu D-Termen ist im Speicher T/(4·d_head) = **exakt 4 fuer
+  alle vier GPT-2-Groessen** (alle d_head = 64), waehrend T/(2D) mit 0,6667/0,5/0,4/0,32
+  faellt — das Lab `transformer-ledger` lehrt heute die FLOPs-Richtung („wird unwichtiger"),
+  und (b) haengt an der Speicherseite. Nach FlashAttention faellt a auf 5,8739 GiB und die
+  Einheitenfrage kippt die Antwort (8 gegen 9).
+- Naechster Schritt: Karte `adamw-peak-memory` (DE/EN, Antwortschluessel, `a1`/`l02`), kuratiert
+  im Concept `resource-accounting` und in `l02` hinter `memory-state`, Konstanten aus
+  `TL_V`/`TL_MODELS`/`TL_PRECISIONS` gelesen statt getippt. Zweite offene Haelfte desselben
+  Problems: (c) und (d), fuer die `495` in der App null Mal vorkommt.
+- Der Iteration Counter wurde **nicht** erhoeht: der Lauf hat keine Version abgeschlossen.
+- **Erledigt in v165** (2026-11-05): Karte `adamw-peak-memory` samt Guard umgesetzt; die Zahl
+  `24,4453` dieser Tabelle war ein Tippfehler, richtig ist `24,4447`.
+
+## v163 - 2026-11-03 - der Aktivierungsposten, der am Vokabular hängt (A2s Speicherseite)
+
+- Status: abgeschlossen, geplanter Lauf, Zähler 42 -> 43, Branch `claude/deep-review-v163`, gebaut
+  auf dem Kettenkopf v162 (`1dadfe5`) per `git switch -c`. Commit: `e0b3401`. Der zugewiesene Worktree stand auf v136
+  (`781cdad` = `origin/main`), also **26 Versionen zurück**; die Ahnenprüfung über **alle**
+  `refs/heads` und `refs/remotes` fand keine einzige Spitze außerhalb des Kopfs, und `781cdad` ist
+  Vorfahre von `1dadfe5`. Das Haupt-Checkout trägt unveränderte uncommittete Arbeit (letzter Touch
+  an `index.html` 2026-10-05 21:09, an `activity.md` 2026-10-06 23:48), also keine laufende
+  Parallelsession. Report: `tmp/deep-review-2026-11-03-claude.md`.
+- **Hebel aus v162**: dieselbe Prüffrage an A2s Speicherseite. Nennt eine Aussage über den
+  Speicher eines Trainingsschritts Aktivierungsposten, ohne den einen zu nennen, dessen Breite V
+  ist und nicht d_model? **Antwort: ja, und zwar in beiden Richtungen - im Handout und in der App.**
+- **Der Fundort ist A2s eigene Sektionsgrenze.** §3 heisst „Single-GPU Memory" und misst: §3.2
+  druckt „Total size of saved tensors in single TransformerBlock: 3651.31 MiB" und rechnet daraus
+  „114 GiB of activations, just saved for backward". Alles, was gezählt wird, liegt **in** einem
+  TransformerBlock - §3.1 schaut in eine RMSNorm, §3.1.1 fusioniert sie, §3.2.1 rekonstruiert ganze
+  Blöcke. Der Tensor am Kopf des Modells kommt in der ganzen Sektion nicht vor. A2 nennt ihn genau
+  **einmal**, in der Ideenliste des Leaderboards in §9: „The base implementation is materializing
+  the full logits ([batch, seq_len, vocab_size])" - ein Vorschlag für einen fusionierten Kernel,
+  **ohne eine einzige Zahl**. Gegen den Kettenkopf geprüft stand es in der App genauso: `B·T·V`
+  kam **null Mal** vor, das Concept `resource-accounting` versprach „Der Aktivierungsspeicher
+  skaliert linear mit Batchgröße B, Sequenzlänge T, Schichten L und Breite D: B·T·L·D" - eine
+  Formel **ohne V** -, und der Hinweis der Mission `compile-checkpoint` sagte sogar „suche den
+  dominanten Tensor außerhalb der checkpointed Region", ohne ihn zu benennen.
+- **Neue Formelkarte `activation-ledger`** (DE/EN, Antwortschlüssel, Quellen `a2`, `l05`),
+  angehängt an das Concept `checkpointing` hinter `memory-state` und an Lecture 5 hinter
+  `global-memory-traffic`. Modell: A_hidden = B·T·D·b, A_head = m·B·T·V·b, q = V/D,
+  M_peak(k) = ⌈L/k⌉·A_hidden + k·r + A_head und V* = (⌈L/k⌉·A_hidden + k·r)/(m·B·T·b).
+  - **Die Zahl, die keine Messung braucht.** q = V/D sagt, wie viele Hidden-Aktivierungen ein
+    Logit-Tensor wert ist, und B, T und das Zahlenformat kürzen sich heraus. Bei A2s xl ist das
+    **3,90625**, im Leaderboard **37,09375**. Über A2s fünf Tabellengrößen bei V = 10.000:
+    13,0208 / 9,7656 / 7,8125 / 3,90625 / 2,1701 - **am größten beim kleinsten Modell**, weil nur
+    D wächst und V stehen bleibt. Das ist die Gegenrichtung zu der Stelle, an der man suchen würde.
+  - **Ein Faktor, drei Auftritte.** Die Messung: 3.651,3125 MiB je Block, 116.842,0000 MiB für alle
+    32, also die 114,1035 GiB des Handouts; der Logit-Tensor bei denselben B, T, b ist 312,5000 MiB,
+    **0,2675 %** davon - eine Zahl, bei der man weitergeht. Checkpointing mit dem Optimum des Labs
+    (k = 1): 32·80,0000 + 3.651,3125 = **6.211,3125 MiB**, gespart der Faktor **f = 18,8112**.
+    Derselbe Tensor ist jetzt **5,0311 %**, und die Schwelle V* fällt von **3.738.944** auf
+    **198.762**. Beide Bewegungen sind **exakt f**, weil eine Ersparnis, die einen Summanden nicht
+    anfasst, ihn relativ um genau den Faktor hebt, um den sie den Rest senkt. Der Guard hält beides
+    als Identität an 10 Kombinationen von m und V, nicht an dem einen gedruckten Punkt.
+  - **Und der Befund ist nicht der Verdacht.** Bei A2s eigenem V = 10.000 ist der Posten
+    **5,0311 %** - nicht dominant. v162s Bild (V* zwischen zwei Vokabularen) überträgt sich
+    **nicht**: hier liegt V*(m = 1) = 198.762 über jedem Vokabular, das jemand baut. Dominant wird
+    der Posten erst am Vokabular: bei V = 32.000 sind es 16,0997 % des Peaks, bei V = 128.256
+    schon 64,5274 % und bei V = 151.936 **76,4412 %**.
+  - **Das Leaderboard ist die Stelle, wo der Speicher wirklich klemmt** („It is intentionally
+    difficult to fit the model in memory."). Bei B = 2, T = 32.768, bfloat16, V = 151.936,
+    D = 4.096, L = 34 ist eine Hidden-Aktivierung 512,0000 MiB, **alle 34 Grenztensoren zusammen
+    17,0000 GiB** - und der Logit-Tensor allein **18,5469 GiB**, also **1,0910-mal so viel wie
+    alles, was Checkpointing stehen lässt**, und 30,6351 % des dauerhaften Trainingszustands von
+    65,0056 GB (N = 8,1257·10⁹ bei 8 Byte je Parameter, wie `rl-memory-copies` sie zählt). Mit
+    m = 2 sind es 37,0938 GiB und Faktor 2,1820. Der Guard hält das als **strikte Ungleichungen,
+    die kippen**, sobald das Vokabular auf A2s Tabellenwert fällt - also als Aussage über V und
+    nicht über die Tiefe.
+  - **Warum §4 trotzdem vor §3 steht.** Die Scorematrix ist bei T = 32.768 und 32 Heads
+    **128,0000 GiB**, das **6,9014-fache** des Logit-Tensors; das ist der Posten, den FlashAttention
+    herausnimmt. Danach ist der Logit-Tensor der größte verbliebene Einzeltensor.
+  - **Und was ihn teilt: nicht der Mikrobatch.** B steht in **beiden** Posten, also ändert Gradient
+    Accumulation das Verhältnis nicht - der scharfe Unterschied zu `rl-memory-copies`, wo k den
+    Logit-Tensor gegen einen Zustand teilt, der nicht an B hängt. Es teilt ihn nur ein Kernel, der
+    LM Head und Cross-Entropy verschmilzt: genau A2s eigener Leaderboard-Vorschlag ohne Zahl.
+  - **Ein Handout-Widerspruch als Fallstrick.** Der Code in §3.2 setzt `num_heads = 16`, während
+    Tabelle 1 für xl **32** Heads listet, und B·H·T² ist der **einzige** Aktivierungsposten, der
+    an H hängt: eine Scorematrix dieser Form ist bei 16 Heads 1.024,0000 MiB (28,0447 % des
+    gemessenen Blocks) und bei 32 Heads 2.048,0000 MiB. Wer mit Tabelle 1 nachmisst, bekommt eine
+    andere Zahl, und zwar aus diesem Grund.
+  - **Eine Koinzidenz, vom Beispiel selbst ausgeschrieben.** 2·A_head sind im Leaderboard
+    37,0938 GiB und q ist 37,09375 - dieselbe Zahl, weil 2·B·T·b·D bei B = 2, T = 32.768, b = 2 und
+    D = 4.096 **genau 2³⁰** ist, also die GiB-Umrechnung. Die beiden Zahlen messen Verschiedenes;
+    der Guard hält die Gleichheit **und** ihren Grund, damit eine Änderung an einem der vier
+    Faktoren sie bricht statt sie zu verdecken.
+- **Die Lücke in `resource-accounting` geschlossen**, nicht nur umspielt: der Term
+  `Aktivierungsspeicher` trägt in beiden Sprachen jetzt einen zweiten Satz, der den Posten der
+  Form [B, T, V] benennt und sagt, dass er an der Vokabulargröße hängt und nicht mit L wächst.
+- **Guard `card activation ledger` (neu, Suite 119 -> 120 Blöcke, 462 Prüfungen im neuen Block):**
+  V, D, L, B und A2s Default-Kontext 512 aus den Konstanten des `distributed-runtime`-Labs gelesen,
+  r und der Grenztensor aus denen des `checkpoint-segments`-Labs (inklusive der Prüfung, dass der
+  Grenztensor mit demselben d_model und derselben Batchgröße gebaut ist); q als Identität an 24
+  Kombinationen von Batch, Kontext und Zahlenformat, mit der Gegenrichtung als Abzählung der
+  distinkten b·t·b-Produkte; die Monotonie von q über A2s fünf Breiten; Anteilsanstieg und
+  V*-Abfall je als Identität gleich f; V* als Definition an 8 Blockanteilen und umgekehrt
+  proportional zu m; die Segmentzahl **aus M_peak zurückgelesen** statt ein zweites Mal gerundet,
+  an Segmentgrößen, die L nicht teilen; die Leaderboard-Ungleichungen strikt und kippend; die
+  Parameterzahl gegen A2s eigenes Wort „8B" über `transformer-ledger`s Formel; die drei Sätze, auf
+  die sich die Karte beruft, mit **ausgeschnittener eigener Karte** je auf genau eine Fundstelle
+  gepinnt; Position per `indexOf` plus Vorgänger; neun Fixtures und eine Kontrolle.
+- **Mutationstest:** 84 Mutationen, **0 entkommen, 0 inert**, 4 Kontrollmutationen grün, Kontrolle
+  vor und nach grün (Schlankfassung, 0,3 s je Lauf). Vier Lehren aus den ersten zwei Durchgängen:
+  (1) eine Rundung, die der Guard ein **zweites Mal** schreibt, prüft sich gegen sich selbst -
+  `Math.ceil` in `peak` war unfangbar, bis die Segmentzahl aus `M_peak` zurückgelesen wurde;
+  (2) ein `⌈·⌉` ist an jedem k, das L teilt, unsichtbar - erst k = 5 und k = 7 machen es fangbar;
+  (3) eine Richtung, die in **zwei** Feldern steht („B steht in beiden Posten" in Fallstrick und
+  Beispiel), braucht in beiden einen Anker; (4) eine Mutation, die nur eine Assertion abschaltet,
+  ist per Konstruktion nicht fangbar und wurde ersetzt statt gezählt.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: headless Render der Karte in beiden Sprachen über
+  eine Sandbox, die das ganze Seitenskript auswertet und `renderFormulaDetail`, `formulaAccordion`
+  und `formulaLearningSequence` ruft, mit echtem Sprachwechsel (`currentLanguage` plus
+  `activateCourseLanguage`, Karte nach jedem Wechsel neu aus `FORMULAS` geholt - die alte Referenz
+  bleibt sonst englisch). Ergebnis: Detailseite 17.674 Zeichen DE und 17.283 EN, Akkordeon 17.800
+  und 17.487, Lernsequenz 8.382 und 8.258; je 99/84/49 Tags, **jeder Tagname in beiden Sprachen
+  ausbalanciert**; alle 42 Figuren je Sprache vorhanden, 0 aus der anderen Sprache, kein
+  `undefined`, `NaN`, `[object Object]` oder uninterpoliertes Template.
+- Cache-Bump auf **v141** (sw.js zweimal, index.html einmal, README); README 110 -> 111 Formeln, und
+  die vier von `accordion route` nachgerechneten Kommentarzahlen mitgezogen (111 Detailseiten, 347
+  Instanzen in der Aufteilung 111/103/133, 350 im Maximum).
+- Offener Rest für den Menschen: unverändert der Push nach `origin/main`, das seit v100 keine
+  Lectures-Arbeit trägt und jetzt 27 Versionen zurückliegt.
+- Der Iteration Counter wurde erhöht, da der Run über einen Scheduled Task startete.
+
+## v162 - 2026-11-02 - wie viele Kopien des Modells gleichzeitig im Speicher liegen (A5s Speicherseite)
+
+- Status: abgeschlossen (`e6b9814`, Inhalt, Guard und Zustandsdateien in einem Commit), geplanter
+  Lauf, Zähler 41 -> 42, Branch `claude/deep-review-v162`, gebaut
+  auf dem Kettenkopf v161 (`5e5e307`) per `git worktree add -b` im Scratchpad, weil der Kopf schon
+  im Worktree `blissful-leavitt-d7b883` ausgecheckt stand. Der zugewiesene Worktree stand auf v136
+  (`781cdad` = `origin/main`); die Ahnenprüfung über **alle** `refs/heads` und `refs/remotes` fand
+  keine einzige Spitze außerhalb des Kopfs. Das Haupt-Checkout trägt seit dem Leseposition-Merge
+  unveränderte uncommittete Arbeit (letzter Touch an `index.html` 2026-10-05 21:09, an
+  `activity.md` 2026-10-06 23:48), also keine laufende Parallelsession.
+  Report: `tmp/deep-review-2026-11-02-claude.md`.
+- **Hebel aus v161**: dieselbe Prüffrage an A5s Speicherseite. Nennt eine Aussage über einen
+  RL-Lauf eine Modellgröße oder eine Batchbreite, ohne dass irgendwo stünde, wie viele Kopien des
+  Modells dabei gleichzeitig im Speicher liegen? **Antwort: ja, durchgehend.** Gegen `5e5e307`
+  geprüft: `gpu_memory_utilization` kam in der ganzen App **null Mal** vor, „Kopien des Modells"
+  null Mal; `memory-state` rechnete den Trainingszustand je Parameter und `kv-cache` den Cache,
+  aber keine Karte addierte sie für ein RLVR-System, und das Concept `rlvr-systems` listete
+  Current Policy, Old Rollout Policy, Reference Policy, Verifier und Critic auf, ohne zu sagen,
+  welche davon in A5s Lauf überhaupt Parameter hat.
+- **Der Fundort ist A5s eigene Begründung.** §4.2.4 rechtfertigt den einzigen Speichereingriff des
+  ganzen Assignments mit einem Satz ohne Zahl - „our GPU will not have enough memory to compute the
+  gradient on the entire batch at once" - und setzt `gradient_accumulation_steps = 32`. §4.2.2 legt
+  gleichzeitig fest, dass das Modell zweimal dasteht („the Hugging Face model and optimizer on one
+  GPU for training, and vLLM (which includes the model and kv cache) on the other GPU"), und §6.4
+  spricht von „our GPUs".
+- **Neue Formelkarte `rl-memory-copies`** (DE/EN, Antwortschlüssel, Quellen `a5`, `l16`, `a4`),
+  angehängt an das Concept `rlvr-systems` und an Lecture 16, jeweils hinter `rollout-cost-split`.
+  Modell: M_train = (b_w + b_g + 2·b_opt)·N, M_infer = b_w·N + KV mit KV = u·M_HBM − b_w·N,
+  M_logits = (B/k)·L·V·b_log und die Schwelle V* = (b_w + b_g + 2·b_opt)·N·k/(b_log·B·L).
+  - **Die Inventur.** A5s Ladecode (`torch_dtype=torch.bfloat16`, dazu ein blankes
+    `torch.optim.AdamW` über `policy.parameters()`) macht das Trainingsgerät zu **8 Byte je
+    Parameter in vier Tensoren von Modellgröße** - Gewichte, Gradienten, zwei AdamW-Momente - und
+    das Inferenzgerät zu 2 Byte in einem. **Fünf Kopien**, beim nominellen N = 1·10⁹ also
+    8,0000 GB gegen 2,0000 GB, und **80,0000 % der parameterproportionalen Bytes liegen auf dem
+    Trainingsgerät**. Kein fp32-Master: `memory-state` führt M_master als optionalen Term, A5
+    setzt ihn auf null (ein Mixed-Precision-Wrapper machte 16 statt 8 Byte, Faktor 2).
+  - **Der Eingriff des Handouts teilt keine dieser fünf Kopien.** Gradient Accumulation teilt
+    `M_logits`, und der Logit-Tensor enthält **keinen einzigen Parameter**. Von den 8 Byte je
+    Parameter teilt k nichts.
+  - **Der Posten, der den Mikrobatch bestimmt, hängt am Vokabular.** Bei k = 1 wäre der Logit-
+    Tensor 256·512·V·2 = 262.144·V Byte, und er übersteigt den ganzen dauerhaften
+    Trainingszustand ab **V* = 8·10⁹/262.144 = 30.517,578125**. Diese Schwelle liegt **zwischen
+    den zwei Vokabularen, mit denen A1 selbst trainiert**: bei V = 10.000 ist das Verhältnis
+    0,3277, bei V = 32.000 schon 1,0486 (8,3886 GB gegen 8,0000 GB), bei V = 128.256 sind es
+    4,2027 - 33,6215 GB für einen Tensor ohne Parameter. Mit k = 32 wandert die Schwelle auf
+    **976.562,5**, eine Vokabulargröße, die niemand baut; der Tensor fällt auf 0,2621 GB,
+    3,2768 % des Trainingszustands. **Die Mikrobatchgröße 8 ist am Vokabular bemessen, nicht an
+    den Parametern**, und das Handout nennt keine dieser Zahlen.
+  - **Off-Policy kostet keine Kopie - das Gegenstück zu v161.** `old_log_probs` sind B·L = 131.072
+    Zahlen, in fp32 524.288 Byte: gegen eine Gewichtskopie von 2,0000 GB der Faktor **3.814,6973**,
+    also 0,0262 %. Die alte Policy ist kein Tensor von Modellgröße, sondern eine eingefrorene
+    Zahlenspalte; §6 kostet einen Forward (genau σ aus `rollout-cost-split`) und an Speicher
+    praktisch nichts. Die zweite Modellkopie, die A5 wirklich hält, legt §4.2.2 an.
+  - **Warum fünf und nicht elf.** Ein PPO-RLHF-Lauf hält Policy und Critic trainierbar (4 Kopien
+    je) und Reward Model und Reference Policy eingefroren (1 je), mit der Servierkopie **11**
+    Tensoren von Modellgröße. A5 hält genau einen trainierbar: der Verifier ist Code mit null
+    Parametern, das Gruppenmittel ersetzt den Critic, und einen KL-Term gegen eine Reference
+    Policy verlangt A5s Rollout-Loop nirgends. **5 gegen 11, Faktor 2,2000** - der Speicher eines
+    RLVR-Laufs ist billig, weil drei von PPOs vier Modellen fehlen. Geprüft ist das an A5s eigener
+    Problemliste: unter den 28 Problemen der RL-Sektion heißt keines Critic, Value Function oder
+    KL, und die einzige feste Reference Policy in A5 gehört zum DPO-Pfad (`dpo_loss`,
+    `dpo_training`), der kein Rollout hat.
+  - **Die Gewichtssynchronisation ist umsonst, und zwar aus demselben Grund, aus dem der Schritt
+    langsam ist.** `sync_policy_weights` kopiert je Rollout-Schritt 2,0000 GB von Gerät 0 nach
+    Gerät 1, über 200 Schritte 400,0000 GB. Ein Dekodierschritt liest denselben Gewichtssatz
+    einmal, 512 Schritte lesen ihn 512-mal, also 1,0240 TB: die Synchronisation ist davon **genau
+    1/512 = 0,1953 %**. Dieselbe Dekodiertiefe L, die v161 als Preis der 9 Sekunden benannt hat,
+    macht hier die Synchronisation vernachlässigbar - ohne einen einzigen Datenblattwert.
+- **Eine Korrektur an v161s Karte, nicht an ihrer Rechnung.** `0,0025 B200-Stunden` sind
+  **9,0000 Geräte-Sekunden**, und A5 belegt je Lauf **zwei** Geräte. Die Wall-Clock je
+  Rollout-Schritt ist damit **4,5000 s**, und die lockerste Schranke für einen Dekodierschritt
+  8,7891 ms statt 17,5781 ms. Die FLOPs-Decke von `rollout-cost-split` bleibt **richtig**, weil
+  eine Decke in Geräte-Sekunden gerechnet wird; falsch war allein das Wort „s". `dims` jener Karte
+  trägt jetzt einen eigenen Punkt (7), der die Einheit benennt und auf die neue Karte zeigt - und
+  der neue Guard liest die Figur dort mit **gepinnter Fundstellenzahl** zurück, statt sie ein
+  zweites Mal zu tippen.
+- **Und keine Phase benutzt beide Geräte.** Synchronisieren, 256 Antworten generieren, 32
+  Optimizer-Schritte: während der Generierung steht Gerät 0, während des Trainings Gerät 1.
+  **Höchstens 50,0000 % der Geräte-Sekunden der Zuteilung arbeiten** - und auf einem einzigen
+  Gerät bräuchte man 8 + 2 = 10 Byte je Parameter plus KV-Cache plus Logit-Tensor gleichzeitig.
+  Die Trennung auf zwei Geräte ist in A5 keine Geschwindigkeits-, sondern eine Speicherentscheidung.
+- **KV ist der einzige Posten ohne Betrag, und das ist der Befund.** `gpu_memory_utilization = 0.9`
+  ist in der Schnittstelle festgelegt, die Gerätegröße M_HBM in keiner Zeile von A5. Die Karte
+  schreibt diese Grenze aus statt sie zu überdecken.
+- **Guard `card rl memory copies` (neu, Suite 118 -> 119 Blöcke, 133.493 Prüfungen, 376 davon im
+  neuen Block):** B, Mikrobatch und Schrittzahl aus den Konstanten des `offpolicy-clip`-Labs
+  gelesen, L aus `pruning-denominator`s Antwort in beiden Sprachen; die Schwelle V* als Definition
+  an 25 Kombinationen von N und k gehalten und an 7 k-Werten als proportional zu k gemessen; die
+  Kopienzahl und vier Verhältniszahlen über 5 Parameterzahlen bitgleich invariant, während alle
+  drei N-abhängigen Beträge an jeder wandern (beide Richtungen); der Straddle von V* zwischen A1s
+  zwei Vokabularen, mit allen drei Vokabularen als im Markup vorhanden geprüft; die
+  Geräte-Sekunden-Figur aus `rollout-cost-split` mit gepinnter Fundstellenzahl 1 zurückgelesen;
+  `memory-state`s optionaler M_master-Term und `kv-cache`s Existenz als Träger der Modellgrenzen
+  geprüft; A5s Problemliste gegen Critic, Value Function, KL und Reference durchgesehen; Position
+  per `indexOf` plus Vorgänger statt als Index vom Ende; alle Figuren beider Sprachen in
+  Reihenfolge mit drei gepinnten Fundstellenzahlen; acht Fixtures und eine Kontrolle.
+- **Ein Guard-Defekt im Block von v161, gefunden durch das Anhängen selbst.** `card rollout cost
+  split` pinnte seine eigene Karte als **letzten** Eintrag von `rlvr-systems` **und** von Lecture
+  16 - exakt das Muster, das v160 in vier Blöcken und v161 in `card kimi length` korrigiert hat,
+  diesmal im Block, der die Lehre aufgeschrieben hat. Umgeschrieben statt gelockert: `indexOf`,
+  die Vorgänger, auf die sich der Kommentar beruft (`gspo-ratio`/`dpo` bzw.
+  `kimi-length-reward`/`ppo-clip`), und „nicht an Position null".
+- **Mutationstest:** 87 Mutationen, **0 entkommen, 0 inert** (jeder Anker auf genau eine Fundstelle
+  geprüft, bevor mutiert wurde), 4 Kontrollmutationen grün (`RS_GROUP`, ein Feld von
+  `rollout-cost-split`, der Titel von `memory-state`, die eigenen `aliases`). Drei Lehren aus dem
+  ersten Durchgang: (1) ein Formatter ohne Tausendertrennung vergleicht gegen einen String, den
+  der Leser nie sieht - „3.814,6973" braucht gruppierende und lokalisierte Formatierung wie
+  `fixedNum` der App selbst; (2) eine Zahl neben ihrer Zählung in Prosa („8,0000 GB in vier
+  Tensoren") ist ohne eigenen Anker frei mutierbar; (3) die **Richtung** einer Kopie ist eine
+  eigene Behauptung - „von Gerät 0 nach Gerät 1" war nicht gehalten, und eine umgekehrte
+  Synchronisation wäre eine andere Aussage über dieselben Bytes.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: headless Render der Karte in beiden Sprachen über
+  eine Sandbox, die das ganze Seitenskript auswertet und `renderFormulaDetail`, `formulaAccordion`
+  und `formulaLearningSequence` ruft, mit `activateCourseLanguage` als echtem Sprachumschalter.
+  Ergebnis: Detailseite 18.809 Zeichen DE und 18.455 EN, Akkordeon 18.900 und 18.644, Lernsequenz
+  9.078 und 8.990, je 106/91/55 ausbalancierte Tagpaare, alle 25 geprüften Figuren je Sprache
+  vorhanden, 0 aus der anderen Sprache, kein `undefined`, `NaN`, `[object Object]` oder
+  uninterpoliertes Template.
+- Cache-Bump auf **v140** (sw.js zweimal, index.html zweimal, README); README 109 -> 110 Formeln,
+  und die vier von `accordion route` nachgerechneten Kommentarzahlen mitgezogen (110 Detailseiten,
+  344 Instanzen in der Aufteilung 110/102/132, 347 im Maximum).
+- Offener Rest für den Menschen: unverändert der Push nach `origin/main`, das seit v100 keine
+  Lectures-Arbeit trägt.
+- Der Iteration Counter wurde erhöht, da der Run über einen Scheduled Task startete.
+
+## v161 - 2026-11-01 - welcher Teil eines RL-Schritts überhaupt lernt (die A5-Laufzeitaussagen)
+
+- Status: abgeschlossen (`1bc074d`, Inhalt, Guard und Zustandsdateien in einem Commit), geplanter
+  Lauf, Zähler 40 -> 41, Branch `claude/deep-review-v161`, gebaut
+  auf dem Kettenkopf v160 (`250b60c`) per `git switch -c`. Der zugewiesene Worktree stand auf v136
+  (`781cdad` = `origin/main`); die Ahnenprüfung über alle `refs/heads` fand **keine** Spitze
+  außerhalb des Kopfs. Das Haupt-Checkout trägt seit dem Leseposition-Merge unveränderte
+  uncommittete Arbeit (letzter Touch an `index.html` 2026-10-05 21:09, an `activity.md`
+  2026-10-06 23:48), also keine laufende Parallelsession.
+  Report: `tmp/deep-review-2026-11-01-claude.md`.
+- **Hebel aus v160**: die A5-Laufzeitaussagen gegen dieselbe Brücke. Prüffrage: nennt eine Aussage
+  über RL-Kosten eine Zeit, ein Budget oder eine Hardware, ohne dass irgendwo stünde, welcher
+  Anteil davon Generierung ist und welcher Gradientenarbeit? **Antwort: ja, durchgehend.**
+  Lecture 16 nennt den Grund auf Folie 57 - „Systems and utilization aspects of RL are very
+  important. Why is RL hard to make efficient? On policy = rollouts, which means (slow) inference" -
+  und A5 §6 macht daraus die Leitfrage der ganzen Off-Policy-Sektion: „Does making training
+  off-policy actually make it faster, and to what extent do we lose stability?"
+- **Die Lücke war die Geschwindigkeitshälfte.** Für die Stabilität hatte die App Zahlen (Clip
+  Fraction, Staleness, leere Schritte), für die Geschwindigkeit keine. Gegen `250b60c` geprüft:
+  `2ND` kommt in der ganzen App **genau einmal** vor, in einem Prosa-Primer, `6ND` **74-mal**;
+  `0,0025`, `Rollout-Schritt`, `9 Sekunden` und `zero-advantage` null Mal. Das Concept
+  `off-policy` schrieb „Mehr Minibatch-Epochen pro Rolloutbatch **sparen Inferenz**" und „Um
+  **Inferenzzeit zu sparen**" - zwei qualitative Aussagen ohne eine einzige Zahl, genau das Signal
+  aus [[cs336-inverted-question-gaps]].
+- **Der eigentliche Defekt war ein Bezugspunkt.** Das `offpolicy-clip`-Lab (A5 §6.4) rechnet den
+  Plan eines Rollout-Batches sehr genau - es zählt `oldPasses`, prüft `p⁸ + (1−p)⁸`, nennt die
+  51.200 Antworten eines Laufs - und preist den zusätzlichen Forward für `old_log_probs` mit
+  „+33,33 % Rechenzeit im Training bei Forward : Backward = 1 : 2" aus. Das ist ein Anteil **des
+  Trainingsschritts**, und die Generierung derselben 256 Antworten hat in keiner Zeile des Labs
+  einen Preis. Die ganze RL-Sektion bepreist also einen Teil und nennt sein Ganzes nicht.
+- **Neue Formelkarte `rollout-cost-split`** (DE/EN, Antwortschlüssel, Quellen `a5`, `l16`, `a4`),
+  angehängt an das Concept `rlvr-systems` und an Lecture 16. Modell: F_gen = 2·N·D_gen,
+  F_grad = (6φ + 2r)·N·D_gen, σ = 1/(1 + 3φ + r), und als zweite, nicht-arithmetische Achse die
+  Dekodiertiefe je Optimizer-Update L·tb/B.
+  - **σ ist der scharfe Anker**, weil es allein an φ und r hängt: über 5 Parameterzahlen mal 4
+    Tokenmengen bitgleich konstant, während beide FLOPs-Beträge an jeder Kombination wandern -
+    beide Richtungen geprüft.
+  - **Bei voller Beteiligung ist Generierung genau 25,0000 %** (2/(2+6)), und das ist ein
+    **Grenzwert, kein Wert**: φ = 1 − p⁸ − (1−p)⁸ wird bei p = 0,5 maximal (0,9921875), also ist
+    σ nie kleiner als 25,1473 % und der Gradientenanteil nie größer als 74,8527 %. Der Ort des
+    Maximums ist über 999 Stützstellen gemessen, nicht behauptet.
+  - **An A5s benoteten p = 0,25** ist φ = 29.487/32.768 = 0,8998718262 und σ = 32.768/121.229 =
+    **27,0298 %**; mit `old_log_probs` 21,2783 %.
+  - **RFT kippt das Verhältnis.** Bei `baseline = "none"` ist φ = p, also σ = **57,1429 %** - die
+    Mehrheit der Arithmetik geht ins Erzeugen. Der Umschlagpunkt liegt exakt bei p = 1/3 und ist
+    von beiden Seiten auf 1e-9 gemessen; A5s benotetes Ziel von 25 % liegt darunter.
+  - **Der zusätzliche Forward kostet genau eine Generierung.** 2ND beide, als Identität über 9
+    Kombinationen von N und D belegt - deshalb wird der Schritt um exakt σ teurer, und das „kein
+    Zufall" der Karte ist gemessen statt behauptet.
+  - **Das Lab-Drittel braucht zwei Korrekturen in entgegengesetzte Richtungen.** `rsPlan` zählt
+    Mikrobatches (`oldPasses / (3 * micro)`), bezieht sich also auf den **ungeprunten**
+    Trainingsterm 6ND. Gegen den Term, der bei p = 0,25 wirklich läuft, sind es
+    32.768/88.461 = **37,0423 %** (mehr als ein Drittel), gegen den ganzen Schritt dagegen
+    27,0298 % (weniger). Das Lab nennt keine der beiden.
+- **A5s drei Experimentzeilen sind eine Identität**, und sie ist die Nutzlast: 2 B200-Stunden für
+  4 Seeds mal 200 Schritte, 8 für 16 Läufe mal 200 und 8 für 16 mal 200 geben **dreimal exakt
+  0,0025 B200-Stunden = 9,0000 s je Rollout-Schritt**. Drei Zeilen, drei Algorithmenfamilien, ein
+  Preis - obwohl die Gradientenarbeit zwischen RFT und einer reweighteten Off-Policy-Variante um
+  den Faktor **4,9328** auseinanderliegt. Die Budgets sind nicht getippt, sondern aus
+  `HANDOUT_PROBLEMS` gelesen; die Identität bricht an vier abweichenden Laufzahlen, und die zwei
+  Zeilen mit 4 B200-Stunden sind mit Grund ausgenommen (das Handout lässt ihre Seedzahl offen) und
+  dieser Grund ist geprüft.
+- **Gegen v160s Brücke gerechnet, ist der Preis nicht die Arithmetik.** 9 s kaufen am dichten
+  BF16-Peak 2,0250·10¹⁶ FLOPs; der Schritt braucht beim nominellen N = 1·10⁹ davon **4,7893 %**,
+  die Decke ist das 20,8799-fache. Selbst an A4s **gemessenen** 384,7575 TFLOP/s füllt er nur
+  **28,0070 %**, in der teuersten Variante 35,5773 %. Peak und Rate sind aus `wallclock-bridge`
+  **zurückgelesen** statt ein zweites Mal getippt, in beiden Sprachen - und die Rückleseprüfung
+  musste gehärtet werden, weil die Karte ihre Rate zweimal druckt und ein `includes` deshalb
+  blind war ([[cs336-mutation-test-blind-spots]]).
+- **Was die 9 Sekunden stattdessen kaufen, ist Tiefe.** 512 Dekodierschritte laufen hintereinander,
+  200-mal über den Lauf, also 102.400 sequenzielle Schritte - in jeder Variante dieselbe Zahl. Die
+  Dekodiertiefe je Optimizer-Update ist L·tb/B: 512 im On-Policy-Lauf gegen 16 im 32-fachen
+  Off-Policy-Lauf, **Faktor 32**. „Inferenz sparen" heißt hier nicht weniger Rechnen, sondern
+  dasselbe Rechnen auf 32-mal so viele Updates verteilt.
+- **Vierter Fallstrick mit eigener Zahl:** A5 verlangt alle 10 Rollout-Batches eine Evaluation über
+  mindestens 1.024 Beispiele, über 200 Schritte also 20·1.024 = 20.480 Generierungen gegen 51.200
+  Trainings-Rollouts. **28,5714 % aller erzeugten Antworten des Laufs tragen keinen Gradienten**,
+  und sie legen 40,0000 % obendrauf; die Regel dahinter ist VAL/(every·B) und keine getippte Zahl.
+- **Guard `card rollout cost split` (neu, Suite 117 -> 118 Blöcke, 1.471 Prüfungen):** B, k, Mikrobatch
+  und Schrittzahl aus den Konstanten des Labs gelesen, D_gen aus `pruning-denominator`s Antwort in
+  beiden Sprachen, die Budgets aus `HANDOUT_PROBLEMS`, Peak und Rate aus `wallclock-bridge`; die
+  geschlossene Form gegen den Quotienten an 20 Betriebspunkten; σ über N und D invariant in beide
+  Richtungen; der Umschlagpunkt und der Ort des φ-Maximums von beiden Seiten; die drei
+  Lab-Ausdrücke (`uniform`, `extraCost`, `oldPasses`) im Markup verlangt; Position als letzte Karte
+  in `rlvr-systems` **und** in Lecture 16; alle Figuren beider Sprachen in Reihenfolge mit
+  gepinnten Fundstellenzahlen für die sieben doppelt gedruckten.
+- **Acht Richtungen ohne Zahl eigens gehalten**, weil jede Figurenliste für sie blind ist: „hängt
+  weder an N noch an D_gen", „obere Schranke für den Generierungsanteil", „nicht weniger
+  Arithmetik, sondern weniger Wartezeit je Update", „die kleinste Zahl ist, die je herauskommt",
+  „die Forward-Backward-Arbeit je Rollout-Batch ist identisch", „die Verhältniszahlen hängen nicht
+  daran", „nicht von der Arithmetik bestimmt" und „kann einen Preis nicht senken, der nicht an
+  Gradientenarbeit hängt".
+- **Mutationstest:** 72 Mutationen, **0 entkommen, 0 inert**, 4 Kontrollmutationen grün (eine
+  andere Zahl in derselben Karte, aus der dieser Block D_gen liest; eine Zahl in einem Feld von
+  `wallclock-bridge`, das dieser Block nicht liest; ein nicht tokenisiertes Wort in der neuen
+  Karte; eine fremde Lab-Konstante). Zwei Lehren aus dem ersten Durchgang: (1) die Rückleseprüfung
+  auf A4s Rate lebte von `includes` und war blind, weil `wallclock-bridge` die Rate zweimal druckt -
+  jetzt müssen **alle** TFLOP/s-Figuren jener Karte A4s Rate sein und der dichte Peak **genau
+  einmal** dastehen; (2) eine Kontrolle war falsch gewählt, nicht zu groß: sie mutierte genau die
+  Zahl, die der gehärtete Rückleseblock jetzt zu Recht sieht, und wurde ersetzt.
+  Schlankfassung nach [[cs336-guard-suite-slim-harness]]: 0,31 s je Lauf statt 101 s.
+- **Drei Funde der bestehenden Suite, jeder einer echt.** (1) `accordion route` rechnet vier
+  Kommentarzahlen aus den Daten zurück und hält sie gegen den Quelltextkommentar, der sie erklärt -
+  sie mussten mitgezogen werden. (2) `card comma lists` fing `0,0025` im `aliases`-Feld der neuen
+  Karte: aliases hat keinen englischen Zwilling, also kann niemand entscheiden, ob das Komma ein
+  Dezimal- oder ein Listentrenner ist ([[cs336-german-decimal-sweep]]). Ersetzt durch „9 sekunden je
+  rollout-schritt". (3) `card kimi length` pinnte seine Karte als **letzten** Eintrag der
+  Formelliste von Lecture 16 - genau das Muster, das v160 in vier anderen Blöcken korrigiert hat:
+  es prüft zwei Dinge auf einmal und verbietet dabei die Regel „neue Karte ans Ende". Umgeschrieben,
+  nicht gelockert: `indexOf` plus die beiden Vorgänger, auf die sich der Kommentar beruft
+  (`grpo-variants`, `ppo-clip`), und zusätzlich, dass die Karte nicht an Position null steht.
+- **Ein Sachfehler im eigenen Entwurf**, vor dem Guard gefunden: der erste Text schrieb, Off-Policy
+  lasse „die Arithmetik je Update steigen". Falsch - je Update **sinkt** sie um Faktor 32; was
+  steigt, ist die Arithmetik je Rollout-Batch, und nur durch `old_log_probs`. Korrigiert in beiden
+  Sprachen.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: headless Render der Karte in beiden Sprachen über
+  eine Sandbox, die das ganze Seitenskript auswertet und `renderFormulaDetail`, `formulaAccordion`
+  und `formulaLearningSequence` ruft. Ergebnis: Detailseite 18.447 Zeichen DE und 17.931 EN,
+  Akkordeon 18.511 und 17.961, Lernsequenz 8.575 und 8.326, je 101 ausbalancierte Tagpaare, alle 31
+  geprüften Figuren je Sprache vorhanden, kein `undefined`, `NaN`, `[object Object]` oder
+  uninterpoliertes Template, und je 5 eigene Kartensätze vorhanden gegen 0 aus der anderen Sprache.
+  Grenze dieser Messung: die UI-Rahmung um die Karte (Primer-Überschriften, Begriffsliste) wird vom
+  DOM-basierten Übersetzer der App gesetzt und bleibt headless in der Bootstrap-Sprache; dafür
+  stehen `panel i18n` und `english render` der vollen Suite.
+- Cache-Bump auf **v139** (sw.js zweimal, index.html, README); README 108 -> 109 Formeln, und die
+  vier von `accordion route` nachgerechneten Kommentarzahlen mitgezogen (109 Detailseiten, 341
+  Instanzen in der Aufteilung 109/101/131, 344 im Maximum).
+- Der Iteration Counter wurde erhöht, da der Run über einen Scheduled Task startete.
+
+## v160 - 2026-10-30 - was 48 B200-Stunden in FLOPs sind (die Hardware-Aussagen)
+
+- Status: abgeschlossen (`7c94cc4`, Inhalt, Guard und Zustandsdateien in einem Commit), geplanter Lauf,
+  Zähler 39 -> 40, Branch `claude/deep-review-v160`, gebaut auf dem Kettenkopf v159 (`e378f3b`).
+  Der zugewiesene Worktree stand auf v136 (`781cdad` = `origin/main`); `git switch -c` in den
+  Kettenkopf war hier erlaubt, ein eigener Scratchpad-Worktree also nicht nötig. Das
+  Haupt-Checkout trägt seit dem Leseposition-Merge unveränderte uncommittete Arbeit (letzter
+  Touch an `index.html` 2026-10-05 21:09, an `activity.md` 2026-10-06 23:48), also keine laufende
+  Parallelsession. Report: `tmp/deep-review-2026-10-30-claude.md`.
+- **Hebel aus v159**: die Hardware-Aussagen, konkret A4s zwei Stunden auf 8 B200 gegen 6ND/t.
+  A3 nennt sein Ziel in Wall-Clock-Zeit (48 B200-Stunden), während jede Scaling Law in FLOPs
+  rechnet, und `eval-overhead` (v157) benannte die Brücke schon: der gemessene Durchsatz.
+  **Was fehlte, war eine Zahl.** Gegen `e378f3b` geprüft: `2,25` (der dichte BF16-Peak einer
+  B200) kam null Mal vor, ebenso `2250`, `2.250`, `3.888` und `10²⁰`; keine MFU eines
+  Assignment-Laufs war ausgerechnet, und keine Karte sagte, wo A3s 48 Stunden auf der
+  FLOPs-Achse landen - während `10²³` und `10²⁴` 26 Mal dastehen, überall dort, wo die
+  Extrapolation besprochen wird.
+- **Der eigentliche Defekt war ein Lab.** Das `scaling`-Lab rechnet `C = h*3600*pf*1e15`, also
+  genau A3s Brücke, und ließ „Effektive PFLOP/s pro GPU" zwischen 0,05 und 1,50 schieben -
+  ohne ein Wort darüber, welcher Anteil einer B200 das ist, mit einem Standardwert von 0,40 und
+  einem Stundendefault von 1000 statt A3s 48. Der Regler erlaubt damit 2,2222 % bis 66,6667 %
+  MFU, ohne den Peak zu nennen, gegen den das gemessen wäre.
+- **Neue Formelkarte `wallclock-bridge`** (DE/EN, Antwortschlüssel, Quellen `a4`, `a3`, `l02`),
+  kuratiert auf Lecture 2 (deren Trace FLOP/s misst und die MFU definiert) sowie am Ende von
+  `resource-accounting` und `isoflops`. Modell: R = 6ND/(G·t), MFU = R/P_peak,
+  C(H) = H·3600·R ≤ H·3600·P_peak.
+  - **A4 liefert die einzige vollständig angegebene Messung des Kurses**: 8 B200, 2:00 Stunden,
+    rund 430 Mio. Parameter, 2³³ Tokens. Daraus 6ND = 2,2162·10¹⁹ FLOPs, 57.600 Gerätesekunden,
+    **R = 384,7575 TFLOP/s je Gerät** und 3,0781 PFLOP/s aggregiert, also **MFU 17,1003 %** des
+    dichten BF16-Peaks (2,25 PFLOP/s) - etwa ein Drittel der 0,5, die Lecture 2 „quite good"
+    nennt. Mit dem Sparsity-Peak wären es exakt die Hälfte, 8,5502 %; Lecture 2 schreibt denselben
+    Fallstrick für die H100 als „1979 teraFLOP/s with sparsity, 50% without" hin.
+  - **Der Maßstab ist eine Zeile**: A4s Lauf kostet 8·2 = **16 B200-Stunden**, genau ein Drittel
+    von A3s benoteten 48 und das 1,3333-fache von A3s *ganzem* Suchbudget von 12. A4s Lauf wäre
+    in A3s Suchbudget nicht ein einziges Mal bezahlbar; A3s Ziellauf ist drei A4-Läufe.
+  - **A3s eigene 25-%-Behauptung ist jetzt nachgerechnet.** Das Handout nennt das Suchbudget
+    „25% of our big run FLOPs budget" und gibt beide Budgets in Stunden an. 12 B200-Stunden sind
+    1,6622·10¹⁹ FLOPs, 48 sind 6,6486·10¹⁹, das Verhältnis 25,0000 % - die Behauptung gilt, weil
+    *eine* Rate beide Zeilen trägt. Der Guard hält das als Identität über 200 Raten und bricht sie
+    an vier Raten, die für die beiden Zeilen verschieden sind.
+  - **Die Decke ist der scharfe Anker**, weil in H·3600·P_peak kein N vorkommt: 48 B200-Stunden
+    kaufen höchstens 3,8880·10²⁰ FLOPs, egal wie effizient gerechnet wird. Im Guard über fünf
+    Parameterzahlen als invariant bewiesen, während das gemessene Budget bei jeder einzelnen
+    wandert - beide Richtungen.
+  - **Die Decke falsifiziert den Aggregatfehler.** Wer 3,0781 PFLOP/s für die Rate je Gerät nimmt,
+    erhält 5,3189·10²⁰ und damit das 1,3680-fache der Decke: unmöglich, allein daran erkennbar.
+    Beide Übergangspunkte sind auf 1e-9 gemessen, die zwei Robustheitsklauseln der Karte sind also
+    Grenzen und keine Dekoration: der Test trägt für **jeden Peak unter 3,0781 PFLOP/s** und für
+    **jedes N über 314,3214 Mio.**
+  - **Die Nutzlast: wo das benotete Ziel wirklich liegt.** 6,6486·10¹⁹ ist das 11,0810-fache von
+    A3s kleinstem abgedrucktem Profilbudget 6·10¹⁸, also **1,0446 Dekaden** darüber -
+    `isoflops-extrapolation` misst den Hebelarm bis 10²³ dagegen mit 4,2218 Dekaden. 10²³ ist das
+    1.504,0739-fache des benoteten Ziels und selbst das 257,2016-fache der Decke, liegt also
+    2,4103 Dekaden jenseits des physisch Möglichen; es bräuchte 72.195,5484 B200-Stunden bei A4s
+    Rate und 12.345,6790 selbst am dichten Peak. Wer Suchbudget für mehr Fitspannweite ausgibt,
+    um einen Arm von fünf Dekaden zu bändigen, bändigt einen Arm, den die benotete Zahl nicht hat.
+    Das zitierte 4,2218 wird im Guard aus `isoflops-extrapolation` **zurückgelesen** statt ein
+    zweites Mal getippt - in beiden Sprachen.
+  - Bei r = D/N = 20 gibt das Zielbudget N = 744,3459 Mio. Parameter und an der Decke genau
+    1.800,0000 Mio.: die Größenordnung von A4s eigenen 430 Mio., nicht die eines Frontier-Modells.
+  - **Der Lab-Regler ist jetzt verankert** (DE und EN, ein UI-Schlüssel): A3s benotetes Budget sind
+    48 GPU-Stunden, und die 0,40 PFLOP/s sind kein Hardware-Peak, sondern 17,7778 % des dichten
+    BF16-Peaks und damit das 1,0396-fache von A4s gemessenen 384,7575 TFLOP/s. Der Guard liest
+    `min`, `max` und `value` des Reglers **aus dem Markup** und `C=h*3600*pf*1e15` aus der
+    Lab-Funktion, prüft, dass 48 im Reglerbereich liegt und nicht schon der Default ist, und hält
+    die Notiz in beiden Sprachen und beiden Richtungen.
+- **Guard `card wallclock bridge` (neu, Suite 116 -> 117 Blöcke, 546 Prüfungen):** alle Beträge aus
+  A4s vier Zahlen und dem Datenblatt nachgerechnet; die Halbierung der MFU am Sparsity-Peak und die
+  Verdopplung der Decke als Identitäten statt als zwei getippte Zahlen; die 25-%-Identität in beide
+  Richtungen; die N-Unabhängigkeit der Decke in beide Richtungen; beide Übergangspunkte der
+  Falsifikation; die Modellgrenze im Render verlangt (`total_budget_seconds` = 43.200 gegen „12
+  B200-hours", die 96 B200-Stunden bei acht Geräten, Peak als Datenblattwert, t trägt die
+  Evaluationen) - inklusive der Richtung, dass R und MFU **untere** Schranken sind, mit gepinnter
+  Anzahl zwei, weil der Satz die Wendung zweimal trägt und eine dritte Nennung die fehlende
+  decken würde.
+- **Drei Richtungen, die keine Zahl tragen, sind eigens gehalten**, weil die Figurenlisten für sie
+  blind sind: die Pointe von Antwort (b) („verletzt ist *keine* der beiden Schranken", „die Decke
+  ist eine Möglichkeits- und keine Plausibilitätsgrenze", „nicht unplausibel, sondern unmöglich")
+  und die Unmöglichkeitsaussagen in den Fallstricken.
+- **Mutationstest:** 42 Mutationen, **0 entkommen, 0 inert**, zwei Kontrollmutationen grün
+  (eine fremde Karte und ein nicht tokenisiertes Wort in der neuen Karte).
+  - Der erste Durchgang ließ **eine** durch: „R is therefore a lower bound on the true compute
+    rate" auf „a fair estimate of" geändert blieb ungesehen, weil derselbe Satz „lower bound"
+    noch ein zweites Mal trägt (für die MFU) und die lose Regex davon lebte. Jetzt stehen beide
+    Rollen als eigene Anker *und* die Anzahl ist auf zwei gepinnt.
+  - Eine Mutation war **inert**: das Streichen von `l02` aus den `sources` fängt bereits der
+    Setup-Guard `lecture formulas`. Ersetzt durch eine, die nur dieser Block sieht - dieselben
+    drei Quellen in anderer Reihenfolge.
+- **Drei bestehende Guards umgeschrieben, nicht gelockert.** `card isoflops extrapolation`,
+  `card validation noise`, `card seed replication` und `card eval overhead` pinnten ihre Position
+  als Index *vom Ende* der Formelliste ihres Konzepts. Das prüft zwei Dinge auf einmal: die
+  Reihenfolge, die ihre Kommentare begründen, und zusätzlich, dass nichts angehängt werden darf -
+  was die Regel „neue Karte ans Ende" direkt verbietet. Sie prüfen jetzt die Nachbarschaft
+  (`indexOf` plus direkter Vorgänger beziehungsweise Nachfolger) und zusätzlich, dass die Karte
+  nicht an Position null steht, was die Kommentare tatsächlich behaupten. Das zusammenhängende
+  Tripel `isoflops-extrapolation` -> `validation-noise` -> `seed-replication` bleibt damit
+  erzwungen.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: headless Render der Karte in beiden Sprachen über
+  dieselbe Sandbox, die `render coverage` für Labs benutzt, erweitert um `renderFormulaDetail`,
+  `formulaAccordion` und `activateCourseLanguage`. Ergebnis: Detail 16.986 Zeichen DE und 16.291 EN,
+  Akkordeon 16.650 und 15.933, jede der 26 geprüften Figuren je Sprache vorhanden, kein
+  `undefined`, `NaN` oder `[object Object]`, keine Sprachvermischung in beide Richtungen.
+- Cache-Bump auf **v138** (sw.js zweimal, index.html, README); README 107 -> 108 Formeln, und die
+  drei von `accordion route` nachgerechneten Kommentarzahlen mitgezogen (108 Detailseiten, 338
+  Instanzen in der Aufteilung 108/100/130, 341 im Maximum).
+- Der Iteration Counter wurde erhöht, da der Run über einen Scheduled Task startete.
+
+## v159 - 2026-10-29 - was der Lauf von deinen Tokens überhaupt liest (Optimizer-Annahmen-Sweep, Teil 6)
+
+- Status: abgeschlossen (`bce6c8e`, Inhalt, Guard und Zustandsdateien in einem Commit), geplanter Lauf,
+  Zähler 38 -> 39, Branch `claude/deep-review-v159`, gebaut auf
+  dem Kettenkopf v158 (`b5efafc`). Der zugewiesene Worktree stand auf v136 (`781cdad` = `origin/main`);
+  gearbeitet wurde per `git worktree add -b ... claude/deep-review-v158` im Scratchpad. Die
+  Ahnenprüfung über alle `refs/heads` und `refs/remotes` fand **keine** Spitze außerhalb des Kopfs,
+  und das Kettenkopf-Worktree war seit 2026-10-28 07:50 unberührt, also keine laufende Parallelsession.
+- **Hebel aus v158** (Teil 6, der Abschluss des Sweeps an A4): unterstellt eine Aussage über
+  Tokenmengen oder Epochen stillschweigend einen Optimizer? Antwort an A4: **nein, und genau das ist
+  der Punkt.** A4 nennt in der ganzen Aufgabe keinen Optimizer (geprüft: 0 Treffer für `adam`,
+  `optimiz*` außer „optimization steps“ und „optimization procedure“, `learning rate`) und fixiert
+  statt Epochen die **Schritte**: 8 B200-GPUs, Batch 128 je Gerät, Kontextlänge 512, 16.384
+  Optimierungsschritte, also „about 2³³ = 8.6B training tokens sampled during training“. Wie oft ein
+  Token gesehen wird, ist damit keine Einstellung, sondern der Quotient 2³³/S – entschieden allein
+  vom Filter des Studenten.
+- **Die Lücke.** Die App hatte beide Hälften und hat sie nie multipliziert: `cascade-yield` rechnet
+  Dokumente hinein und Dokumente heraus, `batch-windows` zieht Fenster mit Zurücklegen nach A1s
+  `data_loading` – aber „16.384 Optimierungsschritte“, 2³³, 8.589.934.592 und „C = W“ kamen in
+  `index.html` **null Mal** vor (je gegen `b5efafc` geprüft). Damit gab es keine Zahl für die Frage,
+  wie oft der Lauf die eigenen Tokens anfasst – obwohl die Schnellpfad-Station
+  „Tokenisieren & Datenqualität messen“ (`tokenize_data · train_model`) genau verlangt, „das
+  Tokenbudget vor dem Vergleich zu definieren“.
+- **Neue Formelkarte `budget-coverage`** (DE/EN, Antwortschlüssel, Quellen `a4` und `a1`), kuratiert am
+  Ende von `data-pipeline`. Modell: C = W·b·m·T = 2³³, E = C/S, nie gezogen ≈ e^(−E), und
+  **ν = (1 − e^(−E))/E** als Anteil des Budgets, der auf ein noch nicht gesehenes Token fällt.
+  - **ν ist der scharfe Anker**, weil es allein an E hängt: über acht E-Werte mal 17 Skalen
+    (S von 2²⁰ bis 2³⁶, C mitgezogen) bitgleich konstant, während beide Beträge um Zehnerpotenzen
+    laufen. Drei falsche Modelle desselben Handels reißen es.
+  - Drei Filterstärken auf S_roh = 2³⁵: E = 0,250000 / 1,000000 / 4,000000, nie gezogen 77,8801 % /
+    36,7879 % / 1,8316 %, distinkte Tokens 7.600.347.221 / 5.429.874.255 / 2.108.151.113. Die
+    Sättigung ist in beide Richtungen geprüft: distinkt steigt streng mit S, bleibt über
+    S = 2²⁸..2⁵⁰ stets unter C und erreicht bei 2⁵⁰ 99,9996 % davon.
+  - **Der Drehpunkt ist bewiesen, nicht behauptet:** min(1, E) − (1 − e^(−E)), der Abstand der beiden
+    Lesarten von „sampled“, hat sein Maximum exakt bei E = 1 und beträgt dort e^(−1) = 0,367879 –
+    3.160.060.337 gefilterte und tokenisierte, aber nie trainierte Tokens.
+  - **Die Chinchilla-Falle.** C/N = 8.589.934.592/430.000.000 = 19,9766, nur 0,1170 % neben Hoffmanns
+    20, die das Glossar als Empfehlung führt – und unter AdamW gefittet sind. C ist dagegen ein
+    Produkt aus vier Zeitplanzahlen: alle drei Filterstärken haben dieselbe C/N, und E ist darin
+    unsichtbar. Beide Richtungen im Guard.
+  - **Zwei Koinzidenzen machen den mittleren Fall blind**, und die Karte schreibt sie selbst aus:
+    ν und der gesehene Anteil fallen bei E = 1 auf dieselbe 0,632121 zusammen (und nur dort), und
+    E = 1 ist sein eigener Kehrwert – wer C/S und S/C vertauscht, vertauscht genau den lockeren mit
+    dem strengen Filter. Deshalb rechnet die Karte drei Fälle statt einen.
+- **Ein echter Textdefekt derselben Klasse**, beim Schreiben gefunden: die Station nannte als **erste
+  Spur** für einen besseren Loss „mehr Tokens“ – eine Ursache, die A4s festes Budget ausschließt.
+  Jetzt „mehr distinkten Tokens“ plus dem Satz, dass jede Datenvariante auf denselben 2³³ Tokens
+  trainiert, in beiden Sprachen; der Guard verlangt beide Richtungen.
+- **Guard `card budget coverage` (neu, Suite 115 -> 116 Blöcke, 826 Prüfungen):** A4s vier Zahlen
+  nachgerechnet (1.024 Sequenzen, 524.288 Tokens je Schritt, 16.777.216 Fenster, C = 2³³), die
+  Identität S·(1 − e^(−E)) = ν·C, beide Monotonien, die Decke in beide Richtungen, der Drehpunkt
+  als Maximum über 200.000 Werte, beide Koinzidenzen samt Eindeutigkeit, die Modellgrenze im Render
+  verlangt (gleichverteilt, mit Zurücklegen, Blockabhängigkeit, die m Randpositionen, Qualität
+  außerhalb), die Verdrahtung und die Station in beiden Sprachen. `bcHold` prüft zusätzlich beide
+  Zifferränder, damit eine angehängte Stelle nicht durchgeht.
+- **Mutationstest:** 33 Mutationen, **0 entkommen, 0 inert** (keine von einem anderen Block gefangen),
+  zwei Kontrollmutationen grün. Der erste Durchgang ließ eine durch – „Drehpunkt E = 1“ auf „E = 2“
+  geändert –, weil der Block den Satz des Drehpunkts selbst nicht verankert hatte; die Prüfung steht
+  jetzt darin. Gearbeitet mit der Schlankfassung (Setup bis `englishFormulas` plus nur dem neuen
+  Block, 0,26 s statt 181 s).
+- **Ein bestehender Block fand einen echten Defekt:** `card numerals` färbte die volle Suite rot, weil
+  der deutsche `vars`-Eintrag A4s Satz wörtlich zitierte — „about 2³³ = 8.6B training tokens sampled
+  during training“ — und „8.6“ für einen deutschen Leser ein Dezimalpunkt ist. Ein englisches
+  Originalzitat ist also dieselbe Kollisionsquelle wie eine eigene Zahl. Beide Sprachen zitieren jetzt
+  nur noch „training tokens sampled during training“.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: headless Render der Karte in beiden Sprachen.
+- Cache-Bump auf **v137** (sw.js zweimal, index.html, README); README 106 -> 107 Formeln.
+- Der Iteration Counter wurde erhöht, da der Run über einen Scheduled Task startete.
+
+## v158 - 2026-10-28 - wie viele Zustandstensoren der gewrappte Optimizer fuehrt (Optimizer-Annahmen-Sweep, Teil 5)
+
+- Status: abgeschlossen (`bb11bec`, Inhalt, Guard und Zustandsdateien in einem Commit), geplanter
+  Lauf, Zaehler 37 -> 38, Branch `claude/deep-review-v158`, auf dem
+  Kettenkopf v157 (`a1a9ed6`). Der zugewiesene Worktree stand auf v136 (`781cdad` = `origin/main`)
+  und `git switch` war gesperrt; gearbeitet wurde in einem eigenen Worktree per
+  `git worktree add -b ... a1a9ed6` im Scratchpad. Die Ahnenpruefung ueber alle Branch-Spitzen fand
+  genau einen Kettenkopf (`a1a9ed6` liegt auf `claude/deep-review-v157` **und**
+  `claude/affectionate-vaughan-3d2da2`, alles andere ist Vorfahr); das Haupt-Checkout ist seit dem
+  Leseposition-Merge unveraendert (letzter Touch an `index.html` 2026-10-05 21:09), also keine
+  laufende Parallelsession. Report: `tmp/deep-review-2026-10-28-claude.md`.
+- **Hebel aus v157** (Teil 5, die Gegenrichtung der Teile 2 bis 4: nennt die App eine
+  Zustandsgroesse oder Reduktionsmenge, die stillschweigend SGDs ein Moment oder Adams zwei
+  unterstellt?). Antwort: ja, und **A2 sagt es selbst in einem Satz**. S. 37 (§6):
+  „For example, the AdamW optimizer maintains two floats per parameter, meaning that it consumes
+  twice as much memory as the model weights" - als Tatsache hingeschrieben. Die Klasse, die das
+  unmittelbar folgende Problem verlangt, ist aber optimizerfrei: „The class should wrap an
+  arbitrary input PyTorch `optim.Optimizer`", `optimizer_cls` „(e.g., `optim.AdamW`)", und „any
+  remaining keyword arguments are forwarded to the constructor of the `optimizer_cls`". Die Zwei
+  ist ein **Beispiel**, und `optimizer_state_sharding_accounting` (a), (b) und (c) werden alle drei
+  dagegen gestellt.
+- **Die App trug das Beispiel als Konstante.** `SHARD_O = 8*SHARD_PARAMS` fest verdrahtet, der
+  `observe`-Text ueber „Faktor vier", der Transfer-Kurzcheck ueber „die Haelfte der Haelfte ist ein
+  Viertel", der zweite `misconception`-Punkt ueber dasselbe Viertel - und `optimizer_cls`,
+  `momentum_buffer`, `amsgrad`, `optim.SGD` sowie „arbitrary input PyTorch" kamen in `index.html`
+  **gar nicht** vor (je 0 Treffer gegen `a1a9ed6` geprueft).
+- **Lab `shard-ledger`, neuer Modus C** „Wechselkurs - welcher Optimizer gewrappt wird", zwei
+  Regler (World Size wie in den Modi A und B, plus der gewrappte Optimizer). Vier Eintraege, alle
+  durch A2s eigene Schnittstelle erreichbar: `optim.SGD` k = 0, mit `momentum = 0,9` k = 1,
+  `optim.AdamW` k = 2 (A2s Beispiel), `optim.AdamW(amsgrad = True)` k = 3 - der letzte ist der
+  schaerfste, weil `amsgrad` genau durch die `**kwargs` laeuft, die A2s eigene `__init__`-Signatur
+  an `optimizer_cls` weiterreicht.
+  - **Teil (a) ist nicht drei Zahlen, sondern 4N, 8N und (8+4k)N**, Faktor letzter zu erster exakt
+    **2 + k**: 2 bei k = 0 (12.995,95 / 25.991,89 / **25.991,89** MiB - der dritte Zeitpunkt *ist*
+    der zweite), 3 bei k = 1, **4 bei k = 2** (die Zahl, die das Lab bisher druckte), 5 bei k = 3.
+  - **Der eigentliche Fund: der Wechselkurs ist k und sonst nichts.** Gespart wird O·(W−1)/W,
+    zusaetzlich gesendet P·(W−1)/W - ein Ringdurchlauf mehr als DDPs All-Reduce. Der Ringfaktor
+    steht in beiden Zaehlern und kuerzt sich weg: gespart je zusaetzlich gesendetem Byte ist
+    O/P = k. Nicht N, nicht W, nicht die Praezision. Gemessen ueber alle fuenf World Sizes und
+    beide Praezisionen: AdamW 2,000000, SGD mit Momentum 1,000000, amsgrad 3,000000, SGD ohne
+    Momentum 0,000000. Das ist die Antwort auf (b): ob die Verlangsamung die Ersparnis wert ist,
+    hat ohne k keine Antwort, und bei k = 0 lautet sie nein.
+  - **ZeRO-1 ist bei jedem k umsonst**: kein zusaetzliches Byte (0,00 MiB bei jedem W und jedem k)
+    bei derselben Ersparnis. Teil (c) als Zahl, und die einzige Aussage dieses Abschnitts, die
+    nicht am gewrappten Optimizer haengt.
+  - **Zwei Leerlaufachsen, beide vom Modus selbst benannt und beide zugleich moeglich:** bei k = 0
+    faellt der dritte Zeitpunkt auf den zweiten, die Ersparnis ist null, und der Aufpreis bleibt
+    stehen - bei W = 2 sind das 6.497,97 MiB, genau so viel wie bei AdamW, denn der Aufpreis kennt
+    k nicht. Bei
+    W = 1 ist nichts zu sharden und nichts zu senden.
+  - **Was der Modus nicht behauptet** (im Render, nicht nur im Kommentar): gezaehlt werden
+    Zustandstensoren in Parameterform und in FP32 - Adams Schrittzaehler faellt heraus, Adafactors
+    faktorisierter zweiter Moment ist in diesem Modell nicht darstellbar, und dass A2s Tests mit
+    allen vier Aufrufen durchlaufen, behauptet der Modus nicht. Die Praezision ist in Modus C
+    **gar nicht einstellbar**, weil sie keine Zahl bewegen wuerde (Masterparameter und
+    Optimizer-State bleiben in beiden Einstellungen FP32).
+- Lab-Eintrag in beiden Sprachen nachgezogen: `desc`, `formula` (O = 4kN und der Wechselkurs), ein
+  neues Symbol `k` (das A2s Schnittstelle beim Namen nennt), vier Saetze im `observe`, ein fuenfter
+  `misconception`-Punkt. 31 neue `ui`-Eintraege.
+- **Guard `optimizer state exchange` (neu, Suite 114 -> 115 Bloecke, 1.736 Pruefungen):** k wird
+  **gemessen statt getippt** - die vier Optimizer stehen als Update-Regeln im Guard, legen ihre
+  Puffer traege an, und die Puffer in Parameterform werden nach dem Konstruktor (0 bei allen vier),
+  nach dem ersten Schritt (0, 1, 2, 3) und nach dem zweiten (unveraendert) gezaehlt; jede Regel
+  muss die Parameter dabei auch bewegen. `SHARD_O` muss exakt die k = 2-Zeile sein, sonst reden der
+  neue Modus und die beiden alten ueber denselben Optimizer verschieden. Der Wechselkurs als
+  Identitaet gegen ein hier neu hergeleitetes Ringmodell, ueber alle Zustaende, und drei falsche
+  Modelle desselben Handels muessen sie reissen. Praezisions-Leerlauf in beide Richtungen (Modus C
+  darf sich nicht bewegen, FSDPs Zeile in Modus A muss), beide Leerlaufachsen in beide Richtungen,
+  80 gerenderte Zustaende in beiden Sprachen Zelle fuer Zelle zurueckgelesen, die Modellgrenze im
+  Render verlangt, die Verdrahtung samt DOM-gegen-Binding-Gleichheit, und vier eingebaute Fixtures
+  plus eine Kontrolle, die gruen bleiben muss.
+- **Struktureller Nebeneffekt: `shard-ledger` ist jetzt renderbar.** Die drei Stage-Funktionen
+  lasen ihre Regler selbst aus dem DOM, deshalb hatte **kein** Guard dieses Lab je gerendert - nur
+  die Arithmetik darunter war gehalten. Alle drei nehmen jetzt das optionale Binding (ueber
+  `shardRead`, nach dem Muster der uebrigen 16 Labs), und das Lab ist in `renderLabs` aufgenommen:
+  `render coverage` 16 -> **17 Labs**, 33.007 -> **33.487 Zustaende**, acht Anker ueber alle drei
+  Modi. Dabei fiel sofort ein Defekt derselben Klasse auf, die `scientific notation` fuer dieses
+  Lab schon einmal gepinnt hatte: die DDP-Zeile des neuen Modus druckte `0,00` als
+  **Stringliteral**, im englischen Render also „saved 0,00". Jetzt durch `shardNumber(0)`.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: alle 40 Modus-C-Zustaende je Sprache headless
+  gerendert, Tags ausbalanciert, kein NaN/undefined/uninterpoliertes Template/Infinity, kein
+  Dezimalpunkt im deutschen und kein Dezimalkomma im englischen Render. Die volle Suite rendert
+  `shard-ledger` zusaetzlich im Render-Coverage-Sweep in allen drei Modi; sie laeuft damit 181 s
+  statt 172 s.
+- Cache-Bump auf **v136** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v157 - 2026-10-27 - die Lernrate, die §6.4 festhaelt, waehrend es den Batch durch 32 teilt (Optimizer-Annahmen-Sweep, Teil 4)
+
+- Status: abgeschlossen (`d052190` Inhalt, Guard und Zustandsdateien; Guard-Nachschaerfungen und
+  Report als Folgecommit), geplanter Lauf, Zaehler 36 -> 37, Branch `claude/deep-review-v157`, auf
+  dem Kettenkopf v156 (`0573619`). Der zugewiesene Worktree stand auf v136 (`781cdad`) und wurde
+  per `git merge --ff-only` aufgeholt; die Ahnenpruefung ueber alle Branch-Spitzen **und
+  Remote-Refs** fand vor dem Lauf keinen verlorenen Zweig, kein Deep-Review-Branch trug
+  uncommittete Arbeit, und der Kettenkopf-Worktree `wt156` war sauber (letzter Touch 2026-10-26
+  08:29). Report: `tmp/deep-review-2026-10-27-claude.md`.
+- **Hebel aus v156** (Teil 4 des Sweeps: unterstellt A5 irgendwo eine Batch- oder
+  Gruppenabhaengigkeit der Lernrate, und mit welchem Optimizer?). Antwort: **A5 unterstellt
+  nichts - und genau das ist der Befund.** §4.3 druckt `learning_rate = 1e-5` mit AdamW,
+  `betas = (0,9; 0,95)`, `weight_decay = 0,0` und `max_grad_norm = 1,0`. §6.4 teilt dann
+  `train_batch_size` durch 32 (256 -> 8, `gradient_accumulation_steps = 1`, „32x off policy",
+  also 32 Optimizer-Schritte je Inferenzbatch statt einem) und schreibt dazu „Please keep
+  hyperparameters fixed with respect to your previous RL runs"; `grpo_experiments_off_policy`
+  (10 Punkte) wiederholt es („for your choice of learning rate") und fragt im selben Problem
+  „How does going off-policy affect training stability and variance between runs?".
+- **Die App hatte beide Haelften und hat sie nie verbunden.** `rlvr-system-transfer` rechnete
+  §6.4s Plan (32 Schritte zu je 8, 6.400 Optimizer-Schritte statt 200) und sagte zur Lernrate
+  nichts; `stability-edge` fuhr McCandlishs Regel η_opt(B) ∝ (B/(B + B_crit))^α auf A1s
+  Batchsweep und wusste von A5 nichts. A5s gedrucktes `learning_rate = 1e-5` kam in
+  `index.html` als GRPO-Lernrate **gar nicht** vor: die einzigen 1e-5 waren ein
+  RMSNorm-Epsilon und eine allgemeine SFT-Spanne.
+- **Lab `rlvr-system-transfer`, neuer Modus C** „welche Lernrate zu diesem Plan gehoert", mit
+  vier Reglern (`train_batch_size` aus derselben Liste wie Modus A, Optimizer samt α,
+  B_crit, und ob die Lernrate festgehalten oder neu getunt wird).
+  - Exakt und modellfrei: 51.200 Antworten ueber den ganzen Lauf, **bei jedem
+    train_batch_size dieselbe Zahl** - Off-Policy kauft Schritte, keine Daten.
+  - Mit B_crit = 256 (A5s eigener On-Policy-Batch): die weitergereichte Lernrate ist unter
+    AdamW **4,062019-mal** zu heiss und unter SGD **16,500000-mal** - und der eine Faktor ist
+    exakt das Quadrat des anderen, weil α nur 0,5 oder 1 ist. Dieselbe Gestalt wie r gegen r²
+    in v156s `target-config`. Angewandt wird sie 32-mal je Rollout-Batch statt einmal.
+  - **Der Leerlauf des Modus ist der Batch selbst:** bei `train_batch_size = 256` ist das
+    Verhaeltnis exakt eins, und zwar unter **jedem** α. Wer den On-Policy-Lauf nicht verlaesst,
+    sieht eine Tabelle, die die beiden Optimizer nicht unterscheiden kann; der Modus sagt das
+    dort selbst.
+  - Daneben: `max_grad_norm = 1,0` bleibt stehen, waehrend der Rauschanteil der gemessenen
+    Norm mit √(256/B) waechst - bei §6.4s Vorgabe um 5,656854. Der eine Hyperparameter, den
+    A5 festhaelt, und der eine, den es aendert, greifen ineinander.
+  - **Was der Modus nicht behauptet:** dass B_crit fuer einen GRPO-Lauf auf GSM8K bekannt sei -
+    A5 misst sie nirgends, deshalb ist sie ein Regler, und fuer kleines B_crit verschwindet der
+    ganze Befund (1,392621 beim kleinsten gegen 5,079370 beim groessten Kandidaten, gemessen).
+    McCandlish et al. messen fuer Adam 0,5 < α < 1; α = 0,5 ist die eine Grenze dieses Bandes.
+    Und die Regel spricht ueber den rauschbegrenzten Teil, nicht ueber Staleness - die ist der
+    andere Unterschied, den §6.4 einfuehrt, und sie steht in Modus B.
+- Die beiden α werden aus `stability-edge`s `SE_OPTIMIZERS` **gelesen** statt neu getippt, damit
+  die zwei Labs, die dieselbe Regel fahren, nicht auseinanderlaufen koennen. Lab-Eintrag in
+  beiden Sprachen nachgezogen: `desc`, `mental`, `formula` (die Regel mit ihrem α), drei neue
+  Symbole (B_crit, α, max_grad_norm), ein `observe`-Schritt fuer Modus C und ein vierter Punkt
+  in `misconception`.
+- **Guard `offpolicy lr` (neu, Suite 113 -> 114 Bloecke, 5.003 Pruefungen):** die Gestalt der
+  Regel wird **gemessen statt getippt** - eine quadratische Zielfunktion mit bekannter Hesse-
+  Matrix und bekanntem Gradientenrauschen hat eine exakt optimale Einzelschritt-Lernrate, und
+  deren Minimierung liefert η_opt(B) = 0,390955 · B/(B + 201,8447), also die Regel mit α = 1,
+  den Fall, den McCandlish herleitet. Bestaetigt auf einem zweiten Weg (Ternaersuche ueber η an
+  sechs Batchgroessen) und von allen drei falschen Lesungen gerissen (B und B_crit getauscht,
+  Anteil ohne Offset, Wurzel statt Linearitaet). Die Toleranz ist **eine** Konstante fuer
+  Vergleich und Fixtures, und ihr Spielraum ist gemessen statt angenommen. Dazu: α gegen
+  `SE_OPTIMIZERS` und gegen die α, die jedes Label selbst druckt; der Leerlauf in beide
+  Richtungen; hotAdam² = hotSgd **und** hotAdam ≠ hotSgd ausserhalb von 256; Monotonie im Batch;
+  die Dateninvarianz in beide Richtungen; 160 gerenderte Zustaende in beiden Sprachen Zelle fuer
+  Zelle zurueckgelesen; die vier Regler je einzeln bewegt, damit kein Regler Dekoration ist; und
+  die zwei Prosazahlen **in ihrem eigenen Satz** verlangt, weil 32 und 51.200 auch andere Labs
+  drucken. Der englische Durchlauf rendert englische Prosa (`localizedUi` an den echten
+  Sprachpack gebunden) und muss das beweisen; der Dezimaltrenner wird ueber die Zellen **und**
+  ueber den ganzen Render geprueft.
+- **Mutationstest:** 56 Mutationen (52 an `index.html`, 4 an `i18n-en.js`), **0 entkommen,
+  0 inert**: alle 52 Defektmutationen von `offpolicy lr` selbst gefangen, alle 4 Kontrollen
+  gruen, Kontrolle vor und nach dem Lauf gruen. Schlankfassung 11,5 s je Lauf statt 172 s.
+  Drei echte Luecken, alle geschlossen: (1) der Anker `<option value="lr">` war **nicht
+  eindeutig** - `target-config` traegt seit v156 eine Option mit demselben Wert, die Pruefung
+  „Modus C ist waehlbar" war also von einem **anderen Lab** verbuergt; jetzt in
+  `rlvrSystemMarkup`s eigenem `rsMode`-Select und mit genau drei Modi. (2) Der
+  Trennzeichentest las nur die Zellen - ein englisches **Label** mit deutschem Komma kam
+  durch, weil es im Untertitel steht; jetzt der ganze Render, mit strukturellem Abzug fuer
+  `§6.4` und Tausendergruppen. (3) Drei Faenge gehoerten zunaechst anderen Bloecken (rohes
+  `toFixed`, entferntes Symbol, deutsche Untertitelzahl); mit neutralisierten
+  Vorgaengerpruefungen faengt der neue Block alle drei selbst, der Fang ist damit belegt und
+  nicht geliehen.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: alle 80 Modus-C-Zustaende je Sprache headless
+  gerendert (4.728 bis 5.159 Zeichen), Tags ausbalanciert, kein NaN/undefined/uninterpoliertes
+  Template/Infinity, kein Dezimalpunkt im deutschen und kein Dezimalkomma im englischen Render.
+  Die volle Suite rendert den Modus zusaetzlich im Render-Coverage-Sweep und im
+  Lab-Render-Sweep in beiden Sprachen; sie laeuft damit 172 s statt 161 s.
+- Cache-Bump auf **v135** (sw.js zweimal, index.html, README).
+- **Naechster Kandidat:** Teil 5 waere die Gegenrichtung desselben Sweeps - A2. `offpolicy-clip`,
+  `microbatch-denominator` und der neue Modus C sprechen jetzt alle ueber AdamW; A2s
+  `optimizer_state_sharding` und `ddp_overlap_individual_parameters` rechnen dagegen mit
+  Optimizer-**Speicher** und Kommunikation. Erster Prueffling: ob die App irgendwo eine
+  Zustandsgroesse oder eine Reduktionsmenge nennt, die stillschweigend SGD (ein Moment) oder
+  Adam (zwei) unterstellt, und ob A2s eigene Zahlen dieselbe Annahme tragen.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v156 - 2026-10-26 - welche Lernrate zu der eingereichten Breite gehoert (Optimizer-Annahmen-Sweep, Teil 3)
+
+- Status: abgeschlossen (`fc379ac` Inhalt, Guard und Zustandsdateien in einem Commit), geplanter
+  Lauf, Zaehler 35 -> 36, Branch `claude/deep-review-v156`, auf v155 `b9d7695`. Der zugewiesene Worktree stand auf v136 (`781cdad`); die Ahnenpruefung ueber
+  alle Branch-Spitzen fand vor und nach dem Lauf keinen verlorenen Zweig, und kein Zweig ist
+  Nachkomme des Kettenkopfs. Report: `tmp/deep-review-2026-10-26-claude.md`.
+- **Hebel aus v155** (Teil 3 des Sweeps: steht in A3/A5 eine Skalierungsregel, deren Herleitung
+  einen anderen Optimizer voraussetzt als das Handout?). Der Prueffling war A3s Hinweis, die
+  Lernrate je Modellgroesse zu waehlen. Befund ist schaerfer als erwartet: **A3 §3.3 endet mit
+  „If you were to train a model with your predicted optimal number of parameters, what
+  hyperparameters would you use?“, und `target-config` zitierte diese Frage woertlich, beantwortete
+  aber nur die Haelfte, die in `architecture_config` steht** - n_layer, d_model, head_dim,
+  total_train_tokens. Die Lernrate, fuer die A3 den dritten Eintrag seiner eigenen Bibliographie
+  mitbringt (Yang et al., Tensor Programs V), wurde nirgends in der App gerechnet, und A3s
+  gedrucktes `peak_value` 3e-4 bei hidden_size 448 (§3.2) kam in `index.html` ueberhaupt nicht
+  vor - das einzige 3e-4 war A5s GSPO-Cliprange. `mup-transfer` und `mup-derivation` trugen die
+  Rollentabelle in abstrakten r-Faktoren und hoerten dort auf.
+- **Lab `target-config`, neuer Modus C** „welche Lernrate zu dieser Breite gehoert“, mit vier
+  Reglern (Einreichung aus denselben drei Ecken wie Modus B, `optimizer_config` AdamW oder SGD,
+  `intermediate_size` mitgewachsen oder stehengelassen, `tie_word_embeddings`). Basis sind A3s
+  eigene gedruckte Zahlen, und vier der fuenf werden aus `run-budget-ledger`s `RB_ARCHS[0]`
+  gelesen statt neu getippt, damit die beiden Labs nicht auseinanderlaufen koennen.
+  - r = 2048/448 = 4,571429. Die Tabelle gibt je Rolle den Faktor und die Lernrate daraus:
+    Embedding bleibt bei 3,000000e-4, Attention, beide MLP-Matrizen und Readout fallen auf
+    6,562500e-5. Unter SGD steigt das Embedding auf 1,371429e-3, Attention und MLP bleiben
+    stehen, der Readout faellt genauso - **die beiden Regeln stimmen genau in den Rollen
+    ueberein, deren Fan-out sich nicht bewegt**, und das ist bei festem `vocab_size` immer der
+    Readout. Das ist die Antwort auf `mup-derivation`s eigene Pruefrage (b), an A3s Zahlen statt
+    am r = 4 der Karte.
+  - **Der eigentliche Fund:** A3 §3.2 listet die Felder von `architecture_config` vollstaendig
+    auf, und keines davon ist eine Initialisierung; `optimizer_config` traegt genau ein
+    `peak_value`. Die Rollentabelle ist also gar nicht einreichbar. Die Spanne zwischen
+    groesstem und kleinstem Faktor ist damit keine Zahl, die man abschickt, sondern der Faktor,
+    den die Einreichung nicht ausdruecken kann - und er haengt am Optimizer, nicht an der
+    Architektur: **r = 4,571429 unter AdamW, r² = 20,897959 unter SGD**. `tie_word_embeddings`
+    ist dasselbe Statement an zwei benannten Rollen und steht als Feld direkt daneben.
+  - **Die Regel liest hidden_size, nicht N.** Zwei der drei einreichbaren Ecken haben dasselbe
+    d_model und unterscheiden sich nur in n_layer: ihre Parameterzahlen liegen 5,882353 %
+    auseinander und sie bekommen dieselbe Lernrate. Eine Skalierung ueber N liefert dort zwei
+    verschiedene Werte und liegt an der naechstgelegenen Ecke um den Faktor 8,634921 daneben;
+    eine Wurzel statt der Breite um 2,138090.
+  - **Was der Modus nicht behauptet:** dass A3s Modell in μP parametrisiert sei. A3 §3.1 verweist
+    auf Assignment 1, A1 §3.3.1 schreibt σ² = 2/(d_in+d_out) vor - Standardparametrisierung, und
+    die API hat ohnehin kein Feld dafuer. Die Faktoren sind Richtung und Groessenordnung, nicht
+    Garantie: dieselbe Rechnung sagt fuer die Standardparametrisierung, dass eine Aktivierung je
+    Schritt um etwa η·n_in waechst, die an 448 getunte Lernrate an 2048 also um etwa r zu heiss
+    ist. Dazu: die Batchachse bleibt auf A3s 128 und hat ihre eigene, ebenfalls
+    optimizerabhaengige Regel (`stability-edge`, v155); die Herleitung kennt keine Tiefe; und ein
+    proportional mitgewachsenes `intermediate_size` ist in der Regel keine ganze Zahl, waehrend
+    das Feld eine sein muss.
+- Lab-Eintrag in beiden Sprachen nachgezogen: `desc`, `mental`, `formula` (die beiden
+  Lernratenregeln), drei neue Symbole (η₀, r, n_in/n_out), ein `observe`-Schritt fuer Modus C und
+  ein dritter Punkt in `misconception`.
+- **Guard `target-config/lr` (neu, Suite 112 -> 113 Bloecke, 541 Werte):** beide Lernratenregeln
+  werden **gemessen statt getippt** - ein echtes Update der Form, die die Herleitung annimmt, auf
+  eine echte Matrix angewandt und aus einem echten Forward Pass ausgelesen, reproduziert
+  η = Θ(1/n_in) fuer Adam und Θ(n_out/n_in) fuer SGD ueber 30 Formpaare auf Maschinengenauigkeit.
+  Drei falsche Regeln (Adam liest den Fan-out, SGD nur den Fan-in, Faktor auf dem Kopf) muessen
+  denselben Vergleich bei jedem Lauf reissen. Jede Zeile wird gegen das Feldpaar gehalten, das sie
+  selbst druckt (`hidden_size → intermediate_size`), weil Adam einen falschen Fan-out gar nicht
+  sieht. Spanne, Tying-Abstand, Ober- und Untergrenze der Tabelle gegen die Regel; kein Faktor
+  darf am Vokabular haengen, in beide Richtungen geprueft; Basis gegen `RB_ARCHS[0]` und gegen
+  A3s eigene Kopfzahl-Bedingung; die beiden Zahlen, die der Modus in Prosa schreibt statt zu
+  rechnen, werden **in genau diesem Absatz** in beiden Sprachen verlangt - der ganze Pack haette
+  nichts geprueft, weil 21.676.032 auch andere Labs drucken.
+- **Mutationstest:** 41 Mutationen, **38 gefangen, 0 entkommen**, 3 Kontrollen inert, 0 Kontrollen
+  faelschlich gefangen, Kontrolle vor und nach gruen (Schlankfassung Setup + Block, 0,35 s je Lauf).
+  Der erste Lauf liess drei durch, alle drei echte Luecken: ein falscher Fan-out des MLP-Eingangs
+  (unsichtbar fuer die Adam-Spalte), eine englische Prosazahl (die Pruefung suchte im ganzen Pack
+  statt im Absatz) und eine aufgeweichte Markierungstoleranz. Die erste wurde durch die
+  Feldpaar-Pruefung geschlossen, die zweite durch Verankerung am Satz. Die dritte ist ein
+  **aequivalenter Mutant**: der naechste Faktor unter der Spitze liegt gemessene 78,13 % weg, jede
+  Toleranz unter ~0,78 markiert dieselben Zeilen. Der Guard misst diesen Abstand jetzt und faengt
+  eine Toleranz jenseits davon (0,9) - die Schlaffheit ist damit gemessen statt stillschweigend.
+- **Kein Browsertest** (geplanter Lauf). Ersatz: alle 24 Modus-C-Zustaende je Sprache headless
+  gerendert (8054 und 7735 Zeichen im laengsten Zustand), Tags ausbalanciert, kein
+  NaN/undefined/uninterpoliertes Template, kein Dezimalpunkt in den deutschen und kein
+  Dezimalkomma in den englischen Zellen. Die volle Suite rendert den Modus zusaetzlich im
+  Render-Coverage-Sweep (33.007 Zustaende, dreifacher Moduszaehler) und im Lab-Render-Sweep in
+  beiden Sprachen. Die volle Suite laeuft damit 161 s statt 93 s; das Kreuzprodukt wurde bewusst
+  nicht beschnitten, weil die Pruefung „der Render bewegt sich nicht mit einem versteckten Regler"
+  die versteckten Regler variierend braucht.
+- Zwei Prosakorrekturen aus dem eigenen Render: „das Embedding ist das einzige, dessen Fan-in
+  nicht mitwaechst“ gilt nur bei mitgewachsenem `intermediate_size` (praezisiert), und die
+  Markierung der Spitzenzeilen hing vorher an einem ulp, weil unter SGD mit stehengelassenem
+  `intermediate_size` zwei Rollen mathematisch gleich liegen (Toleranz statt Gleichheit).
+- Cache-Bump auf **v134** (sw.js zweimal, index.html, README).
+- **Naechster Kandidat:** Teil 4 waere A5: `scaling-transfer`s μP-Rollen und die neue
+  Modus-C-Tabelle treffen in A5 auf eine Lernrate, die gegen die Gruppengroesse skaliert wird
+  (§4.2.4 normalisiert ueber B oder Z, v153). Steht dort eine Regel, die eine Batch- oder
+  Gruppenabhaengigkeit der Lernrate unterstellt, und mit welchem Optimizer? Erster Prueffling:
+  A5s eigene Lernraten in SFT und GRPO gegen `microbatch-denominator` und `seed-variance`.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v155 - 2026-10-24 - welcher Optimizer hinter der Lernratenregel steht (Optimizer-Annahmen-Sweep, Teil 2)
+
+- Status: abgeschlossen (`72e435e` Inhalt, `1faa712` Guard), geplanter Lauf, Zaehler 34 -> 35,
+  Branch `claude/deep-review-v155`, auf v154 `ac3f9a4`. Report: `tmp/deep-review-2026-10-24-claude.md`.
+- **Quelle beschafft** (der v154-Kandidat verlangte sie, bevor etwas geaendert wird): McCandlish
+  et al. 2018 (arXiv 1812.06162, die Arbeit, die L1 fuer die kritische Batchgroesse nennt). §2.2
+  Gl. 2.6 leitet ε_opt = ε_max/(1 + B_noise/B) fuer reines SGD her; §3.1: „For Adam and RMSProp
+  the optimal learning rate initially obeys a power law ε(B) ∝ B^α with α between 0.5 and 1.0“;
+  Anhang A.2 Gl. A.3 (B/(B + B*))^α als Zentrum der Rastersuche, α = 1 fuer SGD/Momentum,
+  0,5 < α < 1 fuer Adam; Anhang E.2 motiviert α = 0,5 aus Adams √v, ein grosses β₂ (0,999)
+  schiebt α Richtung 1. L9 und A1 nennen keine Regel; A1 trainiert mit AdamW.
+- **Lab `stability-edge` Modus B:** neuer Regler „Welcher Optimizer die Lernratenregel bestimmt“
+  (SGD oder Momentum α = 1, Default; AdamW mit schnellem zweitem Moment α = 0,5). Spalten und
+  Ledger folgen α: bei B = 1 liegt die fuer B = 128 getunte LR unter SGD 85,6667-fach, unter
+  AdamW an der Wurzelgrenze 9,2556-fach ueber dem eigenen Optimum (B = 1024: 2,4 bzw. 1,5492
+  darunter). Zwei neue Ledgerzeilen, unabhaengig vom Regler: das AdamW-Band gegenueber B = 128
+  (bei B = 1 9,2556- bis 85,6667-mal kleiner) und seine Breite (3,2103 Verdopplungen, vier
+  Rasterpunkte in Zweierschritten; bei B = 1024 0,6315, einer). Neuer Kasten „Warum Adam die
+  Wurzel zieht“: derselbe erwartete Loss nach einem verrauschten Schritt wie bei McCandlish,
+  Gewinn η·G², Preis ½η²(G² + σ²/B); SGD ergibt G²/(G² + σ²/B) = B/(B + B_crit), Adam teilt durch
+  √v = √(G² + σ²/B), der Preis wird ½η² und es bleibt G²/√(G² + σ²/B) ∝ (B/(B + B_crit))^0,5.
+- **Prosa korrigiert (DE/EN):** „Warum ein Batchsweep bei fester Lernrate keiner ist“ nennt SGD
+  und die AdamW-Werte; „Was dieser Modus nicht behauptet“ trennt die Hyperbel (an SGD, Momentum,
+  Adam, RMSProp gefittet) von der optimizerabhaengigen LR-Regel und nennt B* = B_crit als zweite
+  Vereinfachung; Symboltabelle `(B/(B + B_crit))^α`, `formula`, `observe` (letzter Schritt:
+  Optimizer auf AdamW) und Transferantwort („mindestens neunmal“ statt „fast zwei
+  Groessenordnungen“, Raster ueber 3,2103 Verdopplungen). Nebenbefund im selben Modus: „Daraus
+  folgen die beiden Beziehungen“ drehte die Herleitung um - McCandlish leiten die Hyperbel aus dem
+  Rauschmodell her (§2.3) und definieren B_crit durch einen Fit an sie.
+- **Nebenbefund Glossar `scaling-practice`:** „Kritische Schrittzahl-Skalierung“ versprach ohne
+  Bedingung, ein 7B-Modell trainiere mit 4-facher Batchgroesse in einem Viertel der Schritte ohne
+  Verlust. Auf der Hyperbel gilt das nur weit unterhalb von B_crit; an B_crit braucht die
+  Vervierfachung 62,5 % der Schritte und das 2,5-Fache der Tokens. Neu geschrieben (DE/EN), mit
+  L9s „The smaller the loss target, the bigger the batch“.
+- Gleichungsnummern stehen als Abschnittsverweise (§2.2, §2.3, §3.1, Anhang E.2) im sichtbaren
+  Text: der Panel-Dezimal-Guard liest „Gl. 2.6“ als deutschen Dezimalpunkt, und § ist die Klasse,
+  die er als Quellverweis kennt. Den Guard aufzuweichen war nicht noetig.
+- **Guard `stability-edge` erweitert (283 statt 191 Werte):** beide Exponenten als Minimierer
+  derselben Formel fuer den erwarteten Loss (P = 1 gegen P = 1/√v, fuenf ungleiche Koordinaten, also
+  braucht der Exponent nur σ²/G² = B_crit je Koordinate); Band und Breite gegen diesen zweiten
+  Rechenweg; Spalten, Ledger und Prosa beider Reglerzustaende in DE und EN gerendert; Regler
+  vorhanden, auf SGD vorgewaehlt, gebunden und bis `renderStabilityBatch` durchgereicht; Metadaten
+  und Glossar mit gerechneten statt getippten Zahlen; die SGD-Saetze als verschwunden gehalten.
+  **Mutationstest 62 / 62 gefangen / 2 Kontrollen gruen / 0 entkommen / 0 inert** (Schlankfassung
+  Setup + Block). Der erste Lauf liess eine Mutation durch: der englische Satz zur umgekehrten
+  Herleitung war ungeprueft - geschlossen. Volle Suite gruen (112 Bloecke, Lab-Render-Sweep 1374
+  Renders). Headless-Render aller 24 Modus-B-Zustaende je Sprache mit echter de-DE-Locale: kein
+  NaN/undefined, kein Dezimalpunkt in den deutschen, kein Komma in den englischen Bandzeilen, kein
+  Deutsch im Englischen.
+- **Naechster Kandidat:** Teil 3 des Sweeps waere A3/A5: steht irgendwo eine weitere
+  Skalierungsregel (LR gegen Breite, LR gegen Batch in A3s Konfigurationsraum, A5s Lernrate gegen
+  Gruppengroesse), deren Herleitung einen anderen Optimizer voraussetzt als das Handout? Erster
+  Pruefling: A3s Hinweis, die Lernrate je Modellgroesse zu waehlen, gegen die μP-Karten (Adam-Tabelle,
+  v137) und `scaling-transfer`.
+- Cache-Bump auf **v133** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v154 - 2026-10-23 - was Clipping unter AdamW schuetzt (Optimizer-Annahmen-Sweep, Teil 1)
+
+- Status: abgeschlossen (`a5c9c0d` Inhalt, `12c991e` + `0cfc222` Guard), geplanter Lauf, Zaehler
+  33 -> 34, Branch `claude/deep-review-v154`, auf v153 `ea3dcd2`. Report:
+  `tmp/deep-review-2026-10-23-claude.md`.
+- **Sweep:** alle 417 Saetze der App mit Lernrate, Schrittweite, Divergenz, Gradientennorm oder
+  Clipping nach Skalierungsaussagen gefiltert und gegen den Optimizer gehalten, den das jeweilige
+  Assignment vorschreibt (A1 §4.3 AdamW, A1 S. 31: (0,9; 0,999) typisch, (0,9; 0,95) fuer LLMs).
+  Geprueft und in Ordnung: `microbatch-denominator` und `pruning-denominator` (v153), μP-Tabelle
+  (Adam-Tabelle, v137), Modus A von `stability-edge` (nennt AdamW selbst als Grenze), das
+  Optimizer-Lab, `gradient-clip` (spricht schon von AdamW-Momenten), die λ^L-Optionen in
+  `ablation-controls`.
+- **Drei SGD-Aussagen in A1-Kontext, korrigiert (DE/EN):**
+  - Konzept `clipping`, Begriff „Gradient Explosion“: „Norm 10.000 mal Lernrate 0,001 gibt einen
+    Schritt von 10, Clipping begrenzt die Schrittgroesse auf 0,001“. Unter AdamW geht der Schritt in
+    der Spitze gegen (1−β₁)/√(1−β₂) Normalschritte (0,447214 bei β₂ = 0,95); der Schaden sitzt in v.
+    Dazu `mental` und ein dritter Check mit Antwort („Assignment 1 (A1) trainiert mit AdamW ...“).
+  - Lab `loss-and-clip`, Variante „immer auf M skalieren“: „die effektive Lernrate haengt nicht mehr
+    vom Gradienten ab“. Unter AdamW kuerzt sich ein ueber Adams Fenster fester Faktor; umgewichtet
+    werden nur abweichende Schritte (Normen im Verhaeltnis 1 : 2 -> Schritte 5,41 % groesser).
+  - Lab `loss-and-clip`, Variante „Summe statt Mittelwert“: „dieselbe Lernrate divergiert bei
+    anderer Batchgroesse“. AdamW teilt den festen Faktor 32·256 = 8.192 heraus; falsch bleiben
+    Test, geloggter Loss (keine Nats pro Token, exp keine Perplexity) und geloggte Norm, an der das
+    Clipping dann praktisch in jedem Schritt greift.
+- **Neue Formelkarte `adam-spike-clip`** (DE/EN, Antwortschluessel, Kategorie Optimierung, Quellen
+  A1 und L2; Seiten A1 S. 28–29, 31–32, 34, 40 · L2 S. 15), im eingeschwungenen Zustand an A1s
+  Zahlen: Spitze K = 10.000 (Norm 10.000 gegen sonst 1), α = 0,001. Unter SGD 10.000
+  Normalschritte; unter AdamW u₀ = 0,447616 (β₂ = 0,95, weniger als ein normaler Schritt) bzw.
+  3,165108 (β₂ = 0,999). v blaeht sich um 5.000.000,95 bzw. 100.000,999 auf und braucht
+  k* = 301 bzw. 11.508 Schritte zurueck unter das Doppelte; Fehlbetrag 268,4 bzw. 10.096,6
+  Normalschritte - mit β₂ = 0,999 dauert die Erholung laenger als A1s Low-Resource-Lauf
+  (32 × 5.000 × 256 = 40.960.000 Tokens, 5.000 Schritte). Clipping ersetzt K vor Adam durch
+  min(K, c/n): bei c = 1 und n = 1 nichts, bei n = 0,5 K = 2 (v 1,15- bzw. 1,003-fach, 0,47 bzw.
+  0,50 Normalschritte). Verdrahtet: Konzept `clipping` (am Ende), Lecture 2 direkt hinter
+  `sgd-lr-toy`, Station `a1-train`.
+- **Guard `card adam spike clip` (311 Pruefungen):** faehrt A1s Algorithmus 1 (Bias-Korrektur in
+  α_t, ε = 1e-8) durch die Spitze und haelt alle geschlossenen Formeln gegen den Lauf; Clipping mit
+  der Regel des Labs (`CLIP_EPS` aus der App), die Variante „always“ ueber `clipResult` des Labs,
+  der Summenfaktor aus `SE_BATCHES` (B = 32) mal 256; die drei SGD-Saetze als verschwunden gehalten,
+  dort gelesen, wo die App sie rendert (Variantenarrays, Konzeptbegriff, EN-`ui`).
+  **Mutationstest 70 / 68 gefangen / 2 Kontrollen gruen / 0 entkommen / 0 inert.** Der erste Lauf
+  liess eine echte Luecke durch: die Alias-Pruefung fand „spitze“ in „gradientenspitze“ - jetzt
+  ganze Woerter. Volle Suite gruen (112 Bloecke). Headless-Render DE/EN von Karte, Konzept,
+  Lecture 2, Lab und `gradient-clip` ohne Befund (die vier „NaN“ sind Prosa: „NaN oder Unendlich“).
+- **Naechster Kandidat (Teil 2 des Sweeps):** Modus B von `stability-edge` rechnet die optimale
+  Lernrate als B/(B + B_crit) - McCandlishs Regel fuer SGD - und druckt daraus exakte Faktoren
+  (85,6667 bei B = 1, 2,4 bei B = 1024), ohne den Optimizer zu nennen; A1s batch_size_experiment
+  laeuft mit AdamW. Quelle fuer Adams Regel noetig, bevor etwas geaendert wird.
+- Cache-Bump auf **v132** (sw.js zweimal, index.html, README), README 106 Formeln.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v153 - 2026-10-22 - was beim Pruning im Nenner bleibt (Handout-Abgleich A5 §5.4)
+
+- Status: abgeschlossen (`cf378cc`), im selben geplanten Lauf wie die Bergung von v152 (Zaehler
+  bleibt 33), Branch `claude/deep-review-v152-final`, auf v152 `01d80d6`. Report:
+  `tmp/deep-review-2026-10-22-claude.md`.
+- **Vorab geprueft und geschlossen gefunden:** die `a2-calcs`-Kerne (`data_parallel_calcs`,
+  `fsdp_calcs`, `tp_calcs`, `fsdp_tp_calcs`) - das Lab `comm-crossover` rechnet alle vier vor,
+  einschliesslich des nicht ueberlappten 2D-Falls (ein Viertel des ueberlappten Werts).
+- **Die Luecke, quellseitig belegt:** A5 §5.4 empfiehlt, Antworten mit Advantage null nicht durch
+  das Modell zu schicken und gradient_accumulation_steps um denselben Faktor zu senken, und
+  verlangt, dass die geprunte Fassung denselben Gradienten liefert wie die ungeprunte;
+  `grpo_train_step_variants_on_policy` macht das Pruning zur Pflicht. Die App druckte nur den
+  geprunten Anteil ("RFT prunt 87,5 %"), nirgends, welche Zahl danach vom ungeprunten Batch stammen
+  muss.
+- **Nebenbefund, eine falsche Zusicherung:** `microbatch-denominator` begruendete in Transfer-
+  Antwort und Stage-Urteil (DE/EN), eine Lernratensuche "absorbiere" einen gleichmaessigen Faktor
+  ("findet der Sweep eine viermal kleinere Lernrate"). A5 trainiert mit AdamW (betas 0,9/0,95,
+  weight_decay 0); Adam teilt m̂ durch √v̂, ein fester Faktor kuerzt sich dort schon vor jeder
+  Suche. Simuliert mit torch: Faktor 4 aendert die Parameter nach 60 Schritten um 1,3·10⁻⁷
+  (relativ), unter SGD um 300 %; ein je Schritt wechselnder Faktor (Pruning-Anteile 25-62,5 %)
+  um 22,7 %. Korrigiert an vier Stellen je Sprache (inklusive Code-Kommentar).
+- **Neue Formelkarte `pruning-denominator`** (DE/EN, Antwortschluessel, Kategorie RL, Quellen A5,
+  L16, A1; Seiten A5 S. 21, 24, 27, 30–31 · L16 S. 35–36 · A1 S. 32), gerechnet an A5s Defaults
+  (B = 256, 32 Microbatches a 8, Z = 131.072) und einem konstruierten Batch mit 68 von 256
+  richtigen Antworten: Mittelwert-Baseline prunt 96 (p = 0,375, ganze Gruppen, 20 volle
+  Microbatches), RFT prunt 188 (p = 0,734375, "um denselben Faktor" ergaebe 8,5 Microbatches, es
+  laufen 9, der letzte mit 4). **Regel:** der Nenner bleibt B bzw. Z des ungeprunten Batches. Mit
+  B′ waere jedes Gewicht um c = 1/(1 − p) zu gross (1,6 bzw. 3,764706); AdamW teilt ein festes c
+  heraus, aber p wechselt je Rollout-Batch (c von 3,764706 auf 2 gewichtet den aelteren Schritt in
+  m̂ mit 1,882353, in v̂ mit 3,543253), und max_grad_norm greift in wahren Einheiten bei 1/c. Mit k′
+  als Teiler unter "sequence" bekommt RFTs Teil-Microbatch das 7,111111-Fache statt 3,555556.
+  Verdrahtet: Konzept `grpo-variants` (am Ende, dritter Check mit Antwort DE/EN), Lecture 16 direkt
+  hinter `grpo-variants`, Station `a5-variants`.
+- **Guard `card pruning denominator` (314 Pruefungen):** A5-Defaults aus der App gelesen
+  (`RS_ROLLOUT`, `RS_GROUP`, `RS_MICRO`, `ADV_MAX_LEN`), geprunte Antworten mit `advAdvantages`
+  der App bestimmt, die Regel als Microbatch-Schleife auf Gradientenvektoren gefahren (ungeprunt =
+  geprunt mit B exakt, mit B′ genau c, k′ mit Teil-Microbatch keine Skalierung), AdamW nach A1s
+  Algorithmus 1 (fester Faktor: 4,8·10⁻⁶ relativ; wechselnder: 25 %), Korrektur in
+  `microbatch-denominator` in beiden Sprachen gehalten, die 0,25 dort aus den k = 4-Gewichten des
+  Labs. `card kimi length` laesst `pruning-denominator` als namentlichen Nachfolger zu.
+  **Mutationstest 56 / 53 gefangen (alle mit dem Praefix des neuen Blocks) / 0 entkommen / 0 inert**,
+  gruen blieben 2 Kontrollen und 1 Mutant, der nur eine Zusicherung abschaltet. Volle Suite gruen
+  (111 Bloecke), Headless-Render DE/EN von Karte, Konzept, Lecture 16 und Lab ohne Befund (die
+  zwei "undefined" sind Prosa der Kimi-Karte).
+- Cache-Bump auf **v131** (sw.js zweimal, index.html, README), README 105 Formeln.
+
+## v152 - 2026-10-20 - was ein zweiter Seed kauft (Handout-Abgleich A3 §3.1/§3.2)
+
+- **Nachtrag 2026-10-22 (geplanter Lauf, Zaehler 32 -> 33): geborgen, nachgeprueft, committet
+  (`01d80d6`).**
+  Die Arbeit unten lag **zweimal uncommittet** auf v151: im Worktree `upbeat-bartik-bc0268`
+  (Branch `claude/deep-review-v152`, Stand 20.10. 21:57) und, weiter verfeinert, in
+  `gracious-booth-5724b3` (Branch `claude/deep-review-v152-geborgen`, Stand 21.10. 09:28). Beide
+  Laeufe brachen ohne Commit, ohne Mutationstest und ohne Eintrag ab; der vom 21.10. hat den
+  Zaehler nicht erhoeht. Beide Branch-Spitzen stehen auf `2628770`, deshalb meldete die
+  Ahnenpruefung nichts - gefunden nur ueber `git status` der beiden Worktrees. Uebernommen wurde
+  der juengere Stand per `git diff | git apply` auf den neuen Branch `claude/deep-review-v152-final`;
+  beide Worktrees blieben unberuehrt. Der Lauf vom 21.10. hatte zwei Dinge korrigiert: die
+  Reglernotiz versprach "unter einem Prozent bei jedem der vier Werte", beim Maximum 0,01 sind es
+  aber 3,1693 % (eine einzige Wiederholung schon 1,5719 %), und die Seitenangabe lautet jetzt
+  A3 S. 3–6 statt S. 4, 6.
+- **Nachgeprueft:** alle 25 Zahlen der Karte unabhaengig in Python nachgerechnet, die drei
+  A3-Zitate woertlich auf S. 3, 4 und 5 gefunden, `max_runtime_seconds` steht in der Beispiel-
+  `training_config` auf S. 6. Die Formulierung "der Fehler, den beide stehen lassen, 241,9772-mal
+  so gross" meint σ_set (gegen SE_2 waeren es 242,9791) - der Guard rechnet sie aus σ_set.
+- **Mutationstest 65 / 63 gefangen / 2 gruene Kontrollen / 0 entkommen / 0 inert**, nach dem
+  Schliessen zweier Luecken, die der erste Durchgang zeigte (56 gefangen, 7 entkommen):
+  (1) Antwort (b) dreht sich um die Zahlen beim zehnfachen σ_seed (φ = 0,624529, SE_4 = 0,046130,
+  27,0889 %), und keine davon war geprueft - fuenf Mutationen gingen durch. Jetzt aus dem Modell
+  gerechnet. (2) Das `latex`-Feld, das "LaTeX kopieren" ausgibt, war gegen das Modell ungeprueft:
+  `1/√k` statt `1/k` und ein fehlendes `/k` gingen durch. Jetzt zeilenweise gehalten, und eine
+  englische `latex`-Ueberschreibung wird abgelehnt. Guard jetzt 349 statt 331 Pruefungen.
+- **Headless-Render** (Browsertest bleibt in geplanten Laeufen gesperrt): Formelseite
+  `seed-replication`, Konzept `isoflops`, Lecture 9, Lab `scaling-transfer` und zum Vergleich
+  `validation-noise`, je DE und EN durch das echte Seitenskript, mit Sprachumschaltung der Inhalte
+  und dem Uebersetzungsdurchgang, den im Browser der MutationObserver macht: 0 Funde (kein
+  `undefined`/`NaN`/`${`, Tags balanciert, kein Deutsch im EN-Text). Der Scanner ist als sehend
+  belegt - eine verstimmte Uebersetzung der Reglernotiz meldet er sofort, und in 5/5 deutschen
+  Renders sieht er Deutsch. Volle Suite gruen (110 Bloecke).
+- Status: abgeschlossen, geplanter Lauf (Zaehler 31 -> 32). Branch `claude/deep-review-v152`, gebaut
+  auf dem Kettenkopf v151 (`2628770`) per `git switch -c`. Der zugewiesene Worktree stand auf
+  `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes` fand
+  keinen Zweig ausserhalb der Kette. Keine aktive Codex-Session (Haupt-Checkout seit dem
+  5./6. Oktober unberuehrt, nur uncommittete Fremdarbeit, nicht angefasst).
+- **Der Kandidat aus v151 geprueft - und mit einer Zahl geschlossen.** v151 fragte, ob eine
+  Wiederholung ihr Budget verdient, wenn der Fehler des Sets geteilt ist. Antwort: nein, und nicht
+  knapp. A3 §3.2 verbietet den exakten Wiederholungslauf ("the API returns a 409 response"), A3 §3.1
+  nennt das einzige Feld, das die Messung nicht veraendert ("The model_seed field controls only
+  model initialization, not the data order") - und genau dieser Satz ist die Kostenaufstellung:
+  Datenreihenfolge und Validierungsset liegen fest, variiert wird nur die Initialisierung.
+- **Die Luecke war quellseitig belegt:** `model_seed` kam im ganzen Markup **null Mal** vor, 409 als
+  Statuscode ebenfalls null Mal (alle 56 Treffer auf "409" sind Ziffern in `4096` und `262.144`).
+  Gleichzeitig stellt `scaling-transfer` einen Regler **"Seed-Streuung je Lauf"** bis σ = 0,01 zur
+  Wahl und nennt 0,005 "realistische Seed-Streuung", ohne irgendwo zu sagen, was ein zweiter Seed
+  dagegen kauft. `run-budget-ledger` fuehrt den API-Vertrag (400, Reservierung, Timeout), aber nicht
+  die Dublettenregel.
+- **Gerechnet an den zwei Streuungen der Plattform selbst.** σ_set = 0,038769 Nats aus
+  `validation-noise` (2,75/512 · 7,2180) ist in jedem Lauf derselbe; σ_seed = 0,005 aus `ST_NOISES`
+  wird je Lauf gezogen. SE_1 = 0,039090, und der Seed traegt **φ = 0,016361 der Varianz**. Mitteln
+  teilt nur φ: SE_2 = 0,038930 (0,4099 %), und die Schranke bei k -> ∞ ist σ_set selbst, also
+  **0,8214 % - mehr kauft keine Zahl von Wiederholungen**, weil das Set fest ist. Ein 900-s-Lauf
+  bindet dafuer 2,0833 % der 43.200 Sekunden.
+- **Die Pointe ist eine Verwechslung zweier Anteile.** Derselbe Seed sieht im **Fehler** mit
+  12,7911 % fast achtmal so wichtig aus wie in der **Varianz** mit 1,6361 % (Faktor 7,8180), und
+  geteilt wird nur die Varianz. Die Wurzel aus k verspricht bei zwei Seeds 29,2893 % statt 0,4099 % -
+  Faktor 71,46 - und ist genau das σ²/n von Lecture 9s Folie 17, das `estimation-rate` ausrechnet:
+  Dort stehen n *unabhaengige* Ziehungen, und A3 bricht die Annahme, indem es das Set festlegt.
+- **Die Koinzidenz, die die Antwort versteckt:** A3s Beispielanfrage zeigt `model_seed: 0`, also
+  k = 1 - und bei k = 1 liefern alle drei Regeln dieselbe 1,0000 (Wurzel aus k, Schranke, und der
+  Faktor 1 aus `eval-overhead`). Bei k = 2 trennen sie sich in 0,707107 / 0,995901 / 1,000000, und
+  die beiden letzten trennen nur 0,000160 Nats, waehrend der verbleibende Fehler 241,9772-mal so
+  gross ist: **eine ist ein Satz, die andere eine Messung.** Der Zwilling trennt sie - bei σ_seed = σ_set ist φ = 0,5 und der zweite
+  Seed 13,3975 % wert, das 7,7537-Fache der realistischen und das 3,8769-Fache der groessten
+  Streuung, die der Regler anbietet. **Die ganze Spanne des Reglers liegt im Bereich, in dem eine
+  Wiederholung nichts kauft** (bei σ = 0,01 Schranke 3,1693 %).
+- **Und die Gegenseite, damit die Karte nicht nur verbietet:** Beim *Ordnen* zweier Laeufe kuerzt
+  sich σ_set heraus, dort traegt derselbe Seed 4,0753 % bei und Mitteln kauft 3,9157 %, das
+  4,7669-Fache der gemeldeten Zahl. Wenn eine Wiederholung je ihr Budget verdient, dann fuer eine
+  Ordnung - und selbst dort unter 4 %. Dazu die offene Lesart, die A3 nicht entscheidet:
+  `max_runtime_seconds` wird als Teil der `training_config` geschickt, und ob es in den
+  Dublettenvergleich eingeht, steht nicht da. Der Test kostet **hoechstens eine Sekunde**.
+- **Neue Formelkarte `seed-replication`** (DE/EN, Antwortschluessel, Kategorie Scaling, Quellen A3
+  und L9, Seiten A3 S. 4, 6 · L9 S. 17): neun Schritte, vier Fallstricke. Verdrahtet in Konzept
+  `isoflops` (am Ende, hinter `validation-noise`, plus fuenfter Check mit Antwort in beiden
+  Sprachen), in Lecture 9 hinter `validation-noise` und in der Schnellpfad-Station `a3-scaling`.
+  In `scaling-transfer` steht jetzt neben dem σ-Regler ein Satz, was der Seed variiert und was ein
+  zweiter kauft (DE/EN).
+- Cache-Bump auf **v130** (sw.js zweimal, index.html, README), README 104 Formeln.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v151 - 2026-10-20 - was n_evals kostet (Handout-Abgleich A3 §3.1)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 30 -> 31). Branch `claude/deep-review-v151`, gebaut
+  auf dem Kettenkopf v150 (`6c73504`) per `git switch -c`, Commit `1d12102`. Der zugewiesene Worktree stand auf
+  `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes` fand
+  keinen Zweig ausserhalb der Kette, die Worktrees von v149/v150 waren sauber. Keine aktive
+  Codex-Session (Haupt-Checkout seit 5. Oktober unberuehrt).
+- **Der Kandidat aus v150 geprueft.** v150 fragte, ob `n_evals` ein Varianzhebel ist - ob sich der
+  Endwert aus den letzten Chunks besser schaetzen laesst. Antwort: nein, und zwar exakt. Alle
+  Eintraege von val_losses stammen vom **selben** 2^18-Set; der Stichprobenfehler aus
+  `validation-noise` steckt in jedem gleich und faellt im Mittel um den Faktor 1, waehrend jeder
+  fruehere Eintrag von einem kuerzer trainierten, nicht abgekuehlten Lauf stammt und das Mittel nach
+  oben zieht. Dass ein Zwischenstand kein kurzer Lauf ist, trug `decay-horizon` schon.
+- **Die eigentliche Luecke lag daneben: was n_evals kostet.** `target-config` baut die einzige
+  Bruecke von A3s 48 B200-Stunden zu einem C in FLOPs aus einem Satz: "aus einem abgeschlossenen
+  Lauf kennst du used_runtime_seconds, total_train_tokens und dein N, also 6ND/t FLOP je Sekunde".
+  Aber t enthaelt jede Evaluation, und eine Evaluation ist ein Vorwaertslauf ueber alle 2^18 Tokens.
+  Mit Lecture 2s Aufteilung (Vorwaerts 2N, Rueckwaerts 4N, zusammen 6N je Token) ist die
+  Evaluationsarbeit als Vielfaches der Trainingsarbeit **f = n_evals · V / (3D)** - N kuerzt sich,
+  f haengt weder an der Modellgroesse noch an der Zaehlweise, nur an D. Und der abgelesene
+  Durchsatz ist **6ND/t = R/(1+f)**. Im Markup stand zu n_evals nur, wie viele Eintraege es erzeugt
+  und dass der letzte zaehlt; Kosten, Verzerrung und Nicht-Genauigkeit kamen nicht vor.
+- **A3s eigene Beispielanfrage ist der schlimmste Fall:** n_evals 16 und 1.048.576 Trainingstokens,
+  also 4.194.304 Evaluationstokens - viermal so viele, wie trainiert werden. f = 1,333333, 6ND/t
+  zeigt 0,428571 des wahren Werts, ein damit geplanter 48-Stunden-Lauf rechnet 20,5714 Stunden.
+  Und sie ist der Lauf, der als Erster fertig ist. Beim mittleren Tier aus `run-budget-ledger`
+  (33.554.432 Tokens) ist f = 0,041667 (46,08 statt 48 Stunden), mit n_evals = 1 nur 0,002604.
+- **Das Beispiel ist blind fuer die verkehrte Regel:** Dort ist D/V = 4 und n_evals·V/D ebenfalls
+  4, also liefert D/(3V) zufaellig dieselben 4/3 - weil n_evals = 16 = (D/V)^2. Die Karte schreibt
+  das aus und trennt die Regeln am mittleren Tier (Faktor 1024).
+- **Neue Formelkarte `eval-overhead`** (DE/EN, Antwortschluessel, Kategorie Ressourcen, Quellen A3
+  und L2, Seiten A3 S. 4-6 · L2 S. 9, 12): Rechnung in acht Schritten, drei Fallstricke (Kalibrieren
+  an der Beispielanfrage; f mit dem Zeitanteil f/(1+f) verwechseln, das laesst die Korrektur um
+  1,484848 zu tief; Eintraege mitteln). Check (a): auf einem IsoFLOPs-Profil waechst f linear mit N
+  - das groesste Modell zahlt am meisten Evaluation; (b): n_evals 16 -> 64 vervierfacht f und
+  senkt den Stichprobenfehler um den Faktor 1. Verdrahtet in Konzept `resource-accounting` (am Ende,
+  hinter mfu, plus dritter Check mit Antwort in beiden Sprachen), in Lecture 2 direkt hinter `mfu`
+  (dort steht im Trace die Durchsatzmessung actual_num_flops / actual_time) und in der
+  Schnellpfad-Station `a3-scaling`. In `target-config` folgt dem 6ND/t-Satz jetzt ein Satz, was t
+  ausser dem Training enthaelt, mit Verweis auf die Karte (DE/EN).
+- **Guard `card eval overhead`** (108 -> 109 Bloecke, 307 Pruefungen): Das Kuerzen von N wird an den
+  **drei Parameterzaehlungen der App selbst** fuer A3s Beispielarchitektur (21.676.032 / 22.716.288
+  / 51.388.736) und an `rbFlops` gelaufen, dazu unter einem Kostenmodell mit einem Term, der kein
+  Parameter ist - und ein Rueckwaertslauf von nur einem Vorwaertslauf verschiebt f nachweislich,
+  also ist die 3 in 3D die eine Annahme. Die Durchsatzverzerrung wird an allen drei Durchsaetzen
+  von `target-config` **simuliert** und beide Korrekturen stellen R wieder her. Die Koinzidenz wird
+  gemessen und auf n_evals = (D/V)^2 zurueckgefuehrt (bei 8 und 32 verschwindet sie). "Faktor 1"
+  wird aus der vollen Kovarianzsumme hergeleitet, gegen das √k der Unabhaengigkeit, und die
+  Richtung des Bias steht auf dem Loss-Modell der App (`rpLoss`). Tokenzahlen und 48 Stunden liest
+  der Guard aus `RB_TOKEN_CHOICES` und `TC_TARGET_SECONDS`.
+- **Mutationstest** (Schlankfassung, 0,3 s je Lauf): **63 Mutationen, 61 gefangen, 2 gruene
+  Kontrollen, 0 entkommen, 0 inert**, Kontrolle vor und nach dem Lauf gruen, jeder Fang mit dem
+  Praefix des neuen Blocks. Darunter 8 Mutationen am Guard-Modell und 7 an App-Konstanten, die der
+  Block liest. Wie in v150 faengt eine *gekuerzte* Quellenliste ein aelterer Setup-Guard zuerst; die
+  *vertauschte* Liste belegt, dass der neue Block sie selbst sieht.
+- Folgeanpassungen: README 103 Formeln, Akkordeon-Kommentar (103 / 325 / 328, 96 in den Lectures,
+  126 auf Konzeptseiten), Abkuerzungsregel: der neue Konzept-Check schreibt "Assignment 3" aus.
+- Kein Browsertest (geplanter Lauf); Ersatz: volle Suite gruen, die Render-Sweeps rendern Karte
+  und Lab in beiden Sprachen, und dass sie den neuen Bridge-Satz sehen, ist bewiesen - in einer
+  Kopie ohne seine englische Uebersetzung schlaegt `renderer i18n` an. `check-term-examples.py`
+  gruen. `check-reading-sync.mjs` laeuft hier weiter nicht (kein `playwright`).
+- Report: `tmp/deep-review-2026-10-20-claude.md`.
+- Naechster Kandidat: A3s `model_seed` und die 409-Regel. Dieselbe Konfiguration zweimal liefert
+  409, eine Wiederholung braucht also einen anderen Seed - und weil die Datenreihenfolge fest ist,
+  misst sie nur Init-Rauschen. Lohnt eine Wiederholung ihr Budget, wenn der Fehler des Sets geteilt
+  ist und der Seed-Anteil vielleicht kleiner als der Abstand zweier Profilpunkte?
+- Cache-Bump auf **v129** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v150 - 2026-10-19 - 262.144 Tokens sind keine 262.144 Messungen (Handout-Abgleich A3 scaling_laws)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 29 -> 30). Branch `claude/deep-review-v150`, gebaut
+  auf dem Kettenkopf v149 (`12f7eb8`) per `git switch -c`, Commit `11dc7cb`. Der zugewiesene Worktree stand auf
+  `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes` fand
+  keinen Zweig ausserhalb der Kette. Keine aktive Codex-Session (Kettenkopf-Worktree seit dem
+  18. Oktober unberuehrt, Haupt-Checkout aelter).
+- **Der Hebel aus v149 geprueft und geschlossen gefunden.** v149 fragte, ob eine Flaeche die
+  *Unsicherheit der Loss-Vorhersage* traegt oder nur die der Modellgroesse. Sie traegt sie:
+  `scaling-transfer` fittet log(L - E), rechnet dieselbe Schaetzung auf acht Rotationen derselben
+  Ziehungsliste und druckt die Spanne der vorhergesagten Loss samt dem Verhaeltnis, um das E
+  schlechter bestimmt ist als die Vorhersage, die aus ihm folgt. Damit war der Kandidat erledigt,
+  bevor etwas geschrieben wurde.
+- **Neue Luecke, eine Ebene tiefer: wie genau die gemessene Loss ueberhaupt ist.** A3 §3.1 (S. 4)
+  sagt, worauf alle Verluste gemessen werden - **2^18 Validierungstokens**, Kontextlaenge 512,
+  Loss als "mean next-token cross-entropy over 512-token sequences" - und setzt hinzu: "The final
+  leaderboard validation loss will use more tokens." Quellseitig **null Treffer** im ganzen Markup
+  fuer `2^18`, `262144`, `262.144` als Validierungsset, `Validierungstokens`, `validation tokens`,
+  `design effect`, `intraclass`, `effective sample`. Den Stichprobenfehler rechnete die App nur
+  fuer A5 (`seed-variance`, 1.024 Beispiele); der σ-Regler von `scaling-transfer` liess die
+  Streuung einer gemessenen Loss frei waehlen, ohne eine Untergrenze zu nennen. Betroffen ist das
+  **benotete** Ergebnis von A3s groesstem Problem (`scaling_laws`, 50 Punkte, "predict the
+  validation loss that this model will obtain").
+- **Neue Formelkarte `validation-noise`** (DE/EN, Antwortschluessel, Kategorie Scaling):
+  SE(L̄) = σ_tok/√V · √(1+(m-1)ρ) mit V = K·m, plus die gepaarte Zeile
+  SE(L̄_A - L̄_B) = SE·√(2(1-r)). Kern ist nicht die Formel, sondern dass **dieselbe Streuung zwei
+  Fragen gegensaetzlich beantwortet**: Zwei Laeufe eines Profils werden auf **demselben festen**
+  Set gemessen, der gemeinsame Anteil kuerzt sich im Abstand heraus (0,024519 statt 0,038769, ein
+  Faktor 1,5811) - die gemeldete Zahl wird dagegen gegen ein **anderes, groesseres** Set
+  verglichen, dort kuerzt sich nichts. Und weil alle Fitpunkte auf demselben einen 2^18-Set
+  liegen, ist ihre gemeinsame Abweichung ein **Hoehenfehler** im Sinne von
+  `isoflops-extrapolation`: Sie wird vom gefitteten Offset E vollstaendig aufgesogen, laesst die
+  Steigung unberuehrt und taucht eins zu eins in der vorhergesagten Loss wieder auf - mehr
+  Laeufe, mehr Budget und mehr Spannweite entfernen sie nicht.
+- **A3s eigene Zahlen verstecken den Fehler.** √V = √262.144 = 512, m = 512 und K = V/m = 512
+  fallen zusammen. Drei einander widersprechende Regeln - teile durch √V, durch m, durch K -
+  liefern hier dieselbe Zahl, und die Arithmetik kann die falsche nicht von der richtigen trennen;
+  nur der Design-Effekt tut es. Deshalb traegt die Karte einen **Zwilling**, der die drei
+  auseinanderzieht (dasselbe Set in Sequenzen der Laenge 128: K = 2.048, √K = 45,2548,
+  SE = 0,019880, Faktor 1,9501 besser bei exakt derselben Tokenzahl) - die Genauigkeit einer Loss
+  haengt an der Sequenzlaenge, und genau die legt A3 auf 512 fest.
+- **Die Zahl, die der Karte ihren Biss gibt**, ist an der App selbst gemessen und nicht getippt:
+  Bei ρ = 0,1 ist SE = 0,038769 Nats, und der groesste σ, den `scaling-transfer` zur Wahl stellt,
+  ist 0,01 - die **Untergrenze des Reglers liegt mit Faktor 3,8769 ueber seiner Obergrenze**. Der
+  Guard liest diese Obergrenze aus `ST_NOISES`, nicht aus dem Kartentext.
+- **Konzept `isoflops` um einen vierten Check mit Antwort erweitert** (beide Sprachen): genau die
+  umgekehrte Frage - warum derselbe Stichprobenfehler beim *Ordnen* hilft und bei der *gemeldeten
+  Zahl* nicht. Karte in l09 direkt hinter `isoflops-extrapolation`, in der Station `a3-scaling`
+  und am Ende der Formelliste des Konzepts.
+- **Guard `card validation noise`** (107 -> 108 Bloecke, 264 Pruefungen): Der Design-Effekt wird
+  **hergeleitet**, indem die vollstaendige Kovarianzmatrix eines geclusterten Mittels fuer sechs
+  (K, m, ρ) aufsummiert wird - ein zweiter Rechenweg, der den Design-Effekt nie nennt; bei ρ = 0
+  kommt die naive Varianz heraus, bei ρ = 1 genau die von K Gruppen, also kuerzt sich V zu K. Die
+  Trennung der beiden Enden ist bei zwei verschiedenen σ exakt √m. Die Koinzidenz der drei 512
+  wird gemessen, und beide Auswege (Zwilling, verdoppeltes Set) trennen nachweislich alle drei
+  Regeln. Die Paarungsidentitaet trifft eine explizite Kovarianzrechnung an sechs Korrelationen,
+  ist an beiden Enden exakt und schneidet den Fehler einer einzelnen Zahl bei **genau r = 0,5**,
+  mit Richtungspruefung zu beiden Seiten. Die Bruecke zu `isoflops-extrapolation` laeuft durch
+  **`stFit`/`stFreeFit` der App selbst**: Ein von allen Fitpunkten geteilter Versatz laesst γ und A
+  unberuehrt und uebertraegt sich eins zu eins (drei Deltas), waehrend derselbe Versatz am alten E
+  die Steigung sehr wohl verbiegt - sonst waere die Absorptionsaussage leer -, und der freie Scan
+  des Labs folgt ihm bis auf seine eigene Gitterweite, die mitgemessen wird.
+- **Mutationstest** (Schlankfassung, 0,35 s je Lauf): **74 Mutationen, 72 gefangen, 2 gruene
+  Kontrollen, 0 entkommen, 0 inert**, Kontrolle vor und nach dem Lauf gruen, und jeder Fang
+  nachweislich vom neuen Block (die Fehlermeldung muss sein Praefix tragen). Erster Lauf sieben
+  entkommen, die Lehren stehen in `memory.md`. Eine Mutation musste getauscht werden: Die
+  *gekuerzte* Quellenliste faengt der vorbestehende Lecture-Zitat-Guard, bevor der neue Block
+  laeuft - die *vertauschte* Liste behaelt beide Zitate und belegt, dass der neue Block sie
+  ebenfalls sieht.
+- Folgeanpassungen: README 102 Formeln, Akkordeon-Kommentar (102 / 322 / 325).
+- Kein Browsertest (geplanter Lauf); Ersatz: die vorbestehenden Rendersweeps der vollen Suite
+  rendern die Karte in `accordion route` in beiden Sprachen und pruefen sie in
+  `formula field fallthrough`, `card numerals`, `card comma lists` und `english numerals`.
+  Volle Suite gruen, `check-term-examples.py` gruen. `check-reading-sync.mjs` laeuft hier nicht
+  (kein `playwright` installiert) - vorbestehend und unberuehrt.
+- Report: `tmp/deep-review-2026-10-19-claude.md`.
+- Naechster Kandidat: A3 §3.1s `n_evals` als Varianzhebel pruefen. Die API liefert je Lauf eine
+  *Folge* von Validierungsverlusten auf demselben Set; die App liest ueberall nur den letzten
+  Eintrag. Traegt eine Flaeche, dass der Endwert aus den letzten Chunks geschaetzt statt abgelesen
+  werden kann - und was das gegen den gerade quantifizierten Stichprobenfehler ueberhaupt bringt,
+  wenn der Fehler des Sets geteilt und damit nicht wegmittelbar ist?
+- Cache-Bump auf **v128** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v149 - 2026-10-18 - der Hebelarm der Extrapolation (Handout-Abgleich A3 chinchilla_isoflops)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 28 -> 29). Branch `claude/deep-review-v149`, gebaut
+  auf dem Kettenkopf v148 (`97568cb`) per `git switch -c`. Der zugewiesene Worktree stand auf
+  `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes` fand
+  keinen Zweig ausserhalb der Kette. Keine aktive Codex-Session (Haupt-Checkout seit 6. Oktober
+  unberuehrt).
+- **Vier Kandidaten vorab geprueft und geschlossen gefunden**, bevor der Hebel gewechselt wurde:
+  v148 hatte A1 `transformer_accounting` als naechsten Kandidaten genannt - das Lab
+  `transformer-ledger` traegt (a) bis (e) vollstaendig, inklusive der Anteilsverschiebung ueber vier
+  Modellgroessen und fuenf Kontextlaengen. Ebenso geschlossen: A2 `gradient_checkpointing`
+  (`checkpoint-segments` rechnet beide Teile samt rho = c/r), A5 `derive_difficulty_reweightings`
+  (`advantage-normalizers` Modus B rechnet alle drei Umgewichtungen samt der Symmetrie von 1/std),
+  A5 `baseline_calcs` (`baseline-variance` traegt sogar b* = 1-p mit Varianz null). Die grossen
+  Schreibprobleme der Schnellpfad-Stationen sind damit durch.
+- **Neuer Hebel: mechanischer Zahlenabgleich.** Alle fuenf Handouts nach PDF-Text extrahiert, jede
+  auffaellige Zahl (Dezimalzahlen, Exponentialschreibweise, Ganzzahlen ab vier Stellen) gegen das
+  Markup in beiden deutschen und englischen Schreibweisen geprueft. Die Treffer waren fast
+  ausschliesslich arXiv-IDs und Jahreszahlen - mit einer Ausnahme: **A3s `chinchilla_isoflops`
+  (5 Punkte, eines von zwei Kernproblemen der Station `a3-scaling`) verlangt in (a) und (b)
+  ausdruecklich die Vorhersage bei 10^23 und bei 10^24 FLOPs, und beide Budgets kamen im ganzen
+  Markup null Mal vor.**
+- **Neue Formelkarte `isoflops-extrapolation`** (DE/EN, Antwortschluessel, Kategorie Scaling): Der
+  Fit wird als Verhaeltnis zu einem Bezugsbudget geschrieben, dann steht im Exponenten nur die
+  Steigung a mal den Hebelarm Lambda in Dekaden. Kern ist die Trennung zweier Fehlerarten, die die
+  Extrapolation voellig verschieden behandelt: Ein Hoehenfehler des Fits wird eins zu eins
+  weitergetragen, ein Steigungsfehler mit Lambda multipliziert. Genau den zweiten Typ erzeugt die
+  Abkuerzung, die das Handout selbst empfiehlt ("simply take the run with the lowest training loss"
+  statt Hoffmanns quadratischem Fit je Profil): Der Parabelscheitel wandert mit a Dekaden je Dekade
+  C durch ein festes Gitter von Modellgroessen, seine Lage in der Zelle wandert also mit. Verankert
+  an den zwei Laeufen, die A3 selbst abdruckt (49.999.999 und 78.730.505 bei 6*10^18): Zellbreite
+  h = 0,1972 Dekaden, halber Schritt in N ein Faktor 1,2548 - aber bei 10^24 bis zu 10,7055.
+  Dritte Haelfte der Karte ist eine Gegenprobe, die nichts kostet: Die beiden gefragten Budgets
+  liegen genau eine Dekade auseinander, also muss das Verhaeltnis der beiden Antworten exakt 10^a
+  sein, bei a = 0,5 also 3,1623.
+- **Konzept `isoflops` um einen dritten Check mit Antwort erweitert** (beide Sprachen): genau diese
+  Gegenprobe, formuliert ohne die Abkuerzung A3, weil der Abkuerzungs-Guard sie sonst zu Recht
+  zurueckweist. Neues l09-Lernziel, das `chinchilla_isoflops` namentlich nennt.
+- **Guard `card isoflops extrapolation`** (106 -> 107 Bloecke, 309 Pruefungen): Die Methode des
+  Handouts wird **gelaufen** statt zitiert. Je Budget ein parabolisches IsoFLOPs-Profil, abgetastet
+  auf einem festen Log-Gitter, dessen Verhaeltnis aus A3s zwei gedruckten Laeufen kommt; der Lauf
+  mit dem niedrigsten Loss wird als N_opt genommen und eine Kleinste-Quadrate-Gerade durchgelegt.
+  Bewiesen statt behauptet: der argmin ist der naechste Gitterpunkt (97 Lagen, also Quantisierung
+  und nicht Rauschen); der Fehler bei 10^23 und 10^24 zerfaellt bis auf Maschinengenauigkeit in
+  Hoehen- und Steigungsanteil, und ein Hoehenversatz von 0,37 Dekaden verschiebt die Vorhersage um
+  genau 0,37 bei beiden Budgets und die Steigung um null. **Hoffmanns eigenes Verfahren als
+  Kontrolle** - der Scheitel der Parabel durch die drei niedrigsten Laeufe - holt den Exponenten in
+  jeder Gitterlage exakt zurueck, waehrend der argmin es nicht tut; genau das fixiert das Gitter als
+  Ursache. Die Gegenprobe wird in beiden Richtungen belegt: exakt 10^(gefittete Steigung) und exakt
+  blind gegen einen Hoehenfehler. Ueber 2.000 Gitterlagen gesweept, mit der Spannweite in beide
+  Richtungen erweitert.
+- **Mutationstest** (Schlankfassung, 0,3 s): **93 Mutationen, 0 entkommen, 0 inert**, zwei
+  Kontrollmutationen gruen. Erster Lauf zwei entkommen, zweiter fuenf; die Lehren stehen in
+  `memory.md`. Eine Mutation wird vom vorbestehenden Lecture-Zitat-Guard gefangen, bevor der neue
+  Block laeuft - die vertauschte Quellenliste belegt, dass der neue Block sie ebenfalls sieht.
+- Folgeanpassungen: README 101 Formeln, Akkordeon-Kommentar (101 / 319 / 322).
+- Kein Browsertest (geplanter Lauf); Ersatz: die Detailseite der Karte headless in beiden Sprachen
+  gerendert und alle Kennzahlen zurueckgelesen. Volle Suite gruen (107 Bloecke, 86 s),
+  `check-term-examples.py` gruen. `check-reading-sync.mjs` laeuft hier nicht (kein `playwright`
+  installiert) - vorbestehend und unberuehrt.
+- Report: `tmp/deep-review-2026-10-18-claude.md`.
+- Naechster Kandidat: A3 `scaling_laws` (b) gegen `run-budget-ledger` pruefen - das Handout
+  verlangt die Vorhersage des Loss fuer die gewaehlte Konfiguration und benotet sie; traegt eine
+  Flaeche die Unsicherheit dieser Loss-Vorhersage, oder nur die der Modellgroesse?
+- Cache-Bump auf **v127** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v148 - 2026-10-17 - wie viele Bytes ein Zeichen kostet (Handout-Abgleich A1 unicode1 + unicode2)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 27 -> 28). Branch `claude/deep-review-v148`,
+  gebaut auf dem Kettenkopf v147 (`ad949db`) per `git worktree add -b` im Scratchpad. Der
+  zugewiesene Worktree stand auf `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber
+  `refs/heads` und `refs/remotes` fand keinen Zweig ausserhalb. Keine aktive Codex-Session.
+- **Handout-Abgleich fortgesetzt: A1 `unicode1` und `unicode2`** - zwei der vier Kernprobleme der
+  Station `a1-bpe`, zusammen 4 Punkte. Quellseitig null Treffer im ganzen Markup fuer `UTF-16`,
+  `UTF-32`, `chr(0)`, `NUL`, `\x00`, `__repr__`, das UTF-8-Bitmuster, `selbstsynchron`, `BOM`.
+  unicode2 (a) fragt ausdruecklich nach dem Vergleich der drei Kodierungen; die Station trug nur
+  `compression-ratio`, die UTF-8-Bytes bereits voraussetzt.
+- **Neue Formelkarte `utf8-byte-width`** (DE/EN, Antwortschluessel, Kategorie Tokenisierung):
+  len_8 = n1 + 2n2 + 3n3 + 4n4, len_16 = 2(n1+n2+n3) + 4n4, len_32 = 4*Summe. Kern ist, dass sich
+  die Differenzen kuerzen: **len_16 - len_8 = n1 - n3** (die 2- und die 4-Byte-Gruppe kosten in
+  beiden Kodierungen dasselbe und fallen exakt weg) und len_32 - len_8 = 3n1 + 2n2 + n3. UTF-8 ist
+  also genau dann kuerzer, wenn n3 <= n1, und auf reinem Kana gewinnt **UTF-16** (15 gegen 10
+  Bytes) - die Groesse ist das schwaechste der drei Argumente. Verankert an A1s eigenem Teststring
+  (13 Codepunkte, 23 Bytes gedruckt; 26 und 52 gerechnet). Der Antwortschluessel traegt die drei
+  Gruende, die in jedem Mischungsverhaeltnis gleich entscheiden: dichtes Bytealphabet (0 statt
+  50 % / 75 % Nullbytes), Selbstsynchronisation (179 Leads gegen 64 Fortsetzungsbytes, disjunkt,
+  hoechstens 3 Bytes zurueck - genau was A1s Chunk-Schnitt braucht), keine BOM.
+- **Konzept `unicode` vervollstaendigt**: zwei neue Checks mit Antworten fuer unicode1 (chr(0):
+  Laenge 21 statt 20, repr `'\x00'` gegen unsichtbares Druckbild, das einzige Zeichen mit
+  UTF-8-Byte 0) und unicode2 (b)/(c) (`b"\x80\x80"`, die Ueberlangform `b"\xc0\x80"`, die 13
+  Bytewerte C0, C1, F5-FF, und das Kriterium fuer byteweises Dekodieren).
+- **Guard `card utf8 byte width`** (105 -> 106 Bloecke, 3010 Pruefungen): Encoder und Decoder aus
+  dem Bitmuster, gegen Nodes eigene Encoder gekreuzt; beide Identitaeten ueber 400 Zufallsstrings
+  aller vier Breitenklassen mit Untergrenze fuer das gleichzeitige Auftreten; Sieger und Kante
+  gesucht statt behauptet; die 13 unmoeglichen Bytewerte und die 64 Fortsetzungswerte abgeleitet,
+  je mit Sehnachweis (Ueberlangform frei genau C0/C1; 5-Bit-Nutzfeld gibt 32); Partition
+  179 + 64 + 13 = 256; Kartentexte DE/EN inklusive dims, vars und intuition aus dem Modell; acht
+  Fixtures und eine Kontrolle.
+- **Mutationstest** (Schlankfassung, 0,25 s): **92 Mutationen, 0 entkommen, 0 inert.** Erster Lauf
+  22 entkommen; die Lehren stehen in `memory.md`. Zwei Mutanten als aequivalent ausgesondert
+  (totes `& 0xff`, nachgemessen 0 Unterschiede - entfernt; Vertauschen von ASCII und CJK in der
+  Mischungsfunktion, symmetrisch ueber die gesweepte Menge), drei verworfen, weil sie nur eine
+  Assertion abschalten, ohne einen Defekt einzufuehren.
+- Folgeanpassungen: der Guard `card bpe merge rule` pinnte l01s kuratierte Liste auf genau zwei
+  Karten - wie in v147 gelockert auf die Aussage, die sie wirklich trifft (jede Karte des Konzepts
+  `bpe` muss dort stehen, in der Konzeptordnung; Karten anderer Konzepte duerfen dazukommen, aber
+  namentlich). README 100 Formeln, Akkordeon-Kommentar (100 / 316 / 319).
+- **Abweichung von der Konvention, mit Grund:** `utf8-byte-width` steht im Konzept `unicode` und in
+  l01 **vorn** statt am Ende, vor `compression-ratio` - so ordnet es das Handout (A1 §2.1-2.2 vor
+  §2.4) und so ist es sachlich, weil `compression-ratio` schon in UTF-8-Bytes zaehlt. Die Karte
+  wird damit auch der Primer des Konzepts. Der Guard prueft genau diese Position.
+- Kein Browsertest (geplanter Lauf); Ersatz: der Akkordeon-Block rendert jede Karte in beiden
+  Sprachen, zusaetzlich die Detailseite einmalig headless gerendert (4495 Zeichen DE, 4586 EN,
+  alle 9 Kennzahlen zurueckgelesen). Volle Suite gruen (106 Bloecke, 88 s),
+  `check-term-examples.py` gruen. `check-reading-sync.mjs` laeuft hier nicht (kein `playwright`
+  installiert) - vorbestehend und unberuehrt.
+- Report: `tmp/deep-review-2026-10-17b-claude.md`.
+- Naechster Kandidat: A1 `transformer_accounting` gegen `transformer-ledger` pruefen - traegt die
+  Karte die vom Handout verlangte Aufschluesselung je Komponente oder nur die Summe?
+- Cache-Bump auf **v126** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v147 - 2026-10-17 - der alternative Ring als Zaehlung (Handout-Abgleich A2 alternate_ring_all_reduce)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 26 -> 27). Branch `claude/deep-review-v147`,
+  gebaut auf dem Kettenkopf v146 (`797332c`) per `git worktree add -b` im Scratchpad. Die
+  Ahnenpruefung ueber `refs/heads` und `refs/remotes` fand keinen Zweig ausserhalb.
+- **Handout-Abgleich fortgesetzt: A2 `alternate_ring_all_reduce`** (Kern der Station `a2-calcs`).
+  A2 §8.1 (S. 40-41) rechnet nur den Ring aus Reduce-Scatter und All-Gather, 2·(N−1)/N · S/W;
+  das Problem fragt nach einem Ring, der in jedem Schritt einen ganzen Tensor x weiterreicht.
+  Keine Flaeche rechnete ihn, und die einzige Ring-Karte `ring-allreduce` nennt die Rankzahl W -
+  im Handout ist W die Bandbreite.
+- **Neue Formelkarte `alternate-ring-allreduce`** (DE/EN, Antwortschluessel; hinter
+  `collective-busbw` im Tafelwerk, hinter `ring-allreduce` in l07, ans Ende des Konzepts
+  `collectives`, Schnellpfad `a2-calcs`, neues l07-Lernziel, Seitenverweis A2 S. 40-41). Inhalt:
+  (N−1)·S/W gegen 2·(N−1)/N · S/W, also **N/2-mal langsamer, gleich nur bei N = 2**; Schritte und
+  Bytes je Schritt getrennt zaehlen; das Volumen je Geraet waechst linear mit N statt unter 2S zu
+  bleiben. Mit Startlatenz τ gewinnt der alternative Ring nur fuer S < τ·W·N/(N−2) (N = 8,
+  τ = 10 µs, W = 100 GB/s: 1,33 MB), weil er halb so viele Schritte zahlt. Die Notationsfalle
+  (W = Rankzahl in `ring-allreduce`) steht in dims und pitfall.
+- **Guard `card alternate ring allreduce`** (104 -> 105 Bloecke, 202 Pruefungen): beide Ringe
+  als Message Passing auf N = 2..9 Geraeten, Summe auf jedem Geraet, Sende-/Empfangsindizes des
+  Handouts; Zeit aus gezaehlten Bytes je Schritt; Verhaeltnis N/2, Gleichstand per Filter,
+  Latenzgrenze per Bisektion; Sehnachweis: wer die Teilsumme statt x weiterreicht, zaehlt doppelt.
+  Kartentexte DE/EN aus dem Modell, Notationswarnung, Verdrahtung, sechs Fixtures, Kontrolle.
+- **Mutationstest** (Schlankfassung): 41 Mutationen (32 Inhalt/Verdrahtung, 9 am Guard-Modell),
+  **0 entkommen, 0 inert** im ersten Lauf.
+- Folgeanpassungen: README 99 Formeln, Akkordeon-Kommentar (99 / 313 / 316); der Guard
+  `card collective busbw` verlangte, dass `collective-busbw` die letzte Karte von `collectives`
+  bleibt - gelockert auf "nur spaetere Karten duerfen folgen" (namentlich `alternate-ring-allreduce`).
+- Kein Browsertest (geplanter Lauf); volle Suite gruen (105 Bloecke), `check-term-examples.py`
+  gruen. Report: `tmp/deep-review-2026-10-17-claude.md`.
+- Naechster Kandidat: A1 `unicode1` (`chr(0)`, `repr` gegen `print`; „NUL"/`\x00` null Treffer).
+- Cache-Bump auf **v125** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v146 - 2026-10-16 - das SGD-Spielzeug als Vorhersage (Handout-Abgleich A1 learning_rate_tuning)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 25 -> 26). Branch `claude/deep-review-v146`,
+  gebaut auf dem Kettenkopf v145 (`366676b`) per `git switch -c`. Der zugewiesene Worktree stand
+  auf `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes`
+  fand keinen Zweig ausserhalb. Uncommittete Staende in alten Worktrees (frosty-swirles 17.08.,
+  xenodochial-jones 28.09., Haupt-Checkout nur Doku) sind bekannt und unberuehrt.
+- **Neuer Hebel angefangen: Handout-Probleme gegen die Schnellpfad-Stationen.** Je Kernproblem
+  gefragt, welche Rechnung das Handout verlangt, die keine Karte und kein Lab vorrechnet.
+  Erster Fund: **A1 `learning_rate_tuning`** (Kern der Station `a1-train`). A1 §4.2 (S. 30-31)
+  gibt eine SGD-Klasse mit α/√(t+1) und die Schleife `weights = 5*randn(10,10)`,
+  `loss = (weights**2).mean()`; das Problem verlangt das Verhalten bei 1e1, 1e2, 1e3 ueber 10
+  Iterationen. `√(t+1)` kam null Mal vor; das Lab `stability-edge` rechnet 2/λ_max, aber fuer
+  `learning_rate` (b), ohne Schedule und nicht auf dem Schnellpfad.
+- **Neue Formelkarte `sgd-lr-toy`** (DE/EN, Antwortschluessel, hinter `adamw` im Tafelwerk und in
+  l02, ans Ende des Konzepts `adamw`, Schnellpfad `a1-train`, neues l02-Lernziel, Seitenverweis
+  A1 S. 30-31 · L2 S. 15). Inhalt: der Loss ist isotrop, jeder Schritt multipliziert alle Gewichte
+  mit f_t = 1 − α/(50·√(t+1)), der Loss mit f_t² - die Initialisierung kuerzt sich, der Lauf ist
+  vorhersagbar. lr = 1: L_9/L_0 ≈ 0,8275; 1e1: 0,1344; **1e2: f_0 = −1 (Loss exakt gleich, ein
+  Spiegelschritt), dann f_3 = 0 und L_4 = 0** - die schnellste trotz scheinbarem Stillstand;
+  1e3: f_0 = −19, ×361, L_9/L_0 ≈ 9,27·10¹⁶, stabil erst ab t = 99. Die Kante liegt bei 100,
+  nicht bei 1, weil der Mittelwert durch n = 100 teilt (Krümmung 1/50).
+- **Guard `card sgd lr toy`** (103 -> 104 Bloecke, 170 Pruefungen): echte Schleife auf zufaelligen
+  10×10-Gewichten mit Finite-Differenzen-Gradient gegen die geschlossene Form, zwei Seeds, vier
+  Lernraten; Isotropie mit Sehnachweis (gewichteter Loss ist seedabhaengig); Kruemmung per zweiter
+  Differenz (Mittel 1/50 -> Kante 100, Summe -> 1); Kanten per Suche; float32 mit `Math.fround`
+  in torch-Reihenfolge, Sehnachweis lr = 99. Kartentexte DE/EN aus dem Modell, Verdrahtung,
+  sieben Fixtures, Kontrolle.
+- **Mutationstest** (Schlankfassung): 42 Mutationen (29 Inhalt/Verdrahtung, 13 am Guard-Modell),
+  **0 entkommen, 0 inert**. Erster Lauf 3 entkommen, 1 inert: der float32-Sehnachweis fiel ueber
+  die Spiegel-Klausel statt die Rausch-Klausel (getrennt), eine redundante Schleife (gestrichen,
+  folgt aus der Suche), zwei Tokens ohne Fixture; zwei aequivalente Mutanten (Suche durch ihren
+  Wert ersetzt, `<=` gegen `<` genau an |f| = 1) ausgesondert und benannt.
+- Folgeanpassungen: README 98 Formeln, Akkordeon-Kommentar (98 / 310 / 313).
+- Kein Browsertest (geplanter Lauf); volle Suite gruen. Report: `tmp/deep-review-2026-10-16-claude.md`.
+- Kandidaten fuer die naechsten Laeufe aus derselben Vorpruefung: A2 `alternate_ring_all_reduce`
+  (Kern in `a2-calcs`, die Zeit (N−1)·S/W gegen 2(N−1)S/(NW) rechnet keine Flaeche) und A1
+  `unicode1` (`chr(0)`: „NUL"/`\x00` null Treffer).
+- Cache-Bump auf **v124** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v145 - 2026-10-15 - wann der fastText-Engpass spart (Trace-Abgleich Lecture 12, 13, 14)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 24 -> 25). Branch `claude/deep-review-v145`,
+  gebaut auf dem Kettenkopf v144 (`f31446b`) per `git switch -c`. Der zugewiesene Worktree stand
+  auf `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes`
+  fand keinen Zweig ausserhalb (lokales `main` = `1461c41` ist Vorfahre). v144-Worktree sauber.
+- **Hebel aus v144 abgeschlossen: die letzten drei Trace-Lectures.** Alle drei sind vollstaendig
+  gedruckt (L12 379, L13 591, L14 656 Zeilen).
+  - **L12 (Evaluation):** qualitativ bis auf Perplexity und Elo/pass@k; alles abgedeckt
+    (Perplexity-Karte, Benchmark-Landschaft, Standardfehler, Konstruktvaliditaet).
+  - **L13 (Daten):** Datensatz-Chronik ohne Rechnung; Ausbeutezahlen (DCLM 240T -> 3,8T, Pile,
+    Nemotron-CC) und Lizenz/Fair Use stehen schon in der App.
+  - **L14 (Filterung, Dedup):** abgedeckt waren KenLM (inklusive der log10-Falle der Python-API),
+    fastText-Form, DSIR, Bloom-Filter mit k* = (m/n) ln 2, Jaccard, MinHash, LSH samt Schwelle
+    (1/b)^(1/r), GPT-3s Pareto-Keep im Lab. **Die Luecke war die Parameterrechnung von
+    `fasttext_main()` (S. 3-4):** V·K gegen H·(V+K) und der unbegruendete Satz, fuer
+    Qualitaetsfilter (K = 2) sei fastText „nur ein linearer Klassifikator". `H·(V+K)` kam null Mal vor.
+- **Neue Formelkarte `fasttext-bottleneck`** (DE/EN, Antwortschluessel, hinter `fasttext-filter`
+  im Tafelwerk und in l14, ans Ende des Konzepts `filtering-mechanics`, auf dem Schnellpfad-Schritt
+  `a4-quality` neben `fasttext-filter`, neues l14-Lernziel, Seitenverweis L14 S. 3-4 · A4 S. 9).
+  Inhalt: der Engpass ist eine Rangschranke und spart nur fuer H < H* = VK/(V+K) < K. Lecture-Zahlen:
+  524.288 gegen 132.096 (3,969x), Gleichstand H* ≈ 63,504 (ab H = 64 teurer); Spracherkennung mit
+  176 Klassen und 10 Mio. Faechern spart 11x; der Qualitaetsfilter mit K = 2 kostet 8,002x mehr,
+  und die Lecture-Wahl H = K = 2 genau vier Parameter mehr. Bei K = 2 ist jeder fastText fuer jedes
+  H ≥ 1 eine logistische Regression mit w = E·(u_gut − u_schlecht), einer Zahl je Fach: ein
+  breiteres H in A4 macht den Klassifikator nicht ausdrucksstaerker. Das Beispiel rechnet die
+  0,731 der fastText-Karte ueber w = (−2, 4) ein zweites Mal.
+- **Guard `card fasttext bottleneck`** (102 -> 103 Bloecke, 245 Pruefungen): Zaehlung aus
+  Matrixformen, Gleichstand per Suche statt getippt (auch fuer ganzzahliges H*, [8, 8]), Kollaps
+  numerisch gegen den echten Vorwaertspass bei H = 1, 2, 16, 64 und als exakter Nachbau bei H = 1;
+  Sehnachweise: σ(Summe statt Mittel) muss durch dasselbe Praedikat fallen, und bei K = 3 ist ein
+  H = 16-Modell nicht Rang 1. Kartentexte DE/EN aus dem Modell, Verdrahtung, vier Fixtures, Kontrolle.
+- **Mutationstest** (Schlankfassung): 42 Mutationen (30 Inhalt/Verdrahtung, 12 am Guard-Modell),
+  **0 entkommen, 0 inert**. Erster Lauf: eine inerte (Suchstring ohne Leerzeichen der
+  Quellenliste) und eine entkommene (Toleranz aufgeweicht) - die Kollaps-Pruefung hatte keinen
+  Sehnachweis; jetzt laufen Pruefung und Fixture durch dieselbe Funktion.
+- Kein Browsertest (geplanter Lauf); volle Suite gruen. Report: `tmp/deep-review-2026-10-15-claude.md`.
+- Folgeanpassungen: README 97 Formeln, Akkordeon-Kommentar (97 / 307 / 310).
+- Cache-Bump auf **v123** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v144 - 2026-10-14 - welches Paar gewinnt, und warum Lecture 1s Beispiel es nicht sieht (Trace-Abgleich Lecture 1)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 23 -> 24). Branch `claude/deep-review-v144`,
+  gebaut auf dem Kettenkopf v143 (`791f1ee`) per `git switch -c`. Der zugewiesene Worktree stand
+  auf `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes`
+  fand keinen Zweig ausserhalb. Haupt-Checkout dirty mit mtimes vom 5. Oktober - unberuehrt.
+- **Hebel aus v143 fortgesetzt: Trace-Lecture 1.** Sie ist vollstaendig gedruckt (748 Zeilen).
+  Abgedeckt waren Kompressionsrate (Karte und Lab mit Lecture 1s eigenen Strings), die vier
+  Tokenizer-Entwuerfe, das BPE-Lab und das Encode-Lab.
+- **Die Luecke stand in `train_bpe` (Trace S. 17).** Die Lecture zaehlt Paare ueber den ganzen
+  String und waehlt `max(counts, key=counts.get)` - bei Gleichstand das zuerst gezaehlte Paar. A1
+  §2.4 zaehlt nur innerhalb der GPT-2-Pretokens und bricht zum lexikographisch groesseren Paar.
+  Auf „the cat in the hat" ist **jede der drei Runden ein Gleichstand** (4, 3, 2 Paare bei 2), und
+  trotzdem ist das Beispiel **blind fuer die Tie-Regel**: das zuerst gezaehlte Maximum ist jedes
+  Mal zugleich das groesste. Sichtbar wird nur die Pretoken-Grenze (Runde 3: the+␣ gegen a+t). Auf
+  A1s eigenem `bpe_example` trennen sich die Regeln schon in Runde 1 (e+s gegen s+t; newest wird
+  [new, est] statt [ne, west]).
+- **Neue Formelkarte `bpe-merge-rule`** (DE/EN, Antwortschluessel, hinter `compression-ratio` im
+  Tafelwerk, ans Ende des Konzepts `bpe`, von l01 hinter `compression-ratio` kuratiert, neues
+  l01-Lernziel, Seitenverweis L1 S. 16-17 · A1 S. 5-7). Es ist die zweite Tokenisierungskarte.
+- **Nebenbefund, behoben: der Trainer des Labs „Bytes pro Token" (`crTrainBpe`) brach Gleichstaende
+  ueber die Verkettung `first+second` statt ueber das Tupel.** Das ist nicht A1s Ordnung - A1s
+  eigene Illustration stellt (B,ZZ) neben (BA,A) genau dafuer. Auf allen 9 Lab-Korpora wich die
+  Merge-Reihenfolge ab (Demo-Korpus ab Runde 23: (l,i) statt (le,d)). Die angezeigten Tokenzahlen
+  blieben zufaellig gleich, deshalb sah es kein Guard - und die „unabhaengige" Referenz im Guard
+  `compression-ratio` war mit demselben Vergleich getippt. Beide auf Tupelvergleich korrigiert.
+  Das BPE-Lab (`bpePairs`, Schluessel mit `¦`) und die gespeicherten Merges des Encode-Labs sind
+  korrekt und jetzt festgehalten.
+- **Guard `card bpe merge rule`** (101 -> 102 Bloecke, 191 Pruefungen): eigene BPE-Referenz mit
+  Bytevergleich und waehlbarer Tie-Regel (first/tuple/min/concat), verankert in zwei Dingen, die
+  A1 selbst druckt (Regex-Zerlegung von "some text that i'll pre-tokenize" und die zwoelf Merges
+  von `bpe_example`); Blindheit des Lecture-Beispiels je Runde belegt; `crTrainBpe` gegen die
+  Referenz auf allen Lab-Korpora, mit Sehnachweis (ein Trainer mit Verkettung wird gefangen);
+  `bpePairs` rankt A1s (BA,A) in beiden Modi zuerst; Kartentexte DE/EN aus dem Modell.
+- **Mutationstest** (Schlankfassung): 38 Inhalts-/Verdrahtungs-/App-Mutationen und 7 am
+  Guard-Modell, 0 entkommen, 0 inert (zwei zunaechst inerte waren mehrdeutige Suchstrings des
+  Tests). Kontrolle vor und nach gruen.
+- Kein Browsertest (geplanter Lauf); volle Suite 102 Bloecke gruen. Report:
+  `tmp/deep-review-2026-10-14-claude.md`.
+- Folgeanpassungen: README 96 Formeln, Akkordeon-Kommentar (96 / 304 / 307).
+- Cache-Bump auf **v122** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v143 - 2026-10-13 - welche Bytes eine Bandbreitenzeile zaehlt (Trace-Abgleich Lecture 8)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 22 -> 23). Branch `claude/deep-review-v143`,
+  gebaut auf dem Kettenkopf v142 (`c892318`) per `git switch -c`. Der zugewiesene Worktree stand
+  auf `781cdad` (= `origin/main`, v136); die Ahnenpruefung ueber `refs/heads` und `refs/remotes`
+  fand keinen Zweig ausserhalb. `git status` der Worktrees: nur bekannte Altstaende
+  (`frosty-swirles-966e50` = v76, `xenodochial-jones-725f8d` = v126, `charming-mccarthy-525697`
+  = v139, alle laengst in der Kette). Haupt-Checkout dirty, mtimes vom 5./6. Oktober - unberuehrt.
+- **Hebel aus v142 fortgesetzt: Trace-Lecture 8.** Sie ist vollstaendig gedruckt (419 Zeilen,
+  jeder Abschnittskoerper). Abgedeckt waren Ring-Volumen (`ring-allreduce`), algbw/busbw und die
+  A2-Tabelle (Lab `distributed-runtime`), DP/TP/PP-Konzepte.
+- **Die Luecke stand im Messcode `benchmarking()`, Zeilen 178-244.** Die All-Reduce-Zeile zaehlt
+  sent_bytes = size_bytes·2·(world_size−1) und teilt durch world_size·duration - das ist genau die
+  Busbandbreite. Die Reduce-Scatter-Zeile schreibt „no 2x here" und zaehlt data_bytes aus der
+  **Ausgabe** (ein Shard, S_in/d). Durch A2 §8.1s eigenes Ringmodell gerechnet liefert die erste
+  Zeile β, die zweite **β/d**: bei β = 450 GB/s und d = 4 gedruckt 419 gegen 105, auf derselben
+  Leitung; bei d = 2/4/6 stuenden 225/112,5/75 GB/s da - eine Tabelle, die „Reduce-Scatter
+  skaliert schlecht" sagt. `reduce_scatter` kam im Markup null Mal vor.
+- **Neue Formelkarte `collective-busbw`** (DE/EN, Antwortschluessel, hinter `ring-allreduce` im
+  Tafelwerk, ans Ende des Konzepts `collectives`, von l08 hinter `ring-allreduce` kuratiert, neues
+  l08-Lernziel). Beispiel ist Lecture 8s eigener Aufbau (d = 4, num_elements = 100·1024²).
+- **Folgefund: die l08-Einordnung beschrieb eine andere Lecture.** Sie versprach DDP-Buckets,
+  Overlap, ZeRO und FSDP; die Trace enthaelt davon nichts (Overlap nennt sie ausdruecklich als
+  fehlend, FSDP als „not used in this course"). Neu geschrieben nach dem, was die Lecture tut:
+  Collectives samt Rechenbeispiel, Hardware-Hierarchie, NCCL-Messung, DP/TP/PP als nackter Code.
+- **Guard `card collective busbw`** (100 -> 101 Bloecke, 161 Pruefungen): A2 §8.1s Ring Chunk fuer
+  Chunk simuliert (Lecture 8s Beispiel [0,1,2,3]+rank -> 6, 10, 14, 18 und 4r+6 je Rank), Volumina
+  aus der Simulation gezaehlt, β aus dem Lab gelesen, beide Lecture-Zeilen transkribiert (Fehler
+  genau d bei d = 2, 4, 6), Koinzidenz d = 2 sehend belegt, Kartenzahlen DE/EN aus dem Modell.
+- **Mutationstest** (Schlankfassung): 40 Mutationen (25 Inhalt, 15 Guard-Modell), 0 entkommen,
+  0 inert. Eine redundante Negativpruefung (`D === 2`) ueberlebte ihre Mutation und flog raus; die
+  verbleibende Koinzidenzpruefung erst, nachdem sie bei d = 2 sehend gezeigt war.
+- Kein Browsertest (geplanter Lauf); volle Suite 101 Bloecke gruen. Report:
+  `tmp/deep-review-2026-10-13-claude.md`.
+- Folgeanpassungen: README 95 Formeln, Akkordeon-Kommentar (95 / 301 / 304).
+- Cache-Bump auf **v121** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v142 - 2026-10-12 - die Herleitung, die A1 auf A3 verschiebt (Trace-Abgleich Lecture 2)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 21 -> 22). Branch `claude/deep-review-v142`, gebaut
+  auf dem Kettenkopf v141 (`ee553c7`) per `git switch -c`. Der zugewiesene Worktree stand auf
+  `781cdad` (= `origin/main`, v136); der Kettenkopf lag auf `claude/deep-review-v141`, gefunden
+  ueber die Ahnenpruefung aller Branch-Spitzen - kein Zweig liegt ausserhalb. Haupt-Checkout dirty,
+  aber mtimes vom 5./6. Oktober: keine aktive Codex-Session, unberuehrt gelassen.
+- **Hebel aus v141 fortgesetzt: die Trace-Lectures, Suche in den gedruckten Abschnittskoerpern.**
+  Lecture 2 ist die eine Trace-Lecture, deren Ausdruck praktisch vollstaendig ist (988 Zeilen,
+  19 Seiten), und sie ist die zahlendichteste. Abgeglichen und abgedeckt befunden: das
+  Speicher-Accounting (16 Byte je Parameter steht in `memory-state`), 6ND (`training-flops`),
+  MFU, die Linear-Zaehlung (`linear-params`), das Ledger. **Die Luecke stand im Abschnitt
+  `module_parameters()`, Zeilen 579-605.**
+- **Die Quelle verschiebt die Begruendung und liefert sie nie.** A1 §3.3.1 schreibt
+  σ² = 2/(d_in+d_out) vor, nennt als Grund „vanishing or exploding gradients" und sagt
+  ausdruecklich: „we will save the details for assignment 3". A3 enthaelt dazu nichts - das
+  Handout ist die Scaling-Laws-API. Lecture 2 rechnet die eine Haelfte vor (16384 Eingaenge,
+  std = 1, Ausgabe „scales as sqrt(input_dim)", Korrektur 1/√input_dim) und nennt sie selbst
+  „up to a constant, this is Xavier initialization". **Im Markup kam „Xavier" null Mal vor**, und
+  der Rueckweg (d_out·σ²) gar nicht - obwohl das Lab `init-scale` den Vorwaertsfaktor d_in·σ² fuer
+  alle fuenf A1-Tabellen schon rechnet. Das Lab liess damit den Satz stehen, die Regel erhalte die
+  Varianz nur auf der quadratischen Tabelle, ohne zu sagen, warum jemand sie trotzdem waehlt.
+- **Neue Formelkarte `init-variance`** (DE/EN, Antwortschluessel, hinter `parameter-init` im
+  Tafelwerk, ans Ende des Konzepts `parameter-initialization`, neu von l02 kuratiert, neues
+  l02-Lernziel): f = d_in·σ² vorwaerts, b = d_out·σ² rueckwaerts, f/b = d_in/d_out, und
+  σ² = 2/(d_in+d_out) ⟺ f + b = 2. **Eine Schraube, zwei Enden:** σ verschiebt f und b immer
+  gemeinsam, ihr Verhaeltnis steht schon durch die Form der Tabelle fest. A1s Regel ist genau das
+  σ, bei dem die beiden Faktoren im Mittel eins sind - kein Varianzerhalt, sondern eine Mittelung.
+- **Das Beispiel ist Lecture 2s eigener Layer 16384 → 32.** std = 1 gibt f = 16384, Streuung
+  √16384 = 128 (die Zahl der Folie); 1/√d_in gibt f = 1, bezahlt mit b = 1/512 und einem
+  Gradientenfaktor 0,04419417 je Layer - genau das vanishing gradient, das A1 nennt. A1s Regel
+  landet auf f = 1,9961014 und b = 0,0038986, Summe exakt 2, Streuungsfaktoren 1,4128345 und
+  0,0624391: **sie gibt vorwaerts genau den Faktor her, den sie rueckwaerts gewinnt**
+  (0,0624391/0,04419417 = 1,4128345 = √(2·16384/16416)).
+- **Die Koinzidenz, die eine Fehllesung zertifiziert haette** (Prueffrage aus v141): auf einer
+  **quadratischen** Tabelle gibt A1s Regel f = b = 1, und dort sind „erhaelt die Varianz" und
+  „f + b = 2" derselbe Satz. Ein Beispiel mit d_in = d_out haette also das Gegenteil seiner
+  eigenen Pointe gelehrt. Darum das Verhaeltnis 512 im Beispiel - und der Guard verlangt
+  d_in ≠ d_out, f ≠ 1, b ≠ 1 und f ≠ b, bevor er die Karte ueberhaupt liest.
+- **Folgefund, der v123s Lehre umdreht.** `init-variance` auf l02 zu kuratieren liess
+  `lecture formulas` sofort rot laufen - und zwar fuer die *alte* Karte: solange l02 **keine**
+  Formel des Konzepts kuratierte, erreichte der Primer-Fallback `c.formulas[0]` noch
+  `parameter-init`; mit der ersten kuratierten Karte faellt der Fallback weg und die Regel
+  verliess den Lernpfad. Darum kuratiert l02 jetzt beide, Regel vor Herleitung, und
+  `parameter-init` nennt l02 in `sources` und im Quellenverweis (L2 S. 12) - Lecture 2 hat einen
+  Abschnitt „Parameter initialization" und schreibt `trunc_normal_` mit a = -3, b = 3 selbst hin.
+- **Guard `card init variance`** (99 -> 100 Bloecke, 251 Pruefungen, 8 Fixtures plus Kontrolle).
+  Das Modell laeuft **zweiwegig**: die Summen, die f und b sind, werden Term fuer Term aufaddiert
+  (nicht in geschlossener Form getippt), und zusaetzlich **gemessen** - ein gesaeter Zug von
+  2097152 echten Gewichten durch eine echte Matmul, vorwaerts und rueckwaerts, inklusive Nachweis,
+  dass ein um 20 % falsches σ dabei auffliegt. Die Aequivalenz wird in **beiden Richtungen** ueber
+  neun Formen geprueft, samt Eindeutigkeit (f + b ist streng monoton in σ²), und f/b = d_in/d_out
+  ueber sechs Dekaden von σ. Die Symmetrie des Modells (W1 und W2 teilen σ) wird bewiesen *und*
+  die Asymmetrie verlangt, die sie nicht verdecken darf (f und b tauschen). A1s fuenf Tabellen
+  kommen **aus den Konstanten des Labs** (`IS_VOCAB`/`IS_DMODEL`/`IS_DFF`) statt aus der Tastatur
+  und reproduzieren alle drei Aussagen, die das Lab in Prosa druckt: genau eine quadratische und
+  genau eine varianzerhaltende Tabelle, LM-Head unter einem Zehntel (0,0974125), W1 gegen W2 um
+  F/D = 2,625 getrennt. Die Abschneide-Zahl des Labs (1,342161 %) wird aus dem zweiten Moment der
+  abgeschnittenen Normalverteilung per Simpson nachgerechnet und muss im Lab noch stehen.
+- **Lehre fuer die Guards: ein Tokenliste aus Literalen prueft den Text, nicht das Modell.** Die
+  erste Fassung tippte die 17 Zahlen der Karte in die Pruefliste - der Mutationstest zeigte, dass
+  drei Mutationen *am Modell des Guards selbst* dadurch durchgingen. Alle Zahlen werden jetzt aus
+  dem gerechneten Modell gelesen (`+f.toFixed(7)` usw.); die einzigen Literale sind die zwei, die
+  die Lecture selbst druckt (16384 und 128). Und das σ² des Guards haengt an der Aussage der App:
+  `parameter-init` muss „2/(d_in+d_out)" in `expr` fuehren.
+- **Mutationstest** (Schlankfassung, 0,25 s je Lauf): **50 Mutationen, 0 entkommen, 0 inert**,
+  zwei gruene Kontrollen, Kontrolle vor und nach dem Lauf gruen. Eine Mutation
+  (`parameter-init` verliert l02 in `sources`) fing ein **aelterer** Guard zuerst; das eigene
+  Praedikat ist darum separat als sehend belegt. Zweiter Methodenfund: die erste Runde mutierte
+  `scripts/check-i18n.mjs`, waehrend die Schlankfassung lief - **drei Mutationen galten als
+  entkommen, weil sie in einer Datei standen, die niemand ausfuehrte**. Eine Mutation gehoert in
+  die Datei, die der Lauf liest.
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz: die
+  Karte in beiden Sprachen headless durch die Renderer der App, dazu `accordion route`,
+  `formula field fallthrough`, `card numerals`, `card comma lists`, `card arithmetic`,
+  `copy latex` und `expr markup safety` der vollen Suite.
+- Folgeanpassungen: README 94 Formeln, Akkordeon-Kommentar fortgeschrieben.
+- Cache-Bump auf **v120** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v141 - 2026-10-11 - die Reihenfolge der Tiles, nicht ihre Zahl (Trace-Abgleich Lecture 6)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 20 -> 21). Branch `claude/deep-review-v141`,
+  gebaut auf dem Kettenkopf v140 (`aa13170`) per `git switch -c`. Der zugewiesene Worktree stand
+  auf `781cdad` (= `origin/main`, v136); der Kettenkopf lag auf `claude/nice-bhaskara-0cc517`,
+  gefunden ueber die Ahnenpruefung aller Branch-Spitzen. Haupt-Checkout dirty, aber mtimes vom
+  5./6. Oktober - keine aktive Codex-Session, unberuehrt gelassen.
+- **Neuer Hebel (Hebel 0 aus v140): Trace-Lectures ueber den `main()`-Index.** Die neun
+  Trace-PDFs per `pdftotext -layout` eingelesen, Zeilennummern am Dreierabstand getrennt,
+  dedupliziert und ab `def main():` gesammelt: **86 Abschnitte**, genau die Zahl, die
+  [[cs336-lecture-toc-from-traces]] unabhaengig festhaelt. **Befund zur Methode:** die Ausdrucke
+  enthalten nur die ersten ~3 Abschnittskoerper je Lecture (maximale Zeilennummer 419-988), das
+  `main()` aber vollstaendig. Der Index taugt also zur Abdeckungspruefung, die Lueckensuche mit
+  Rechnung geht nur in den gedruckten Koerpern - und genau dort lag der Fund.
+- **Geprueft und abgedeckt** (keine Luecke): L17s Baseline-Beispiel (Rewards 11/9/0/2, Streuung
+  5,323 -> 1,155) ist in `baseline-variance` bereits tiefer behandelt als in der Lecture - die App
+  kennt den varianzoptimalen Baseline b = 1−p und die Score-Quadrat-Gewichtung, die Lecture nennt
+  ihn nur als "schwer zu berechnen". L10s Accelerator Intensity (989e12/3,35e12 = 295) steht in
+  `roofline`. Qualitativ offen gelassen: L17s k3-Schaetzer fuer die KL
+  (E_p[q/p − log(q/p) − 1]); A5 verlangt nirgends eine KL, also Lecture-Stoff ohne Assignment-Bezug.
+- **Die Luecke: Lecture 6, "Leveraging L2 cache" (Zeilen 806-813).** Die Folie zeigt zwei Wege,
+  dieselben 9 Ausgabe-Tiles zu berechnen, und druckt nur die Ergebnisse - "Loads 9 + 81 = 90
+  blocks" gegen "Loads 27 + 27 = 54 blocks" - plus "Process the blocks in an order that minimizes
+  the reads". Keine Herleitung, keine Begruendung, welche Reihenfolge die richtige ist. Die App
+  trug die Tile-*Zahl* (`tile-wave-quantization`) und den DRAM-Verkehr je Lesezugriff
+  (`global-memory-traffic`), aber nichts zur *Reihenfolge*: `9 + 81`, `27 + 27` und
+  `GROUP_SIZE_M` kamen im Markup **null** Mal vor.
+- **Neue Formelkarte `tile-group-order`** (DE/EN, Antwortschluessel, letzte Karte von l06 und von
+  Konzept `fusion-tiling`): g = G_M · G_N, L = (G_M + G_N) · K_t, L/g. Bei K_t = 9 liefert
+  zeilenweise (1 × 9) 9 + 81 = 90 und gruppiert (3 × 3) 27 + 27 = 54 - die Zahlen der Folie,
+  jetzt hergeleitet. Je Ausgabe-Tile 10 gegen 6, Faktor 1,667 = (1 + g)/(2·√g), bei identischer
+  Arithmetik (81 Tile-Matmuls auf beiden Wegen).
+- **Lehre fuers Fach: Ladungen sind ein Umfang, Ergebnisse eine Flaeche.** L haengt an
+  G_M + G_N, g an G_M · G_N - bei fester Flaeche minimiert das Quadrat den Umfang, und zeilenweise
+  ist das duennste Rechteck, das es gibt (1 × g). Der Vorteil waechst deshalb mit der Gruppe: bei
+  g = 64 stehen 585 gegen 144, Faktor 4,063 - der gerechnete Grund fuer Tritons
+  `GROUP_SIZE_M = 8`.
+- **Die Folie versteckt eine Koinzidenz.** Ihr Gitter ist quadratisch, also ist K_t = g = 9 - wer
+  K_t fuer die Gruppengroesse haelt, rechnet (3+3)·9 = 54 und landet auf derselben Zahl. Die Karte
+  traegt daher eine zweite Konfiguration bei K_t = 4 (40 gegen 24, gleiches Verhaeltnis), und der
+  Guard verlangt, dass die Fehllesung die Folienzahl noch reproduziert - sonst waecht die
+  Verteidigung ueber einer leeren Menge.
+- **Und das Quadrat ist nicht immer die Antwort.** Deckelt das Gitter eine Seite - eine
+  Ausgabematrix, die nur 2 Tiles breit ist -, waechst stattdessen die andere: 1 × 2 zahlt 1,5 · K_t,
+  2 × 2 zahlt 1 · K_t, 32 × 2 zahlt 34/64 = 0,53125 · K_t, Untergrenze K_t/2. Das ist der
+  Selbstcheck, und der Guard rechnet die Monotonie ueber alle 32 Schritte nach.
+- **Guard `card tile group order`** (98 -> 99 Bloecke, 198 Pruefungen, 7 Fixtures). Das Modell wird
+  **zweiwegig** geprueft: geschlossene Form gegen eine Aufzaehlung der tatsaechlich beruehrten
+  Tiles in Mengen - keine zweite Eintipperei. Dazu: Leerlaufpruefung (K_t ≠ 1, g ≠ 1, die beiden
+  Summanden der Zeile ungleich), das Quadrat als *eindeutiges* Minimum ueber alle drei
+  Faktorisierungen, die Richtung der Ungleichung, die Gleichheit der Tile-Matmuls, und die
+  **Grenze des Modells in beide Richtungen**: L ist symmetrisch in G_M und G_N (2 × 4 = 4 × 2) -
+  die Karte sagt das, der Guard beweist es und faellt aus, wenn jemand sie in eine Asymmetrie
+  umschreibt, waehrend die Aufteilung je Matrix sich sehr wohl bewegen muss. Die L2-Schranke ist
+  **gemessen statt behauptet**: 32 KiB je Tile, 1280 Streifen in 40 MiB, Quadrat bis 640 × 640 -
+  und beide Seiten des Vergleichs "das Gitter bindet vor dem Cache" werden gerechnet.
+- **Mutationstest** (Schlankfassung, 0,65 s je Lauf): **42 Mutationen, 0 entkommen, 0 inert**,
+  zwei gruene Kontrollen, Kontrolle vor und nach gruen. Eine Mutation (`sources` auf `l05`) fing
+  ein **aelterer** Guard zuerst; die eigene Pruefung wurde darum separat an `["l06","l05"]`
+  belegt, das jener Guard durchlaesst - 43. gefangene Mutation.
+- Folgeanpassungen: README 93 Formeln, Akkordeon-Kommentar fortgeschrieben.
+- **Kein Browsertest** (geplanter Lauf, `preview_start` unbeaufsichtigt gesperrt). Ersatz: die
+  Karte in beiden Sprachen headless durch die Renderer der App selbst, dazu `accordion route`,
+  `formula field fallthrough`, `card numerals`, `card comma lists`, `copy latex` und
+  `expr markup safety` der vollen Suite.
+- Cache-Bump auf **v119** (sw.js zweimal, index.html, README).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v140 - 2026-10-10 - Kimis Laengenreward (Folienabgleich Lecture 16)
+
+- Status: abgeschlossen, geplanter Lauf (Zaehler 19 -> 20). Der zugewiesene Worktree stand auf
+  `781cdad`; Kettenkopf war v138 `29bf018` (ff). Im Worktree `charming-mccarthy-525697` lag die
+  fertige, aber **uncommittete** v139 (Schnellpfad, interaktive Session vom 09.10.) - per Diff
+  geborgen, volle Suite gruen, als `6ee9e8c` committet. Der Worktree selbst ist unberuehrt.
+- **Folienabgleich Lecture 16 (67 Folien):** abgedeckt waren DPO-Rest (v138), GRPO, Varianten,
+  Importance Ratio, Clipping, Overoptimization und Mode Collapse. Ohne jede Spur in der App:
+  Kimis Laengenreward (Folie 55, "How should I interpret this?"), Kimis Curriculum und
+  Schwierigkeitsfilter (Folien 53, 56), R1-Distillation 800k, gescheiterte PRM/MCTS (Folie 50),
+  Expert-Iteration-Vergleich (Folie 60), Qwen 3 mit 3995 Beispielen und Thinking-Mode-Fusion
+  (Folien 63-64). Die einzige davon mit einer Rechnung ist Folie 55.
+- **Neue Formelkarte `kimi-length-reward`** (DE/EN, Antwortschluessel, letzte Karte von l16 und
+  von Konzept `grpo-variants`, neues l16-Lernziel): Gruppe 200/500/700/1000 Tokens, y1 und y4
+  richtig; lambda = (0,5; 0,125; -0,125; -0,5), len_reward = (0,5; 0; -0,125; -0,5). Das min ist
+  fuer y2 aktiv und fuer y3 Leerlauf; keine Laenge liegt auf der Mitte 600. Falle: fuer sich
+  genommen steht die lange richtige y4 unter der falschen y3. Selbstcheck: kurze falsche Antwort
+  bekommt 0 trotz lambda 0,375; ohne y4 fallen y2 und y3, obwohl sie sich nicht aendern.
+- **Guard `card kimi length`** (97 -> 98 Bloecke, 122 Pruefungen, 6 Fixtures). Zwei Fixtures waren
+  zuerst blind ("= 0" ist Praefix von "= 0.125") - Zahlgrenze im Token-Matcher ergaenzt.
+- **`card numerals`:** neue Klasse `productName` fuer "Kimi K1.5" (Grossbuchstabe direkt vor der
+  Version, englischer Zwilling muss denselben Namen tragen); als sehend belegt mit "K-1.5".
+- Folgeanpassungen: README 92 Formeln, Akkordeon-Kommentar 92/292/295.
+- **Mutationstest** (Schlankfassung): 30 Mutationen, 0 entkommen, 0 inert, drei Kontrollen gruen.
+- Kein Browsertest (geplanter Lauf, preview gesperrt); Karte durch `copy latex`, `expr markup
+  safety`, `card numerals` und `content numerals` mitgeprueft. Cache-Bump auf **v118**.
+
+## v139 - 2026-10-09 - Schnellpfad 80/20 durch die Assignments
+
+- Status: abgeschlossen, interaktiv auf Nutzerwunsch (kein Zaehler-Inkrement). Gebaut auf v138.
+- **Ausgangsfrage des Nutzers:** ein Quick Path wie ein eingefuegter 4-Wochen-Plan (Systems/Interview),
+  der deutlich schneller ist und immer wieder auf Lectures und Labs verlinkt. Entscheidungen des
+  Nutzers: **Assignment-Pfad nach Pareto 80/20** (langwierige Details fallen weg) und **Kurzcheck vor
+  jeder Station, das Urteil "kann ich" trifft der Nutzer selbst**. Nicht uebernommen: Wochen-Takt
+  (keine Termin-Mechanik), nanoGPT vor A1 (Doppelarbeit), Interview-Drill (anderes Ziel).
+- **Neue Ansicht `#quick` "Schnellpfad"** (Nav-Eintrag, Knopf auf der Uebersicht): 17 Stationen
+  entlang A1-A5 plus eine optionale Supplement-Station; je Station 2-3 Kurzcheck-Fragen mit
+  Erklaerung (41 Fragen, DE/EN, gegen die Handouts geprueft), Entscheidung "Kann ich - weiter" /
+  "Lerne ich jetzt", Aufgabe, Links (Lecture, Konzepte, Formeln, Labs) und die Kernprobleme ueber
+  `problemMapMarkup` mit Adapter und Testbefehl; darunter je Assignment die bewusst weggelassenen
+  Probleme mit Grund (GPU-Lauf, Leaderboard, Messung, grosser Korpus, Erkundung, Supplement).
+- **Pareto-Bilanz (von der Seite aus HANDOUT_PROBLEMS gerechnet):** ohne Supplement 325 von 462
+  Punkten (70 %) bei 2 von 43 GPU-Stunden; A1 74 %, A2 64 %, A3 100 %, A4 66 %, A5 60 %.
+- **Lernstand:** neues Feld `quickPath` (je Station Antworten, Status, lastAt) in defaultUser,
+  normalizeUser, SYNC_FIELDS, meaningfulLearningState und mergeConcurrentLearning (neuerer
+  Eintrag gewinnt, dieselbe Regel wie die Abrufkarten). Keine Datenbankmigration.
+- **Guard `quick path`** (96 -> 97 Bloecke, 806 Pruefungen, 6 Fixtures): Partition aller 124
+  Probleme, Supplement getrennt, Links existieren, Antwortschluessel in drei Positionen,
+  Pareto-Versprechen (je Assignment mindestens die Haelfte der Punkte, hoechstens ein Zehntel der
+  GPU-Stunden), Rendern ueber die echte App in DE und EN inklusive Tabelle, Dezimalkomma,
+  gespeichertem Versuch und naechster offener Station.
+- **Mutationstest** (Schlankfassung): 23 Mutationen, 0 entkommen, 0 inert, zwei Kontrollen gruen.
+- **Browsertest** (lokaler Server, Preview): DE und EN, Kurzcheck auswerten und speichern,
+  "kann ich" oeffnet die naechste Station, Handy-Breite 375 px ohne horizontalen Seitenscroll,
+  keine Konsolenfehler. Test-Lernstand danach zurueckgesetzt.
+- Cache-Bump auf **v117**; README-Abschnitt "Schnellpfad (80/20)".
+
+## v138 - 2026-10-09 - woher DPO kommt
+
+- Status: abgeschlossen. Der zugewiesene Worktree stand auf `781cdad` (v136 plus Merge), der
+  Kettenkopf war `claude/deep-review-v137` (`8e048f0`); per `git merge --ff-only` aufgeholt.
+  Ahnenpruefung ueber `refs/heads` und `refs/remotes`: kein Zweig ausserhalb des Kopfs; der
+  v137-Worktree ist sauber.
+- **Folienabgleich Lecture 15 (66 Folien, RLHF/Alignment).** Abgedeckt waren SFT-Loss,
+  Bradley-Terry, KL, das RLHF-Ziel, der DPO-Loss mit Lab `dpo-loss`, Laengeneffekte und
+  Overoptimization als Prosa. **Die Luecke lag auf den Folien 56-58: die Herleitung von DPO aus
+  dem RLHF-Ziel.** Die Konzeptseite `dpo` erwaehnte sie in einem Satz, gerechnet wurde sie
+  nirgends; `Z(x)` kam im Markup null Mal vor, und die Gewichtung des Gradienten mit dem
+  Vorhersagefehler (Folie 58) fehlte ganz.
+- Neue Formelkarte `dpo-derivation` (DE/EN, Antwortschluessel, l15 zwischen `rlhf-objective` und
+  `dpo`, ans Ende des Konzepts `dpo`, neues l15-Lernziel): π* = π_ref·exp(r/β)/Z(x),
+  r = β·log(π*/π_ref) + β·log Z(x), ∇L = −β·σ(r̂⁻ − r̂⁺)·[...]. Beispiel: π_ref = (0,5; 0,3; 0,2),
+  r = (0,5; 1; 0,25), β = 0,5 -> Z = 3,9056, π* = (0,3480; 0,5676; 0,0844), β·log Z = 0,6812;
+  das Paar y₂ ≻ y₃ liest aus den Logratios allein die echte Differenz 0,75 (σ = 0,6792).
+  Gradientgewicht 0,8176 gegen 0,1824 bei h = ∓1,5 (Faktor e^1,5).
+- **Pointen.** (1) Der implizite Reward ist nur bis auf β·log Z(x) je Prompt bestimmt: derselbe
+  Reward 1 liest sich bei zwei Prompts als 0,3188 und 0,3617 - Paare ueber Prompts hinweg messen
+  den Offset. (2) Selbstcheck: bei β = 1 ist nicht mehr y₂ (hoechster Reward) die wahrscheinlichste
+  Antwort, sondern y₁ (0,4346 gegen 0,4300), weil exp(0,5) = 1,6487 den Referenzvorsprung 5/3 nicht
+  mehr deckt. π* maximiert nicht den Reward. (3) Ein gelerntes Paar (h = 3) zieht 10,5-mal
+  schwaecher als beim Start - der Unterschied zu SFT auf y⁺.
+- **Guard `card dpo derivation`** (Suite 95 -> 96, 157 Pruefungen, 6 Fixtures). Vor dem Lesen
+  beweist das Modell, dass das Beispiel sehen kann: β ≠ 1, Referenz nicht uniform, Paardifferenz
+  ≠ β (σ(Δr) gegen σ(Δr/β)), Z ≠ 1, Offset ≠ jedem Reward, zwei Prompts mit verschiedenem Offset,
+  ohne π_ref ein anderes π*, Moduswechsel bei β = 1.
+- **Mutationstest** (Schlankfassung, 0,25 s je Lauf): 36 Mutationen, **0 entkommen, 0 inert**,
+  zwei Kontrollen und die Kontrolle vor und nach gruen. Im ersten Durchgang entkam
+  „10,5-mal kleiner -> groesser“: das Token pruefte die Zahl ohne ihre Richtung; behoben.
+  Zwei Reihenfolgefehler der englischen Fassung fand der Guard selbst (Satzstellung angeglichen).
+- **Kein Browsertest** (geplanter Lauf). Die volle Suite rendert die Karte in `accordion route`;
+  Zaehler im Quellkommentar jetzt 91/289/83/115/292. Alle 96 Bloecke gruen.
+- Cache-Bump auf **v116** (sw.js zweimal, index.html, README; README-Zaehler 91 Formeln).
+- Offen: Folienabgleich Lecture 16 (67 Folien, RLVR) - danach sind alle Folien-PDFs abgeglichen.
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
+
+## v137 - 2026-10-08 - woher die μP-Tabelle kommt
+
+- Status: abgeschlossen. Branch `claude/deep-review-v137`, direkt auf dem Kettenkopf `781cdad`
+  (= `origin/main`, v136 plus Leseposition-Sync); der zugewiesene Worktree stand diesmal schon
+  dort. Ahnenpruefung ueber `refs/heads` und `refs/remotes`: kein Zweig ausserhalb des Kopfs.
+  Haupt-Checkout seit dem 5. Oktober unberuehrt (keine aktive Codex-Session).
+- **Folienabgleich Lecture 11 (55 Folien, Scaling Details).** Abgedeckt waren die Compute-Optima,
+  der Offset-Fit, WSD, die μP-Rollentabelle der Folie 44 (Karte `mup-transfer`) und die
+  Robustheitsbefunde der Folien 47-53 als Prosa. **Die Luecke lag auf den Folien 38-42: die
+  Herleitung von μP aus zwei Forderungen** (A1: Aktivierungen bei der Initialisierung Θ(1),
+  A2: ihre Aenderung nach einem Schritt Θ(1)). `Θ(1)` und Fan-in kamen im Markup null Mal vor;
+  die Tabelle stand da, ohne dass die App sagte, woher sie kommt - oder dass sie nur fuer Adam gilt.
+- Neue Formelkarte `mup-derivation` (DE/EN, Antwortschluessel, l11 direkt vor `mup-transfer`,
+  ans Ende von `scaling-practice`, neues l11-Lernziel): σ² = Θ(min(1, n_out/n_in)/n_in),
+  Adam η = Θ(1/n_in), SGD η = Θ(n_out/n_in). Bei r = 4 erzeugt sie alle drei Rollen (1, 1/4, 1/16
+  bzw. 1, 1/4, 1/4) und die Sonderzeilen 1/(HD) und 1/F der Folie 44. Die SGD-Regel erzeugt sie
+  nicht: Embedding und Hidden braeuchten das 4-Fache, nur der Readout faellt zusammen.
+  Falle der Karte: stures Einsetzen von V = 50257, M = 512 in das min kippt genau die beiden
+  Rollen mit fester Dimension (Readout 1/4 statt 1/16, Embedding 4 statt 1) - Θ ist eine
+  Wachstumsaussage. SP-Gegenprobe: Aktivierungsaenderung je Schritt waechst um r.
+- **Guard `card mup derivation`** (Suite 94 -> 95, 214 Pruefungen, 6 Fixtures): Modell in
+  Exponenten von M reproduziert alle 8 Θ-Zeilen der Folie 44, die SGD-Regel darf es nicht; die
+  Falle, die SP-Rechnung und die Selbsttest-Antworten werden nachgerechnet; Karte beider Sprachen
+  in Reihenfolge; Kuratierung (Herleitung vor Tabelle, Konzeptliste am Ende).
+- **Mutationstest** (Schlankfassung, 0,3 s je Lauf): 38 Mutationen, **0 entkommen, 0 inert**
+  (eine zunaechst inerte war ein falscher Suchstring des Tests), zwei Kontrollen und die
+  Kontrolle vor und nach gruen.
+- **Kein Browsertest** (geplanter Lauf). Die volle Suite rendert die Karte in `accordion route`
+  und prueft sie in `formula field fallthrough`, `card numerals`, `card comma lists`; alle gruen.
+- Cache-Bump auf **v115** (sw.js zweimal, index.html, README; README-Zaehler 90 Formeln).
+- Der Iteration Counter wurde erhoeht, da der Run ueber einen Scheduled Task startete.
 
 ## Merge - 2026-10-07 - Leseposition-Sync in die Lernkette uebernommen
 
