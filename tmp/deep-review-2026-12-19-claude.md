@@ -29,7 +29,7 @@ Auf diesem Branch sind alle drei zusammen. `main` laesst sich per Fast-Forward d
 
 ## Wie geprueft
 
-- Volle Guard-Suite gruen auf dem Merge-Stand und auf dem Endstand (169 verschiedene OK-Zeilen).
+- Volle Guard-Suite gruen auf dem Merge-Stand und auf dem Endstand (157 OK-Zeilen, davon drei neu). Ein Lauf dauert jetzt knapp sechs statt knapp elf Minuten.
 - Drei neue Guard-Bloecke, 45 eingebaute Fehler, alle gefunden.
 - Site-Build in einer Kopie erfolgreich (Guard-Suite dort ausgelassen, sie lief getrennt).
 - **Nicht geprueft:** das Aussehen im Browser. Der Vorschau-Server war in diesem Lauf nicht freigegeben.

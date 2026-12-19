@@ -32,8 +32,8 @@ Iteration Counter: 81
 - **Guards:** `two-path navigation`, `paper bridge`, `attention explainer` (die Videoseite hatte keinen).
   45 Mutationen, 0 entkommen, 0 inert, Kontrolle vorher und nachher gruen.
 - **Suite schneller:** `sliceDeclaration` und `declarationStart` durchsuchten je Lab-Render die ganze `index.html`
-  neu. Ihre Antworten werden jetzt gemerkt; dieselben 169 OK-Zeilen, rund 270 statt 470 s je Prozess (acht
-  Prozesse nebeneinander gemessen).
+  neu. Ihre Antworten werden jetzt gemerkt. Voller Lauf auf dem committeten Stand: gruen, 157 OK-Zeilen (154 auf
+  dem Merge-Stand plus die drei neuen), 5:48 statt 10:43 Minuten.
 - **Offen:** (1) Kein Browsertest, der Vorschau-Server war in diesem Lauf nicht freigegeben; geprueft ist
   headless in DE und EN, nicht das Aussehen. (2) Drei Saetze im Sprechertext sind ungenau und brauchen eine neue
   Aufnahme: Kapitel 8 („uebertraf bisherige Ensembles deutlich" gilt nur fuer EN-DE), Kapitel 5 („dieselbe
