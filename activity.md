@@ -2,6 +2,32 @@
 
 Iteration Counter: 17
 
+## Fix & UX - 2026-12-19 - Audit-Fixes, kompakte Sidebar & verschachtelte 2-Course-Struktur (v118)
+
+- Status: abgeschlossen, auf Nutzerwunsch nach Voll-Audit von v117.
+- **`syncNavState()`-Bug behoben (`index.html`):** `inSprint` und `active` werden explizit mit
+  `Boolean(...)` gecastet, damit `classList.toggle("is-active", undefined)` beim Wechsel auf
+  Konzeptseiten ohne `/foundations` nicht mehr alle 10 Stationen gleichzeitig markiert.
+- **Linke Navigation deutlich kompakter & mit echter Unterstruktur in `2 · Course` / `2 · Langer Weg`:**
+  - `Lectures` (`01..17` ausklappbar inkl. automatisch geoeffneter Unterliste aller Lernseiten der
+    aktiven Lecture mit `X/Y`-Zaehler und aktiver Seite), `Labs` (zeigt aktives Lab samt Lecture-Bezug
+    direkt unter `Labs`) und `Assignments` (`A1..A5` ausklappbar mit aktiver Hervorhebung).
+  - Kontexterkennung faltet `1 · Shortcut` beim Eintritt in `2 · Course`-Detailseiten auf eine Zeile,
+    und `shortFoundationLabel()` nutzt kurze, nicht abgeschnittene Bezeichnungen in DE & EN.
+  - Die redundante untere `#sidebarContext`-Box ist zu einer schlanken 1-Zeilen-Fussleiste verdichtet
+    (ohne 5-fache Wiederholung von `Station X / 10`).
+- **Weitere Audit-Fixes:**
+  - `.compact-row`-CSS-Kollision behoben (A1 *Text, bytes, and files* sowie 4 weitere Renderer).
+  - `appState.openConceptTermsIds` haelt die geoeffnete `Begriffe vor dem ersten Schritt`-Schublade
+    ueber Bookmark- und Sprachwechsel hinweg offen.
+  - `initPageOutline()` nutzt deterministisches rAF-Scroll-Tracking statt fragilem IntersectionObserver
+    (letzter Abschnitt wird sauber aktiviert) und `<button>` statt `#detail-sec-N`-Hash-Links.
+  - Doppeltes `Lecture 2 · Lecture 2 - ...`, doppelter Text unter `<h1>` auf Konzept- und
+    Lecture-Seiten sowie mehrfache `Station X / 10`-Dopplungen entfernt.
+  - Mobile Touch-Ziele (`.aside-link`, `.detail-topbar button`, `.concept-terms > summary`) auf
+    mindestens `44 px` angehoben; Dashboard-Hero kompakter und symmetrisch ausgewogen.
+- Cache-Bump auf **v118** (`sw.js` zweimal, `index.html`, `README.md`).
+
 ## UX - 2026-12-19 - 3-Zonen-Editorial-Layout & Zwei-Wege-Navigation mit Station X / 10 (v117)
 
 - Status: abgeschlossen, auf Nutzerwunsch.

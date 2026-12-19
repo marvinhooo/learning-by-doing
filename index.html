@@ -107,7 +107,7 @@
 
     .app-shell {
       display: grid;
-      grid-template-columns: 288px minmax(0, 1fr);
+      grid-template-columns: 296px minmax(0, 1fr);
       min-height: 100vh;
     }
 
@@ -118,8 +118,8 @@
       height: 100dvh;
       display: flex;
       flex-direction: column;
-      gap: .75rem;
-      padding: calc(1rem + env(safe-area-inset-top)) max(.85rem, env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) max(.85rem, env(safe-area-inset-left));
+      gap: .45rem;
+      padding: calc(.72rem + env(safe-area-inset-top)) max(.72rem, env(safe-area-inset-right)) calc(.72rem + env(safe-area-inset-bottom)) max(.72rem, env(safe-area-inset-left));
       border-right: 1px solid var(--border);
       background: color-mix(in srgb, var(--bg) 88%, transparent);
       backdrop-filter: blur(16px);
@@ -131,41 +131,43 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: .75rem;
-      padding: .1rem .35rem .35rem;
+      gap: .68rem;
+      padding: .05rem .32rem .22rem;
     }
 
     .brand-mark {
       display: grid;
       place-items: center;
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
       background: linear-gradient(145deg, var(--primary), var(--accent));
       color: var(--on-primary);
       font-family: var(--mono);
       font-weight: 800;
-      font-size: .9rem;
-      box-shadow: 0 9px 24px color-mix(in srgb, var(--primary), transparent 65%);
+      font-size: .82rem;
+      box-shadow: 0 7px 18px color-mix(in srgb, var(--primary), transparent 68%);
+      flex-shrink: 0;
     }
 
-    .brand strong { display: block; font-size: .96rem; letter-spacing: -.02em; }
-    .brand span { display: block; color: var(--muted); font-size: .71rem; }
+    .brand strong { display: block; font-size: .92rem; letter-spacing: -.02em; line-height: 1.15; }
+    .brand span { display: block; color: var(--muted); font-size: .68rem; line-height: 1.2; }
 
-    .nav-list { display: grid; gap: .38rem; }
+    .nav-list { display: grid; gap: .32rem; }
     .nav-button {
       width: 100%;
       display: flex;
       align-items: center;
-      gap: .6rem;
-      padding: .46rem .68rem;
+      gap: .52rem;
+      padding: .34rem .58rem;
       border: 1px solid transparent;
-      border-radius: 10px;
+      border-radius: 9px;
       background: transparent;
       color: var(--muted);
       text-align: left;
       text-decoration: none;
-      font-size: .85rem;
+      font-size: .82rem;
+      line-height: 1.25;
       cursor: pointer;
     }
     .nav-button:hover { background: var(--surface-2); color: var(--text); }
@@ -175,12 +177,12 @@
       color: var(--text);
       font-weight: 650;
     }
-    .nav-icon { width: 1.25rem; text-align: center; font-family: var(--mono); color: var(--primary); flex-shrink: 0; }
+    .nav-icon { width: 1.15rem; text-align: center; font-family: var(--mono); color: var(--primary); flex-shrink: 0; font-size: .84rem; }
     .nav-group {
       border: 1px solid var(--border);
-      border-radius: 13px;
+      border-radius: 12px;
       background: color-mix(in srgb, var(--surface) 78%, transparent);
-      padding: .25rem;
+      padding: .2rem;
     }
     .nav-group.is-shortcut {
       border-color: color-mix(in srgb, var(--warning), var(--border) 62%);
@@ -190,13 +192,13 @@
       list-style: none;
       display: flex;
       align-items: center;
-      gap: .45rem;
-      padding: .42rem .5rem;
-      border-radius: 9px;
+      gap: .42rem;
+      padding: .36rem .46rem;
+      border-radius: 8px;
       cursor: pointer;
       user-select: none;
       color: var(--text);
-      font-size: .75rem;
+      font-size: .73rem;
       font-weight: 800;
       letter-spacing: .04em;
       text-transform: uppercase;
@@ -205,8 +207,8 @@
     .nav-group > summary::-webkit-details-marker { display: none; }
     .nav-group > summary:hover { background: var(--surface-2); }
     .nav-group-dot {
-      width: 7px;
-      height: 7px;
+      width: 6.5px;
+      height: 6.5px;
       border-radius: 50%;
       background: var(--primary);
       flex-shrink: 0;
@@ -217,10 +219,10 @@
     }
     .nav-group-badge {
       margin-left: auto;
-      padding: .14rem .46rem;
+      padding: .1rem .44rem;
       border-radius: 999px;
       font-family: var(--mono);
-      font-size: .68rem;
+      font-size: .66rem;
       font-weight: 700;
       letter-spacing: 0;
       text-transform: none;
@@ -240,28 +242,134 @@
       border-color: color-mix(in srgb, var(--primary), transparent 45%);
     }
     .nav-group-chevron {
-      font-size: .78rem;
+      font-size: .76rem;
       color: var(--muted);
       transition: transform 150ms ease;
     }
     .nav-group[open] > summary .nav-group-chevron { transform: rotate(180deg); }
     .nav-sublist {
       display: grid;
-      gap: .08rem;
-      padding: .12rem .16rem .18rem;
+      gap: .06rem;
+      padding: .08rem .12rem .12rem;
+    }
+    .nav-branch-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: .15rem;
+    }
+    .nav-branch-head .nav-button {
+      padding-right: .35rem;
+    }
+    .nav-branch-count {
+      margin-left: auto;
+      font-family: var(--mono);
+      font-size: .66rem;
+      font-weight: 700;
+      color: var(--muted);
+      padding: .05rem .32rem;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--surface-3) 75%, transparent);
+    }
+    .nav-branch-head .nav-button.is-active .nav-branch-count,
+    .nav-branch-head .nav-button.is-branch-parent .nav-branch-count {
+      color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 16%, transparent);
+    }
+    .nav-button.is-branch-parent {
+      color: var(--text);
+      font-weight: 650;
+    }
+    .nav-branch-toggle {
+      display: grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      font-size: .74rem;
+      cursor: pointer;
+    }
+    .nav-branch-toggle:hover { background: var(--surface-2); color: var(--text); }
+    .nav-branch-toggle span { display: inline-block; transition: transform 140ms ease; }
+    .nav-branch-toggle[aria-expanded="true"] span { transform: rotate(180deg); }
+    .nav-nested {
+      display: grid;
+      gap: .05rem;
+      margin: .1rem 0 .18rem .85rem;
+      padding-left: .52rem;
+      border-left: 1.5px solid color-mix(in srgb, var(--border) 90%, transparent);
+    }
+    .nav-nested.is-deep {
+      margin: .08rem 0 .14rem .62rem;
+      padding-left: .46rem;
+      border-left-color: color-mix(in srgb, var(--primary), var(--border) 55%);
+    }
+    .nav-nested[hidden] { display: none; }
+    .nav-nested-link {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: .38rem;
+      width: 100%;
+      padding: .24rem .4rem;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      text-decoration: none;
+      text-align: left;
+      font-size: .75rem;
+      line-height: 1.24;
+      cursor: pointer;
+    }
+    .nav-nested-link:hover { background: var(--surface-2); color: var(--text); }
+    .nav-nested-link.is-parent {
+      color: var(--text);
+      font-weight: 650;
+      background: color-mix(in srgb, var(--primary) 8%, transparent);
+    }
+    .nav-nested-link.is-active {
+      background: var(--primary-soft);
+      border-color: color-mix(in srgb, var(--primary), transparent 58%);
+      color: var(--text);
+      font-weight: 700;
+    }
+    .nav-nested-num {
+      font-family: var(--mono);
+      font-size: .64rem;
+      font-weight: 700;
+      color: var(--muted);
+      min-width: 1.15rem;
+    }
+    .nav-nested-link.is-active .nav-nested-num,
+    .nav-nested-link.is-parent .nav-nested-num { color: var(--primary); }
+    .nav-nested-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .nav-nested-tag {
+      font-family: var(--mono);
+      font-size: .61rem;
+      font-weight: 700;
+      color: var(--primary);
+      white-space: nowrap;
     }
     .nav-step-rail {
       position: relative;
       display: grid;
-      gap: .08rem;
-      padding: .12rem .14rem .18rem .36rem;
+      gap: .05rem;
+      padding: .08rem .1rem .12rem .3rem;
     }
     .nav-step-rail::before {
       content: "";
       position: absolute;
-      left: .94rem;
-      top: .7rem;
-      bottom: .7rem;
+      left: .84rem;
+      top: .65rem;
+      bottom: .65rem;
       width: 1.5px;
       background: var(--border);
       pointer-events: none;
@@ -273,14 +381,14 @@
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto;
       align-items: center;
-      gap: .45rem;
-      padding: .3rem .45rem .3rem .26rem;
+      gap: .4rem;
+      padding: .2rem .4rem .2rem .22rem;
       border: 1px solid transparent;
-      border-radius: 8px;
+      border-radius: 7px;
       background: transparent;
       color: var(--muted);
       text-decoration: none;
-      font-size: .79rem;
+      font-size: .77rem;
       line-height: 1.22;
       cursor: pointer;
     }
@@ -288,14 +396,14 @@
     .nav-step-num {
       display: inline-grid;
       place-items: center;
-      min-width: 1.34rem;
-      height: 1.34rem;
-      padding: 0 .18rem;
-      border-radius: 6px;
+      min-width: 1.26rem;
+      height: 1.26rem;
+      padding: 0 .14rem;
+      border-radius: 5px;
       background: var(--surface);
       border: 1px solid var(--border);
       font-family: var(--mono);
-      font-size: .65rem;
+      font-size: .62rem;
       font-weight: 700;
       color: var(--muted);
     }
@@ -335,8 +443,8 @@
     }
     html[data-theme="light"] .nav-step.is-active .nav-step-num { color: #ffffff; }
     .nav-section-heading {
-      margin: .35rem .55rem .05rem;
-      font-size: .69rem;
+      margin: .22rem .48rem .05rem;
+      font-size: .65rem;
       font-weight: 800;
       letter-spacing: .1em;
       text-transform: uppercase;
@@ -344,27 +452,29 @@
     }
     .nav-general-block {
       display: grid;
-      gap: .16rem;
-      padding-top: .15rem;
+      gap: .06rem;
+      padding-top: .12rem;
       border-top: 1px solid var(--border);
     }
     .sidebar-next-btn {
-      margin-top: .65rem;
       width: 100%;
       justify-content: space-between;
+      gap: .5rem;
+      padding: .38rem .65rem;
+      font-size: .77rem;
     }
     .path-chooser-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1rem;
-      margin-top: 1.15rem;
+      gap: .9rem;
+      margin-top: .95rem;
     }
     .path-card {
       display: flex;
       flex-direction: column;
-      gap: .6rem;
-      padding: 1.1rem 1.2rem;
-      border-radius: 16px;
+      gap: .45rem;
+      padding: .95rem 1.05rem;
+      border-radius: 15px;
       border: 1px solid var(--border);
       background: color-mix(in srgb, var(--surface) 88%, transparent);
     }
@@ -378,12 +488,12 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: .6rem;
+      gap: .5rem;
       flex-wrap: wrap;
     }
     .path-card-step {
       font-family: var(--mono);
-      font-size: .74rem;
+      font-size: .72rem;
       font-weight: 800;
       letter-spacing: .06em;
       text-transform: uppercase;
@@ -392,27 +502,46 @@
     .path-card.is-shortcut .path-card-step { color: var(--warning); }
     .path-card h2 {
       margin: 0;
-      font-size: 1.12rem;
+      font-size: 1.08rem;
       line-height: 1.25;
     }
     .path-card p {
       margin: 0;
       color: var(--muted);
-      font-size: .9rem;
+      font-size: .87rem;
+      line-height: 1.48;
     }
-    .path-card .hero-actions { margin-top: auto; padding-top: .35rem; }
+    .path-card .hero-actions { margin-top: auto; padding-top: .5rem; gap: .5rem; }
+    .path-card-alt {
+      margin-top: .15rem;
+      font-size: .78rem;
+      color: var(--muted);
+    }
+    .path-card-alt button {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      color: var(--primary);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      cursor: pointer;
+    }
     @media (max-width: 820px) {
       .path-chooser-grid { grid-template-columns: 1fr; }
     }
 
     .sidebar-progress {
       margin-top: auto;
-      padding: .9rem;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      background: var(--surface);
+      padding: .42rem .5rem 0;
+      border: 0;
+      border-top: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+      border-radius: 0;
+      background: transparent;
+      font-size: .72rem;
+      color: var(--muted);
     }
-    .sidebar-progress .label-row { display: flex; justify-content: space-between; color: var(--muted); font-size: .78rem; }
+    .sidebar-progress .label-row { display: flex; justify-content: space-between; align-items: center; gap: .4rem; color: var(--muted); font-size: .72rem; }
 
     .main-shell { min-width: 0; }
     .topbar {
@@ -534,11 +663,20 @@
     .hero-main {
       position: relative;
       overflow: hidden;
-      padding: clamp(1.25rem, 4vw, 2.5rem);
+      padding: clamp(1.1rem, 2.6vw, 1.8rem);
       border: 1px solid var(--control-border);
-      border-radius: 24px;
+      border-radius: 22px;
       background: linear-gradient(145deg, var(--surface), color-mix(in srgb, var(--surface-2), var(--primary) 8%));
       box-shadow: var(--shadow);
+    }
+    .hero.is-single h1 {
+      font-size: clamp(1.75rem, 3.3vw, 2.55rem);
+      max-width: 24ch;
+      margin-bottom: .45rem;
+    }
+    .hero.is-single .lede {
+      font-size: .97rem;
+      margin-bottom: 0;
     }
     .hero-main::after {
       content: "Σ  ∇  QKᵀ  π  ⊕";
@@ -699,13 +837,18 @@
     }
     .page-toc-link {
       display: block;
+      width: 100%;
       padding: .28rem 0 .28rem .8rem;
       margin-left: -1px;
+      border: 0;
       border-left: 2px solid transparent;
+      background: transparent;
+      text-align: left;
       color: var(--muted);
       text-decoration: none;
       font-size: .8rem;
       line-height: 1.35;
+      cursor: pointer;
       transition: color 120ms ease, border-color 120ms ease;
     }
     .page-toc-link:hover { color: var(--text); }
@@ -716,6 +859,7 @@
     }
     .detail-section { margin-bottom: 0; }
     .detail-section h3 { margin-top: 1.2rem; padding-bottom: .38rem; border-bottom: 1px solid color-mix(in srgb, var(--border) 68%, transparent); }
+    .callout + h3 { margin-top: 1.3rem; }
     .reading-section { padding-block: .35rem 1.65rem; border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent); }
     .reading-section + .reading-section { padding-top: 1.65rem; }
     .reading-section:last-child { border-bottom: 0; }
@@ -988,6 +1132,15 @@
       border-bottom: 1px solid var(--border);
       transition: background .15s ease;
     }
+    .compact-row > :not(.compact-row-main):not(.compact-row-actions) { grid-column: 1 / -1; }
+    .compact-row:not(:has(> .compact-row-actions)) > .compact-row-main { grid-column: 1 / -1; }
+    .compact-row > .accordion-actions { padding: .15rem .75rem .9rem; margin-top: 0; }
+    .compact-row > .compact-row-head,
+    .compact-row > .compact-row-summary,
+    .compact-row > .compact-row-meta { padding-inline: .75rem; }
+    .compact-row > .compact-row-head { padding-top: .85rem; }
+    .compact-row > .compact-row-meta { padding-bottom: .45rem; }
+    .compact-row > p { padding: 0 .75rem .85rem; margin: 0; }
     .compact-row:hover { background: var(--surface-2); }
     .compact-row-main {
       min-width: 0;
@@ -1286,7 +1439,7 @@
       }
       .aside-toc-group { display: none; }
       .aside-group + .aside-group { padding-top: 0; border-top: 0; }
-      .button, .chip, .seg-button, button.source-link { min-height: 44px; }
+      .button, .chip, .seg-button, button.source-link, .aside-link, .detail-topbar button, .concept-terms > summary { min-height: 44px; }
       .icon-button { min-width: 44px; min-height: 44px; }
       input[type="range"] { min-height: 44px; }
     }
@@ -1321,7 +1474,9 @@
       .nav-scrim:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 19; background: rgba(2, 7, 15, .58); }
       .brand { justify-content: flex-start; }
       .brand-copy, .nav-label, .sidebar-progress { display: block; }
-      .nav-button { justify-content: flex-start; padding-inline: .8rem; }
+      .nav-button { justify-content: flex-start; padding-inline: .8rem; min-height: 42px; }
+      .nav-step, .nav-nested-link { min-height: 40px; }
+      .nav-branch-toggle { width: 38px; height: 38px; }
       .mobile-menu, .sidebar-close { display: grid; }
       .sidebar-close { margin-left: auto; }
       .topbar { grid-template-columns: auto minmax(0, 1fr) auto; padding-left: max(.75rem, env(safe-area-inset-left)); padding-right: max(.75rem, env(safe-area-inset-right)); }
@@ -1476,7 +1631,7 @@
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
   </style>
-  <script src="i18n-en.js?v=117"></script>
+  <script src="i18n-en.js?v=118"></script>
   <script src="config.js"></script>
   <script src="vendor/supabase.js"></script>
 </head>
@@ -1491,8 +1646,7 @@
       </div>
       <nav class="nav-list" id="navList"></nav>
       <div class="sidebar-progress" id="sidebarContext">
-        <div class="label-row"><span>Kursumfang</span><strong>17 Lectures</strong></div>
-        <p class="muted small" style="margin:.45rem 0 0">Keine künstliche Kompetenzwertung.</p>
+        <span>Kursumfang · 10 Stationen · 17 Lectures</span>
       </div>
     </aside>
     <div class="nav-scrim" id="navScrim" hidden aria-hidden="true"></div>
@@ -6615,7 +6769,8 @@
     let user = readStoredUser(activeStorageKey);
     let appState = {
       view:user.lastView||"dashboard",conceptQuery:"",formulaFilter:"all",formulaQuery:"",formulaMode:"formulas",glossaryQuery:"",detail:null,
-      openFormulaIds:new Set(),openSymbolIds:new Set(),openGlossaryIds:new Set(),openLabFormulaIds:new Set(),openLectureIds:new Set(),openAssignmentMissionIds:new Set()
+      openFormulaIds:new Set(),openSymbolIds:new Set(),openGlossaryIds:new Set(),openLabFormulaIds:new Set(),openLectureIds:new Set(),openAssignmentMissionIds:new Set(),openConceptTermsIds:new Set(),
+      navShortcutOpen:true,navCourseOpen:true,navBranchesOpen:{lectures:false,assignments:false},navLastContext:""
     };
     let toastTimer;
     let installPrompt = null;
@@ -6905,8 +7060,25 @@
       if(detail?.type==="concept"&&detail.sprint)return "dashboard";
       return {module:"path",concept:"path",lecture:"path",formula:"formulas",assignment:"assignments",lab:"labs"}[detail?.type]||view;
     }
-    function shortFoundationLabel(title){
-      return String(title||"").split(":")[0].split(",")[0].trim();
+    function shortFoundationLabel(id,title=""){
+      const isEn=currentLanguage==="en";
+      const map={
+        "python-engineering":isEn?"Python Data Contracts":"Python-Datenverträge",
+        "pytorch-tensors":isEn?"PyTorch Tensors":"PyTorch-Tensoren",
+        "pytorch-state":isEn?"PyTorch Modules":"PyTorch-Module",
+        "shapes":isEn?"Tensor Shapes":"Tensorformen",
+        "matmul":isEn?"Matrix Multiplication":"Matrixmultiplikation",
+        "einsum-notation":"Einsum & einops",
+        "probability":isEn?"Probability":"Wahrscheinlichkeit",
+        "logs":isEn?"Logarithms":"Logarithmen",
+        "gradients":isEn?"Gradients":"Gradienten",
+        "resource-accounting":isEn?"Resource Accounting":"Ressourcenrechnung"
+      };
+      return map[id]||String(title||"").split(":")[0].split(",")[0].trim();
+    }
+    function stripLecturePrefix(label){ return String(label||"").replace(/^Lecture \d+\s*-\s*/,"").trim(); }
+    function lectureForLab(labId){
+      return LECTURE_IDS.find(id=>(LECTURE_GUIDES[id]?.labs||[]).includes(labId))||"";
     }
     function navItemById(id){ return NAV_ITEMS.find(item=>item[0]===id); }
     function navLinkHtml(id){
@@ -6914,40 +7086,152 @@
       const [navId,icon,label]=item;
       return `<a class="nav-button" href="#${navId}" data-nav="${navId}"><span class="nav-icon" aria-hidden="true">${icon}</span><span class="nav-label">${esc(label)}</span></a>`;
     }
+    function navBranchHeadHtml(id,count,branchKey="",expanded=false){
+      const item=navItemById(id);if(!item)return "";
+      const [navId,icon,label]=item;
+      const toggle=branchKey?`<button type="button" class="nav-branch-toggle" data-nav-branch-toggle="${branchKey}" aria-expanded="${expanded?"true":"false"}" aria-controls="navBranch-${branchKey}" aria-label="${esc(label)}"><span aria-hidden="true">⌄</span></button>`:"";
+      return `<div class="nav-branch-head"><a class="nav-button" href="#${navId}" data-nav="${navId}"><span class="nav-icon" aria-hidden="true">${icon}</span><span class="nav-label">${esc(label)}</span><span class="nav-branch-count">${esc(String(count))}</span></a>${toggle}</div>`;
+    }
     function renderNav(){
       const isEn=currentLanguage==="en";
       const sprintItems=foundationSprintConcepts();
-      const stepLinks=`<a class="nav-step is-video" href="attention-explainer.html?lang=${currentLanguage}" title="${esc(isEn?"Attention Is All You Need — Animated Video Explainer":"Attention Is All You Need — Animierter Video-Explainer")}"><span class="nav-step-num" aria-hidden="true">▶</span><span class="nav-step-title">${isEn?"Attention & Transformer":"Attention & Transformer"}</span><span class="nav-step-tag">Video</span></a>`+sprintItems.map((concept,idx)=>`<a class="nav-step" href="#detail/concept/${concept.id}/foundations" data-sprint-step="${idx+1}" data-concept-id="${concept.id}" title="${esc(concept.title)}"><span class="nav-step-num">${String(idx+1).padStart(2,"0")}</span><span class="nav-step-title">${esc(shortFoundationLabel(concept.title))}</span></a>`).join("");
+      const stepLinks=`<a class="nav-step is-video" href="attention-explainer.html?lang=${currentLanguage}" title="${esc(isEn?"Attention Is All You Need — Animated Video Explainer":"Attention Is All You Need — Animierter Video-Explainer")}"><span class="nav-step-num" aria-hidden="true">▶</span><span class="nav-step-title">Attention & Transformer</span><span class="nav-step-tag">Video</span></a>`+sprintItems.map((concept,idx)=>`<a class="nav-step" href="#detail/concept/${concept.id}/foundations" data-sprint-step="${idx+1}" data-concept-id="${concept.id}" title="${esc(concept.title)}"><span class="nav-step-num">${String(idx+1).padStart(2,"0")}</span><span class="nav-step-title">${esc(shortFoundationLabel(concept.id,concept.title))}</span></a>`).join("");
       const shortcutOpen=appState.navShortcutOpen!==false?" open":"";
       const courseOpen=appState.navCourseOpen!==false?" open":"";
-      document.getElementById("navList").innerHTML=`${navLinkHtml("dashboard")}<details class="nav-group is-shortcut" data-nav-group="shortcut"${shortcutOpen}><summary><span class="nav-group-dot" aria-hidden="true"></span><span>1 · Shortcut</span><span class="nav-group-badge" id="navShortcutBadge">${isEn?"Video + 10":"Video + 10"}</span><span class="nav-group-chevron" aria-hidden="true">⌄</span></summary><div class="nav-step-rail">${stepLinks}</div></details><details class="nav-group" data-nav-group="course"${courseOpen}><summary><span class="nav-group-dot" aria-hidden="true"></span><span>${isEn?"2 · Course":"2 · Langer Weg"}</span><span class="nav-group-badge" id="navCourseBadge">17 Lectures</span><span class="nav-group-chevron" aria-hidden="true">⌄</span></summary><div class="nav-sublist">${navLinkHtml("path")}${navLinkHtml("labs")}${navLinkHtml("assignments")}</div></details><div class="nav-general-block"><p class="nav-section-heading">${isEn?"General · Both paths":"Allgemein · Beide Wege"}</p>${navLinkHtml("formulas")}${navLinkHtml("quiz")}${navLinkHtml("glossary")}${navLinkHtml("notes")}</div>`;
+      const lecturesExpanded=Boolean(appState.navBranchesOpen?.lectures);
+      const assignmentsExpanded=Boolean(appState.navBranchesOpen?.assignments);
+      const lectureRows=LECTURE_IDS.map(id=>{
+        const num=String(lectureNumber(id)).padStart(2,"0");
+        const title=stripLecturePrefix(SOURCES[id]?.label||id);
+        return `<div data-nav-lec-wrap="${id}"><a class="nav-nested-link" href="#detail/lecture/${id}" data-nav-lecture="${id}" title="Lecture ${lectureNumber(id)} · ${esc(title)}"><span class="nav-nested-num">${num}</span><span class="nav-nested-title">${esc(title)}</span><span class="nav-nested-tag" data-nav-lec-tag="${id}" hidden></span></a><div class="nav-nested is-deep" data-nav-lec-pages="${id}" hidden></div></div>`;
+      }).join("");
+      const assignmentRows=ASSIGNMENTS.map(a=>`<a class="nav-nested-link" href="#detail/assignment/${a.id}" data-nav-assignment="${a.id}" title="${esc(a.label)} · ${esc(a.title)}"><span class="nav-nested-num">${esc(a.label)}</span><span class="nav-nested-title">${esc(a.title)}</span></a>`).join("");
+      const courseBody=`${navBranchHeadHtml("path",LECTURE_IDS.length,"lectures",lecturesExpanded)}<div class="nav-nested" id="navBranch-lectures"${lecturesExpanded?"":" hidden"}>${lectureRows}</div>${navBranchHeadHtml("labs",LABS.length)}<div class="nav-nested" id="navBranch-labs" hidden></div>${navBranchHeadHtml("assignments",ASSIGNMENTS.length,"assignments",assignmentsExpanded)}<div class="nav-nested" id="navBranch-assignments"${assignmentsExpanded?"":" hidden"}>${assignmentRows}</div>`;
+      document.getElementById("navList").innerHTML=`${navLinkHtml("dashboard")}<details class="nav-group is-shortcut" data-nav-group="shortcut"${shortcutOpen}><summary><span class="nav-group-dot" aria-hidden="true"></span><span>1 · Shortcut</span><span class="nav-group-badge" id="navShortcutBadge">${isEn?"Video + 10":"Video + 10"}</span><span class="nav-group-chevron" aria-hidden="true">⌄</span></summary><div class="nav-step-rail">${stepLinks}</div></details><details class="nav-group" data-nav-group="course"${courseOpen}><summary><span class="nav-group-dot" aria-hidden="true"></span><span>${isEn?"2 · Course":"2 · Langer Weg"}</span><span class="nav-group-badge" id="navCourseBadge">17 Lectures</span><span class="nav-group-chevron" aria-hidden="true">⌄</span></summary><div class="nav-sublist">${courseBody}</div></details><div class="nav-general-block"><p class="nav-section-heading">${isEn?"General · Both paths":"Allgemein · Beide Wege"}</p>${navLinkHtml("formulas")}${navLinkHtml("quiz")}${navLinkHtml("glossary")}${navLinkHtml("notes")}</div>`;
       document.querySelectorAll("#navList [data-nav-group]").forEach(el=>{
         el.ontoggle=()=>{if(el.dataset.navGroup==="shortcut")appState.navShortcutOpen=el.open;else if(el.dataset.navGroup==="course")appState.navCourseOpen=el.open};
       });
       localizeSubtree(document.getElementById("navList"));
       syncNavState();
     }
+    function setBranchExpanded(key,open){
+      if(!appState.navBranchesOpen)appState.navBranchesOpen={lectures:false,assignments:false};
+      appState.navBranchesOpen[key]=Boolean(open);
+      const panel=document.getElementById(`navBranch-${key}`);
+      const btn=document.querySelector(`[data-nav-branch-toggle="${key}"]`);
+      if(panel)panel.hidden=!open;
+      if(btn)btn.setAttribute("aria-expanded",String(Boolean(open)));
+    }
     function syncNavState(){
       const isEn=currentLanguage==="en";
-      const inSprint=appState.view==="detail"&&appState.detail?.type==="concept"&&appState.detail.sprint&&isFoundationSprintConcept(appState.detail.id);
+      const inSprint=Boolean(appState.view==="detail"&&appState.detail?.type==="concept"&&appState.detail.sprint&&isFoundationSprintConcept(appState.detail.id));
       const sprintIds=foundationSprintIds();
       const sprintIdx=inSprint?sprintIds.indexOf(appState.detail.id):-1;
+      const inLecture=Boolean(appState.view==="detail"&&appState.detail?.type==="lecture"&&LECTURE_GUIDES[appState.detail.id]);
+      const inLectureConcept=Boolean(appState.view==="detail"&&appState.detail?.type==="concept"&&!inSprint);
+      const activeLectureId=inLecture?appState.detail.id:(inLectureConcept?lectureForConcept(appState.detail.id,appState.detail.lectureId):"");
+      const inLab=Boolean(appState.view==="detail"&&appState.detail?.type==="lab"&&byId(LABS,appState.detail.id));
+      const inAssignment=Boolean(appState.view==="detail"&&appState.detail?.type==="assignment"&&byId(ASSIGNMENTS,appState.detail.id));
+      const inCourseDetail=Boolean((activeLectureId&&LECTURE_GUIDES[activeLectureId])||inLab||inAssignment);
       const activeView=activeNavView();
 
+      const nextContext=inSprint?"shortcut":(inCourseDetail?"course":"overview");
+      const scGroup=document.querySelector('[data-nav-group="shortcut"]');
+      const crGroup=document.querySelector('[data-nav-group="course"]');
+      if(nextContext!==appState.navLastContext){
+        appState.navLastContext=nextContext;
+        if(nextContext==="course"){
+          appState.navCourseOpen=true;if(crGroup)crGroup.open=true;
+          appState.navShortcutOpen=false;if(scGroup)scGroup.open=false;
+        }else if(nextContext==="shortcut"){
+          appState.navShortcutOpen=true;if(scGroup)scGroup.open=true;
+          appState.navCourseOpen=true;if(crGroup)crGroup.open=true;
+          setBranchExpanded("lectures",false);
+          setBranchExpanded("assignments",false);
+        }else{
+          appState.navShortcutOpen=true;if(scGroup)scGroup.open=true;
+          appState.navCourseOpen=true;if(crGroup)crGroup.open=true;
+          if(appState.view==="path")setBranchExpanded("lectures",true);
+          else if(appState.view==="assignments")setBranchExpanded("assignments",true);
+          else{setBranchExpanded("lectures",false);setBranchExpanded("assignments",false)}
+        }
+      }
+
+      if(activeLectureId&&LECTURE_GUIDES[activeLectureId]){
+        setBranchExpanded("lectures",true);
+        setBranchExpanded("assignments",false);
+      }else if(inAssignment){
+        setBranchExpanded("assignments",true);
+        setBranchExpanded("lectures",false);
+      }
+
       document.querySelectorAll("[data-nav]").forEach(link=>{
-        const active=!inSprint&&link.dataset.nav===activeView;
+        const navId=link.dataset.nav;
+        const isBranchParent=Boolean((navId==="path"&&activeLectureId&&LECTURE_GUIDES[activeLectureId])||(navId==="labs"&&inLab)||(navId==="assignments"&&inAssignment));
+        const active=Boolean(!inSprint&&!isBranchParent&&navId===activeView);
         link.classList.toggle("is-active",active);
+        link.classList.toggle("is-branch-parent",isBranchParent);
         if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");
       });
 
       document.querySelectorAll("[data-sprint-step]").forEach(link=>{
-        const active=inSprint&&link.dataset.conceptId===appState.detail.id;
+        const active=Boolean(inSprint&&link.dataset.conceptId===appState.detail.id);
         link.classList.toggle("is-active",active);
         if(active){link.setAttribute("aria-current","step");link.scrollIntoView?.({block:"nearest"})}
         else link.removeAttribute("aria-current");
       });
 
-      const scGroup=document.querySelector('[data-nav-group="shortcut"]');
+      document.querySelectorAll("[data-nav-lecture]").forEach(link=>{
+        const id=link.dataset.navLecture;
+        const isThisLecture=Boolean(inLecture&&id===activeLectureId);
+        const isParentLecture=Boolean(inLectureConcept&&id===activeLectureId);
+        link.classList.toggle("is-active",isThisLecture);
+        link.classList.toggle("is-parent",isParentLecture);
+        if(isThisLecture){link.setAttribute("aria-current","page");link.scrollIntoView?.({block:"nearest"})}
+        else link.removeAttribute("aria-current");
+
+        const tag=document.querySelector(`[data-nav-lec-tag="${id}"]`);
+        const pagesHost=document.querySelector(`[data-nav-lec-pages="${id}"]`);
+        if((isThisLecture||isParentLecture)&&pagesHost){
+          const pages=lectureLearningPages(id).map(cid=>byId(CONCEPTS,cid)).filter(Boolean);
+          const curIdx=inLectureConcept?pages.findIndex(item=>item.id===appState.detail.id):-1;
+          if(tag){
+            if(curIdx>=0){tag.textContent=`${curIdx+1}/${pages.length}`;tag.hidden=false}
+            else tag.hidden=true;
+          }
+          pagesHost.innerHTML=pages.map((concept,i)=>{
+            const isActiveConcept=Boolean(inLectureConcept&&concept.id===appState.detail.id);
+            const label=shortFoundationLabel(concept.id,concept.title);
+            return `<a class="nav-nested-link${isActiveConcept?" is-active":""}" href="#detail/concept/${concept.id}/${id}" data-nav-lec-concept="${concept.id}" data-nav-lec-ctx="${id}" title="${esc(concept.title)}"${isActiveConcept?' aria-current="step"':""}><span class="nav-nested-num">${i+1}</span><span class="nav-nested-title">${esc(label)}</span></a>`;
+          }).join("");
+          pagesHost.hidden=!pages.length;
+          if(curIdx>=0)pagesHost.querySelector('[aria-current="step"]')?.scrollIntoView?.({block:"nearest"});
+        }else{
+          if(tag)tag.hidden=true;
+          if(pagesHost){pagesHost.hidden=true;pagesHost.innerHTML=""}
+        }
+      });
+
+      const labsPanel=document.getElementById("navBranch-labs");
+      if(labsPanel){
+        if(inLab){
+          const lab=byId(LABS,appState.detail.id);
+          const parentLec=lectureForLab(lab.id);
+          labsPanel.innerHTML=`<a class="nav-nested-link is-active" href="#detail/lab/${lab.id}" aria-current="step" title="${esc(lab.title)}"><span class="nav-nested-num">${parentLec?`L${lectureNumber(parentLec)}`:"●"}</span><span class="nav-nested-title">${esc(lab.title)}</span></a>`;
+          labsPanel.hidden=false;
+        }else{
+          labsPanel.innerHTML="";
+          labsPanel.hidden=true;
+        }
+      }
+
+      document.querySelectorAll("[data-nav-assignment]").forEach(link=>{
+        const active=Boolean(inAssignment&&link.dataset.navAssignment===appState.detail.id);
+        link.classList.toggle("is-active",active);
+        if(active){link.setAttribute("aria-current","page");link.scrollIntoView?.({block:"nearest"})}
+        else link.removeAttribute("aria-current");
+      });
+
       const scBadge=document.getElementById("navShortcutBadge");
       if(scBadge){
         if(inSprint&&sprintIdx>=0){
@@ -6960,12 +7244,20 @@
         }
       }
 
-      const activeLectureId=appState.view==="detail"&&(appState.detail?.type==="lecture"?appState.detail.id:(appState.detail?.type==="concept"&&!inSprint?lectureForConcept(appState.detail.id,appState.detail.lectureId):""));
-      const crGroup=document.querySelector('[data-nav-group="course"]');
       const crBadge=document.getElementById("navCourseBadge");
       if(crBadge){
         if(activeLectureId&&LECTURE_GUIDES[activeLectureId]){
-          crBadge.textContent=`Lecture ${lectureNumber(activeLectureId)}`;
+          crBadge.textContent=`Lecture ${lectureNumber(activeLectureId)} / ${LECTURE_IDS.length}`;
+          crBadge.classList.add("is-live-course");
+          if(crGroup&&!crGroup.open){crGroup.open=true;appState.navCourseOpen=true}
+        }else if(inAssignment){
+          const a=byId(ASSIGNMENTS,appState.detail.id);
+          crBadge.textContent=a?a.label:"Assignment";
+          crBadge.classList.add("is-live-course");
+          if(crGroup&&!crGroup.open){crGroup.open=true;appState.navCourseOpen=true}
+        }else if(inLab){
+          const parentLec=lectureForLab(appState.detail.id);
+          crBadge.textContent=parentLec?`Lab · L${lectureNumber(parentLec)}`:"Lab";
           crBadge.classList.add("is-live-course");
           if(crGroup&&!crGroup.open){crGroup.open=true;appState.navCourseOpen=true}
         }else{
@@ -6977,29 +7269,52 @@
       const box=document.getElementById("sidebarContext");
       if(!box)return;
       if(inSprint&&sprintIdx>=0){
-        const cur=byId(CONCEPTS,appState.detail.id),nextId=sprintIds[sprintIdx+1],next=nextId?byId(CONCEPTS,nextId):null;
-        const nextBtn=next
-          ?`<button type="button" class="button small sidebar-next-btn" data-open-concept="${next.id}" data-sprint-context="foundations"><span>Station ${sprintIdx+2} / ${sprintIds.length}</span><span>→</span></button>`
+        const nextId=sprintIds[sprintIdx+1],next=nextId?byId(CONCEPTS,nextId):null;
+        box.innerHTML=next
+          ?`<button type="button" class="button small sidebar-next-btn" data-open-concept="${next.id}" data-sprint-context="foundations"><span>${isEn?`Next: ${shortFoundationLabel(next.id,next.title)}`:`Weiter: ${shortFoundationLabel(next.id,next.title)}`}</span><span>→</span></button>`
           :`<button type="button" class="button small sidebar-next-btn" data-open-lecture="l01"><span>${isEn?"Continue: Lecture 1":"Weiter: Lecture 1"}</span><span>→</span></button>`;
-        box.innerHTML=`<div class="label-row"><span>${isEn?"Shortcut Path":"Shortcut-Weg"}</span><strong style="color:var(--warning)">Station ${sprintIdx+1} / ${sprintIds.length}</strong></div><p class="muted small" style="margin:.4rem 0 0">${esc(shortFoundationLabel(cur?.title||""))}</p>${nextBtn}`;
         bindOpeners(box);
-      }else if(activeLectureId&&LECTURE_GUIDES[activeLectureId]){
-        box.innerHTML=`<div class="label-row"><span>${isEn?"Full Course":"Langer Weg"}</span><strong>Lecture ${lectureNumber(activeLectureId)} / 17</strong></div><p class="muted small" style="margin:.4rem 0 0">${esc(SOURCES[activeLectureId].label.replace(/^Lecture \d+ - /,""))}</p>`;
       }else{
-        box.innerHTML=`<div class="label-row"><span>${isEn?"Course scope":"Kursumfang"}</span><strong>${isEn?"10 Stations · 17 L":"10 Stationen · 17 L"}</strong></div><p class="muted small" style="margin:.45rem 0 0">${isEn?"No artificial competence score.":"Keine künstliche Kompetenzwertung."}</p>`;
+        box.innerHTML=`<span>${isEn?"No artificial competence score.":"Keine künstliche Kompetenzwertung."}</span>`;
       }
     }
     function initNav(){
       renderNav();
       document.getElementById("navList").addEventListener("click",e=>{
+        const branchToggle=e.target.closest("[data-nav-branch-toggle]");
+        if(branchToggle){
+          e.preventDefault();
+          const key=branchToggle.dataset.navBranchToggle;
+          setBranchExpanded(key,!appState.navBranchesOpen?.[key]);
+          return;
+        }
+        const leftClick=e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey;
         const step=e.target.closest("[data-sprint-step]");
-        if(step&&e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){
+        if(step&&leftClick){
           e.preventDefault();
           navigate("detail",{type:"concept",id:step.dataset.conceptId,sprint:true});
           return;
         }
+        const lecConcept=e.target.closest("[data-nav-lec-concept]");
+        if(lecConcept&&leftClick){
+          e.preventDefault();
+          navigate("detail",{type:"concept",id:lecConcept.dataset.navLecConcept,lectureId:lecConcept.dataset.navLecCtx});
+          return;
+        }
+        const lec=e.target.closest("[data-nav-lecture]");
+        if(lec&&leftClick){
+          e.preventDefault();
+          navigate("detail",{type:"lecture",id:lec.dataset.navLecture});
+          return;
+        }
+        const asg=e.target.closest("[data-nav-assignment]");
+        if(asg&&leftClick){
+          e.preventDefault();
+          navigate("detail",{type:"assignment",id:asg.dataset.navAssignment});
+          return;
+        }
         const link=e.target.closest("[data-nav]");
-        if(!link||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+        if(!link||!leftClick)return;
         e.preventDefault();navigate(link.dataset.nav);
       });
     }
@@ -7059,9 +7374,9 @@
       });
     }
     function handleHistoryNavigation(){const route=routeFromLocation();if(routeKey(route.view,route.detail)===routeKey())return;navigate(route.view,route.detail,{historyMode:"none",focusMain:true,restoreScroll:true})}
-    let pageOutlineObserver=null;
+    let pageOutlineCleanup=null;
     function initPageOutline(el){
-      if(pageOutlineObserver){pageOutlineObserver.disconnect();pageOutlineObserver=null}
+      if(pageOutlineCleanup){pageOutlineCleanup();pageOutlineCleanup=null}
       const slot=el?.querySelector("[data-page-toc]");
       if(!slot)return;
       const sections=[...el.querySelectorAll(".detail-body > section.reading-section")].map((sec,idx)=>{
@@ -7073,21 +7388,33 @@
       }).filter(Boolean);
       if(sections.length<2){slot.remove();return}
       const heading=currentLanguage==="en"?"On this page":"Auf dieser Seite";
-      slot.innerHTML=`<p class="aside-heading">${heading}</p><nav class="page-toc" aria-label="${heading}">${sections.map((s,i)=>`<a class="page-toc-link${i===0?" is-active":""}" href="#${s.id}" data-toc-target="${s.id}">${esc(s.label)}</a>`).join("")}</nav>`;
+      slot.innerHTML=`<p class="aside-heading">${heading}</p><nav class="page-toc" aria-label="${heading}">${sections.map((s,i)=>`<button type="button" class="page-toc-link${i===0?" is-active":""}" data-toc-target="${s.id}">${esc(s.label)}</button>`).join("")}</nav>`;
       const links=[...slot.querySelectorAll(".page-toc-link")];
-      const setActive=id=>links.forEach(a=>a.classList.toggle("is-active",a.dataset.tocTarget===id));
-      links.forEach(link=>link.addEventListener("click",e=>{
-        e.preventDefault();
-        const target=document.getElementById(link.dataset.tocTarget);
-        if(target){target.scrollIntoView({behavior:"smooth",block:"start"});setActive(link.dataset.tocTarget)}
+      const setActive=id=>links.forEach(btn=>btn.classList.toggle("is-active",btn.dataset.tocTarget===id));
+      const updateFromScroll=()=>{
+        const nearBottom=window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-24;
+        if(nearBottom){setActive(sections[sections.length-1].id);return}
+        let current=sections[0].id;
+        for(const s of sections){
+          if(s.sec.getBoundingClientRect().top<=156)current=s.id;
+          else break;
+        }
+        setActive(current);
+      };
+      links.forEach(btn=>btn.addEventListener("click",()=>{
+        const target=document.getElementById(btn.dataset.tocTarget);
+        if(target){target.scrollIntoView({behavior:"smooth",block:"start"});setActive(btn.dataset.tocTarget)}
       }));
-      if(typeof IntersectionObserver!=="undefined"){
-        pageOutlineObserver=new IntersectionObserver(entries=>{
-          const visible=entries.filter(entry=>entry.isIntersecting).sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top);
-          if(visible[0])setActive(visible[0].target.id);
-        },{rootMargin:"-88px 0px -62% 0px",threshold:0});
-        sections.forEach(s=>pageOutlineObserver.observe(s.sec));
-      }
+      let raf=0;
+      const onScroll=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;updateFromScroll()})};
+      window.addEventListener("scroll",onScroll,{passive:true});
+      window.addEventListener("resize",onScroll,{passive:true});
+      updateFromScroll();
+      pageOutlineCleanup=()=>{
+        if(raf)cancelAnimationFrame(raf);
+        window.removeEventListener("scroll",onScroll);
+        window.removeEventListener("resize",onScroll);
+      };
     }
     function renderCurrent(){
       const renders={dashboard:renderDashboard,path:renderPath,labs:renderLabs,formulas:renderFormulas,assignments:renderAssignments,quiz:renderQuiz,glossary:renderGlossary,notes:renderNotes,detail:renderDetail};
@@ -7095,7 +7422,7 @@
       const activeViewEl=document.querySelector(`.view[data-view="${appState.view}"]`);
       localizeSubtree(activeViewEl);
       if(appState.view==="detail")initPageOutline(activeViewEl);
-      else if(pageOutlineObserver){pageOutlineObserver.disconnect();pageOutlineObserver=null}
+      else if(pageOutlineCleanup){pageOutlineCleanup();pageOutlineCleanup=null}
       updateProgressUI(); updateRouteMetadata();
     }
     function viewHeader(eyebrow,title,lede){ return `<div class="view-header"><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="lede">${lede}</p></div>`; }
@@ -7202,9 +7529,9 @@
       return LECTURE_IDS.find(lectureId=>LECTURE_GUIDES[lectureId].concepts.includes(id))||byId(CONCEPTS,id)?.sources.find(sourceId=>LECTURE_GUIDES[sourceId])||"";
     }
     function conceptOrientationMarkup(c,lectureId=lectureForConcept(c.id)){
-      const guide=LECTURE_GUIDES[lectureId],position=guide?.concepts.indexOf(c.id)??-1,source=SOURCES[lectureId],terms=conceptPrimerTerms(c),location=lectureId?(position>=0?(currentLanguage==="en"?`Core concept ${position+1} of ${guide.concepts.length} in Lecture ${lectureNumber(lectureId)}`:`Kernkonzept ${position+1} von ${guide.concepts.length} in Lecture ${lectureNumber(lectureId)}`):(currentLanguage==="en"?`Prerequisite or refresher for Lecture ${lectureNumber(lectureId)}`:`Voraussetzung oder Vertiefung für Lecture ${lectureNumber(lectureId)}`)):"";
+      const guide=LECTURE_GUIDES[lectureId],position=guide?.concepts.indexOf(c.id)??-1,source=SOURCES[lectureId],sourceTitle=stripLecturePrefix(source?.label||""),terms=conceptPrimerTerms(c),termsOpen=appState.openConceptTermsIds?.has(c.id)?" open":"",location=lectureId?(position>=0?(currentLanguage==="en"?`Core concept ${position+1} of ${guide.concepts.length} in Lecture ${lectureNumber(lectureId)}`:`Kernkonzept ${position+1} von ${guide.concepts.length} in Lecture ${lectureNumber(lectureId)}`):(currentLanguage==="en"?`Prerequisite or refresher for Lecture ${lectureNumber(lectureId)}`:`Voraussetzung oder Vertiefung für Lecture ${lectureNumber(lectureId)}`)):"";
       const termChips=terms.map(item=>`<span class="concept-term-chip">${esc(item.term)}</span>`).join("");
-      return `<section class="reading-section detail-section concept-orientation"><p class="eyebrow">Bevor du einsteigst</p><h2>Orientierung</h2><div class="concept-orientation-grid"><article class="concept-orientation-card"><h3>Worum geht es?</h3><div class="concept-orientation-body"><p>${esc(c.summary)}</p></div></article><article class="concept-orientation-card"><h3>Wo ordnet sich das ein?</h3><div class="concept-orientation-body"><p>${esc(c.context)}</p>${location?`<p class="concept-position">${esc(location)} · ${esc(source?.label||"")}</p>`:""}</div></article><article class="concept-orientation-card"><h3>Warum ist das wichtig?</h3><div class="concept-orientation-body"><p>${esc(c.why)}</p></div></article></div>${terms.length?`<details class="concept-terms"><summary><span class="concept-terms-head"><span class="concept-terms-dot" aria-hidden="true"></span><h3>Begriffe vor dem ersten Schritt</h3><span class="concept-terms-count">${terms.length}</span><span class="concept-terms-chevron" aria-hidden="true">⌄</span></span><span class="concept-terms-chips">${termChips}</span></summary><div class="concept-terms-body"><dl>${terms.map(item=>`<dt>${esc(item.term)}</dt><dd>${esc(item.definition)}</dd>`).join("")}</dl></div></details>`:""}</section>`;
+      return `<section class="reading-section detail-section concept-orientation"><p class="eyebrow">Bevor du einsteigst</p><h2>Orientierung</h2><div class="concept-orientation-grid"><article class="concept-orientation-card"><h3>Worum geht es?</h3><div class="concept-orientation-body"><p>${esc(c.summary)}</p></div></article><article class="concept-orientation-card"><h3>Wo ordnet sich das ein?</h3><div class="concept-orientation-body"><p>${esc(c.context)}</p>${location?`<p class="concept-position">${esc(location)}${sourceTitle?` · ${esc(sourceTitle)}`:""}</p>`:""}</div></article><article class="concept-orientation-card"><h3>Warum ist das wichtig?</h3><div class="concept-orientation-body"><p>${esc(c.why)}</p></div></article></div>${terms.length?`<details class="concept-terms" data-terms-disclosure="${esc(c.id)}"${termsOpen}><summary><span class="concept-terms-head"><span class="concept-terms-dot" aria-hidden="true"></span><h3>Begriffe vor dem ersten Schritt</h3><span class="concept-terms-count">${terms.length}</span><span class="concept-terms-chevron" aria-hidden="true">⌄</span></span><span class="concept-terms-chips">${termChips}</span></summary><div class="concept-terms-body"><dl>${terms.map(item=>`<dt>${esc(item.term)}</dt><dd>${esc(item.definition)}</dd>`).join("")}</dl></div></details>`:""}</section>`;
     }
     // Step 2 of the method on the front page is "do that lecture's lab", and until v92 a concept
     // page was the one surface that never offered one: 75 pages ended at the self-check. The
@@ -7631,7 +7958,7 @@
     }
     function renderDashboard(){
       const el=document.getElementById("view-dashboard"),diagnosed=Boolean(user.diagnostic),review=reviewStats(),firstId="l01",first=LECTURE_GUIDES[firstId],firstSprintId=foundationSprintIds()[0]||"python-engineering",isEn=currentLanguage==="en";
-      el.innerHTML=`<div class="hero is-single"><div class="hero-main"><p class="eyebrow">${isEn?"Your guide to CS336":"Dein Guide für CS336"}</p><h1>${isEn?"Two paths through CS336 — compact shortcut or full course.":"Zwei Wege durch CS336 — kompakt per Shortcut oder komplett im Detail."}</h1><p class="lede">${isEn?"Choose your path below or step directly through every station from the left menu. Shared reference tools like Formulas & Symbols sit directly in the main menu for both paths.":"Wähle unten deinen Weg oder springe links im Menü direkt durch jede Station. Gemeinsame Nachschlagewerke wie Formeln & Symbole stehen für beide Wege direkt im Hauptmenü."}</p><div class="path-chooser-grid"><article class="path-card is-shortcut"><div class="path-card-head"><span class="path-card-step">${isEn?"Path 1 · Primary":"Weg 1 · Hauptkonzept"}</span><span class="badge">${isEn?"Video + 10 Stations":"Video + 10 Stationen"}</span></div><h2>${isEn?"Shortcut Path":"Shortcut-Weg"}</h2><p>${isEn?"Understand Attention & Transformers visually first, then close all 10 core foundations in dependency order — station by station.":"Verstehe zuerst Attention & Transformer im animierten Video und schließe dann alle 10 Kern-Grundlagen in fester Reihenfolge — Station für Station."}</p><div class="hero-actions"><a class="button primary" style="text-decoration:none" href="attention-explainer.html?lang=${currentLanguage}">▶ ${isEn?"Start Video":"Video starten"}</a><button class="button" data-open-concept="${firstSprintId}" data-sprint-context="foundations">${isEn?"Start Station 01 →":"Station 01 starten →"}</button></div></article><article class="path-card"><div class="path-card-head"><span class="path-card-step">${isEn?"Path 2 · Deep Dive":"Weg 2 · Langer Weg"}</span><span class="badge">17 Lectures · 64 Labs</span></div><h2>${isEn?"Full Course (Lectures 1–17)":"Langer Weg (Lectures 1–17)"}</h2><p>${isEn?"Follow Stanford CS336 lecture by lecture with explained prerequisites, worked formulas, interactive labs, and assignment guides.":"Folge Stanford CS336 Lecture für Lecture mit erklärten Voraussetzungen, gerechneten Formeln, interaktiven Labs und Assignment-Guides."}</p><div class="hero-actions"><button class="button" data-open-lecture="l01">${isEn?"Start Lecture 1":"Lecture 1 starten"}</button><button class="button ghost" data-go="path">${isEn?"All 17 lectures":"Alle 17 Lectures"}</button><button class="button ghost" id="diagnosticButton">${diagnosed?(isEn?"Repeat basics check":"Grundlagencheck wiederholen"):(isEn?"Basics check":"Grundlagencheck")}</button></div></article></div></div></div>${foundationSprintMarkup()}${diagnosed?diagnosticSummaryHtml():""}<div class="section-row"><div><p class="eyebrow">${isEn?"General · Needed in both paths":"Allgemein · Für beide Wege"}</p><h2>${isEn?"Formulas, symbols & shared tools":"Formeln, Symbole & gemeinsame Werkzeuge"}</h2><p>${isEn?`${review.reviewed} review cards used so far; this is practice history, not a competence score.`:`${review.reviewed} Abrufkarten bisher genutzt; das ist Übungshistorie, keine Kompetenzwertung.`}</p></div></div><div class="quick-actions"><button class="quick-action" data-go="formulas"><span class="quick-action-icon" aria-hidden="true">Σ</span><strong>${isEn?"Formulas & Symbols in Context":"Formeln & Symbole im Kontext"}</strong><small>${isEn?"Meaning, dimensions, and worked examples for both paths":"Bedeutung, Dimensionen und Beispiele für beide Wege"}</small></button><button class="quick-action" data-go="labs"><span class="quick-action-icon" aria-hidden="true">⚗</span><strong>${isEn?"Interactive Labs":"Interaktive Labs"}</strong><small>${isEn?"Observe mechanisms with useful checks":"Mechanismen mit sinnvollen Checks beobachten"}</small></button><button class="quick-action" data-go="assignments"><span class="quick-action-icon" aria-hidden="true">✓</span><strong>Assignment Coach</strong><small>${isEn?"Plain requirements and common failures":"Einfache Anforderungen und typische Fehler"}</small></button></div><div class="section-row"><div><p class="eyebrow">${isEn?"Path 2 · Full Course":"Weg 2 · Langer Weg"}</p><h2>${isEn?"The first three lectures":"Die ersten drei Lectures"}</h2><p>${isEn?"Start with text, then build the training and Transformer foundations.":"Beginne mit Text und baue danach Training und Transformer-Grundlagen auf."}</p></div><button class="button small" data-go="path">${isEn?"Full course":"Gesamter Kurs"}</button></div><div class="collection-list">${LECTURE_IDS.slice(0,3).map(id=>`<article class="compact-row"><button class="compact-row-main" data-open-lecture="${id}"><span class="compact-row-head"><span class="badge">Lecture ${lectureNumber(id)}</span><span class="compact-row-title">${esc(SOURCES[id].label.replace(/^Lecture \d+ - /,""))}</span></span><span class="compact-row-summary">${esc(localeValue(LECTURE_GUIDES[id].plain))}</span><span class="compact-row-meta">${LECTURE_GUIDES[id].concepts.length} ${isEn?"core ideas":"Kernideen"} · ${LECTURE_GUIDES[id].prereqs.length} ${isEn?"explained prerequisites":"erklärte Voraussetzungen"} · ≈ ${lectureTimeEstimate(id).totalMin} min</span></button></article>`).join("")}</div><div class="panel" style="margin-top:1.25rem"><p class="eyebrow">${isEn?"Path 2 · Full Course Method":"Weg 2 · Methode für den langen Weg"}</p><h2>${isEn?"One lecture, its lab, the problems it opens":"Eine Lecture, ihr Lab, die Probleme die sie öffnet"}</h2><p>${isEn?"The five steps below are the whole method for the full course. You repeat them seventeen times, once per lecture. Everything else here is reference material and only gets opened when something is actually missing.":"Die fünf Schritte unten sind die ganze Methode für den langen Weg. Du wiederholst sie siebzehnmal, einmal pro Lecture. Alles andere hier ist Nachschlagewerk und wird nur geöffnet, wenn dir wirklich etwas fehlt."}</p><ol><li>${isEn?"<strong>Read the lecture.</strong> Open a prerequisite card only when a symbol or an assumed idea is genuinely unclear — not as a precaution.":"<strong>Lecture lesen.</strong> Eine Voraussetzungskarte nur aufklappen, wenn ein Symbol oder eine vorausgesetzte Idee wirklich unklar ist – nicht vorsorglich."}</li><li>${isEn?"<strong>Do that lecture's lab.</strong> Every one of the seventeen has at least one. A lab is not an animation: it really computes the lecture's formula and is built so that a plausible-looking wrong version gets exposed on some inputs and stays invisible on others. State your expectation first, then change a single parameter. This is where “I read it” separates from “I can do it”.":"<strong>Das Lab der Lecture machen.</strong> Jede der siebzehn hat mindestens eines. Ein Lab ist keine Animation: es rechnet die Formel der Lecture wirklich aus und ist so gebaut, dass eine plausibel aussehende falsche Variante bei manchen Eingaben auffliegt und bei anderen unsichtbar bleibt. Erst die eigene Erwartung formulieren, dann genau einen Parameter ändern. Hier trennt sich „gelesen“ von „kann ich“."}</li><li>${isEn?"<strong>At the end of the lecture, read “Which assignment problems this opens up”.</strong> It names the handout problems you can attempt now. That is your way into the assignment — not after Lecture 17.":"<strong>Am Ende der Lecture „Welche Assignment-Probleme das jetzt öffnet“ lesen.</strong> Dort stehen die Handout-Probleme namentlich, die du jetzt angehen kannst. Das ist dein Einstieg ins Assignment – nicht erst nach Lecture 17."}</li><li>${isEn?"<strong>Inside a problem, work top down: concept → adapter → test.</strong> Each problem names its deciding concepts, the adapter function you have to write, and the exact pytest command. 50 of the 124 problems carry those handles.":"<strong>Im Problem von oben nach unten arbeiten: Konzept → Adapter → Test.</strong> Jedes Problem nennt seine entscheidenden Konzepte, die zu schreibende Adapterfunktion und den exakten pytest-Befehl. 50 der 124 Probleme tragen diese Handles."}</li><li>${isEn?"<strong>Do not skip “What this assignment needs but no lecture hands you”.</strong> Those concepts appear in no lecture at all, so otherwise they surface for the first time while you implement.":"<strong>„Was dieses Assignment braucht, aber keine Lecture liefert“ nicht überspringen.</strong> Diese Konzepte kommen in keiner Vorlesung vor und fallen dir sonst zum ersten Mal beim Implementieren auf."}</li></ol><p class="muted small">${isEn?"Formulas and review cards are reference, not a programme: open a formula when a symbol is missing, pull review cards when you want to consolidate something. There are no deadlines here and nothing that has to be unlocked.":"Tafelwerk und Abrufkarten sind Nachschlagewerk, kein Pflichtprogramm: Formel öffnen, wenn ein Symbol fehlt; Abrufkarten ziehen, wenn du etwas festigen willst. Es gibt hier keine Termine und nichts, was freigeschaltet werden muss."}</p></div>`;
+      el.innerHTML=`<div class="hero is-single"><div class="hero-main"><p class="eyebrow">${isEn?"Your guide to CS336":"Dein Guide für CS336"}</p><h1>${isEn?"Two paths through CS336 — shortcut or full course.":"Zwei Wege durch CS336 — Shortcut oder langer Weg."}</h1><p class="lede">${isEn?"Pick your path below or jump straight into any station, lecture, or shared reference from the left menu.":"Wähle unten deinen Weg oder springe links im Menü direkt in jede Station, Lecture oder gemeinsame Referenz."}</p><div class="path-chooser-grid"><article class="path-card is-shortcut"><div class="path-card-head"><span class="path-card-step">${isEn?"Path 1 · Primary":"Weg 1 · Hauptkonzept"}</span><span class="badge">${isEn?"Video + 10 Stations":"Video + 10 Stationen"}</span></div><h2>${isEn?"Shortcut Path":"Shortcut-Weg"}</h2><p>${isEn?"Understand Attention & Transformers visually first, then close all 10 core foundations in dependency order.":"Verstehe zuerst Attention & Transformer im animierten Video und schließe dann alle 10 Kern-Grundlagen in fester Reihenfolge."}</p><div class="hero-actions"><a class="button primary small" style="text-decoration:none" href="attention-explainer.html?lang=${currentLanguage}">▶ ${isEn?"Start Video":"Video starten"}</a><button class="button small" data-open-concept="${firstSprintId}" data-sprint-context="foundations">${isEn?"Station 01 →":"Station 01 →"}</button></div></article><article class="path-card"><div class="path-card-head"><span class="path-card-step">${isEn?"Path 2 · Deep Dive":"Weg 2 · Langer Weg"}</span><span class="badge">17 Lectures · 64 Labs</span></div><h2>${isEn?"Full Course (Lectures 1–17)":"Langer Weg (Lectures 1–17)"}</h2><p>${isEn?"Follow Stanford CS336 lecture by lecture with explained prerequisites, worked formulas, labs, and assignment guides.":"Folge Stanford CS336 Lecture für Lecture mit erklärten Voraussetzungen, Formeln, Labs und Assignment-Guides."}</p><div class="hero-actions"><button class="button small" data-open-lecture="l01">${isEn?"Start Lecture 1":"Lecture 1 starten"}</button><button class="button ghost small" data-go="path">${isEn?"All 17 lectures":"Alle 17 Lectures"}</button></div><p class="path-card-alt">${isEn?"Unsure where to start?":"Unsicher, wo du starten sollst?"} <button type="button" id="diagnosticButton">${diagnosed?(isEn?"Repeat basics check":"Grundlagencheck wiederholen"):(isEn?"Run basics check":"Grundlagencheck starten")}</button></p></article></div></div></div>${foundationSprintMarkup()}${diagnosed?diagnosticSummaryHtml():""}<div class="section-row"><div><p class="eyebrow">${isEn?"General · Needed in both paths":"Allgemein · Für beide Wege"}</p><h2>${isEn?"Formulas, symbols & shared tools":"Formeln, Symbole & gemeinsame Werkzeuge"}</h2><p>${isEn?`${review.reviewed} review cards used so far; this is practice history, not a competence score.`:`${review.reviewed} Abrufkarten bisher genutzt; das ist Übungshistorie, keine Kompetenzwertung.`}</p></div></div><div class="quick-actions"><button class="quick-action" data-go="formulas"><span class="quick-action-icon" aria-hidden="true">Σ</span><strong>${isEn?"Formulas & Symbols in Context":"Formeln & Symbole im Kontext"}</strong><small>${isEn?"Meaning, dimensions, and worked examples for both paths":"Bedeutung, Dimensionen und Beispiele für beide Wege"}</small></button><button class="quick-action" data-go="labs"><span class="quick-action-icon" aria-hidden="true">⚗</span><strong>${isEn?"Interactive Labs":"Interaktive Labs"}</strong><small>${isEn?"Observe mechanisms with useful checks":"Mechanismen mit sinnvollen Checks beobachten"}</small></button><button class="quick-action" data-go="assignments"><span class="quick-action-icon" aria-hidden="true">✓</span><strong>Assignment Coach</strong><small>${isEn?"Plain requirements and common failures":"Einfache Anforderungen und typische Fehler"}</small></button></div><div class="section-row"><div><p class="eyebrow">${isEn?"Path 2 · Full Course":"Weg 2 · Langer Weg"}</p><h2>${isEn?"The first three lectures":"Die ersten drei Lectures"}</h2><p>${isEn?"Start with text, then build the training and Transformer foundations.":"Beginne mit Text und baue danach Training und Transformer-Grundlagen auf."}</p></div><button class="button small" data-go="path">${isEn?"Full course":"Gesamter Kurs"}</button></div><div class="collection-list">${LECTURE_IDS.slice(0,3).map(id=>`<article class="compact-row"><button class="compact-row-main" data-open-lecture="${id}"><span class="compact-row-head"><span class="badge">Lecture ${lectureNumber(id)}</span><span class="compact-row-title">${esc(SOURCES[id].label.replace(/^Lecture \d+ - /,""))}</span></span><span class="compact-row-summary">${esc(localeValue(LECTURE_GUIDES[id].plain))}</span><span class="compact-row-meta">${LECTURE_GUIDES[id].concepts.length} ${isEn?"core ideas":"Kernideen"} · ${LECTURE_GUIDES[id].prereqs.length} ${isEn?"explained prerequisites":"erklärte Voraussetzungen"} · ≈ ${lectureTimeEstimate(id).totalMin} min</span></button></article>`).join("")}</div><div class="panel" style="margin-top:1.25rem"><p class="eyebrow">${isEn?"Path 2 · Full Course Method":"Weg 2 · Methode für den langen Weg"}</p><h2>${isEn?"One lecture, its lab, the problems it opens":"Eine Lecture, ihr Lab, die Probleme die sie öffnet"}</h2><p>${isEn?"The five steps below are the whole method for the full course. You repeat them seventeen times, once per lecture. Everything else here is reference material and only gets opened when something is actually missing.":"Die fünf Schritte unten sind die ganze Methode für den langen Weg. Du wiederholst sie siebzehnmal, einmal pro Lecture. Alles andere hier ist Nachschlagewerk und wird nur geöffnet, wenn dir wirklich etwas fehlt."}</p><ol><li>${isEn?"<strong>Read the lecture.</strong> Open a prerequisite card only when a symbol or an assumed idea is genuinely unclear — not as a precaution.":"<strong>Lecture lesen.</strong> Eine Voraussetzungskarte nur aufklappen, wenn ein Symbol oder eine vorausgesetzte Idee wirklich unklar ist – nicht vorsorglich."}</li><li>${isEn?"<strong>Do that lecture's lab.</strong> Every one of the seventeen has at least one. A lab is not an animation: it really computes the lecture's formula and is built so that a plausible-looking wrong version gets exposed on some inputs and stays invisible on others. State your expectation first, then change a single parameter. This is where “I read it” separates from “I can do it”.":"<strong>Das Lab der Lecture machen.</strong> Jede der siebzehn hat mindestens eines. Ein Lab ist keine Animation: es rechnet die Formel der Lecture wirklich aus und ist so gebaut, dass eine plausibel aussehende falsche Variante bei manchen Eingaben auffliegt und bei anderen unsichtbar bleibt. Erst die eigene Erwartung formulieren, dann genau einen Parameter ändern. Hier trennt sich „gelesen“ von „kann ich“."}</li><li>${isEn?"<strong>At the end of the lecture, read “Which assignment problems this opens up”.</strong> It names the handout problems you can attempt now. That is your way into the assignment — not after Lecture 17.":"<strong>Am Ende der Lecture „Welche Assignment-Probleme das jetzt öffnet“ lesen.</strong> Dort stehen die Handout-Probleme namentlich, die du jetzt angehen kannst. Das ist dein Einstieg ins Assignment – nicht erst nach Lecture 17."}</li><li>${isEn?"<strong>Inside a problem, work top down: concept → adapter → test.</strong> Each problem names its deciding concepts, the adapter function you have to write, and the exact pytest command. 50 of the 124 problems carry those handles.":"<strong>Im Problem von oben nach unten arbeiten: Konzept → Adapter → Test.</strong> Jedes Problem nennt seine entscheidenden Konzepte, die zu schreibende Adapterfunktion und den exakten pytest-Befehl. 50 der 124 Probleme tragen diese Handles."}</li><li>${isEn?"<strong>Do not skip “What this assignment needs but no lecture hands you”.</strong> Those concepts appear in no lecture at all, so otherwise they surface for the first time while you implement.":"<strong>„Was dieses Assignment braucht, aber keine Lecture liefert“ nicht überspringen.</strong> Diese Konzepte kommen in keiner Vorlesung vor und fallen dir sonst zum ersten Mal beim Implementieren auf."}</li></ol><p class="muted small">${isEn?"Formulas and review cards are reference, not a programme: open a formula when a symbol is missing, pull review cards when you want to consolidate something. There are no deadlines here and nothing that has to be unlocked.":"Tafelwerk und Abrufkarten sind Nachschlagewerk, kein Pflichtprogramm: Formel öffnen, wenn ein Symbol fehlt; Abrufkarten ziehen, wenn du etwas festigen willst. Es gibt hier keine Termine und nichts, was freigeschaltet werden muss."}</p></div>`;
       bindOpeners(el);el.querySelectorAll("[data-go]").forEach(button=>button.onclick=()=>navigate(button.dataset.go));document.getElementById("diagnosticButton")?.addEventListener("click",openDiagnostic);document.getElementById("diagnosticAgain")?.addEventListener("click",openDiagnostic);updateRouteMetadata();
     }
     // The optional basics check exists to answer one question: which foundations can I skip?
@@ -7855,7 +8182,7 @@
     function renderLectureDetail(el,id){
       const guide=LECTURE_GUIDES[id],source=SOURCES[id],index=LECTURE_IDS.indexOf(id),previous=LECTURE_IDS[index-1],next=LECTURE_IDS[index+1],concepts=guide.concepts.map(conceptId=>byId(CONCEPTS,conceptId)).filter(Boolean),formulas=guide.formulas.map(formulaId=>byId(FORMULAS,formulaId)).filter(Boolean),labs=guide.labs.map(labId=>byId(LABS,labId)).filter(Boolean),pages=LECTURE_PAGES[id]||"",lectureAssignments=ASSIGNMENTS.filter(assignment=>assignment.sources.includes(id)),lectureSymbols=(guide.symbols||[]).map(symbolId=>byId(SYMBOLS,symbolId)).filter(Boolean);
       appState.openLectureIds.add(id);
-      el.innerHTML=`<div class="detail-topbar">${backButton("path",currentLanguage==="en"?"Lectures":"Lectures")}<div class="detail-topbar-actions"><button class="button ghost small" data-practice-scope="${id}">${currentLanguage==="en"?"Practice lecture":"Lecture üben"}</button></div></div><div class="view-header" style="margin-top:1rem"><p class="eyebrow">Lecture ${lectureNumber(id)} / 17 · ${concepts.length} ${currentLanguage==="en"?"core ideas":"Kernideen"} · ${lectureTimeLabel(id)}</p><h1>${esc(source.label.replace(/^Lecture \d+ - /,""))}</h1><p class="lede">${esc(localeValue(guide.plain))}</p></div><div class="detail-layout"><div class="detail-body"><section class="reading-section detail-section"><p class="eyebrow">${currentLanguage==="en"?"First, the context":"Zuerst der Kontext"}</p><h2>${currentLanguage==="en"?"What is this lecture about?":"Worum geht es in dieser Lecture?"}</h2><div class="callout accent">${esc(localeValue(guide.plain))}</div><h3>${currentLanguage==="en"?"Why is it important?":"Warum ist das wichtig?"}</h3><p>${esc(localeValue(guide.why))}</p></section><section class="reading-section detail-section"><h2>${currentLanguage==="en"?"What you should understand afterwards":"Was du danach verstanden haben solltest"}</h2><p class="muted">${currentLanguage==="en"?"These are learning targets, not checkboxes or a readiness score.":"Das sind Lernziele, keine Checkboxen und keine Readiness-Wertung."}</p><ul class="check-list">${guide.outcomes.map(outcome=>`<li>${esc(localeValue(outcome))}</li>`).join("")}</ul></section><section class="reading-section detail-section"><p class="eyebrow">${currentLanguage==="en"?"No hidden assumptions":"Keine versteckten Voraussetzungen"}</p><h2>${currentLanguage==="en"?"What you need first — explained simply":"Das brauchst du vorher – einfach erklärt"}</h2>${lecturePrerequisitesMarkup(guide,id)}</section>${lectureSymbols.length?`<section class="reading-section detail-section"><p class="eyebrow">${currentLanguage==="en"?"Read the notation first":"Zuerst die Notation lesen können"}</p><h2>${currentLanguage==="en"?"Symbols used in this lecture — briefly explained":"Symbole dieser Lecture – kurz erklärt"}</h2><p class="muted">${currentLanguage==="en"?"These signs appear on the original slides and in the concepts and formulas below. Open one for its meaning, context, and dimension — no notation background is assumed. The same letter can mean something different in another lecture; the context line tells you which reading applies here.":"Diese Zeichen tauchen auf den Originalfolien sowie in den Konzepten und Formeln unten auf. Öffne ein Symbol für Bedeutung, Kontext und Dimension – Notationsvorwissen wird nicht vorausgesetzt. Derselbe Buchstabe kann in einer anderen Lecture etwas anderes bedeuten; die Kontextzeile sagt dir, welche Lesart hier gilt."}</p><div class="accordion-list">${lectureSymbols.map(symbolAccordion).join("")}</div></section>`:""}<section class="reading-section detail-section"><p class="eyebrow">${currentLanguage==="en"?"Selected essentials":"Das Wesentliche"}</p><h2>${currentLanguage==="en"?"Core concepts in a useful order":"Kernkonzepte in sinnvoller Reihenfolge"}</h2><p class="muted">${currentLanguage==="en"?"Open a concept for a plain orientation, terms introduced at first use, a mental model, step-by-step reasoning, common mistakes, and model answers.":"Öffne ein Konzept für eine einfache Orientierung, beim ersten Auftreten erklärte Begriffe, ein mentales Modell, Schritt-für-Schritt-Erklärung, typische Fehler und Musterantworten."}</p><div class="collection-list">${concepts.map(concept=>conceptCard(concept,id)).join("")}</div></section>${formulas.length?`<section class="reading-section detail-section"><p class="eyebrow">${currentLanguage==="en"?"Notation without guessing":"Notation ohne Raten"}</p><h2>${currentLanguage==="en"?"Key formulas, symbols, and examples":"Kernformeln, Symbole und Beispiele"}</h2><p class="muted">${currentLanguage==="en"?"A closed card shows expanded abbreviations and its practical purpose, but no equation. Open it for all names, a worked small case, and only then the general equation.":"Eine geschlossene Karte zeigt ausgeschriebene Abkürzungen und ihren praktischen Zweck, aber keine Gleichung. Öffne sie für alle Namen, einen gerechneten kleinen Fall und erst danach die allgemeine Gleichung."}</p><div class="accordion-list">${formulas.map(f=>formulaAccordion(f)).join("")}</div></section>`:`<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"Formulas in this lecture":"Formeln in dieser Lecture"}</h2><div class="callout">${currentLanguage==="en"?"This lecture is mainly about representation and process. No equation is forced into it just to fill a slot.":"Diese Lecture behandelt vor allem Repräsentation und Ablauf. Es wird keine Gleichung nur zum Füllen eines Slots erzwungen."}</div></section>`}${labs.length?`<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"Useful experiments":"Nützliche Experimente"}</h2><p class="muted">${currentLanguage==="en"?"Experiments illustrate a mechanism. Only fixed-answer short checks are shown as passed; opening or clicking a lab never counts as proof.":"Experimente machen einen Mechanismus sichtbar. Nur fest auswertbare Kurzchecks werden als bestanden angezeigt; Öffnen oder Klicken zählt nie als Nachweis."}</p><div class="collection-list">${labs.map(labCard).join("")}</div></section>`:""}${lectureProblemOutlookMarkup(id)}<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"Original material":"Originalmaterial"}</h2><p>${currentLanguage==="en"?"Use the guide to understand the ideas and the PDF for original figures, exact wording, and course requirements.":"Nutze den Guide zum Verstehen und das PDF für Originalabbildungen, exakte Formulierungen und Kursanforderungen."}</p>${sourceAnchor(id,pages?`${currentLanguage==="en"?"pp.":"S."} ${pages}`:"")}</section></div><aside class="detail-aside"><div class="aside-group aside-toc-group" data-page-toc></div><div class="aside-group"><p class="aside-heading">Lecture ${lectureNumber(id)} / 17</p><ul class="aside-meta-grid"><li>${guide.prereqs.length} ${currentLanguage==="en"?"prereqs":"Vorkenntnisse"}</li><li>${concepts.length} ${currentLanguage==="en"?"concepts":"Konzepte"}</li><li>${lectureSymbols.length} ${currentLanguage==="en"?"symbols":"Symbole"}</li><li>${formulas.length} ${currentLanguage==="en"?"formulas":"Formeln"}</li><li>${labs.length} ${currentLanguage==="en"?"labs":"Labs"}</li></ul><p class="aside-note">${lectureTimeLabel(id)} · ${currentLanguage==="en"?"orientation only, never a gate.":"nur Orientierung, kein Gate."}</p><div class="aside-links"><button class="aside-link" data-back="path"><span>${currentLanguage==="en"?"All 17 lectures":"Alle 17 Lectures"}</span><span aria-hidden="true">→</span></button><button class="aside-link" data-practice-scope="${id}"><span>${currentLanguage==="en"?"Start focused practice":"Fokussiert üben"}</span><span aria-hidden="true">→</span></button></div></div><div class="aside-group"><p class="aside-heading">${currentLanguage==="en"?"What this prepares":"Was das vorbereitet"}</p>${lectureAssignments.length?`<div class="aside-links">${lectureAssignments.map(assignment=>`<button class="aside-link" data-open-assignment="${assignment.id}"><span>${esc(assignment.label)} · ${esc(assignment.title)}</span><span aria-hidden="true">→</span></button>`).join("")}</div>`:`<p class="aside-note">${currentLanguage==="en"?"No assignment draws on this lecture directly — useful background, nothing to hand in.":"Kein Assignment greift direkt auf diese Lecture zu – nützlicher Hintergrund, nichts zum Abgeben."}</p>`}</div><div class="aside-group"><p class="aside-heading">${currentLanguage==="en"?"Source":"Quelle"}</p>${sourceAnchor(id,pages?`${currentLanguage==="en"?"pp.":"S."} ${pages}`:"")}</div></aside></div><nav class="detail-pagination" aria-label="Lecture navigation">${previous?`<button class="button detail-next" data-open-lecture="${previous}"><span class="detail-next-label">← ${currentLanguage==="en"?"Previous lecture":"Vorherige Lecture"}</span><span class="detail-next-title">Lecture ${lectureNumber(previous)}</span></button>`:""}${next?`<button class="button primary detail-next" data-open-lecture="${next}"><span class="detail-next-label">${currentLanguage==="en"?"Next lecture":"Nächste Lecture"} →</span><span class="detail-next-title">Lecture ${lectureNumber(next)} · ${esc(SOURCES[next].label.replace(/^Lecture \d+ - /,""))}</span></button>`:""}</nav>`;
+      el.innerHTML=`<div class="detail-topbar">${backButton("path",currentLanguage==="en"?"Lectures":"Lectures")}<div class="detail-topbar-actions"><button class="button ghost small" data-practice-scope="${id}">${currentLanguage==="en"?"Practice lecture":"Lecture üben"}</button></div></div><div class="view-header" style="margin-top:1rem"><p class="eyebrow">Lecture ${lectureNumber(id)} / 17 · ${concepts.length} ${currentLanguage==="en"?"core ideas":"Kernideen"} · ${lectureTimeLabel(id)}</p><h1>${esc(source.label.replace(/^Lecture \d+ - /,""))}</h1><p class="lede">${esc(localeValue(guide.plain))}</p></div><div class="detail-layout"><div class="detail-body"><section class="reading-section detail-section"><p class="eyebrow">${currentLanguage==="en"?"First, the context":"Zuerst der Kontext"}</p><h2>${currentLanguage==="en"?"Why is it important?":"Warum ist das wichtig?"}</h2><p>${esc(localeValue(guide.why))}</p></section><section class="reading-section detail-section"><h2>${currentLanguage==="en"?"What you should understand afterwards":"Was du danach verstanden haben solltest"}</h2><p class="muted">${currentLanguage==="en"?"These are learning targets, not checkboxes or a readiness score.":"Das sind Lernziele, keine Checkboxen und keine Readiness-Wertung."}</p><ul class="check-list">${guide.outcomes.map(outcome=>`<li>${esc(localeValue(outcome))}</li>`).join("")}</ul></section><section class="reading-section detail-section"><p class="eyebrow">${currentLanguage==="en"?"No hidden assumptions":"Keine versteckten Voraussetzungen"}</p><h2>${currentLanguage==="en"?"What you need first — explained simply":"Das brauchst du vorher – einfach erklärt"}</h2>${lecturePrerequisitesMarkup(guide,id)}</section>${lectureSymbols.length?`<section class="reading-section detail-section"><p class="eyebrow">${currentLanguage==="en"?"Read the notation first":"Zuerst die Notation lesen können"}</p><h2>${currentLanguage==="en"?"Symbols used in this lecture — briefly explained":"Symbole dieser Lecture – kurz erklärt"}</h2><p class="muted">${currentLanguage==="en"?"These signs appear on the original slides and in the concepts and formulas below. Open one for its meaning, context, and dimension — no notation background is assumed. The same letter can mean something different in another lecture; the context line tells you which reading applies here.":"Diese Zeichen tauchen auf den Originalfolien sowie in den Konzepten und Formeln unten auf. Öffne ein Symbol für Bedeutung, Kontext und Dimension – Notationsvorwissen wird nicht vorausgesetzt. Derselbe Buchstabe kann in einer anderen Lecture etwas anderes bedeuten; die Kontextzeile sagt dir, welche Lesart hier gilt."}</p><div class="accordion-list">${lectureSymbols.map(symbolAccordion).join("")}</div></section>`:""}<section class="reading-section detail-section"><p class="eyebrow">${currentLanguage==="en"?"Selected essentials":"Das Wesentliche"}</p><h2>${currentLanguage==="en"?"Core concepts in a useful order":"Kernkonzepte in sinnvoller Reihenfolge"}</h2><p class="muted">${currentLanguage==="en"?"Open a concept for a plain orientation, terms introduced at first use, a mental model, step-by-step reasoning, common mistakes, and model answers.":"Öffne ein Konzept für eine einfache Orientierung, beim ersten Auftreten erklärte Begriffe, ein mentales Modell, Schritt-für-Schritt-Erklärung, typische Fehler und Musterantworten."}</p><div class="collection-list">${concepts.map(concept=>conceptCard(concept,id)).join("")}</div></section>${formulas.length?`<section class="reading-section detail-section"><p class="eyebrow">${currentLanguage==="en"?"Notation without guessing":"Notation ohne Raten"}</p><h2>${currentLanguage==="en"?"Key formulas, symbols, and examples":"Kernformeln, Symbole und Beispiele"}</h2><p class="muted">${currentLanguage==="en"?"A closed card shows expanded abbreviations and its practical purpose, but no equation. Open it for all names, a worked small case, and only then the general equation.":"Eine geschlossene Karte zeigt ausgeschriebene Abkürzungen und ihren praktischen Zweck, aber keine Gleichung. Öffne sie für alle Namen, einen gerechneten kleinen Fall und erst danach die allgemeine Gleichung."}</p><div class="accordion-list">${formulas.map(f=>formulaAccordion(f)).join("")}</div></section>`:`<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"Formulas in this lecture":"Formeln in dieser Lecture"}</h2><div class="callout">${currentLanguage==="en"?"This lecture is mainly about representation and process. No equation is forced into it just to fill a slot.":"Diese Lecture behandelt vor allem Repräsentation und Ablauf. Es wird keine Gleichung nur zum Füllen eines Slots erzwungen."}</div></section>`}${labs.length?`<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"Useful experiments":"Nützliche Experimente"}</h2><p class="muted">${currentLanguage==="en"?"Experiments illustrate a mechanism. Only fixed-answer short checks are shown as passed; opening or clicking a lab never counts as proof.":"Experimente machen einen Mechanismus sichtbar. Nur fest auswertbare Kurzchecks werden als bestanden angezeigt; Öffnen oder Klicken zählt nie als Nachweis."}</p><div class="collection-list">${labs.map(labCard).join("")}</div></section>`:""}${lectureProblemOutlookMarkup(id)}<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"Original material":"Originalmaterial"}</h2><p>${currentLanguage==="en"?"Use the guide to understand the ideas and the PDF for original figures, exact wording, and course requirements.":"Nutze den Guide zum Verstehen und das PDF für Originalabbildungen, exakte Formulierungen und Kursanforderungen."}</p>${sourceAnchor(id,pages?`${currentLanguage==="en"?"pp.":"S."} ${pages}`:"")}</section></div><aside class="detail-aside"><div class="aside-group aside-toc-group" data-page-toc></div><div class="aside-group"><p class="aside-heading">Lecture ${lectureNumber(id)} / 17</p><ul class="aside-meta-grid"><li>${guide.prereqs.length} ${currentLanguage==="en"?"prereqs":"Vorkenntnisse"}</li><li>${concepts.length} ${currentLanguage==="en"?"concepts":"Konzepte"}</li><li>${lectureSymbols.length} ${currentLanguage==="en"?"symbols":"Symbole"}</li><li>${formulas.length} ${currentLanguage==="en"?"formulas":"Formeln"}</li><li>${labs.length} ${currentLanguage==="en"?"labs":"Labs"}</li></ul><p class="aside-note">${lectureTimeLabel(id)} · ${currentLanguage==="en"?"orientation only, never a gate.":"nur Orientierung, kein Gate."}</p><div class="aside-links"><button class="aside-link" data-back="path"><span>${currentLanguage==="en"?"All 17 lectures":"Alle 17 Lectures"}</span><span aria-hidden="true">→</span></button><button class="aside-link" data-practice-scope="${id}"><span>${currentLanguage==="en"?"Start focused practice":"Fokussiert üben"}</span><span aria-hidden="true">→</span></button></div></div><div class="aside-group"><p class="aside-heading">${currentLanguage==="en"?"What this prepares":"Was das vorbereitet"}</p>${lectureAssignments.length?`<div class="aside-links">${lectureAssignments.map(assignment=>`<button class="aside-link" data-open-assignment="${assignment.id}"><span>${esc(assignment.label)} · ${esc(assignment.title)}</span><span aria-hidden="true">→</span></button>`).join("")}</div>`:`<p class="aside-note">${currentLanguage==="en"?"No assignment draws on this lecture directly — useful background, nothing to hand in.":"Kein Assignment greift direkt auf diese Lecture zu – nützlicher Hintergrund, nichts zum Abgeben."}</p>`}</div><div class="aside-group"><p class="aside-heading">${currentLanguage==="en"?"Source":"Quelle"}</p>${sourceAnchor(id,pages?`${currentLanguage==="en"?"pp.":"S."} ${pages}`:"")}</div></aside></div><nav class="detail-pagination" aria-label="Lecture navigation">${previous?`<button class="button detail-next" data-open-lecture="${previous}"><span class="detail-next-label">← ${currentLanguage==="en"?"Previous lecture":"Vorherige Lecture"}</span><span class="detail-next-title">Lecture ${lectureNumber(previous)}</span></button>`:""}${next?`<button class="button primary detail-next" data-open-lecture="${next}"><span class="detail-next-label">${currentLanguage==="en"?"Next lecture":"Nächste Lecture"} →</span><span class="detail-next-title">Lecture ${lectureNumber(next)} · ${esc(SOURCES[next].label.replace(/^Lecture \d+ - /,""))}</span></button>`:""}</nav>`;
       bindBack(el);bindDisclosureState(el,"[data-formula-disclosure]",appState.openFormulaIds,"formulaDisclosure");bindDisclosureState(el,"[data-symbol-disclosure]",appState.openSymbolIds,"symbolDisclosure");bindOpeners(el);updateRouteMetadata();
     }
     function renderModuleDetail(el,m){
@@ -7869,14 +8196,14 @@
       const lectureId=lectureForConcept(c.id,appState.detail?.lectureId),inSprint=Boolean(appState.detail?.sprint&&isFoundationSprintConcept(c.id)),sprintPages=foundationSprintIds(),sprintIndex=inSprint?sprintPages.indexOf(c.id):-1,nextSprintId=inSprint&&sprintIndex>=0?sprintPages[sprintIndex+1]:"",lecture=LECTURE_GUIDES[lectureId],source=SOURCES[lectureId],lecturePages=lectureLearningPages(lectureId),conceptIndex=lecturePages.indexOf(c.id),conceptPosition=conceptIndex>=0?(currentLanguage==="en"?`Page ${conceptIndex+1} / ${lecturePages.length}`:`Seite ${conceptIndex+1} / ${lecturePages.length}`):(currentLanguage==="en"?"Prerequisite or refresher":"Voraussetzung oder Vertiefung");
       let formulaIds=conceptFormulaIds(c,lectureId);if(inSprint)formulaIds=[...c.formulas];
       const hasWorkedPrimer=Boolean(formulaIds.length||(c.checks?.[0]&&c.answers?.[0]));
-      const eyebrowPrefix=inSprint?`${currentLanguage==="en"?"Shortcut Path":"Shortcut-Weg"} · Station ${sprintIndex+1} / ${sprintPages.length} · `:(lectureId?`Lecture ${lectureNumber(lectureId)} · ${esc(conceptPosition)} · `:"");
+      const eyebrowPrefix=inSprint?`${currentLanguage==="en"?"Shortcut Path":"Shortcut-Weg"} · `:(lectureId?`Lecture ${lectureNumber(lectureId)} · ${esc(conceptPosition)} · `:"");
       const positionStrip=inSprint?conceptSprintPositionMarkup(c):conceptLecturePositionMarkup(c,lectureId);
       const formulaHeading=inSprint?(currentLanguage==="en"?"Linked formula lessons for this foundation":"Verknüpfte Formelerklärungen dieser Grundlage"):(currentLanguage==="en"?"Curated formula lessons for this lecture":"Kuratierte Formelerklärungen dieser Lecture");
       const continuationMarkup=inSprint?conceptSprintContinuation(c):conceptContinuation(c,lectureId);
       const savedConcept=isBookmarked("concept",c.id);
       const saveConceptLabel=savedConcept?(currentLanguage==="en"?"★ Saved":"★ Gespeichert"):(currentLanguage==="en"?"☆ Save":"☆ Speichern");
-      el.innerHTML=`<div class="detail-topbar">${backButton("path",currentLanguage==="en"?"Lectures":"Lectures")}<div class="detail-topbar-actions"><button class="button small ${savedConcept?"primary":"ghost"}" id="bookmarkConcept">${saveConceptLabel}</button><button class="button ghost small" id="openNotes">✎ ${currentLanguage==="en"?"Notes":"Notizen"}</button></div></div><div class="view-header" style="margin-top:1rem"><p class="eyebrow">${eyebrowPrefix}${esc(c.level)}</p><h1>${esc(c.title)}</h1><p class="lede">${esc(c.summary)}</p>${positionStrip}</div><div class="detail-layout"><div class="detail-body">${conceptOrientationMarkup(c,lectureId)}<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"How to picture it":"So kannst du dir das vorstellen"}</h2><div class="callout accent">${esc(c.mental)}</div></section>${conceptExamplePrimer(c,lectureId)}<section class="reading-section detail-section"><p class="eyebrow">${hasWorkedPrimer?(currentLanguage==="en"?"After the worked example":"Nach dem gerechneten Beispiel"):(currentLanguage==="en"?"Step by step":"Schritt für Schritt")}</p><h2>${hasWorkedPrimer?(currentLanguage==="en"?"The exact rules":"Die genauen Regeln"):(currentLanguage==="en"?"How it works, step by step":"So funktioniert es, Schritt für Schritt")}</h2>${c.details.map(paragraph=>`<p>${esc(paragraph)}</p>`).join("")}</section><section class="reading-section detail-section"><h2>${currentLanguage==="en"?"Common misconceptions":"Typische Fehlannahmen"}</h2><ul class="check-list">${c.pitfalls.map(pitfall=>`<li>${esc(pitfall)}</li>`).join("")}</ul></section>${conceptLabsMarkup(c)}<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"Self-check with model answers":"Selbstcheck mit Musterantworten"}</h2><p class="muted">${currentLanguage==="en"?"Think first, then reveal the explanation. Nothing needs to be typed and no answer changes a readiness score.":"Denke zuerst selbst nach und öffne dann die Erklärung. Du musst nichts eintippen, und keine Antwort verändert eine Readiness-Wertung."}</p>${selfCheckMarkup(c.checks,c.answers)}</section>${formulaIds.length?`<section class="reading-section detail-section"><h2>${formulaHeading}</h2><p class="muted">${currentLanguage==="en"?"Each card begins with the question, names, and a worked small case. The equation comes last.":"Jede Karte beginnt mit Frage, Namen und einem gerechneten kleinen Fall. Die Gleichung kommt zuletzt."}</p><div class="accordion-list">${formulaIds.map(id=>byId(FORMULAS,id)).filter(Boolean).map(f=>formulaAccordion(f,c.id)).join("")}</div></section>`:""}${conceptProblemMarkup(c)}</div><aside class="detail-aside"><div class="aside-group aside-toc-group" data-page-toc></div>${inSprint?`<div class="aside-group"><p class="aside-heading is-shortcut">Shortcut · Station ${sprintIndex+1} / ${sprintPages.length}</p><div class="aside-links"><a class="aside-link is-accent" href="attention-explainer.html?lang=${currentLanguage}"><span>▶ ${currentLanguage==="en"?"Attention Video":"Attention-Video"}</span><span aria-hidden="true">↗</span></a>${nextSprintId?`<button class="aside-link" data-open-concept="${nextSprintId}" data-sprint-context="foundations"><span>Station ${sprintIndex+2} / ${sprintPages.length}</span><span aria-hidden="true">→</span></button>`:""}<button class="aside-link" data-back="dashboard"><span>← ${currentLanguage==="en"?"Overview":"Übersicht"}</span></button></div></div>`:""}${lectureId?`<div class="aside-group"><p class="aside-heading">${currentLanguage==="en"?"Used in":"Verwendet in"}</p><div class="aside-links"><button class="aside-link" data-open-lecture="${lectureId}"><span>Lecture ${lectureNumber(lectureId)} · ${esc(source.label.replace(/^Lecture \d+ - /,""))}</span><span aria-hidden="true">→</span></button></div><p class="aside-note">${esc(localeValue(lecture.why))}</p></div>`:""}<div class="aside-group"><p class="aside-heading">${currentLanguage==="en"?"Sources":"Quellen"}</p><div style="display:grid;gap:.35rem">${c.sources.map(id=>sourceAnchor(id)).join("")}</div></div></aside></div>${continuationMarkup}`;
-      bindBack(el);bindDisclosureState(el,"[data-formula-disclosure]",appState.openFormulaIds,"formulaDisclosure");bindOpeners(el);el.querySelector("[data-path-overview]")?.addEventListener("click",()=>navigate("path"));document.getElementById("bookmarkConcept").onclick=()=>toggleBookmark("concept",c.id,"#bookmarkConcept");document.getElementById("openNotes").onclick=()=>navigate("notes")
+      el.innerHTML=`<div class="detail-topbar">${backButton("path",currentLanguage==="en"?"Lectures":"Lectures")}<div class="detail-topbar-actions"><button class="button small ${savedConcept?"primary":"ghost"}" id="bookmarkConcept">${saveConceptLabel}</button><button class="button ghost small" id="openNotes">✎ ${currentLanguage==="en"?"Notes":"Notizen"}</button></div></div><div class="view-header" style="margin-top:1rem"><p class="eyebrow">${eyebrowPrefix}${esc(c.level)}</p><h1>${esc(c.title)}</h1>${positionStrip}</div><div class="detail-layout"><div class="detail-body">${conceptOrientationMarkup(c,lectureId)}<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"How to picture it":"So kannst du dir das vorstellen"}</h2><div class="callout accent">${esc(c.mental)}</div></section>${conceptExamplePrimer(c,lectureId)}<section class="reading-section detail-section"><p class="eyebrow">${hasWorkedPrimer?(currentLanguage==="en"?"After the worked example":"Nach dem gerechneten Beispiel"):(currentLanguage==="en"?"Step by step":"Schritt für Schritt")}</p><h2>${hasWorkedPrimer?(currentLanguage==="en"?"The exact rules":"Die genauen Regeln"):(currentLanguage==="en"?"How it works, step by step":"So funktioniert es, Schritt für Schritt")}</h2>${c.details.map(paragraph=>`<p>${esc(paragraph)}</p>`).join("")}</section><section class="reading-section detail-section"><h2>${currentLanguage==="en"?"Common misconceptions":"Typische Fehlannahmen"}</h2><ul class="check-list">${c.pitfalls.map(pitfall=>`<li>${esc(pitfall)}</li>`).join("")}</ul></section>${conceptLabsMarkup(c)}<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"Self-check with model answers":"Selbstcheck mit Musterantworten"}</h2><p class="muted">${currentLanguage==="en"?"Think first, then reveal the explanation. Nothing needs to be typed and no answer changes a readiness score.":"Denke zuerst selbst nach und öffne dann die Erklärung. Du musst nichts eintippen, und keine Antwort verändert eine Readiness-Wertung."}</p>${selfCheckMarkup(c.checks,c.answers)}</section>${formulaIds.length?`<section class="reading-section detail-section"><h2>${formulaHeading}</h2><p class="muted">${currentLanguage==="en"?"Each card begins with the question, names, and a worked small case. The equation comes last.":"Jede Karte beginnt mit Frage, Namen und einem gerechneten kleinen Fall. Die Gleichung kommt zuletzt."}</p><div class="accordion-list">${formulaIds.map(id=>byId(FORMULAS,id)).filter(Boolean).map(f=>formulaAccordion(f,c.id)).join("")}</div></section>`:""}${conceptProblemMarkup(c)}</div><aside class="detail-aside"><div class="aside-group aside-toc-group" data-page-toc></div>${inSprint?`<div class="aside-group"><p class="aside-heading is-shortcut">${currentLanguage==="en"?"Shortcut Path":"Shortcut-Weg"}</p><div class="aside-links"><a class="aside-link is-accent" href="attention-explainer.html?lang=${currentLanguage}"><span>▶ ${currentLanguage==="en"?"Attention Video":"Attention-Video"}</span><span aria-hidden="true">↗</span></a>${nextSprintId?`<button class="aside-link" data-open-concept="${nextSprintId}" data-sprint-context="foundations"><span>${currentLanguage==="en"?"Next station":"Nächste Station"} (${sprintIndex+2}/${sprintPages.length})</span><span aria-hidden="true">→</span></button>`:""}<button class="aside-link" data-back="dashboard"><span>← ${currentLanguage==="en"?"Overview":"Übersicht"}</span></button></div></div>`:""}${lectureId?`<div class="aside-group"><p class="aside-heading">${currentLanguage==="en"?"Used in":"Verwendet in"}</p><div class="aside-links"><button class="aside-link" data-open-lecture="${lectureId}"><span>Lecture ${lectureNumber(lectureId)} · ${esc(stripLecturePrefix(source.label))}</span><span aria-hidden="true">→</span></button></div><p class="aside-note">${esc(localeValue(lecture.why))}</p></div>`:""}<div class="aside-group"><p class="aside-heading">${currentLanguage==="en"?"Sources":"Quellen"}</p><div style="display:grid;gap:.35rem">${c.sources.map(id=>sourceAnchor(id)).join("")}</div></div></aside></div>${continuationMarkup}`;
+      bindBack(el);bindDisclosureState(el,"[data-formula-disclosure]",appState.openFormulaIds,"formulaDisclosure");bindDisclosureState(el,"[data-terms-disclosure]",appState.openConceptTermsIds,"termsDisclosure");bindOpeners(el);el.querySelector("[data-path-overview]")?.addEventListener("click",()=>navigate("path"));document.getElementById("bookmarkConcept").onclick=()=>toggleBookmark("concept",c.id,"#bookmarkConcept");document.getElementById("openNotes").onclick=()=>navigate("notes")
     }
     function renderFormulaDetail(el,f){
       if(!f)return;
