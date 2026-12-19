@@ -2,6 +2,36 @@
 
 Iteration Counter: 17
 
+## Review & Fix - 2026-12-19 - Vollstaendiger Repo- und Shortcut-Audit (v116)
+
+- Status: abgeschlossen, auf Nutzerwunsch. Systematischer Audit von Shortcut-Pfad, Service Worker,
+  Routing/Sync und fachlicher Korrektheit des Attention-Explainers gegen Vaswani et al. (2017).
+- **Kritischer Service-Worker-Bug behoben (`sw.js`):** Navigationen auf `attention-explainer.html`
+  ueberschrieben zuvor den Cache-Eintrag `./index.html`. `mode === "navigate"` trennt jetzt sauber
+  zwischen `./attention-explainer.html` und `./index.html`.
+- **Shortcut-Durchlauf durchgaengig gemacht (`index.html`):** Die 10 Grundlagenkarten unter
+  *Optionale Abkuerzung* tragen jetzt einen expliziten Sprint-Kontext (`#detail/concept/<id>/foundations`,
+  inkl. `normalizeReadingPosition`-Sync, 10-Schritte-Positionsstreifen, `← Uebersicht`-Rueckweg,
+  vollstaendigen Konzeptformeln ohne fremde Lecture-Filterung und Weiter-Navigation
+  `01 → … → 10 → Lecture 1`). Zusaetzlich ist der Video-Explainer ueber die globale Suche sowie
+  als PWA-Shortcut in `manifest.webmanifest` erreichbar.
+- **Fachliche & Interaktions-Fixes in `attention-explainer.html`:**
+  - `clientToLogical()` invertiert jetzt den exakten Letterbox-Transform fuer pixelgenaue Klicks
+    auf Mobilgeraeten (`<= 920px`).
+  - Kapitel 1 nutzt in Englisch `u.focusSA` (`it` statt versehentlich `was`).
+  - Kapitel 3 zeigt exakte 4-stellige Gewichte `0.7054·V₁ + 0.2595·V₂ + 0.0351·V₃ = 1.0000`
+    (statt gerundeter Summe `1.01`) plus explizite `V₁`/`V₂`/`V₃`-Tags.
+  - Kapitel 5 korrigiert die Sinus-/Kosinus-Paritaet (`d=0 sin`, `d=3 cos`, `d=6 sin`, `d=9 cos`
+    mit echten `10000^(2*floor(d/2)/16)`-Frequenzen passend zur Heatmap) und den deutschen Satz-Hinweis.
+  - Kapitel 6 trennt sauber Pre-Softmax-Scorematrix (`−∞` + Rohscores) von Post-Softmax-Gewichten
+    (`0%` + Prozentwerte) statt beides in derselben Matrix zu mischen.
+  - Kapitel 7 folgt jetzt exakt Figure 1 & §3.1: `Input + PE`, `Output (verschoben) + PE` und
+    `Linear + Softmax` liegen ausserhalb der `× 6`-Bloecke; der fehlende dritte `Add & LayerNorm`-Block
+    nach dem Decoder-FFN und Residual-Skip-Pfeile am Decoder wurden ergaenzt.
+  - Kapitel 8 nutzt explizites Wort-Alignment (`didn't cross` ↔ `ging nicht ueber`) statt naiver
+    linearer Zuordnung und zeigt den autoregressiven Rueckkopplungspfeil.
+- Cache-Bump auf **v116** (`sw.js` zweimal, `index.html`, `README.md`).
+
 ## Feature - 2026-12-19 - Animierter Attention-Is-All-You-Need-Explainer im Shortcut-Bereich
 
 - Status: abgeschlossen, auf Nutzerwunsch. Eigenstaendiger, zweisprachiger Video-Explainer

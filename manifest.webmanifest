@@ -38,6 +38,11 @@
       "name": "Interactive Labs",
       "short_name": "Labs",
       "url": "./#labs"
+    },
+    {
+      "name": "Attention Video Explainer",
+      "short_name": "Attention",
+      "url": "./attention-explainer.html"
     }
   ]
 }

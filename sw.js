@@ -1,10 +1,10 @@
-const CACHE_NAME = "cs336-shell-v115";
+const CACHE_NAME = "cs336-shell-v116";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./attention-explainer.html",
   "./assets/attention-explainer/manifest.js",
-  "./i18n-en.js?v=115",
+  "./i18n-en.js?v=116",
   "./config.js",
   "./manifest.webmanifest",
   "./vendor/supabase.js",
@@ -33,16 +33,19 @@ self.addEventListener("fetch", event => {
   if (url.origin !== self.location.origin) return;
 
   if (event.request.mode === "navigate") {
+    const cacheTarget = url.pathname.endsWith("/attention-explainer.html")
+      ? "./attention-explainer.html"
+      : "./index.html";
     event.respondWith(
       fetch(event.request)
         .then(response => {
           if (response.ok) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put("./index.html", copy));
+            caches.open(CACHE_NAME).then(cache => cache.put(cacheTarget, copy));
           }
           return response;
         })
-        .catch(() => caches.match("./index.html"))
+        .catch(() => caches.match(cacheTarget))
     );
     return;
   }

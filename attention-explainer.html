@@ -758,8 +758,8 @@
         mhBleu: "Paper Table 3:  8 Heads 25.8 BLEU   vs.   1 Head 24.9 BLEU  (+0.9)",
         posA: ["Der", "Hund", "jagt", "die", "Katze"],
         posB: ["Die", "Katze", "jagt", "den", "Hund"],
-        posWarn: "Ohne Position: gleiche Wortmenge — wer jagt wen?",
-        posWaveLabel: "Sinus & Kosinus in verschiedenen Frequenzen",
+        posWarn: "Ohne Position: Wortrollen unklar — wer jagt wen?",
+        posWaveLabel: "Sinus (gerade d) & Kosinus (ungerade d) · d_model = 16",
         posHeatLabel: "Eindeutiger Fingerabdruck pro Position (pos × d)",
         posEq: "x_in = Embedding · √d_model  +  PE(pos)    ·    Wellenlängen 2π bis 10000·2π",
         posFast: "schnell (Nachbarn)",
@@ -767,6 +767,8 @@
         maskTokens: ["[BOS]", "Das", "Tier", "lief", "nicht", "über", "Straße"],
         maskEnc: "Encoder (Bidirektional)",
         maskDec: "Decoder (Kausal maskiert)",
+        maskStagePre: "Vor Softmax (Scores)",
+        maskStagePost: "Nach Softmax (%)",
         maskInspector: "Inspektion Zeile",
         maskAllowed: "Erlaubt",
         maskBlocked: "Maskiert → −∞ → 0%",
@@ -774,13 +776,18 @@
         maskNote: "e^(−∞) = 0  ·  Zukunft unsichtbar, Training bleibt parallel",
         archEnc: "Encoder × 6",
         archDec: "Decoder × 6",
-        archBlocksEnc: ["Input + PE", "Multi-Head Self-Attention", "Add & LayerNorm", "FFN (512 → 2048 → 512)", "Add & LayerNorm"],
-        archBlocksDec: ["Output (verschoben) + PE", "Masked Self-Attention", "Add & LayerNorm", "Cross-Attention (Q←Dec, K/V←Enc)", "Add & LayerNorm", "FFN (512 → 2048 → 512)", "Linear + Softmax"],
+        archInEnc: "Input + PE",
+        archInDec: "Output (verschoben) + PE",
+        archOutDec: "Linear + Softmax → nächstes Token",
+        archBlocksEnc: ["Multi-Head Self-Attention", "Add & LayerNorm", "FFN (512 → 2048 → 512)", "Add & LayerNorm"],
+        archBlocksDec: ["Masked Self-Attention", "Add & LayerNorm", "Cross-Attention (Q←Dec, K/V←Enc)", "Add & LayerNorm", "FFN (512 → 2048 → 512)", "Add & LayerNorm"],
         archBridge: "K & V aus Encoder",
         archResid: "Residual\nx + Sublayer(x)",
         archSpec: "Base-Modell:  N = 6  ·  d_model = 512  ·  d_ff = 2048  ·  h = 8  ·  ≈ 65M Params",
         actSrc: ["The", "animal", "didn't", "cross", "the", "street"],
         actTgt: ["Das", "Tier", "ging", "nicht", "über", "die", "Straße"],
+        actAlign: [0, 1, 3, 2, 3, 4, 5],
+        actFeedback: "↺ zurück in Decoder-Eingabe",
         actEncBadge: "Encoder: 1 paralleler Schritt",
         actDecBadge: "Decoder: Token für Token (autoregressiv)",
         actProbs: [
@@ -850,7 +857,7 @@
         posA: ["The", "dog", "chases", "the", "cat"],
         posB: ["The", "cat", "chases", "the", "dog"],
         posWarn: "Without position: identical bag of words — who chases whom?",
-        posWaveLabel: "Sines & cosines at geometric wavelengths",
+        posWaveLabel: "Sine (even d) & cosine (odd d) · d_model = 16",
         posHeatLabel: "Unique fingerprint per slot (pos × d)",
         posEq: "x_in = Embedding · √d_model  +  PE(pos)    ·    wavelengths 2π to 10000·2π",
         posFast: "fast (neighbors)",
@@ -858,6 +865,8 @@
         maskTokens: ["[BOS]", "The", "animal", "didn't", "cross", "the", "street"],
         maskEnc: "Encoder (Bidirectional)",
         maskDec: "Decoder (Causal Mask)",
+        maskStagePre: "Before Softmax (Scores)",
+        maskStagePost: "After Softmax (%)",
         maskInspector: "Inspect Row",
         maskAllowed: "Allowed",
         maskBlocked: "Masked → −∞ → 0%",
@@ -865,13 +874,18 @@
         maskNote: "e^(−∞) = 0  ·  Future invisible, training stays parallel",
         archEnc: "Encoder × 6",
         archDec: "Decoder × 6",
-        archBlocksEnc: ["Input + PE", "Multi-Head Self-Attention", "Add & LayerNorm", "FFN (512 → 2048 → 512)", "Add & LayerNorm"],
-        archBlocksDec: ["Shifted Output + PE", "Masked Self-Attention", "Add & LayerNorm", "Cross-Attention (Q←Dec, K/V←Enc)", "Add & LayerNorm", "FFN (512 → 2048 → 512)", "Linear + Softmax"],
+        archInEnc: "Input + PE",
+        archInDec: "Shifted Output + PE",
+        archOutDec: "Linear + Softmax → Next Token",
+        archBlocksEnc: ["Multi-Head Self-Attention", "Add & LayerNorm", "FFN (512 → 2048 → 512)", "Add & LayerNorm"],
+        archBlocksDec: ["Masked Self-Attention", "Add & LayerNorm", "Cross-Attention (Q←Dec, K/V←Enc)", "Add & LayerNorm", "FFN (512 → 2048 → 512)", "Add & LayerNorm"],
         archBridge: "K & V from Encoder",
         archResid: "Residual\nx + Sublayer(x)",
         archSpec: "Base Model:  N = 6  ·  d_model = 512  ·  d_ff = 2048  ·  h = 8  ·  ≈ 65M params",
         actSrc: ["Das", "Tier", "ging", "nicht", "über", "die", "Straße"],
         actTgt: ["The", "animal", "didn't", "cross", "the", "street"],
+        actAlign: [0, 1, 3, 2, 5, 6],
+        actFeedback: "↺ fed back into Decoder input",
         actEncBadge: "Encoder: 1 parallel pass",
         actDecBadge: "Decoder: Token by token (autoregressive)",
         actProbs: [
@@ -1132,9 +1146,13 @@
 
     function clientToLogical(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
-      const nx = (clientX - rect.left) / Math.max(1, rect.width);
-      const ny = (clientY - rect.top) / Math.max(1, rect.height);
-      return { x: nx * LOGICAL_W, y: ny * LOGICAL_H };
+      const cssScale = Math.min(Math.max(1, rect.width) / LOGICAL_W, Math.max(1, rect.height) / LOGICAL_H);
+      const cssOffX = (rect.width - LOGICAL_W * cssScale) / 2;
+      const cssOffY = (rect.height - LOGICAL_H * cssScale) / 2;
+      return {
+        x: (clientX - rect.left - cssOffX) / cssScale,
+        y: (clientY - rect.top - cssOffY) / cssScale,
+      };
     }
 
     canvas.addEventListener("mousemove", (e) => {
@@ -1630,9 +1648,10 @@
       }
 
       // Fading memory arc above RNN showing long-range decay
+      const focusIdx = u.focusSA; // 8 ("es") in DE, 7 ("it") in EN
       if (cue.index >= 1) {
         const fade = easeOut(subProg(cue.index + cue.localT, 1.0, 1.4));
-        const grad = ctx.createLinearGradient(rnnTokens[1].cx, rnnBoxY - 30, rnnTokens[8].cx, rnnBoxY - 30);
+        const grad = ctx.createLinearGradient(rnnTokens[1].cx, rnnBoxY - 30, rnnTokens[focusIdx].cx, rnnBoxY - 30);
         grad.addColorStop(0, "rgba(255, 123, 137, 0.78)");
         grad.addColorStop(0.55, "rgba(255, 123, 137, 0.25)");
         grad.addColorStop(1, "rgba(255, 123, 137, 0.05)");
@@ -1643,7 +1662,7 @@
         ctx.setLineDash([7, 7]);
         ctx.beginPath();
         ctx.moveTo(rnnTokens[1].cx, rnnBoxY - 29);
-        ctx.quadraticCurveTo((rnnTokens[1].cx + rnnTokens[8].cx) / 2, rnnBoxY - 78, rnnTokens[8].cx, rnnBoxY - 29);
+        ctx.quadraticCurveTo((rnnTokens[1].cx + rnnTokens[focusIdx].cx) / 2, rnnBoxY - 78, rnnTokens[focusIdx].cx, rnnBoxY - 29);
         ctx.stroke();
         ctx.restore();
       }
@@ -1699,7 +1718,7 @@
 
       // Parallel glowing arches between distant tokens
       if (tfGlow > 0.01) {
-        const pairs = [[1, 8, COLORS.gold, 86, 3.2], [1, 2, COLORS.cyan, 36, 1.8], [2, 6, COLORS.cyan, 56, 1.7], [4, 6, COLORS.teal, 36, 1.5], [0, 8, COLORS.cyan, 108, 1.1]];
+        const pairs = [[1, focusIdx, COLORS.gold, 86, 3.2], [1, 2, COLORS.cyan, 36, 1.8], [2, 6, COLORS.cyan, 56, 1.7], [4, 6, COLORS.teal, 36, 1.5], [0, focusIdx, COLORS.cyan, 108, 1.1]];
         pairs.forEach(([i, j, col, h, lw], k) => {
           const p = (animClock * 0.55 + k * 0.21) % 1;
           drawArc(tfTokens[i].cx, tfBoxY - 24, tfTokens[j].cx, tfBoxY - 24, h, col, tfGlow * (k === 0 ? 0.95 : 0.45), lw, p);
@@ -1707,7 +1726,7 @@
       }
 
       tfTokens.forEach((tk, i) => {
-        const isFocus = i === 1 || i === 8;
+        const isFocus = i === 1 || i === focusIdx;
         drawTokenBox(tk.cx, tk.cy, tk.w, 46, tk.word, {
           alpha: lerp(0.26, 1, tfActive),
           border: tfGlow > 0.4 ? (isFocus ? COLORS.gold : COLORS.cyan) : COLORS.boxBorder,
@@ -1810,7 +1829,7 @@
           color: isFocus || isStrong ? "#fff" : COLORS.text,
           font: isFocus ? "800 17px Inter, sans-serif" : "700 16px Inter, sans-serif",
         });
-        hitboxes.push({ ...rect, onClick: () => { userSAFocus = i; } });
+        hitboxes.push({ ...rect, onClick: () => { userSAFocus = userSAFocus === i ? null : i; } });
       });
 
       // Floating callout pills directly inspired by reference screenshot
@@ -1885,20 +1904,24 @@
         const c = ex.candidates[i];
         const wPct = (c.weight * 100).toFixed(1);
 
-        // Candidate word + Key pill
+        // Candidate word + Key & Value tags
         ctx.save();
         ctx.globalAlpha = lerp(0.3, 1, p1);
-        drawTokenBox(96, cy, 86, 40, u.qkvCand[i], {
-          border: i === 0 ? COLORS.cyan : COLORS.boxBorder, font: "700 14px Inter, sans-serif", r: 10,
+        drawTokenBox(84, cy, 80, 40, u.qkvCand[i], {
+          border: i === 0 ? COLORS.cyan : COLORS.boxBorder, font: "700 13.5px Inter, sans-serif", r: 10,
         });
-        drawPill(228, cy, `K=[${c.k.join(",")}]`, {
-          h: 28, padX: 10, font: "700 12px ui-monospace, monospace",
+        drawPill(192, cy, `K=[${c.k.join(",")}]`, {
+          h: 28, padX: 9, font: "700 11.5px ui-monospace, monospace",
           color: COLORS.cyan, border: "rgba(72,201,255,0.45)", bg: "rgba(10,28,50,0.92)",
+        });
+        drawPill(280, cy, `V${i + 1}`, {
+          h: 26, padX: 9, font: "700 11.5px ui-monospace, monospace",
+          color: vColors[i], border: vColors[i], bg: "rgba(10,32,42,0.9)",
         });
         ctx.restore();
 
         // Arrow col1 -> col2
-        drawArrow(304, cy, 342, cy, COLORS.cyan, 1.8, p2 * 0.75);
+        drawArrow(308, cy, 342, cy, COLORS.cyan, 1.8, p2 * 0.75);
 
         // Column 2: Dot Product / sqrt(dk)
         ctx.save();
@@ -2003,10 +2026,10 @@
       ctx.lineWidth = 1;
       ctx.strokeRect(stackX, stackY, stackW, stackH);
 
-      ctx.font = "600 11.5px ui-monospace, monospace";
+      ctx.font = "600 11.2px ui-monospace, monospace";
       ctx.fillStyle = COLORS.muted;
-      ctx.fillText("0.71·V₁ + 0.26·V₂", outX + outW / 2, outY + 108);
-      ctx.fillText("+ 0.04·V₃", outX + outW / 2, outY + 128);
+      ctx.fillText("0.7054·V₁ + 0.2595·V₂", outX + outW / 2, outY + 108);
+      ctx.fillText("+ 0.0351·V₃  (Σ=1.000)", outX + outW / 2, outY + 128);
       ctx.restore();
 
       // Bottom general formula pill
@@ -2058,7 +2081,7 @@
         ctx.fillStyle = COLORS.muted;
         ctx.fillText(hd.desc, x + chipW / 2, 115);
         ctx.restore();
-        hitboxes.push({ x, y: 78, w: chipW, h: 50, onClick: () => { userMHHead = i; } });
+        hitboxes.push({ x, y: 78, w: chipW, h: 50, onClick: () => { userMHHead = userMHHead === i ? null : i; } });
       });
       drawPill(cx0 + 4 * (chipW + chipGap) + 61, 103, u.mhOthers, {
         h: 42, minW: 122, font: "700 12px ui-monospace, monospace",
@@ -2188,20 +2211,23 @@
         ctx.fillText(u.posWaveLabel, wx + 18, wy + 24);
 
         const freqs = [
-          { f: 1.0, col: COLORS.gold, label: "i=0 sin", off: 0 },
-          { f: 0.55, col: COLORS.cyan, label: "i=2 cos", off: Math.PI / 2 },
-          { f: 0.28, col: COLORS.teal, label: "i=8 sin", off: 0 },
-          { f: 0.14, col: COLORS.violet, label: "i=20 cos", off: Math.PI / 2 },
+          { dim: 0, isCos: false, col: COLORS.gold,   label: "d=0 sin" },
+          { dim: 3, isCos: true,  col: COLORS.cyan,   label: "d=3 cos" },
+          { dim: 6, isCos: false, col: COLORS.teal,   label: "d=6 sin" },
+          { dim: 9, isCos: true,  col: COLORS.violet, label: "d=9 cos" },
         ];
-        const phase = animClock * 0.7;
+        const phase = animClock * 0.18;
         freqs.forEach((fr, fi) => {
           const baseY = wy + 64 + fi * 38;
+          const pair = Math.floor(fr.dim / 2);
+          const denom = Math.pow(10000, (2 * pair) / 16);
           ctx.strokeStyle = fr.col;
           ctx.lineWidth = 2.2;
           ctx.beginPath();
           for (let px = 0; px <= ww - 110; px += 4) {
-            const pos = (px / (ww - 110)) * 10;
-            const y = baseY - Math.sin(pos * fr.f * 1.45 + fr.off + phase * 0.25) * 12;
+            const pos = (px / (ww - 110)) * 20 + phase;
+            const val = fr.isCos ? Math.cos(pos / denom) : Math.sin(pos / denom);
+            const y = baseY - val * 12;
             if (px === 0) ctx.moveTo(wx + 20 + px, y);
             else ctx.lineTo(wx + 20 + px, y);
           }
@@ -2275,26 +2301,33 @@
 
       const isMasked = userMaskMode !== null ? userMaskMode === "dec" : cue.index >= 1;
       const maskReveal = userMaskMode !== null ? (isMasked ? 1 : 0) : easeOut(subProg(cue.index + cue.localT, 1.35, 2.35));
+      const preSoftmaxView = isMasked && userMaskMode === null && cue.index === 2;
       const focusRow = userMaskRow !== null ? userMaskRow : (cue.index >= 2 ? Math.min(N - 1, 3 + Math.floor((animClock * 0.35) % 4)) : 3);
 
-      // Encoder / Decoder interactive toggle pills
-      const encX = 285, decX = 505;
+      // Encoder / Decoder interactive toggle pills + stage pill
+      const encX = 240, decX = 455;
       const b1 = drawPill(encX, 54, u.maskEnc, {
-        h: 34, padX: 18, font: "700 13px Inter, sans-serif",
+        h: 34, padX: 16, font: "700 13px Inter, sans-serif",
         color: !isMasked ? COLORS.cyan : COLORS.muted,
         border: !isMasked ? COLORS.cyan : "rgba(125,162,220,0.25)",
         bg: !isMasked ? "rgba(14, 42, 66, 0.94)" : "rgba(10, 20, 42, 0.72)",
       });
       const b2 = drawPill(decX, 54, u.maskDec, {
-        h: 34, padX: 18, font: "700 13px Inter, sans-serif",
+        h: 34, padX: 16, font: "700 13px Inter, sans-serif",
         color: isMasked ? COLORS.coral : COLORS.muted,
         border: isMasked ? COLORS.coral : "rgba(125,162,220,0.25)",
         bg: isMasked ? "rgba(58, 18, 30, 0.94)" : "rgba(10, 20, 42, 0.72)",
       });
+      drawPill(695, 54, preSoftmaxView ? u.maskStagePre : u.maskStagePost, {
+        h: 30, padX: 14, font: "700 12px ui-monospace, monospace",
+        color: preSoftmaxView ? COLORS.goldBright : COLORS.teal,
+        border: preSoftmaxView ? "rgba(247,190,74,0.5)" : "rgba(83,223,198,0.45)",
+        bg: "rgba(10, 22, 46, 0.88)",
+      });
       hitboxes.push({ ...b1, onClick: () => { userMaskMode = "enc"; } });
       hitboxes.push({ ...b2, onClick: () => { userMaskMode = "dec"; } });
 
-      // 7x7 Attention Score Matrix
+      // 7x7 Attention Score / Weight Matrix
       const gx = 166, gy = 114, cell = 46;
       for (let c = 0; c < N; c++) {
         ctx.save();
@@ -2328,10 +2361,10 @@
             ctx.fill();
             ctx.strokeStyle = `rgba(255, 123, 137, ${lerp(0.15, 0.55, maskReveal)})`;
           } else {
-            const p = probs[c];
+            const intensity = preSoftmaxView ? clamp(MASK_RAW[r][c] / 2.4) : probs[c];
             ctx.fillStyle = isRowHi
-              ? `rgba(247, 190, 74, ${(0.14 + p * 0.74).toFixed(2)})`
-              : `rgba(72, 201, 255, ${(0.1 + p * 0.62).toFixed(2)})`;
+              ? `rgba(247, 190, 74, ${(0.14 + intensity * 0.74).toFixed(2)})`
+              : `rgba(72, 201, 255, ${(0.1 + intensity * 0.62).toFixed(2)})`;
             ctx.fill();
             ctx.strokeStyle = isRowHi ? COLORS.gold : "rgba(125,162,220,0.2)";
           }
@@ -2339,10 +2372,14 @@
           ctx.stroke();
 
           ctx.font = blocked ? "700 13px ui-monospace, monospace" : "700 11px ui-monospace, monospace";
-          ctx.fillStyle = blocked ? COLORS.coral : (probs[c] > 0.34 ? "#07111f" : COLORS.text);
+          const darkInk = !blocked && (preSoftmaxView ? MASK_RAW[r][c] > 1.55 : probs[c] > 0.34);
+          ctx.fillStyle = blocked ? COLORS.coral : (darkInk ? "#07111f" : COLORS.text);
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(blocked ? (cue.index >= 3 ? "0%" : "−∞") : `${Math.round(probs[c] * 100)}`, x + cell / 2, y + cell / 2 + 0.5);
+          const cellLabel = blocked
+            ? (preSoftmaxView ? "−∞" : "0%")
+            : (preSoftmaxView ? MASK_RAW[r][c].toFixed(1) : `${Math.round(probs[c] * 100)}`);
+          ctx.fillText(cellLabel, x + cell / 2, y + cell / 2 + 0.5);
           ctx.restore();
         }
         hitboxes.push({ x: gx - 70, y: gy + r * cell, w: N * cell + 70, h: cell, onClick: () => { userMaskRow = r; } });
@@ -2388,10 +2425,10 @@
           ctx.fillStyle = c === focusRow ? COLORS.gold : COLORS.cyan;
           ctx.fill();
         }
-        ctx.font = "700 12px ui-monospace, monospace";
+        ctx.font = "700 11.5px ui-monospace, monospace";
         ctx.fillStyle = blocked ? COLORS.coral : COLORS.text;
         ctx.textAlign = "right";
-        ctx.fillText(blocked ? "−∞ → 0.0%" : `${(probSel[c] * 100).toFixed(1)}%`, rx + rw - 26, y + 10);
+        ctx.fillText(blocked ? "−∞ → 0.0%" : `${MASK_RAW[focusRow][c].toFixed(1)} → ${(probSel[c] * 100).toFixed(1)}%`, rx + rw - 24, y + 10);
       }
       ctx.restore();
 
@@ -2410,8 +2447,12 @@
       const focusCross = cue.index === 3;
       const focusSpec = cue.index === 4;
 
-      // Encoder Stack Box (left)
-      const ex = 158, ey = 56, ew = 360, eh = 352;
+      // Faithful Vaswani et al. Figure 1 layout:
+      // Input+PE sits OUTSIDE below Encoder×6; Output(shifted)+PE sits OUTSIDE below Decoder×6;
+      // Linear+Softmax sits OUTSIDE above Decoder×6; every sub-layer has Residual + LayerNorm.
+
+      // Encoder × 6 Stack Frame (left)
+      const ex = 152, ey = 90, ew = 368, eh = 266;
       ctx.save();
       roundRect(ex, ey, ew, eh, 18);
       ctx.fillStyle = "rgba(10, 23, 48, 0.86)";
@@ -2421,56 +2462,65 @@
       if (focusEnc) { ctx.shadowColor = "rgba(72,201,255,0.35)"; ctx.shadowBlur = 22; }
       ctx.stroke();
       ctx.shadowBlur = 0;
-      ctx.font = "800 15px Inter, sans-serif";
+      ctx.font = "800 14.5px Inter, sans-serif";
       ctx.fillStyle = COLORS.cyan;
       ctx.textAlign = "center";
-      ctx.fillText(u.archEnc, ex + ew / 2, ey + 24);
+      ctx.fillText(u.archEnc, ex + ew / 2, ey + 23);
       ctx.restore();
 
-      // Encoder internal blocks (bottom to top flow)
-      const encBlocks = u.archBlocksEnc; // 5 blocks
+      // Input + PE outside below Encoder × 6
+      drawTokenBox(ex + ew / 2, 396, 260, 32, u.archInEnc, {
+        border: "rgba(125,162,220,0.45)", bg: COLORS.boxBg, font: "700 12.5px Inter, sans-serif", r: 9,
+      });
+      drawArrow(ex + ew / 2, 378, ex + ew / 2, ey + eh - 12, COLORS.cyan, 1.8, 0.85);
+
+      // Encoder internal blocks (4 blocks: SA, Add&LN, FFN, Add&LN)
+      const encBlocks = u.archBlocksEnc;
+      const encYs = [ey + eh - 34, ey + eh - 88, ey + eh - 146, ey + eh - 200];
       encBlocks.forEach((lbl, i) => {
-        const y = ey + eh - 52 - i * 58;
-        const isSA = i === 1, isLN = i === 2 || i === 4, isFFN = i === 3;
+        const y = encYs[i];
+        const isSA = i === 0, isLN = i === 1 || i === 3, isFFN = i === 2;
         const hi = (focusEnc && (isSA || isFFN)) || (focusRes && isLN);
-        drawTokenBox(ex + ew / 2, y, 286, 40, lbl, {
-          border: hi ? (focusRes ? COLORS.gold : COLORS.cyan) : (isSA ? "rgba(72,201,255,0.5)" : isFFN ? "rgba(83,223,198,0.45)" : COLORS.boxBorder),
+        drawTokenBox(ex + ew / 2 + 8, y, 286, 36, lbl, {
+          border: hi ? (focusRes ? COLORS.gold : COLORS.cyan) : (isSA ? "rgba(72,201,255,0.52)" : isFFN ? "rgba(83,223,198,0.48)" : COLORS.boxBorder),
           bg: isSA ? "rgba(16, 42, 72, 0.94)" : isFFN ? "rgba(14, 42, 46, 0.92)" : isLN ? "rgba(38, 30, 18, 0.88)" : COLORS.boxBg,
           glow: hi ? (focusRes ? "rgba(247,190,74,0.4)" : "rgba(72,201,255,0.35)") : null,
-          font: "700 12.5px Inter, sans-serif", r: 10,
+          font: "700 12.2px Inter, sans-serif", r: 9,
         });
         if (i < encBlocks.length - 1) {
-          drawArrow(ex + ew / 2, y - 21, ex + ew / 2, y - 35, COLORS.cyan, 1.8, 0.75);
+          drawArrow(ex + ew / 2 + 8, y - 19, ex + ew / 2 + 8, encYs[i + 1] + 20, COLORS.cyan, 1.7, 0.78);
         }
       });
 
-      // Residual skip brackets around SA & FFN
+      // Residual skip brackets helper (side = -1 left, +1 right)
       const resCol = focusRes ? COLORS.gold : "rgba(247,190,74,0.55)";
-      const drawSkip = (bx, yBot, yTop) => {
+      const drawSkip = (edgeX, yBot, yTop, side = -1) => {
+        const outerX = edgeX + side * 24;
         ctx.save();
         ctx.strokeStyle = resCol;
-        ctx.lineWidth = focusRes ? 3 : 1.8;
+        ctx.lineWidth = focusRes ? 2.8 : 1.7;
         if (focusRes) { ctx.shadowColor = COLORS.gold; ctx.shadowBlur = 12; }
         ctx.beginPath();
-        ctx.moveTo(bx + 28, yBot);
-        ctx.lineTo(bx, yBot);
-        ctx.lineTo(bx, yTop);
-        ctx.lineTo(bx + 24, yTop);
+        ctx.moveTo(edgeX, yBot);
+        ctx.lineTo(outerX, yBot);
+        ctx.lineTo(outerX, yTop);
+        ctx.lineTo(edgeX - side * 4, yTop);
         ctx.stroke();
         ctx.restore();
-        drawArrow(bx + 18, yTop, bx + 28, yTop, resCol, focusRes ? 2.6 : 1.6, 1);
+        drawArrow(outerX, yTop, edgeX, yTop, resCol, focusRes ? 2.4 : 1.5, 1);
       };
-      drawSkip(ex + 14, ey + eh - 74, ey + eh - 168);
-      drawSkip(ex + 14, ey + eh - 190, ey + eh - 284);
+      // Encoder residuals around SA (encYs[0]->encYs[1]) & FFN (encYs[2]->encYs[3])
+      drawSkip(ex + 46, encYs[0] + 18, encYs[1], -1);
+      drawSkip(ex + 46, encYs[2] + 18, encYs[3], -1);
       if (focusRes) {
-        drawPill(86, 224, "x + Sublayer(x)", {
+        drawPill(78, 224, "x + Sublayer(x)", {
           h: 28, font: "700 11.5px ui-monospace, monospace",
           color: COLORS.goldBright, border: COLORS.gold, bg: "rgba(42,32,12,0.92)",
         });
       }
 
-      // Decoder Stack Box (right)
-      const dx = 738, dy = 56, dw = 388, dh = 352;
+      // Decoder × 6 Stack Frame (right)
+      const dx = 736, dy = 90, dw = 396, dh = 266;
       ctx.save();
       roundRect(dx, dy, dw, dh, 18);
       ctx.fillStyle = "rgba(10, 23, 48, 0.86)";
@@ -2480,31 +2530,52 @@
       if (focusDec || focusCross) { ctx.shadowColor = "rgba(247,190,74,0.32)"; ctx.shadowBlur = 22; }
       ctx.stroke();
       ctx.shadowBlur = 0;
-      ctx.font = "800 15px Inter, sans-serif";
+      ctx.font = "800 14.5px Inter, sans-serif";
       ctx.fillStyle = COLORS.goldBright;
       ctx.textAlign = "center";
-      ctx.fillText(u.archDec, dx + dw / 2, dy + 24);
+      ctx.fillText(u.archDec, dx + dw / 2, dy + 23);
       ctx.restore();
 
-      const decBlocks = u.archBlocksDec; // 7 compact blocks
+      // Output (shifted) + PE outside below Decoder × 6
+      drawTokenBox(dx + dw / 2, 396, 286, 32, u.archInDec, {
+        border: "rgba(125,162,220,0.45)", bg: COLORS.boxBg, font: "700 12.2px Inter, sans-serif", r: 9,
+      });
+      drawArrow(dx + dw / 2, 378, dx + dw / 2, dy + dh - 8, COLORS.gold, 1.8, 0.85);
+
+      // Linear + Softmax outside ABOVE Decoder × 6
+      drawTokenBox(dx + dw / 2, 46, 310, 32, u.archOutDec, {
+        border: focusSpec ? COLORS.gold : COLORS.teal,
+        bg: "rgba(14, 46, 46, 0.94)",
+        glow: focusSpec ? "rgba(83,223,198,0.45)" : null,
+        font: "700 12.2px Inter, sans-serif", r: 9,
+      });
+      drawArrow(dx + dw / 2, dy + 2, dx + dw / 2, 64, COLORS.teal, 2.0, 0.9);
+
+      // Decoder internal blocks (6 blocks: Masked SA, Add&LN, Cross-Attn, Add&LN, FFN, Add&LN)
+      const decBlocks = u.archBlocksDec;
+      const decYs = [dy + dh - 24, dy + dh - 60, dy + dh - 99, dy + dh - 135, dy + dh - 174, dy + dh - 210];
       decBlocks.forEach((lbl, i) => {
-        const y = dy + dh - 36 - i * 44;
-        const isMask = i === 1, isCross = i === 3, isLN = i === 2 || i === 4, isOut = i === 6;
-        const hi = (focusDec && isMask) || (focusCross && isCross) || (focusRes && isLN) || (focusSpec && isOut);
-        drawTokenBox(dx + dw / 2, y, 322, 32, lbl, {
-          border: hi ? (isCross ? COLORS.gold : COLORS.coral) : isCross ? "rgba(247,190,74,0.52)" : isMask ? "rgba(255,123,137,0.48)" : isOut ? "rgba(83,223,198,0.5)" : COLORS.boxBorder,
-          bg: isCross ? "rgba(48, 36, 16, 0.94)" : isMask ? "rgba(52, 20, 32, 0.92)" : isOut ? "rgba(14, 46, 46, 0.92)" : COLORS.boxBg,
-          glow: hi ? (isCross ? "rgba(247,190,74,0.55)" : "rgba(255,123,137,0.42)") : null,
-          font: "700 11.8px Inter, sans-serif", r: 9,
+        const y = decYs[i];
+        const isMask = i === 0, isCross = i === 2, isFFN = i === 4, isLN = i === 1 || i === 3 || i === 5;
+        const hi = (focusDec && isMask) || (focusCross && isCross) || (focusRes && isLN);
+        drawTokenBox(dx + dw / 2 - 10, y, 316, 27, lbl, {
+          border: hi ? (isCross || focusRes ? COLORS.gold : COLORS.coral) : isCross ? "rgba(247,190,74,0.52)" : isMask ? "rgba(255,123,137,0.5)" : isFFN ? "rgba(83,223,198,0.45)" : COLORS.boxBorder,
+          bg: isCross ? "rgba(48, 36, 16, 0.94)" : isMask ? "rgba(52, 20, 32, 0.92)" : isFFN ? "rgba(14, 42, 46, 0.9)" : isLN ? "rgba(38, 30, 18, 0.85)" : COLORS.boxBg,
+          glow: hi ? (isCross || focusRes ? "rgba(247,190,74,0.48)" : "rgba(255,123,137,0.4)") : null,
+          font: "700 11.4px Inter, sans-serif", r: 8,
         });
         if (i < decBlocks.length - 1) {
-          drawArrow(dx + dw / 2, y - 16, dx + dw / 2, y - 27, COLORS.gold, 1.5, 0.7);
+          drawArrow(dx + dw / 2 - 10, y - 14, dx + dw / 2 - 10, decYs[i + 1] + 15, COLORS.gold, 1.4, 0.72);
         }
       });
+      // Decoder residuals around Masked SA, Cross-Attn, and FFN (all 3 sub-layers!)
+      drawSkip(dx + dw - 48, decYs[0] + 13, decYs[1], +1);
+      drawSkip(dx + dw - 48, decYs[2] + 13, decYs[3], +1);
+      drawSkip(dx + dw - 48, decYs[4] + 13, decYs[5], +1);
 
       // Center Cross-Attention Bridge: Encoder top -> Decoder Cross-Attention (K & V)
-      const bridgeFrom = { x: ex + ew, y: ey + 66 };
-      const bridgeTo = { x: dx + 32, y: dy + dh - 36 - 3 * 44 };
+      const bridgeFrom = { x: ex + ew, y: encYs[3] };
+      const bridgeTo = { x: dx + 28, y: decYs[2] };
       const bridgeAlpha = lerp(0.55, 1, focusCross ? 1 : 0);
       ctx.save();
       ctx.globalAlpha = bridgeAlpha;
@@ -2534,15 +2605,15 @@
         ctx.fill();
         ctx.restore();
       }
-      drawPill(628, 178, u.archBridge, {
+      drawPill(628, 194, u.archBridge, {
         h: 30, font: "700 12px ui-monospace, monospace",
         color: focusCross ? COLORS.goldBright : COLORS.teal,
         border: focusCross ? COLORS.gold : COLORS.teal, bg: "rgba(9, 20, 42, 0.94)",
       });
 
       // Bottom spec bar
-      drawPill(LOGICAL_W / 2, 456, u.archSpec, {
-        h: 36, padX: 28, font: "700 13.5px ui-monospace, monospace",
+      drawPill(LOGICAL_W / 2, 464, u.archSpec, {
+        h: 34, padX: 28, font: "700 13.5px ui-monospace, monospace",
         color: focusSpec ? COLORS.goldBright : "#e2ebfa",
         border: focusSpec ? COLORS.gold : "rgba(125,162,220,0.34)", bg: "rgba(10, 21, 44, 0.94)",
       });
@@ -2592,14 +2663,26 @@
         });
 
         const tgtTok = layoutTokens(tgt, 276, 110, 14, 114);
-        // Cross-attention beam linking active target token to source alignment
+        // Cross-attention beam linking active target token to real linguistic source alignment
         if (cue.index >= 1) {
-          const srcIdx = Math.min(src.length - 1, Math.round((activeIdx / Math.max(1, maxSteps - 1)) * (src.length - 1)));
+          const srcIdx = clamp(u.actAlign[activeIdx] ?? 0, 0, src.length - 1);
           const a = srcTok[srcIdx], b = tgtTok[activeIdx];
           drawArrow(a.cx, a.cy + 24, b.cx, b.cy - 24, COLORS.gold, 3, 0.88);
           for (let j = 0; j < src.length; j++) {
             if (j === srcIdx) continue;
             drawArrow(srcTok[j].cx, srcTok[j].cy + 24, b.cx, b.cy - 24, COLORS.cyan, 1, 0.14);
+          }
+          // Autoregressive feedback loop arrow when cue 2 explains feeding tokens back
+          if (cue.index === 2 && activeIdx > 0) {
+            const fromTok = tgtTok[activeIdx];
+            const toTok = tgtTok[Math.min(maxSteps - 1, activeIdx + 1)];
+            drawPill(LOGICAL_W - 190, 210, u.actFeedback, {
+              h: 26, padX: 12, font: "700 11.5px ui-monospace, monospace",
+              color: COLORS.teal, border: "rgba(83,223,198,0.48)", bg: "rgba(10, 34, 42, 0.9)",
+            });
+            if (toTok !== fromTok) {
+              drawArc(fromTok.cx, fromTok.cy + 24, toTok.cx, toTok.cy + 24, -26, COLORS.teal, 0.85, 2.2, (animClock * 0.9) % 1);
+            }
           }
         }
 
