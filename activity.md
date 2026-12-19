@@ -2,6 +2,17 @@
 
 Iteration Counter: 17
 
+## UX - 2026-12-19 - Aufgabenkarten (Adapter/Test) direkt im Kurs erklaert (v119)
+
+- Status: abgeschlossen, auf Nutzerwunsch.
+- **`conceptProblemMarkup`, `problemMapMarkup` und `problemVerifyMarkup` (`index.html`) klarer gestaltet:**
+  - Kurze Leselegende (`.problem-legend`) direkt ueber den Aufgabenkarten (DE & EN), was Task,
+    `Adapter` und `Test` bedeuten.
+  - Saubere 2-Spalten-Ausrichtung der Label (`7.8rem` links, mobil gestapelt) plus knappe
+    Inline-Hinweise direkt neben `adapters.*` (*deine Lösung hier einhängen* / *wire your code in here*)
+    und `uv run pytest ...` (*im Terminal ausführen (grün = korrekt)* / *run in terminal (green = passes)*).
+- Cache-Bump auf **v119** (`sw.js` zweimal, `index.html`, `README.md`).
+
 ## Fix & UX - 2026-12-19 - Audit-Fixes, kompakte Sidebar & verschachtelte 2-Course-Struktur (v118)
 
 - Status: abgeschlossen, auf Nutzerwunsch nach Voll-Audit von v117.

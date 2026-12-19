@@ -1239,21 +1239,25 @@
     .mission-item code { display: block; white-space: normal; overflow-wrap: anywhere; }
     /* .accordion-fact span styles the section label; reset it for the spans inside the problem map. */
     .problem-map span { display: inline; margin-bottom: 0; text-transform: none; letter-spacing: normal; }
-    .problem-map { display: grid; gap: .3rem; margin-top: .45rem; }
-    .problem-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: .3rem .7rem; padding: .35rem .5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+    .problem-map { display: grid; gap: .45rem; margin-top: .55rem; }
+    .problem-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: .35rem .75rem; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
     .problem-row code { display: inline; font-size: .8rem; overflow-wrap: anywhere; }
-    .problem-map .problem-title { display: block; color: var(--muted); font-size: .78rem; }
+    .problem-map .problem-title { display: block; margin-top: .12rem; color: var(--muted); font-size: .8rem; }
     .problem-map .problem-meta { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; font-size: .72rem; color: var(--muted); white-space: nowrap; }
     .problem-points { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); }
-    .problem-mode { border: 1px solid var(--border); border-radius: 999px; padding: .05rem .4rem; }
+    .problem-mode { border: 1px solid var(--border); border-radius: 999px; padding: .08rem .48rem; }
     .problem-total { margin-top: .5rem; color: var(--muted); font-size: .78rem; }
+    .problem-legend { margin: .4rem 0 .65rem; padding: .45rem .65rem; border-radius: 8px; background: color-mix(in srgb, var(--surface-2) 65%, transparent); border: 1px solid color-mix(in srgb, var(--border) 75%, transparent); color: var(--muted); font-size: .78rem; line-height: 1.48; }
+    .problem-legend strong { color: var(--text); font-weight: 650; }
     .outlook-heading { margin: 1rem 0 0; font-size: .95rem; }
-    .problem-map .problem-verify { grid-column: 1 / -1; display: grid; gap: .2rem; margin-top: .35rem; padding-top: .35rem; border-top: 1px dashed var(--border); }
-    .problem-map .problem-verify-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem; }
-    .problem-map .problem-verify-label { flex: none; min-width: 3.6rem; color: var(--muted); font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; }
-    .problem-map .problem-verify .button.small { padding: .18rem .5rem; font-size: .74rem; font-weight: 600; }
-    .problem-map .problem-verify code { font-size: .74rem; padding: .05rem .3rem; border-radius: 5px; background: var(--surface); border: 1px solid var(--border); user-select: all; }
-    @media (max-width: 540px) { .problem-row { grid-template-columns: minmax(0, 1fr); } .problem-meta { justify-content: flex-start; } }
+    .problem-map .problem-verify { grid-column: 1 / -1; display: grid; gap: .32rem; margin-top: .4rem; padding-top: .45rem; border-top: 1px dashed var(--border); }
+    .problem-map .problem-verify-row { display: grid; grid-template-columns: 7.8rem minmax(0, 1fr); align-items: baseline; gap: .25rem .65rem; }
+    .problem-map .problem-verify-label { color: var(--muted); font-family: var(--mono); font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+    .problem-map .problem-verify-val { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .5rem; min-width: 0; }
+    .problem-map .problem-verify-hint { color: var(--muted); font-size: .74rem; line-height: 1.35; }
+    .problem-map .problem-verify .button.small { padding: .2rem .55rem; font-size: .75rem; font-weight: 600; }
+    .problem-map .problem-verify code { font-size: .74rem; padding: .1rem .38rem; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); user-select: all; }
+    @media (max-width: 580px) { .problem-row { grid-template-columns: minmax(0, 1fr); } .problem-meta { justify-content: flex-start; } .problem-map .problem-verify-row { grid-template-columns: 1fr; gap: .18rem; } }
     .group-description { margin: 0; padding: .8rem .75rem; color: var(--muted); border-top: 1px solid var(--border); }
     .group-disclosure .collection-list { margin-inline: .75rem; }
     .filter-select { width: min(280px, 100%); }
@@ -1631,7 +1635,7 @@
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
   </style>
-  <script src="i18n-en.js?v=118"></script>
+  <script src="i18n-en.js?v=119"></script>
   <script src="config.js"></script>
   <script src="vendor/supabase.js"></script>
 </head>
@@ -7610,7 +7614,8 @@
         }).join("");
         return `<div class="accordion-fact"><span>${esc(group.assignment.label)} · ${esc(group.assignment.title)} — ${group.items.length} ${group.items.length===1?(english?"problem":"Problem"):(english?"problems":"Probleme")} · ${points} ${points===1?(english?"point":"Punkt"):(english?"points":"Punkte")}</span><div class="problem-map">${rows}</div><div class="accordion-actions"><button class="button ghost small" data-open-assignment="${group.assignment.id}">${english?"Open":"Öffnen"}: ${esc(group.assignment.label)} · ${esc(group.assignment.title)}</button></div></div>`;
       }).join("");
-      return `<section class="reading-section detail-section">${head}<p class="muted">${english?`All ${total} problems of the ${ASSIGNMENTS.length} handouts name the concepts they turn on. This is that same table read backwards: the problems you cannot finish without this concept. Names, points and test commands are quoted from the handout, so you can go from understanding straight to a green test. Orientation only — never a deadline, a schedule, or a completion gate.`:`Alle ${total} Probleme der ${ASSIGNMENTS.length} Handouts nennen die Konzepte, an denen sie hängen. Hier steht dieselbe Zuordnung rückwärts gelesen: die Probleme, die ohne dieses Konzept nicht fertig werden. Namen, Punkte und Testbefehle stammen wörtlich aus dem Handout, damit du vom Verstehen direkt zum grünen Test kommst. Nur Orientierung – nie ein Termin, ein Zeitplan oder ein Abschluss-Gate.`}</p><p class="problem-total">${problemCount} ${problemCount===1?(english?"problem":"Problem"):(english?"problems":"Probleme")} · ${pointTotal} ${english?"points":"Punkte"} · ${esc(groups.map(group=>group.assignment.label).join(", "))}</p>${blocks}</section>`;
+      const problemLegend=`<p class="problem-legend">${english?`<strong>How to read each card:</strong> each row is one subtask from the PDF handout. <strong>Adapter</strong> = wrapper function in the assignment repo where you wire up your own code · <strong>Test</strong> = terminal command that checks your code automatically (green = passes).`:`<strong>So liest du jede Karte:</strong> Jede Zeile ist eine Teilaufgabe aus dem PDF-Handout. <strong>Adapter</strong> = Schnittstellen-Funktion im Assignment-Repo, in die du deine eigene Lösung einhängst · <strong>Test</strong> = Terminalbefehl, der deinen Code automatisch prüft (grün = korrekt).`}</p>`;
+      return `<section class="reading-section detail-section">${head}<p class="muted">${english?`All ${total} problems of the ${ASSIGNMENTS.length} handouts name the concepts they turn on. This is that same table read backwards: the problems you cannot finish without this concept. Names, points and test commands are quoted from the handout, so you can go from understanding straight to a green test. Orientation only — never a deadline, a schedule, or a completion gate.`:`Alle ${total} Probleme der ${ASSIGNMENTS.length} Handouts nennen die Konzepte, an denen sie hängen. Hier steht dieselbe Zuordnung rückwärts gelesen: die Probleme, die ohne dieses Konzept nicht fertig werden. Namen, Punkte und Testbefehle stammen wörtlich aus dem Handout, damit du vom Verstehen direkt zum grünen Test kommst. Nur Orientierung – nie ein Termin, ein Zeitplan oder ein Abschluss-Gate.`}</p>${problemLegend}<p class="problem-total">${problemCount} ${problemCount===1?(english?"problem":"Problem"):(english?"problems":"Probleme")} · ${pointTotal} ${english?"points":"Punkte"} · ${esc(groups.map(group=>group.assignment.label).join(", "))}</p>${blocks}</section>`;
     }
     function conceptExamplePrimer(c,lectureId=""){
       const curatedFormulaId=conceptFormulaIds(c,lectureId)[0],inSprint=Boolean(appState.detail?.sprint&&isFoundationSprintConcept(c.id)),formula=byId(FORMULAS,curatedFormulaId||c.formulas?.[0]);
@@ -7684,27 +7689,28 @@
       const tests=String(p.tests||"").split(",").filter(Boolean);
       const concepts=(PROBLEM_CONCEPTS[`${assignmentId}:${p.id}`]||[]).filter(id=>id!==omitConceptId).map(id=>byId(CONCEPTS,id)).filter(Boolean);
       if(!adapters.length&&!tests.length&&!concepts.length)return"";
-      const rows=[];
+      const rows=[],isEn=currentLanguage==="en";
       // Understanding comes before verification, so the explanation sits above the adapter and test handles.
-      if(concepts.length)rows.push(`<span class="problem-verify-row"><span class="problem-verify-label">${omitConceptId?(currentLanguage==="en"?"Needs as well":"Braucht außerdem"):(currentLanguage==="en"?"Concept":"Konzept")}</span>${concepts.map(concept=>`<button class="button ghost small" data-open-concept="${concept.id}">${esc(concept.title)}</button>`).join("")}</span>`);
-      if(adapters.length)rows.push(`<span class="problem-verify-row"><span class="problem-verify-label">${currentLanguage==="en"?"Adapter":"Adapter"}</span>${adapters.map(name=>`<code data-no-i18n>adapters.${esc(name)}</code>`).join("")}</span>`);
-      if(tests.length)rows.push(`<span class="problem-verify-row"><span class="problem-verify-label">${currentLanguage==="en"?"Test":"Test"}</span>${tests.map(args=>`<code data-no-i18n>uv run pytest ${esc(args)}</code>`).join("")}</span>`);
+      if(concepts.length)rows.push(`<span class="problem-verify-row"><span class="problem-verify-label">${omitConceptId?(isEn?"Needs as well":"Braucht außerdem"):(isEn?"Concept":"Konzept")}</span><span class="problem-verify-val">${concepts.map(concept=>`<button class="button ghost small" data-open-concept="${concept.id}">${esc(concept.title)}</button>`).join("")}</span></span>`);
+      if(adapters.length)rows.push(`<span class="problem-verify-row"><span class="problem-verify-label">${isEn?"Adapter":"Adapter"}</span><span class="problem-verify-val">${adapters.map(name=>`<code data-no-i18n>adapters.${esc(name)}</code>`).join("")}<span class="problem-verify-hint">${isEn?"wire your code in here":"deine Lösung hier einhängen"}</span></span></span>`);
+      if(tests.length)rows.push(`<span class="problem-verify-row"><span class="problem-verify-label">${isEn?"Test":"Test"}</span><span class="problem-verify-val">${tests.map(args=>`<code data-no-i18n>uv run pytest ${esc(args)}</code>`).join("")}<span class="problem-verify-hint">${isEn?"run in terminal (green = passes)":"im Terminal ausführen (grün = korrekt)"}</span></span></span>`);
       return `<span class="problem-verify">${rows.join("")}</span>`;
     }
     function problemMapMarkup(assignmentId,scope){
       const problems=missionProblems(assignmentId,scope);
       if(!problems.length)return"";
-      const summary=problemEffortSummary(problems);
+      const summary=problemEffortSummary(problems),isEn=currentLanguage==="en";
       const rows=problems.map(p=>{
         const modes=problemModeLabels(p.modes).map(label=>`<span class="problem-mode">${esc(label)}</span>`).join("");
-        const points=p.points?`<span class="problem-points">${p.points} ${p.points===1?(currentLanguage==="en"?"point":"Punkt"):(currentLanguage==="en"?"points":"Punkte")}</span>`:"";
-        const gpu=p.gpu?`<span class="problem-mode">${p.gpu} ${currentLanguage==="en"?"GPU h":"GPU-Std."}</span>`:"";
+        const points=p.points?`<span class="problem-points">${p.points} ${p.points===1?(isEn?"point":"Punkt"):(isEn?"points":"Punkte")}</span>`:"";
+        const gpu=p.gpu?`<span class="problem-mode">${p.gpu} ${isEn?"GPU h":"GPU-Std."}</span>`:"";
         return `<div class="problem-row"><span><code data-no-i18n>${esc(p.id)}</code>${p.title?`<span class="problem-title" data-no-i18n>${esc(p.title)}</span>`:""}</span><span class="problem-meta">${modes}${gpu}${points}</span>${problemVerifyMarkup(assignmentId,p)}</div>`;
       }).join("");
-      const parts=[`${summary.count} ${currentLanguage==="en"?(summary.count===1?"problem":"problems"):(summary.count===1?"Problem":"Probleme")}`,`${summary.points} ${currentLanguage==="en"?"points":"Punkte"}`];
-      if(summary.gpu)parts.push(`${summary.gpu} ${currentLanguage==="en"?"GPU hours":"GPU-Stunden"}`);
-      const modeParts=[[summary.counts.c,currentLanguage==="en"?"code":"Code"],[summary.counts.w,currentLanguage==="en"?"write-up":"Schreiben"],[summary.counts.r,currentLanguage==="en"?"measure":"Messen"]].filter(entry=>entry[0]).map(entry=>`${entry[0]}× ${entry[1]}`);
-      return `<div class="problem-map">${rows}</div><p class="problem-total">${esc(parts.join(" · "))}${modeParts.length?` · ${esc(modeParts.join(", "))}`:""}</p>`;
+      const parts=[`${summary.count} ${isEn?(summary.count===1?"problem":"problems"):(summary.count===1?"Problem":"Probleme")}`,`${summary.points} ${isEn?"points":"Punkte"}`];
+      if(summary.gpu)parts.push(`${summary.gpu} ${isEn?"GPU hours":"GPU-Stunden"}`);
+      const modeParts=[[summary.counts.c,isEn?"code":"Code"],[summary.counts.w,isEn?"write-up":"Schreiben"],[summary.counts.r,isEn?"measure":"Messen"]].filter(entry=>entry[0]).map(entry=>`${entry[0]}× ${entry[1]}`);
+      const legend=`<p class="problem-legend">${isEn?`<strong>How to read each card:</strong> each row is one subtask from the PDF handout. <strong>Adapter</strong> = wrapper function where you wire up your own code · <strong>Test</strong> = terminal command that verifies your solution automatically.`:`<strong>So liest du jede Karte:</strong> Jede Zeile ist eine Teilaufgabe aus dem PDF-Handout. <strong>Adapter</strong> = Schnittstellen-Funktion, in die du deine Lösung einhängst · <strong>Test</strong> = Terminalbefehl, der deinen Code automatisch prüft.`}</p>`;
+      return `${legend}<div class="problem-map">${rows}</div><p class="problem-total">${esc(parts.join(" · "))}${modeParts.length?` · ${esc(modeParts.join(", "))}`:""}</p>`;
     }
     function assignmentEffortMarkup(a){
       const problems=(a.missions||[]).flatMap(mission=>missionProblems(a.id,mission.scope));
