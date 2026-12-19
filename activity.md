@@ -2,14 +2,43 @@
 
 Iteration Counter: 81
 
-## v202 - 2026-12-19 - Die veroeffentlichte Linie (v115/v116) und die Lernkette (v201) zusammengefuehrt
+## v202 - 2026-12-19 - Zwei Linien zusammengefuehrt, zwei Wege in der Navigation, Bruecke vom Paper zu A1
 
-- Status: in Arbeit. Geplanter Lauf, Zaehler 80 -> 81.
+- Status: abgeschlossen. Geplanter Lauf, Zaehler 80 -> 81. Branch `claude/sharp-nash-659b5a`, nicht gepusht.
 - **Ausgangslage:** `main` und `origin/main` standen auf `5a95cf5` (Cache v116). Diese Linie wurde am 19.12.
   auf `781cdad` (v114) gebaut und kennt die 131 Commits der Lernkette bis `1427e88` (v201) nicht: regulaerer
   Pfad, Shortcut mit vier Etappen, 12 Labs, alle Korrekturen seit Oktober. Umgekehrt fehlte der Kette der
-  vertonte Attention-Explainer.
-- **Merge** auf `claude/sharp-nash-659b5a`, drei Konflikte, alle drei nur die Cache-Nummer.
+  vertonte Attention-Explainer. Im Haupt-Checkout lag dazu uncommittet eine v117 mit neuer Navigation.
+- **Merge** (`101b0dd`), drei Konflikte, alle drei nur die Cache-Nummer. `main` laesst sich danach per
+  Fast-Forward auf diesen Branch setzen.
+- **Navigation v117 uebernommen** (aus dem Haupt-Checkout gelesen, dort nichts geaendert) und an die Kette
+  angepasst: „1 · Shortcut-Weg", „2 · Langer Weg", „Allgemein · Beide Wege". v117 kannte den regulaeren Pfad
+  und die vier Etappen nicht; sie waeren nur noch per Adresse erreichbar gewesen.
+- **Annahme des Laufs:** Der Shortcut-Weg ist Video -> Bruecke -> zehn Steps -> vier Etappen, der regulaere Pfad
+  (80/20) gehoert zum langen Weg. Der letzte Step fuehrt zu Etappe 1, Lecture 1 bleibt als zweiter Knopf.
+- **Inhaltliche Luecke, die erst durch die Zusammenfuehrung sichtbar wurde:** Das Video lehrt den Transformer
+  von 2017, A1 baut acht Teile davon anders, und keine Seite sagte das. Wer Kapitel 7 nachbaut, schreibt
+  Post-Norm, und der Test zu `transformer_block` schlaegt fehl. Neue Seite `#detail/guide/paper-2017`
+  „Vom Paper 2017 zu deinem A1-Block": fuenf Teile bleiben, acht aendern sich, je mit Konzept, Videokapitel,
+  Handout-Problem und Testbefehl; dazu die Blockgroesse (4.199.936 gegen 3.113.984 Parameter, 96,6 % der
+  Differenz ist die Cross-Attention) und vier Fragen mit Musterloesung. Verlinkt vom Dashboard, von der
+  Seitenleiste, vom Ende des Videos, aus der Suche und von `transformer-block` und `pre-post-norm`.
+- **Explainer korrigiert:** Die EN-FR-Karte legte nahe, 41,0 BLEU schlage die Ensembles; das beste liegt bei
+  41,29 (Tabelle 2). „Dieselbe Wortmenge" stimmte wegen der/den nicht. Von Hand gesetzte Gewichte (Kapitel 2, 4,
+  6, Anfang von 8) sind jetzt als Veranschaulichung gekennzeichnet. Die Schlusszeile nennt, was seit 2017 neu ist,
+  statt Modellnamen. Deutsche Dezimalkommas. Die Untertitel werden nur noch bei einer Aenderung neu geschrieben
+  (vorher alle 90 ms, ein Screenreader begann jedes Mal von vorn), und die Leertaste drueckt einen fokussierten
+  Knopf, statt das Video zu starten.
+- **Guards:** `two-path navigation`, `paper bridge`, `attention explainer` (die Videoseite hatte keinen).
+  45 Mutationen, 0 entkommen, 0 inert, Kontrolle vorher und nachher gruen.
+- **Suite schneller:** `sliceDeclaration` und `declarationStart` durchsuchten je Lab-Render die ganze `index.html`
+  neu. Ihre Antworten werden jetzt gemerkt; dieselben 169 OK-Zeilen, rund 270 statt 470 s je Prozess (acht
+  Prozesse nebeneinander gemessen).
+- **Offen:** (1) Kein Browsertest, der Vorschau-Server war in diesem Lauf nicht freigegeben; geprueft ist
+  headless in DE und EN, nicht das Aussehen. (2) Drei Saetze im Sprechertext sind ungenau und brauchen eine neue
+  Aufnahme: Kapitel 8 („uebertraf bisherige Ensembles deutlich" gilt nur fuer EN-DE), Kapitel 5 („dieselbe
+  Wortmenge"), Kapitel 3 („grosse Vektoren" statt vieler Komponenten). Die Brueckenseite stellt Kapitel 3
+  in ihrer dritten Frage richtig. (3) Push auf `main` und die Adresse im Autorfeld von `4f32f62`: Entscheidung beim Nutzer.
 - Cache-Bump auf **v178** (sw.js zweimal, index.html, README).
 
 ## Review & Fix - 2026-12-19 - Vollstaendiger Repo- und Shortcut-Audit (v116)

@@ -39,7 +39,15 @@ function readConstant(name) {
 
 // Returns the raw text of a top-level `const NAME = ...;` or `function NAME(...) {...}` declaration,
 // so a guard can rerun the app's own code instead of a copy that may silently drift away from it.
+// The lab sweeps ask for the same few hundred names of `source` tens of thousands of times, and each
+// answer costs a search through the whole file, so the answers for `source` are kept.
+const keptSlices = new Map(), keptStarts = new Map();
 function sliceDeclaration(text, name) {
+  if (text !== source) return findDeclaration(text, name);
+  if (!keptSlices.has(name)) keptSlices.set(name, findDeclaration(text, name));
+  return keptSlices.get(name);
+}
+function findDeclaration(text, name) {
   // `const NAME =` and `const NAME={` are the same declaration; matching only the spaced
   // form made a constant written without one look absent, with a "not found" error
   // instead of a hit. CORE_UI_TRANSLATIONS is written that way.
@@ -7998,12 +8006,14 @@ console.log(`causal-invariance OK: ${cmValues} values, A1's own first trace made
 // Declarations enter the sandbox in source order: only functions hoist, so a const that
 // another const reads has to be initialised before it is read.
 function declarationStart(name) {
+  if (keptStarts.has(name)) return keptStarts.get(name);
   const spacedIndex = source.indexOf(`const ${name} =`);
   const tightIndex = source.indexOf(`const ${name}=`);
   const functionIndex = source.indexOf(`function ${name}(`);
   const found = [spacedIndex, tightIndex, functionIndex].filter(index => index >= 0);
   if (!found.length) throw new Error(`render coverage: no declaration for ${name}`);
-  return Math.min(...found);
+  keptStarts.set(name, Math.min(...found));
+  return keptStarts.get(name);
 }
 // `prose: false` drops every translated string and leaves only what the lab computed --
 // the two labs whose prose talks *about* NaN then stop colliding with a NaN that is a value.
@@ -42169,4 +42179,253 @@ ${sliceDeclaration(source, "expNum")}
   }
 
   console.log(`zero-stage-evidence OK: ${zevChecks + zevCells + zevScreenCells} checks -- ${zevCells} quantities over ${zevStates.length} control settings against exact rational arithmetic (BigInt, no float) on a per-stage table written independently of the lab's own; slide 25's four printed figures reproduced at the lab's slide-25 setting in the deck's own spelling (6.66.. truncated, 16 / 24.62 / 53.33 rounded) together with both columns of its formula cell, and A2's row read out of shard-ledger's own printed ledger rather than typed again; THE THEOREM in both directions -- the set of stages at which swapping weights and gradients is visible is exactly {z2} when b_p != b_g and G > 1 (${2 * 4 * 3} states) and empty otherwise (${75 - 2 * 4 * 3} states), with the closed form (b_g - b_p)(1 - 1/G) equal to the measured gap at every one of them; the ceiling ratio proved free of G and of the optimizer state and proved to follow b_g/b_p, the budget proved to move every absolute figure and no ratio, and the drift proved to grow strictly with G toward |b_g/b_p - 1| without reaching it, in the direction the sign of b_g - b_p dictates; ${zevScreenCells} cells read back off the screen in both languages, the card's corrected pitfall held against the figures the lab computes, three keyed answers earned from the measured sets, and 4 fixtures`);
+}
+
+// ---- two paths: the sidebar regroups the views, and none of them may fall out (v202) ----------------
+// The grouped sidebar was written against a version that knew neither the regular path nor the four
+// stages. A view nobody lists stays reachable by its address only, and nothing else would notice.
+const pbRealm = language => {
+  const script = source.slice(source.indexOf("<script>") + 8, source.lastIndexOf("</script>")).replace(/\n\s*init\(\);\s*$/u, "\n");
+  const make = id => ({ id, value: "", innerHTML: "", textContent: "", hidden: false, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    addEventListener() {}, removeEventListener() {}, setAttribute() {}, getAttribute: () => null, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, focus() {}, scrollIntoView() {} });
+  const registry = new Map(), store = new Map([["cs336-language-v1", language]]);
+  const doc = { documentElement: make("html"), body: make("body"), head: make("head"), visibilityState: "visible", title: "", getElementById(id) { if (!registry.has(id)) registry.set(id, make(id)); return registry.get(id); },
+    querySelector: () => make("q"), querySelectorAll: () => [], createElement: tag => make(tag), createTreeWalker: () => ({ nextNode: () => null }), addEventListener() {}, removeEventListener() {} };
+  const storage = { getItem: key => (store.has(key) ? store.get(key) : null), setItem: (key, value) => store.set(key, String(value)), removeItem: key => store.delete(key), clear: () => store.clear(), key: () => null, get length() { return store.size; } };
+  const win = { document: doc, localStorage: storage, sessionStorage: storage, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }),
+    location: { href: "http://localhost/", hash: "", search: "", pathname: "/", origin: "http://localhost", replace() {}, assign() {} }, history: { pushState() {}, replaceState() {}, state: null },
+    navigator: { onLine: true, serviceWorker: { register: () => Promise.resolve() }, language }, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+    fetch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({}), text: () => Promise.resolve("") }), MutationObserver: class { observe() {} disconnect() {} }, IntersectionObserver: class { observe() {} disconnect() {} unobserve() {} },
+    Node: { ELEMENT_NODE: 1, TEXT_NODE: 3 }, NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4 }, crypto: { randomUUID: () => "0", getRandomValues: array => array } };
+  const box = { ...win, window: win, console, TextEncoder, TextDecoder };
+  box.globalThis = box;
+  runInNewContext(englishSource, box, { filename: "i18n-en.js" });
+  runInNewContext(`${script}\nglobalThis.__PB={go:(view,detail)=>{appState.view=view;appState.detail=detail},nav:renderNav,dash:renderDashboard,detail:renderDetail,sprint:foundationSprintIds,counts:paperBridgeCounts,bridge:PAPER_BRIDGE,guides:GUIDE_PAGES,normalize:normalizeReadingPosition,hash:routeHash,route:value=>{location.hash=value;return routeFromLocation()},stages:SHORTCUT_PATH.stages.length,labs:LABS.length,problems:HANDOUT_PROBLEMS,deciding:PROBLEM_CONCEPTS};`, box, { filename: "index.html script" });
+  const html = (id, view, detail, render) => { box.__PB.go(view, detail); box.__PB[render](); return doc.getElementById(id).innerHTML; };
+  return { ...box.__PB, html };
+};
+const pbRealms = { de: pbRealm("de"), en: pbRealm("en") };
+{
+  const fail = message => { throw new Error(`two-path navigation: ${message}`); };
+  let checks = 0;
+  for (const locale of ["de", "en"]) {
+    const realm = pbRealms[locale], nav = realm.html("navList", "dashboard", null, "nav");
+    for (const [id] of base.nav) {
+      const hits = nav.split(`data-nav="${id}"`).length - 1;
+      if (hits !== 1) fail(`${locale}: the sidebar lists the view "${id}" ${hits} times instead of once -- a view missing here is only reachable by typing its address`);
+      checks++;
+    }
+    const steps = [...nav.matchAll(/data-sprint-step="(\d+)" data-concept-id="([^"]+)"/gu)].map(hit => hit[2]);
+    if (JSON.stringify(steps) !== JSON.stringify([...realm.sprint()])) fail(`${locale}: the numbered steps are not the foundations module in its order`);
+    const order = ["attention-explainer.html", 'data-guide-step="paper-2017"', 'data-sprint-step="1"', 'data-nav="shortcut"', 'data-nav="path"'].map(needle => nav.indexOf(needle));
+    if (order.some((at, index) => at < 0 || (index && at < order[index - 1]))) fail(`${locale}: path 1 must run video, paper page, steps, stages, and only then path 2 (positions ${order.join(", ")})`);
+    const dash = realm.html("view-dashboard", "dashboard", null, "dash");
+    for (const needle of [`${Object.keys(base.lectureGuides).length} Lectures · ${base.labs.length} Labs`, `Video + ${steps.length} Steps + ${realm.stages} ${locale === "en" ? "stages" : "Etappen"}`, 'data-go="quick"', 'data-go="shortcut"', 'data-go="path"', 'href="#detail/guide/paper-2017"'])
+      if (!dash.includes(needle)) fail(`${locale}: the dashboard does not show "${needle}"`);
+    // the last numbered step hands over to the stages and keeps the door to lecture 1
+    const last = realm.html("view-detail", "detail", { type: "concept", id: steps[steps.length - 1], sprint: true }, "detail"), tail = last.slice(last.lastIndexOf("detail-pagination"));
+    if (!tail.includes('href="#shortcut"') || !tail.includes('data-open-lecture="l01"')) fail(`${locale}: the last step has to offer both the four stages and Lecture 1`);
+    const side = (realm.html("navList", "detail", { type: "concept", id: steps[steps.length - 1], sprint: true }, "nav"), realm.html("sidebarContext", "detail", { type: "concept", id: steps[steps.length - 1], sprint: true }, "nav"));
+    if (!side.includes('href="#shortcut"')) fail(`${locale}: the sidebar box of the last step does not lead on to the stages`);
+    checks += 10;
+  }
+  console.log(`two-path navigation OK: ${checks} checks -- every view of NAV_ITEMS stands in the grouped sidebar exactly once in both languages, path 1 runs video, paper page, ten steps, four stages, and the counts on the dashboard are the counted ones`);
+}
+
+// ---- paper bridge: what the 2017 video and A1 share, and what they do not (v202) ---------------------
+{
+  const fail = message => { throw new Error(`paper bridge: ${message}`); };
+  const { bridge, counts, problems, deciding } = pbRealms.de;
+  let checks = 0;
+  const exactlyBoth = (owner, value) => { for (const locale of ["de", "en"]) if (typeof value?.[locale] !== "string" || !value[locale].trim()) fail(`${owner}.${locale} is empty`); if (value.de === value.en && !["Bias", "Embedding", "Training", "Position"].includes(value.de)) fail(`${owner}: the same text stands in both languages`); if (/[äöüßÄÖÜ„]/u.test(value.en)) fail(`${owner}: the English text holds German: "${value.en}"`); checks += 3; };
+  // Every row hangs on a problem of the handout; its concept has to be one that decides that problem.
+  // Two rows are a judgement the mapping does not carry, so they are named here: the problem where the
+  // place of the norm is written is the block, while the concept decides the ablation after it.
+  const judged = new Set(["a1:embedding>embeddings", "a1:transformer_block>pre-post-norm"]);
+  for (const item of [...bridge.same, ...bridge.changed]) {
+    exactlyBoth("row", item.t);
+    if (!base.concepts.some(concept => concept.id === item.concept)) fail(`unknown concept ${item.concept}`);
+    if (!problems[item.problem]) fail(`unknown handout problem ${item.problem}`);
+    if (!deciding[item.problem].includes(item.concept) && !judged.has(`${item.problem}>${item.concept}`)) fail(`${item.concept} does not decide ${item.problem}`);
+    checks += 3;
+  }
+  for (const item of bridge.changed) for (const field of ["paper", "a1", "code"]) exactlyBoth(`${item.t.de}.${field}`, item[field]);
+  for (const item of bridge.checks) { exactlyBoth("question", item.q); exactlyBoth("answer", item.a); }
+  // Lecture 3 names four differences and the handout adds the rest; each is pinned to the phrase that
+  // carries its direction, because a row with its two columns swapped reads just as smoothly.
+  const directions = [
+    ["Aufbau", /^6 Encoder- und 6 Decoder-Blöcke\./u, /^Nur Decoder/u], ["Platz der Norm", /^Post-Norm: Norm\(x \+ F\(x\)\)/u, /^Pre-Norm: x \+ F\(Norm\(x\)\)/u],
+    ["Art der Norm", /^LayerNorm: Mittelwert abziehen/u, /^RMSNorm: nur durch den quadratischen Mittelwert/u], ["Position", /^Sinus- und Kosinuswerte.*addiert/u, /^RoPE dreht Q und K/u],
+    ["Feed-Forward-Netz", /^Zwei Matrizen mit ReLU.*4 · d_model/u, /^SwiGLU: drei Matrizen.*8\/3 · d_model/u], ["Bias", /b₁ und b₂/u, /^Keine lineare Schicht und keine Norm/u],
+    ["Embedding", /teilen sich eine Matrix.*√d_model/u, /^Zwei getrennte Matrizen, kein Faktor/u], ["Training", /^Adam mit.*1\/√Schritt.*Dropout 0,1.*Label Smoothing 0,1/u, /^AdamW mit.*Kosinus/u]
+  ];
+  const directionsEn = [[/^6 encoder and 6 decoder/u, /^Decoder only/u], [/^Post-norm: Norm\(x \+ F\(x\)\)/u, /^Pre-norm: x \+ F\(Norm\(x\)\)/u], [/^LayerNorm: subtract the mean/u, /^RMSNorm: only divide/u], [/^Sine and cosine.*added/u, /^RoPE rotates Q and K/u],
+    [/^Two matrices with a ReLU.*4 · d_model/u, /^SwiGLU: three matrices.*8\/3 · d_model/u], [/b₁ and b₂/u, /^No linear layer and no norm/u], [/share one matrix.*√d_model/u, /^Two separate matrices, no factor/u], [/^Adam with.*1\/√step.*dropout 0\.1.*label smoothing 0\.1/u, /^AdamW with.*cosine/u]];
+  if (bridge.changed.length !== directions.length) fail(`${bridge.changed.length} rows against ${directions.length} pinned ones`);
+  bridge.changed.forEach((item, index) => {
+    const [title, paper, a1] = directions[index], [paperEn, a1En] = directionsEn[index];
+    if (item.t.de !== title || !paper.test(item.paper.de) || !a1.test(item.a1.de)) fail(`row ${index + 1} (${item.t.de}) no longer states ${title} in the right column`);
+    if (!paperEn.test(item.paper.en) || !a1En.test(item.a1.en)) fail(`row ${index + 1} (${item.t.en}) has the wrong side in English`);
+    checks += 2;
+  });
+
+  // The block sizes a second way: as a list of tensors, not as the closed formulas the page uses.
+  const d = 512, heads = 8, size = shapes => shapes.reduce((sum, shape) => sum + shape.reduce((a, b) => a * b, 1), 0);
+  const attention = [...Array(heads)].flatMap(() => [[d, d / heads], [d, d / heads], [d, d / heads]]).concat([[d, d]]);
+  const layerNorm = [[d], [d]], rmsNorm = [[d]];
+  const want = { paper: { self: size(attention), cross: size(attention), ffn: size([[d, 2048], [2048], [2048, d], [d]]), norm: size([layerNorm, layerNorm, layerNorm].flat()) }, a1: { self: size(attention), cross: 0, ffn: size([[1344, d], [d, 1344], [1344, d]]), norm: size([rmsNorm, rmsNorm].flat()) } };
+  const got = counts();
+  for (const side of ["paper", "a1"]) {
+    for (const part of ["self", "cross", "ffn", "norm"]) { if (got[side][part] !== want[side][part]) fail(`${side}.${part} is ${got[side][part]}, the tensor list gives ${want[side][part]}`); checks++; }
+    const total = want[side].self + want[side].cross + want[side].ffn + want[side].norm;
+    if (got[side].total !== total) fail(`${side} total is ${got[side].total} instead of ${total}`);
+    checks++;
+  }
+  if (1344 % 64 || Math.abs(8 * d / 3 - 1344) > 32) fail("1344 is not the multiple of 64 nearest to 8/3 · 512");
+  const gap = got.paper.total - got.a1.total, ffnGap = got.paper.ffn - got.a1.ffn;
+  if (got.paper.cross / gap < .95) fail("the cross-attention is not almost the whole difference");
+  if (Math.abs(ffnGap) / got.paper.ffn > .02) fail("SwiGLU does not cost about as much as the old network");
+  if (2 * 4 !== 3 * 8 / 3) fail("8 · d² is not the common size");
+  checks += 4;
+
+  // Question 2, run: bare self-attention moves its outputs along with its inputs, a causal one does not.
+  const attend = (x, causal) => x.map((q, i) => { const w = x.map((k, j) => (causal && j > i ? 0 : Math.exp(q[0] * k[0] + q[1] * k[1]))), s = w.reduce((a, b) => a + b, 0); return [0, 1].map(c => x.reduce((sum, v, j) => sum + w[j] / s * v[c], 0)); });
+  const x = [[.3, 1], [-.7, .2], [1.1, -.4]], order = [2, 0, 1], permuted = order.map(i => x[i]);
+  const drift = causal => { const plain = attend(x, causal), moved = attend(permuted, causal); return Math.max(...order.flatMap((from, to) => [0, 1].map(c => Math.abs(moved[to][c] - plain[from][c])))); };
+  if (drift(false) > 1e-12) fail("without a mask, permuting the input does not just permute the output");
+  if (drift(true) < .05) fail("a causal mask leaves the permutation invisible after all, so the answer to question 2 is wrong");
+  // Question 3, run: the variance of q·k over every sign pattern is the number of components.
+  for (const dk of [2, 4, 6]) {
+    let sum = 0, n = 0;
+    for (let bits = 0; bits < 1 << (2 * dk); bits++) { let dot = 0; for (let c = 0; c < dk; c++) dot += (bits >> c & 1 ? 1 : -1) * (bits >> (dk + c) & 1 ? 1 : -1); sum += dot * dot; n++; }
+    if (sum / n !== dk) fail(`Var(q·k) is ${sum / n} for d_k = ${dk}`);
+    checks++;
+  }
+  const answer = index => bridge.checks[index].a;
+  for (const [index, de, en] of [[0, "Nicht an den Shapes", "Not from the shapes"], [1, "Nicht streng.", "Not strictly."], [2, "dann hat q·k die Varianz d_k und streut mit √d_k", "then q·k has variance d_k and spreads with √d_k"], [2, "√64 = 8", "√64 = 8"], [3, "Kaum.", "Hardly."], [3, "ebenfalls 8 · d²", "make 8 · d² as well"]])
+    if (!answer(index).de.includes(de) || !answer(index).en.includes(en)) fail(`answer ${index + 1} lost "${de}"`);
+  checks += 8;
+
+  // The rendered page, and the ways to it.
+  for (const locale of ["de", "en"]) {
+    const realm = pbRealms[locale], page = realm.html("view-detail", "detail", { type: "guide", id: "paper-2017" }, "detail");
+    const esc = text => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    if (/undefined|NaN|\[object/u.test(page)) fail(`${locale}: the page prints a broken value`);
+    for (const item of bridge.changed) for (const field of ["t", "paper", "a1", "code"]) { const text = locale === "en" ? item[field].en : item[field].de, other = locale === "en" ? item[field].de : item[field].en; if (!page.includes(esc(text))) fail(`${locale}: "${text}" is not on the page`); if (text !== other && other.length > 12 && page.includes(esc(other))) fail(`${locale}: "${other}" is on the wrong page`); checks++; }
+    const grouped = value => (locale === "de" ? String(value).replace(/\B(?=(\d{3})+$)/gu, ".") : String(value).replace(/\B(?=(\d{3})+$)/gu, ","));
+    for (const part of ["self", "ffn", "total"]) for (const side of ["paper", "a1"]) if (!page.includes(`<td>${grouped(want[side][part] ?? got[side][part])}</td>`)) fail(`${locale}: ${side}.${part} is not in the table`);
+    if (!page.includes(`<td>−${grouped(gap)}</td>`)) fail(`${locale}: the difference has to stand as −${grouped(gap)}, A1 minus paper`);
+    for (const item of bridge.changed) if (!page.includes(`attention-explainer.html?ch=${item.chapter}&lang=${locale}`) || !page.includes(`data-open-concept="${item.concept}"`)) fail(`${locale}: the row ${item.t.de} lost its links`);
+    for (const id of ["transformer-block", "pre-post-norm"]) if (!realm.html("view-detail", "detail", { type: "concept", id }, "detail").includes('href="#detail/guide/paper-2017"')) fail(`${locale}: the page ${id} does not link the bridge`);
+    const missing = realm.html("view-detail", "detail", { type: "guide", id: "nope" }, "detail");
+    if (missing.includes("paper-bridge-row")) fail(`${locale}: an unknown guide id still renders the page`);
+    checks += 14;
+  }
+  const hash = pbRealms.de.hash("detail", { type: "guide", id: "paper-2017" }), back = pbRealms.de.route(hash);
+  if (hash !== "#detail/guide/paper-2017" || back.detail?.type !== "guide" || back.detail.id !== "paper-2017") fail("the address does not round-trip");
+  const stored = pbRealms.de.normalize({ view: "detail", detail: { type: "guide", id: "paper-2017" }, updatedAt: "2026-12-19T00:00:00.000Z" });
+  if (stored?.detail?.type !== "guide") fail("the reading position forgets the page, so a reload would land elsewhere");
+  if (pbRealms.de.normalize({ view: "detail", detail: { type: "guide", id: "nope" }, updatedAt: "2026-12-19T00:00:00.000Z" })) fail("an unknown guide survives as a reading position");
+  checks += 4;
+  console.log(`paper bridge OK: ${checks} checks -- ${bridge.same.length} parts that carry over and ${bridge.changed.length} that A1 builds differently, each held by its column in both languages and by a handout problem its concept decides; the block sizes re-derived from a list of tensors (${grouped3(got.paper.total)} against ${grouped3(got.a1.total)}, cross-attention ${(100 * got.paper.cross / gap).toFixed(1)} % of the gap), and the two claims about masks and variance run rather than quoted`);
+  function grouped3(value) { return value.toLocaleString("en-US"); }
+}
+
+// ---- attention explainer: the narrated page had no guard at all (v202) ---------------------------------
+// Its own arithmetic is recomputed from q and k, every chapter is drawn in both languages against a
+// recording canvas, and the length of each audio file is read off the file.
+{
+  const fail = message => { throw new Error(`attention explainer: ${message}`); };
+  const { stat } = await import("node:fs/promises");
+  const page = await readFile(path.join(root, "attention-explainer.html"), "utf8");
+  const manifestSource = await readFile(path.join(root, "assets/attention-explainer/manifest.js"), "utf8");
+  const holder = {}; runInNewContext(manifestSource, { window: holder });
+  const manifest = holder.ATTENTION_EXPLAINER_MANIFEST;
+  let checks = 0;
+  if (manifest.chapters.length !== 8) fail(`${manifest.chapters.length} chapters, while the page and the app say eight`);
+
+  const total = { de: 0, en: 0 };
+  for (const chapter of manifest.chapters) for (const locale of ["de", "en"]) {
+    const info = chapter[locale], cues = info.cues;
+    if (cues[0].start !== 0 || Math.abs(cues[cues.length - 1].end - info.duration) > .01) fail(`${chapter.id}.${locale}: the captions do not cover the chapter`);
+    for (let i = 1; i < cues.length; i++) if (Math.abs(cues[i].start - cues[i - 1].end) > .001 || cues[i].end <= cues[i].start) fail(`${chapter.id}.${locale}: a gap or overlap before caption ${i + 1}`);
+    const bytes = (await stat(path.join(root, info.audio))).size;
+    if (Math.abs(bytes / 6000 - info.duration) > .05) fail(`${chapter.id}.${locale}: the file holds ${(bytes / 6000).toFixed(2)} s at 48 kbit/s, the manifest says ${info.duration} s`);
+    total[locale] += info.duration; checks += 3;
+  }
+  for (const locale of ["de", "en"]) if (Math.abs(total[locale] - manifest.totalDuration[locale]) > .01 || Math.abs(total[locale] - 280) > 10) fail(`${locale}: ${total[locale]} s is not the 4:40 the app promises`);
+
+  const math = manifest.mathExample, scale = Math.sqrt(math.q.length);
+  if (math.dk !== math.q.length || math.scale !== scale) fail("d_k is not the number of components of q");
+  const dots = math.candidates.map(item => item.k.reduce((sum, value, index) => sum + value * math.q[index], 0)), exps = dots.map(dot => Math.exp(dot / scale)), mass = exps.reduce((a, b) => a + b, 0);
+  math.candidates.forEach((item, index) => { if (item.dot !== dots[index] || item.scaled !== dots[index] / scale || Math.abs(item.exp - exps[index]) > .005 || Math.abs(item.weight - exps[index] / mass) > .00005) fail(`candidate ${index + 1} does not follow from q and k`); checks += 4; });
+
+  // One frame of the real page at a given address. The caption writes are counted, because the caption is a
+  // live region: rewriting it with the same text makes a screen reader start over.
+  const script = page.slice(page.lastIndexOf("<script>") + 8, page.lastIndexOf("</script>"));
+  const frame = (locale, chapter, time, act = null) => {
+    const drawn = [], writes = new Map(), elements = new Map(), listeners = {};
+    let queued = null;
+    const ctx = new Proxy({ measureText: text => ({ width: String(text).length * 7 }), fillText: text => drawn.push(String(text)), createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) }, { get: (target, key) => (key in target ? target[key] : () => {}), set: () => true });
+    const make = id => { let text = "", html = ""; const own = {}; return { id, style: {}, dataset: {}, hidden: false, tagName: "DIV", classes: new Set(),
+      get textContent() { return text; }, set textContent(value) { text = String(value); writes.set(id, (writes.get(id) || 0) + 1); }, get innerHTML() { return html; }, set innerHTML(value) { html = String(value); writes.set(id, (writes.get(id) || 0) + 1); },
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, appendChild() {}, querySelectorAll: () => [], focus() {}, closest(selector) { return selector.includes("button") && /Btn$/u.test(id) ? this : null; },
+      addEventListener(type, fn) { own[type] = fn; }, fire(type, event = {}) { own[type]?.({ target: this, preventDefault() {}, ...event }); }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 510 }), getContext: () => ctx }; };
+    const get = id => { if (!elements.has(id)) elements.set(id, make(id)); return elements.get(id); };
+    const doc = { documentElement: make("html"), getElementById: get, createElement: tag => make(tag), addEventListener: (type, fn) => { listeners[type] = fn; }, fullscreenElement: null };
+    const win = { ATTENTION_EXPLAINER_MANIFEST: manifest, devicePixelRatio: 1 };
+    const box = { window: win, document: doc, location: { search: `?lang=${locale}&ch=${chapter}&t=${time}` }, URLSearchParams, localStorage: { getItem: () => null, setItem() {} }, ResizeObserver: class { observe() {} }, requestAnimationFrame: fn => { queued = fn; }, console,
+      Audio: class { constructor() { this.paused = true; this.readyState = 4; this.currentTime = 0; } addEventListener() {} load() {} pause() {} play() { return Promise.resolve(); } } };
+    runInNewContext(script, box, { filename: "attention-explainer.html" });
+    let now = 1000; const tick = () => { const fn = queued; queued = null; fn(now); now += 100; };
+    tick();
+    if (act) act({ tick, get, listeners, writes });
+    return { drawn, get, writes };
+  };
+  const texts = { de: new Set(), en: new Set() };
+  for (const locale of ["de", "en"]) manifest.chapters.forEach((chapter, index) => chapter[locale].cues.forEach((cue, at) => {
+    for (const share of [.2, .97]) {
+      const { drawn, get } = frame(locale, index + 1, cue.start + (cue.end - cue.start) * share);
+      if (drawn.length < 5) fail(`${chapter.id}.${locale}: caption ${at + 1} draws almost nothing`);
+      for (const text of drawn) {
+        texts[locale].add(text);
+        if (/undefined|NaN|Infinity/u.test(text)) fail(`${chapter.id}.${locale}: draws "${text}"`);
+        if (locale === "de" && /\d\.\d/u.test(text)) fail(`${chapter.id}.de: "${text}" writes a decimal point`);
+        if (locale === "en" && /\d,\d/u.test(text) && !/^K=\[/u.test(text)) fail(`${chapter.id}.en: "${text}" writes a decimal comma`);
+      }
+      const note = get("illustrativeNote").textContent, wants = ["self-attention", "multi-head", "masking"].includes(chapter.id) || (chapter.id === "action" && at < 3);
+      if (Boolean(note) !== wants) fail(`${chapter.id}.${locale}: caption ${at + 1} ${wants ? "shows hand-picked numbers without saying so" : "calls computed or quoted numbers illustrative"}`);
+      if (note && !(locale === "de" ? /nicht aus einem trainierten Modell/u : /not from a trained model/u).test(note)) fail(`${locale}: the note lost its point`);
+      checks += drawn.length + 1;
+    }
+  }));
+  // Table 2 of the paper: 28.4 beats the best ensemble on EN-DE, 41.0 does not on EN-FR.
+  const cards = { de: [["28,4", "+2,0 über dem besten Ensemble (26,36)"], ["41,0", "Einzelmodell · bestes Ensemble: 41,29"]], en: [["28.4", "+2.0 above the best ensemble (26.36)"], ["41.0", "Single model · best ensemble: 41.29"]] };
+  if (!(28.4 > 26.36 && Math.abs(28.4 - 26.36 - 2) < .05 && 41.0 < 41.29)) fail("the comparison behind the two cards does not hold");
+  for (const locale of ["de", "en"]) for (const pair of cards[locale]) for (const text of pair) { if (!texts[locale].has(text)) fail(`${locale}: the result cards do not draw "${text}"`); checks++; }
+  for (const [locale, words] of [["de", ["Pre-Norm", "RMSNorm", "RoPE", "SwiGLU"]], ["en", ["pre-norm", "RMSNorm", "RoPE", "SwiGLU"]]]) if (![...texts[locale]].some(text => words.every(word => text.includes(word)))) fail(`${locale}: the closing line no longer names what changed since 2017`);
+  if (![...texts.de].some(text => text.includes("nur „den“ verrät, wer gejagt wird"))) fail("de: the word-order example again claims identical words, although der/den differ");
+
+  // Standing still, nothing may be written twice; a focused button keeps its space key; the end leads on.
+  frame("de", 3, 5, ({ tick, writes }) => { const before = writes.get("captionBar"); tick(); tick(); tick(); if (writes.get("captionBar") !== before) fail("the caption is rewritten although its text did not change"); if ((writes.get("playPauseIcon") || 0) > 1) fail("the play icon is rebuilt while standing still"); checks += 2; });
+  frame("de", 3, 5, ({ get, listeners }) => {
+    let prevented = 0; const press = target => listeners.keydown({ key: " ", target, preventDefault: () => prevented++ });
+    press(get("chaptersBtn")); if (prevented) fail("space on a focused button starts the video instead of pressing the button");
+    press(get("stage")); if (prevented !== 1) fail("space no longer plays and pauses"); checks += 2;
+  });
+  for (const locale of ["de", "en"]) frame(locale, 8, manifest.chapters[7][locale].duration - .3, ({ tick, get }) => {
+    if (!get("nextPageLink").hidden) fail("the way on shows before the video has ended");
+    get("playPauseBtn").fire("click"); for (let i = 0; i < 12; i++) tick();
+    if (get("nextPageLink").hidden) fail(`${locale}: the video ends without a way on`);
+    if (!(locale === "de" ? /Vom Paper 2017 zu deinem A1-Block/u : /From the 2017 paper to your A1 block/u).test(get("nextPageLink").textContent)) fail(`${locale}: the link at the end does not name the page`);
+    checks += 3;
+  });
+  if (!/id="nextPageLink" href="\.\/index\.html#detail\/guide\/paper-2017"/u.test(page)) fail("the link at the end does not open the bridge");
+  if (!/\.next-page\[hidden\] \{ display: none; \}/u.test(page)) fail("the .pill rule sets display, so hidden alone would leave the link visible all along");
+  const worker = await readFile(path.join(root, "sw.js"), "utf8"), builder = await readFile(path.join(root, "scripts/build-site.mjs"), "utf8");
+  for (const file of ["./attention-explainer.html", "./assets/attention-explainer/manifest.js"]) if (!worker.includes(`"${file}",`)) fail(`sw.js does not cache ${file}`);
+  if (!/cacheTarget = url\.pathname\.endsWith\("\/attention-explainer\.html"\)/u.test(worker)) fail("opening the video would overwrite the cached app again");
+  if (!builder.includes('"attention-explainer.html"') || !builder.includes('"assets"')) fail("the build leaves the video out");
+  checks += 8;
+  console.log(`attention explainer OK: ${checks} checks -- the worked example recomputed from q and k, ${manifest.chapters.length} audio files per language as long as the manifest says, every caption drawn in both languages (${texts.de.size} and ${texts.en.size} different labels), hand-picked weights marked as such, and the end of the video leads to the A1 page`);
 }
