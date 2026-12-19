@@ -82,7 +82,7 @@
         max(18px, env(safe-area-inset-left));
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto 1fr auto auto;
+      grid-template-rows: auto auto 1fr auto auto auto;
       gap: 10px;
     }
     .app > * { min-width: 0; max-width: 100%; }
@@ -271,6 +271,9 @@
       color: var(--text);
       font-weight: 600;
     }
+    .next-page { color: var(--text); border-color: rgba(247, 190, 74, 0.6); font-weight: 700; white-space: normal; text-align: center; }
+    .next-page[hidden] { display: none; }
+    .illustrative-note { margin: 0; min-height: 1.1em; text-align: center; font-size: 0.72rem; line-height: 1.1; color: var(--muted); }
     .explore-badge {
       position: absolute;
       top: 12px;
@@ -603,10 +606,12 @@
             <svg viewBox="0 0 24 24"><path d="M8 5.14v14l11-7-11-7z"/></svg>
           </button>
           <div class="start-hint" id="startHint">Mit Voiceover starten · 8 Kapitel</div>
+          <a class="pill next-page" id="nextPageLink" href="./index.html#detail/guide/paper-2017" hidden></a>
         </div>
       </div>
     </main>
 
+    <p class="illustrative-note" id="illustrativeNote"></p>
     <div class="caption-wrap">
       <div class="caption" id="captionBar" aria-live="polite">
         Bevor es Transformer gab, lasen Sprachmodelle wie RNNs einen Satz streng Wort für Wort.
@@ -723,6 +728,8 @@
         exploreSA: "Tipp: Klicke ein Wort zum Erkunden",
         exploreMH: "Tipp: Klicke einen Head (1–4)",
         exploreMask: "Tipp: Klicke Encoder / Decoder oder eine Zeile",
+        illustrative: "Zahlen zur Veranschaulichung, nicht aus einem trainierten Modell",
+        nextPage: "Weiter: Vom Paper 2017 zu deinem A1-Block →",
         prevTitle: "Vorheriges Kapitel",
         nextTitle: "Nächstes Kapitel",
         replayTitle: "Von vorne",
@@ -755,10 +762,10 @@
         mhOthers: "+ Heads 5–8",
         mhCost: "h = 8 × 64 = 512 Dim  ·  ≈ gleiche Rechenkosten wie 1×512",
         mhConcat: "Concat(head₁…head₈) · Wᴼ  →  512 Dim",
-        mhBleu: "Paper Table 3:  8 Heads 25.8 BLEU   vs.   1 Head 24.9 BLEU  (+0.9)",
+        mhBleu: "Paper, Tabelle 3:  8 Heads 25,8 BLEU   gegen   1 Head 24,9 BLEU  (+0,9)",
         posA: ["Der", "Hund", "jagt", "die", "Katze"],
         posB: ["Die", "Katze", "jagt", "den", "Hund"],
-        posWarn: "Ohne Position: Wortrollen unklar — wer jagt wen?",
+        posWarn: "Ohne Position: fast dieselben Wörter — nur „den“ verrät, wer gejagt wird",
         posWaveLabel: "Sinus (gerade d) & Kosinus (ungerade d) · d_model = 16",
         posHeatLabel: "Eindeutiger Fingerabdruck pro Position (pos × d)",
         posEq: "x_in = Embedding · √d_model  +  PE(pos)    ·    Wellenlängen 2π bis 10000·2π",
@@ -801,11 +808,11 @@
         ],
         actTopLabel: "Top-3 Softmax",
         actCards: [
-          ["28.4", "BLEU EN→DE", "+2.0+ über bisherigen Ensembles"],
-          ["41.0", "BLEU EN→FR", "Single Model · < ¼ Trainingskosten"],
-          ["12 h", "Base Training", "8 × P100 GPUs · Big: 3.5 Tage"],
+          ["28,4", "BLEU EN→DE", "+2,0 über dem besten Ensemble (26,36)"],
+          ["41,0", "BLEU EN→FR", "Einzelmodell · bestes Ensemble: 41,29"],
+          ["12 h", "Basis-Training", "8 × P100-GPUs · Big: 3,5 Tage"],
         ],
-        actFinale: "Self-Attention + Causal Mask + FFN  =  Bauprinzip moderner LLMs (GPT, Llama, Claude, Gemini)",
+        actFinale: "Geblieben: Self-Attention + Kausalmaske + FFN   ·   Neu seit 2017: Pre-Norm, RMSNorm, RoPE, SwiGLU",
       },
       en: {
         back: "← CS336",
@@ -821,6 +828,8 @@
         exploreSA: "Tip: Click any word to explore",
         exploreMH: "Tip: Click a head (1–4)",
         exploreMask: "Tip: Toggle Encoder / Decoder or click a row",
+        illustrative: "Numbers for illustration, not from a trained model",
+        nextPage: "Next: From the 2017 paper to your A1 block →",
         prevTitle: "Previous chapter",
         nextTitle: "Next chapter",
         replayTitle: "Replay from start",
@@ -898,11 +907,11 @@
         ],
         actTopLabel: "Top-3 Softmax",
         actCards: [
-          ["28.4", "BLEU EN→DE", "+2.0+ above prior ensembles"],
-          ["41.0", "BLEU EN→FR", "Single model · < ¼ training cost"],
+          ["28.4", "BLEU EN→DE", "+2.0 above the best ensemble (26.36)"],
+          ["41.0", "BLEU EN→FR", "Single model · best ensemble: 41.29"],
           ["12 h", "Base Training", "8 × P100 GPUs · Big: 3.5 days"],
         ],
-        actFinale: "Self-Attention + Causal Mask + FFN  =  the blueprint of modern LLMs (GPT, Llama, Claude, Gemini)",
+        actFinale: "Still here: self-attention + causal mask + FFN   ·   New since 2017: pre-norm, RMSNorm, RoPE, SwiGLU",
       },
     };
 
@@ -1066,6 +1075,11 @@
       return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     };
     const subProg = (t, a, b) => clamp((t - a) / Math.max(0.001, b - a));
+    // German writes decimals with a comma, like the rest of the platform.
+    const num = (value, digits) => {
+      const text = digits === undefined ? String(value) : Number(value).toFixed(digits);
+      return lang === "de" ? text.replace(".", ",") : text;
+    };
     const fmtTime = (sec) => {
       const s = Math.max(0, Math.floor(sec || 0));
       return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -1130,6 +1144,8 @@
     const chapterGrid = document.getElementById("chapterGrid");
     const closeModalBtn = document.getElementById("closeModalBtn");
     const backLink = document.getElementById("backLink");
+    const illustrativeNote = document.getElementById("illustrativeNote");
+    const nextPageLink = document.getElementById("nextPageLink");
     const langDe = document.getElementById("langDe");
     const langEn = document.getElementById("langEn");
 
@@ -1199,6 +1215,16 @@
       });
     }
 
+    function setText(el, text) {
+      if (el.textContent !== text) el.textContent = text;
+    }
+    const lastHtml = new Map();
+    function setHtml(el, html) {
+      if (lastHtml.get(el) === html) return;
+      lastHtml.set(el, html);
+      el.innerHTML = html;
+    }
+
     function syncUI() {
       const t = UI[lang];
       const ch = MANIFEST.chapters[chIndex];
@@ -1209,51 +1235,56 @@
       document.documentElement.lang = lang;
       langDe.classList.toggle("active", lang === "de");
       langEn.classList.toggle("active", lang === "en");
-      backLink.textContent = t.back;
-      sceneTitle.textContent = info.title;
-      sceneSubtitle.textContent = info.subtitle;
-      chapterPill.innerHTML = `<strong>${ch.num} / 08</strong> <span id="chapterPillLabel">${info.short}</span>`;
-      chaptersBtn.textContent = t.chapters;
+      setText(backLink, t.back);
+      setText(sceneTitle, info.title);
+      setText(sceneSubtitle, info.subtitle);
+      setHtml(chapterPill, `<strong>${ch.num} / 08</strong> <span id="chapterPillLabel">${info.short}</span>`);
+      setText(chaptersBtn, t.chapters);
       prevBtn.title = t.prevTitle;
       nextBtn.title = t.nextTitle;
       replayBtn.title = t.replayTitle;
 
       const cueInfo = currentCueInfo();
-      captionBar.textContent = cueInfo.cue.text;
+      setText(captionBar, cueInfo.cue.text);
 
       // Explore tip pill for interactive scenes
       let tip = "";
       if (ch.id === "self-attention") tip = t.exploreSA;
       else if (ch.id === "multi-head") tip = t.exploreMH;
       else if (ch.id === "masking") tip = t.exploreMask;
-      exploreBadge.textContent = tip;
+      setText(exploreBadge, tip);
+      // Attention patterns and token probabilities here are drawn by hand; chapter 3 is computed.
+      const handDrawn = Boolean(tip) || (ch.id === "action" && cueInfo.index < 3);
+      setText(illustrativeNote, handDrawn ? t.illustrative : "");
       exploreBadge.classList.toggle("visible", Boolean(tip) && startedOnce);
 
       // Start/Replay overlay
       startOverlay.classList.toggle("hidden", playing || (startedOnce && !ended));
-      startHint.textContent = ended ? t.replayHint : t.startHint(total);
+      setText(startHint, ended ? t.replayHint : t.startHint(total));
+      nextPageLink.hidden = !ended;
+      setText(nextPageLink, t.nextPage);
 
       // Play/Pause button
-      playPauseLabel.textContent = playing ? t.pause : t.play;
-      playPauseIcon.innerHTML = playing
+      setText(playPauseLabel, playing ? t.pause : t.play);
+      setHtml(playPauseIcon, playing
         ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
-        : '<path d="M8 5.14v14l11-7-11-7z"/>';
+        : '<path d="M8 5.14v14l11-7-11-7z"/>');
 
       // Voice button
-      voiceLabel.textContent = voiceEnabled ? t.voiceOn : t.voiceOff;
+      setText(voiceLabel, voiceEnabled ? t.voiceOn : t.voiceOff);
       voiceBtn.setAttribute("aria-pressed", String(voiceEnabled));
       voiceBtn.classList.toggle("muted", !voiceEnabled);
-      voiceIcon.innerHTML = voiceEnabled
+      setHtml(voiceIcon, voiceEnabled
         ? '<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>'
-        : '<path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>';
+        : '<path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>');
 
       // Progress
       const pct = total > 0 ? clamp(globalT / total) * 100 : 0;
       scrubberFill.style.width = `${pct}%`;
       scrubberThumb.style.left = `${pct}%`;
       scrubber.setAttribute("aria-valuenow", String(Math.round(pct)));
-      timeCurrent.textContent = fmtTime(globalT);
-      timeTotal.textContent = fmtTime(total);
+      setText(timeCurrent, fmtTime(globalT));
+      setText(timeTotal, fmtTime(total));
     }
 
     function clearOverrides() {
@@ -1372,7 +1403,7 @@
     speedBtn.addEventListener("click", () => {
       speedIdx = (speedIdx + 1) % SPEEDS.length;
       const spd = SPEEDS[speedIdx];
-      speedBtn.textContent = `${spd}×`;
+      speedBtn.textContent = `${num(spd)}×`;
       audioPool.forEach(a => { a.playbackRate = spd; });
     });
     let lastModalTrigger = null;
@@ -1434,7 +1465,11 @@
     document.addEventListener("keydown", (e) => {
       if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
       if (e.key === "Escape") { if (chaptersModal.classList.contains("open")) closeChaptersModal(); return; }
-      if (e.key === " ") { e.preventDefault(); togglePlay(); }
+      if (e.key === " ") {
+        if (e.target?.closest?.("button, a")) return; // a focused control keeps its own space key
+        e.preventDefault();
+        togglePlay();
+      }
       else if (e.key === "ArrowRight") {
         const { offs } = chapterOffsets();
         seekGlobal(offs[chIndex] + chTime + 5);
@@ -1902,7 +1937,7 @@
 
       candY.forEach((cy, i) => {
         const c = ex.candidates[i];
-        const wPct = (c.weight * 100).toFixed(1);
+        const wPct = num(c.weight * 100, 1);
 
         // Candidate word + Key & Value tags
         ctx.save();
@@ -1944,7 +1979,7 @@
           ctx.fillStyle = COLORS.goldBright;
           ctx.font = "800 13.5px ui-monospace, monospace";
           ctx.textAlign = "right";
-          ctx.fillText(`÷2 → ${c.scaled.toFixed(1)}`, 608, cy);
+          ctx.fillText(`÷2 → ${num(c.scaled, 1)}`, 608, cy);
         }
         ctx.restore();
 
@@ -1976,7 +2011,7 @@
         ctx.font = "600 11.5px ui-monospace, monospace";
         ctx.fillStyle = "#dbe7fa";
         ctx.textAlign = "right";
-        ctx.fillText(`e^${c.scaled.toFixed(0)} = ${c.exp.toFixed(1)}`, bx + bw - 12, cy);
+        ctx.fillText(`e^${num(c.scaled, 0)} = ${num(c.exp, 1)}`, bx + bw - 12, cy);
         ctx.restore();
 
         // Curve col3 -> col4 weighted V fusion
@@ -2028,8 +2063,9 @@
 
       ctx.font = "600 11.2px ui-monospace, monospace";
       ctx.fillStyle = COLORS.muted;
-      ctx.fillText("0.7054·V₁ + 0.2595·V₂", outX + outW / 2, outY + 108);
-      ctx.fillText("+ 0.0351·V₃  (Σ=1.000)", outX + outW / 2, outY + 128);
+      const [w1, w2, w3] = ex.candidates.map(c => num(c.weight, 4));
+      ctx.fillText(`${w1}·V₁ + ${w2}·V₂`, outX + outW / 2, outY + 108);
+      ctx.fillText(`+ ${w3}·V₃  (Σ=${num(1, 3)})`, outX + outW / 2, outY + 128);
       ctx.restore();
 
       // Bottom general formula pill
@@ -2378,7 +2414,7 @@
           ctx.textBaseline = "middle";
           const cellLabel = blocked
             ? (preSoftmaxView ? "−∞" : "0%")
-            : (preSoftmaxView ? MASK_RAW[r][c].toFixed(1) : `${Math.round(probs[c] * 100)}`);
+            : (preSoftmaxView ? num(MASK_RAW[r][c], 1) : `${Math.round(probs[c] * 100)}`);
           ctx.fillText(cellLabel, x + cell / 2, y + cell / 2 + 0.5);
           ctx.restore();
         }
@@ -2398,7 +2434,7 @@
       ctx.font = "800 16px Inter, sans-serif";
       ctx.fillStyle = COLORS.goldBright;
       ctx.textAlign = "left";
-      ctx.fillText(`${u.maskInspector}: „${labels[focusRow]}“`, rx + 26, ry + 34);
+      ctx.fillText(`${u.maskInspector}: ${lang === "de" ? `„${labels[focusRow]}“` : `“${labels[focusRow]}”`}`, rx + 26, ry + 34);
       ctx.font = "600 12.5px ui-monospace, monospace";
       ctx.fillStyle = COLORS.teal;
       ctx.textAlign = "right";
@@ -2428,7 +2464,7 @@
         ctx.font = "700 11.5px ui-monospace, monospace";
         ctx.fillStyle = blocked ? COLORS.coral : COLORS.text;
         ctx.textAlign = "right";
-        ctx.fillText(blocked ? "−∞ → 0.0%" : `${MASK_RAW[focusRow][c].toFixed(1)} → ${(probSel[c] * 100).toFixed(1)}%`, rx + rw - 24, y + 10);
+        ctx.fillText(blocked ? `−∞ → ${num(0, 1)}%` : `${num(MASK_RAW[focusRow][c], 1)} → ${num(probSel[c] * 100, 1)}%`, rx + rw - 24, y + 10);
       }
       ctx.restore();
 
