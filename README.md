@@ -25,7 +25,7 @@ Die Plattform spart Lecture-Nacharbeit und Suchzeit, ersetzt aber nicht das eige
 - `localStorage` speichert Änderungen sofort auf dem Gerät; Supabase synchronisiert sie nach dem Login.
 - Auch die zuletzt gelesene Seite mit Lecture-Kontext und relativer Scrollposition wird synchronisiert. Anmeldung, Rückkehr zum Tab und Wiederverbindung übernehmen den jüngeren Lesestand; ausdrücklich geöffnete Direktlinks haben Vorrang. Sprache und Farbschema bleiben auf dem Gerät. Die relative Scrollposition ist bei unterschiedlichen Bildschirmgrößen eine Annäherung, kein exakter Absatzanker.
 - Eine Progressive Web App (PWA) ermöglicht die Installation auf iPhone und iPad.
-- Service-Worker-Cache und Sprachbundle verwenden aktuell Version 119.
+- Service-Worker-Cache und Sprachbundle verwenden aktuell Version 120.
 - Die PDFs werden durch `.gitignore` vom öffentlichen Repository ausgeschlossen.
 - Auf iPhone und iPad besitzen zentrale Controls mindestens 44 Pixel große Touch-Ziele; Labs stapeln im Portrait-Modus für lesbare Erklärungen und Antwortoptionen.
 

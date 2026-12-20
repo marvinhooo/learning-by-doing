@@ -2,6 +2,25 @@
 
 Iteration Counter: 17
 
+## UX - 2026-12-20 - Visuelle Veranschaulichungen, Kurzfassung & Progressive Disclosure im Shortcut (v120)
+
+- Status: abgeschlossen, auf Nutzerwunsch.
+- **10 massgeschneiderte Inline-SVG-Grafiken + Kurz-Erklaerung + Mini-Beispiel (`foundationVisualMarkup` in `index.html`, DE & EN, Dark & Light):**
+  - Jede der 10 Shortcut-Stationen (`01`..`10`) erhaelt unter *So kannst du dir das vorstellen* eine
+    knappe „Kurz gesagt“-Zeile, eine eigene themen-responsive SVG-Veranschaulichung mit konkreten
+    Zahlen und ein einpraegsames Mini-Beispiel (UTF-8-Bytes `café` -> `195, 169`, Storage/Strides
+    `x` vs `x.T`, Trainingsloop + `ModuleList`-Vertrag, `[B,T,D]` -> `[B,H,T,d_h]` -> `[B,H,T,T]`,
+    Matmul-Kontraktion `[2,3]x[3,4]` + `2mkn`, farbcodiertes Einsum-Muster, Softmax `z=[2,1,0]` ->
+    `66,5/24,5/9,0%`, Max-Shift `z=[1000,1001,1002]`, Autograd-Graph `L=(x*w+1)^2`, 16-Byte/Param-
+    Speicherbalken).
+- **Shortcut-Phasenkarte (`shortcutStageMapMarkup`):** 5 klickbare Lernphasen
+  (`00 Video`, `01–03 Daten & PyTorch`, `04–06 Shapes & Matmul`, `07–08 Probs & Stabilitaet`,
+  `09–10 Grads & Kosten`) direkt im Shortcut-Panel der Uebersicht.
+- **Weniger Textwand im Shortcut:** Die langen Detail-Absaetze (`c.details`) sind im Shortcut-Modus
+  als sauberes `<details class="shortcut-deep-dive">` mit Absatz-Zaehler und Lesezeit einklappbar
+  (im langen Kursweg bleiben sie weiter direkt offen).
+- Cache-Bump auf **v120** (`sw.js` zweimal, `index.html`, `README.md`).
+
 ## UX - 2026-12-19 - Aufgabenkarten (Adapter/Test) direkt im Kurs erklaert (v119)
 
 - Status: abgeschlossen, auf Nutzerwunsch.
