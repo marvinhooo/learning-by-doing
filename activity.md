@@ -2,6 +2,34 @@
 
 Iteration Counter: 17
 
+## Review & Fix - 2026-12-21 - Durchsicht von v117 bis v120 (v121, manueller Run)
+
+- Status: abgeschlossen auf Branch `claude/review-v121` (ueber `main` = `ed9e043`), nicht gepusht.
+- Geprueft: Guard-Suite auf v120 (94 Bloecke gruen, 95 s), Browser DE/EN, 1440 px und 375 px:
+  Uebersicht, alle 10 Stationen, Phasenkarte, Seitenleiste, Gliederung, Lecture-, Lab- und
+  Assignment-Seiten, Video-Explainer. Keine Konsolenfehler, kein horizontales Ueberlaufen.
+  Alle Zahlen der 10 neuen Grafiken nachgerechnet (UTF-8, Strides, Shapes, 2mkn, Softmax,
+  Max-Shift, Kettenregel, 16 B/Parameter).
+- **Fixes (`index.html`):**
+  - Stationen 01-03 zeigten auf Deutsch die Kopfzeile `Shortcut-Weg · Prerequisite`; die Stufe der
+    drei Konzepte heisst jetzt `Voraussetzung` (Englisch bleibt `Prerequisite`).
+  - Grafik Station 07 und 08 schrieben auf Deutsch Dezimalpunkte (`66.5%`, `[0.135, 0.368, 1.0]`),
+    waehrend das Mini-Beispiel darunter `66,5 %` schreibt; jetzt deutsche Kommas, Listen mit `;`.
+  - Grafik Station 03 ordnete `register_buffer` unter „sichtbar in parameters()“ ein; Buffer stehen
+    in `state_dict()` und folgen `.to()`, aber nicht in `parameters()`. Jetzt `nn.Parameter`.
+  - Mini-Beispiel Station 05 rechnete mit innerer Achse 2, die Grafik daneben mit 3; jetzt
+    `[2, −1, 0]·[1, 3, 5] = −1` ueber die innere Achse der Laenge 3.
+  - Die Uebersicht verspricht, dass jede Station „mit Grafik und Zahlenbeispiel startet“, die
+    Station begann aber mit drei Orientierungsabsaetzen. Im Shortcut kommt „So kannst du dir das
+    vorstellen“ jetzt vor der Orientierung; im langen Weg bleibt die Reihenfolge. Guard
+    `concept renderer` haelt beide Reihenfolgen fest.
+  - Der Weiter-Knopf unten in der Seitenleiste war `inline-block`, sodass Abstand und Ausrichtung nicht
+    griffen (`Weiter: PyTorch-Tensoren→`); jetzt `flex`, Pfeil rechtsbuendig.
+- Befund ohne Fix: `main` enthaelt die Lernkette seit v137 nicht (136 Commits, Kopf `41c2e5c`):
+  der 4-Etappen-Shortcut, der regulaere Pfad mit Kurzchecks, 12 Labs und rund 49 Formelkarten
+  sind nicht live. Der Shortcut-Weg auf `main` endet nach Station 10 bei Lecture 1.
+- Cache-Bump auf **v121** (`sw.js` zweimal, `index.html`, `README.md`).
+
 ## UX - 2026-12-20 - Visuelle Veranschaulichungen, Kurzfassung & Progressive Disclosure im Shortcut (v120)
 
 - Status: abgeschlossen, auf Nutzerwunsch.
