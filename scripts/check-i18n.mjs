@@ -19594,6 +19594,13 @@ const pbRealms = { de: pbRealm("de"), en: pbRealm("en") };
     if (!tail.includes('data-open-lecture="l03"') || !tail.includes(`data-open-concept="${realm.sprint()[0]}" data-sprint-context="foundations"`) || !tail.includes(`Station 1 / ${realm.sprint().length}`)) fail(`${locale}: the page has to lead on to station 1 and to Lecture 3`);
     checks += 4;
   }
+  // `.check-list li` is a two-column grid (arrow, text). The "stays the same" items carry a second child,
+  // the link row, which without its own rule drops into the 1.25rem arrow column and stacks every button
+  // one word wide (seen in the browser on v122; the chain's v202 has the same rule and the same defect).
+  const listRule = source.match(/\.check-list li \{ display: grid; grid-template-columns: ([^;]+);/u)?.[1];
+  if (!listRule || listRule.trim().split(/\s+/u).length !== 2) fail(`.check-list li is no longer the two-column grid this rule was written against (${listRule})`);
+  if (!/\.paper-bridge-same li > \.paper-bridge-links \{ grid-column: 2;/u.test(source)) fail("the link row of the items that stay the same falls into the arrow column of .check-list");
+  checks += 2;
   const searchSlice = source.slice(source.indexOf("function buildSearchIndex"), source.indexOf("function openSearchItem"));
   if (!searchSlice.includes('id:"paper-2017",kind:"external",href:"#detail/guide/paper-2017"')) fail("search does not find the bridge");
   if (!/location\.assign\(item\.href\)/u.test(source.slice(source.indexOf("function openSearchItem"), source.indexOf("function openSearchItem") + 400))) fail("a search hit of kind external no longer follows its href");
