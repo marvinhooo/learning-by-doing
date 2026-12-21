@@ -4,7 +4,53 @@ Iteration Counter: 18
 
 ## Inhalt - 2026-12-21 - Bruecke vom Paper 2017 zum A1-Block auf der Live-Linie (v122, geplanter Run)
 
-- Status: in Arbeit auf Branch `claude/sad-bohr-94a119` (ueber `claude/review-v121`), nicht gepusht.
+- Status: abgeschlossen auf Branch `claude/sad-bohr-94a119` (ueber `claude/review-v121`, Fast-Forward
+  auf `main` moeglich), nicht gepusht. Geplanter Lauf, Zaehler 17 -> 18.
+- **Befund:** Seit v117 ist der Shortcut-Weg auf `main` der Hauptstart: zuerst das Video zum Paper von
+  2017, dann zehn Stationen. Keine Seite sagte, welche acht Teile A1 anders baut. Wer Kapitel 7 nachbaut,
+  schreibt Post-Norm; alle Shapes passen, aber der Test zu `transformer_block` schlaegt fehl. Die
+  Lernkette hat dafuer seit v202 eine Seite, die auf `main` fehlte, und die Schlusszeile des Videos nannte
+  den Aufbau von 2017 „Bauprinzip moderner LLMs (GPT, Llama, Claude, Gemini)".
+- **Bruecke `#detail/guide/paper-2017` „Vom Paper 2017 zu deinem A1-Block" (`index.html`)**, Inhalt aus
+  v202 uebernommen und gegen das A1-Handout nachgeprueft (kein Dropout und kein Label Smoothing im
+  Handout, Weight Tying nur als Leaderboard-Idee in §7.5, Ablationen in §7.3, `d_ff` = 1.344 bei
+  `d_model` = 512, Upcast nach float32 in RMSNorm, keine Biases): fuenf Teile bleiben, acht aendern sich,
+  je mit Konzept, Videokapitel, Handout-Problem und Testbefehl; Blockgroessen 4.199.936 gegen 3.113.984
+  Parameter (96,6 % der Differenz ist die Cross-Attention); vier Fragen mit Musterloesung.
+  - **An v117–v121 angepasst:** Kopfzeile, Zwei-Spalten-Layout mit Gliederung rechts, Seitenleisten-
+    Gruppe „Shortcut-Weg" mit Video und Station 1, Weiter-Knopf „Station 1 / 10" statt „Step".
+  - **Neu gegenueber v202:** Die Seite beginnt wie die Stationen mit „So kannst du dir das vorstellen":
+    Grafik 2017-Block (Post-Norm, Cross-Attention, ReLU-FFN mit Bias, geteilte Ausgabematrix) neben dem
+    A1-Block (Pre-Norm, keine Cross-Attention, SwiGLU ohne Bias, letzte RMSNorm, eigener LM-Head) und
+    Mini-Beispiel: bei einer Unterschicht ohne Beitrag (F = 0) gibt Post-Norm LayerNorm([3, 1]) = [1, −1]
+    weiter, Pre-Norm x + 0 = [3, 1].
+  - **Wege dorthin:** Seitenleiste (Schritt „Paper 2017 → A1" zwischen Video und Station 01, aktiv
+    markiert, oeffnet die Shortcut-Gruppe), Shortcut-Panel der Uebersicht (zwischen Videokarte und
+    Stationsliste), globale Suche, Konzeptseiten `transformer-block` und `pre-post-norm`, Ende des Videos.
+    Lesestand und Adresse (`normalizeReadingPosition`, `routeHash`) kennen den Seitentyp `guide`.
+- **Explainer (`attention-explainer.html`):** Stand von v202 uebernommen, die Datei ist jetzt
+  byte-gleich mit der Kette (ein spaeterer Merge ist hier konfliktfrei): EN-FR-Karte nennt das beste
+  Ensemble (41,29) statt einen Sieg nahezulegen, EN-DE +2,0 gegen 26,36; „nur ‚den' verraet, wer gejagt
+  wird" statt „dieselbe Wortmenge"; handgesetzte Gewichte (Kapitel 2, 4, 6, Anfang 8) als
+  Veranschaulichung markiert; Schlusszeile nennt Pre-Norm, RMSNorm, RoPE, SwiGLU; deutsche Dezimalkommas;
+  Untertitel nur bei Aenderung neu geschrieben (Screenreader); Leertaste auf fokussiertem Knopf drueckt den
+  Knopf; am Ende des Videos ein Link zur Bruecke.
+- **Browsertest** (erstmals in einem geplanten Lauf: `navigate` auf die `file://`-Adresse funktioniert,
+  `preview_start` bleibt gesperrt): Uebersicht, Bruecke in EN und DE, Seitenleiste, 375 px, Konsole
+  ohne Fehler. **Gefunden und behoben:** unter „Das bleibt gleich" fiel die Knopfzeile in die
+  1,25-rem-Pfeilspalte von `.check-list li` und stapelte jeden Knopf einwortbreit; dieselbe Regel und
+  derselbe Fehler stehen in der Kette (v202). Einschraenkung der Vorschau: `i18n-en.js` laedt dort nicht,
+  englische Konzepttitel erscheinen deutsch; geprueft ist Englisch deshalb headless.
+- **Guards:** `paper bridge` (aus v202, angepasst: Grafik traegt die Tabellenzahlen in der richtigen
+  Spalte, Beispiel nachgerechnet, Reihenfolge Video → Bruecke → Stationen in Seitenleiste und Uebersicht,
+  Suche, Navigationszustand, Spaltenregel der Liste) und `attention explainer` (unveraendert aus v202),
+  dazu der Vollskript-Realm der Kette. Mutationstest: 28 Mutationen, 28 vom neuen Block gefangen,
+  0 inert, Kontrolle vorher und nachher gruen. Volle Suite gruen, 96 OK-Zeilen, 82 s.
+- **Offen:** (1) Drei Saetze im Sprechertext bleiben ungenau, bis sie neu vertont sind (Kapitel 8
+  „uebertraf bisherige Ensembles deutlich" gilt nur fuer EN-DE, Kapitel 5 „dieselbe Wortmenge",
+  Kapitel 3 „grosse Vektoren"); die Bruecke stellt Kapitel 3 in ihrer dritten Frage richtig. (2) Beim
+  Merge mit der Kette: die Bruecke steht dann zweimal (`GUIDE_PAGES`, `PAPER_BRIDGE` als doppelte `const`),
+  die Fassung von `main` behalten, weil sie Grafik und Spaltenregel hat. (3) Push: Entscheidung beim Nutzer.
 - Cache-Bump auf **v122** (`sw.js` zweimal, `index.html`, `README.md`).
 
 ## Review & Fix - 2026-12-21 - Durchsicht von v117 bis v120 (v121, manueller Run)

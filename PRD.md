@@ -122,7 +122,8 @@ Eine offline-first, interaktive zweisprachige Lernhilfe, die einen Lernenden mit
 
 ## Offener Rest
 
-- `main` (Cache v121) und die Lernkette (bis v202, Branch `claude/sharp-nash-659b5a`) sind getrennt: 4-Etappen-Shortcut, regulaerer Pfad mit Kurzchecks und die Labs seit v137 sind nicht veroeffentlicht. Zusammenfuehren steht aus.
+- `main` (Cache v122, Branch `claude/sad-bohr-94a119`, nicht gepusht) und die Lernkette (bis v202, Branch `claude/sharp-nash-659b5a`) sind getrennt: 4-Etappen-Shortcut, regulaerer Pfad mit Kurzchecks und die Labs seit v137 sind nicht veroeffentlicht. Zusammenfuehren steht aus. Die Bruecke „Vom Paper 2017 zu deinem A1-Block“ und der korrigierte Video-Explainer stehen seit v122 auf beiden Linien; beim Merge die Fassung von `main` behalten (Grafik, Spaltenregel).
+- Drei Saetze im deutschen und englischen Sprechertext des Explainers (Kapitel 3, 5, 8) sind ungenau und brauchen eine neue Aufnahme.
 - Geraeteuebergreifender Lesestand ist am 2026-10-05 lokal implementiert und mit dreizehn Browser-Regressionsfaellen gegen einen lokalen Cloud-Ersatz geprueft. Die Veroeffentlichung ist am 2026-10-06 autorisiert und wird auf dem aktuellen GitHub-Stand vorbereitet; Live-Auslieferung und Pruefung mit einem echten angemeldeten Konto stehen noch aus. Keine Datenbankmigration erforderlich.
 
 - Der Lecture-first-Kernweg und die spezifizierten Inhaltscluster fuer A1, A2, A3, A5 sowie Mixture of Experts (MoE; Expertenmischung) sind abgeschlossen. Jede Lecture bietet einen kuratierten Einstieg in ihre wesentlichen Ideen; das ist bewusst kein Anspruch, jede einzelne Folie als eigenes Lernobjekt abzubilden.
