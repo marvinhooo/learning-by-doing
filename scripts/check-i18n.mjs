@@ -19442,3 +19442,270 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   erChecks += erCaught.length;
   console.log(`card estimation rate OK: ${erChecks} checks -- lecture 9 slides 16-20 explain WHY a scaling law is a straight line, and the app carried the line without the reason. Mean estimation gives sigma^2/n = ${erFmt("en", mse(N1), 2)} -> ${erFmt("en", mse(N2), 2)} at four times the data, slope exactly -1 for every sigma (sigma moves only the intercept); nonparametric learning at d = ${D} needs ${halving(informal(D))}x data per halving; the measured LM slope 0.095 of slide 15 needs ${Math.round(halving(A_LM))}x. The slide's own example is blind: 1/d and the bias-variance exponent 2/(d+2) coincide at d = 2 and nowhere else in 1..64, so the card computes at d = ${D}, where they read ${halving(informal(D))}x against ${halving(balanced(D))}x, and one slope alpha = 0.2 is shown to mean d = 5 or d = 8 -- the computed form of slide 20's warning that intrinsic dimension estimates are sketchy`);
 }
+
+// ---- paper bridge, main line (v122): the full-script realm the two blocks below render through ------
+// Ported from the learning chain (v202). It runs the whole app script against a stub DOM, so a guard can
+// render the page, the sidebar and the dashboard exactly as the app does instead of slicing source text.
+const pbRealm = language => {
+  const script = source.slice(source.indexOf("<script>") + 8, source.lastIndexOf("</script>")).replace(/\n\s*init\(\);\s*$/u, "\n");
+  const make = id => ({ id, value: "", innerHTML: "", textContent: "", hidden: false, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    addEventListener() {}, removeEventListener() {}, setAttribute() {}, getAttribute: () => null, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, focus() {}, scrollIntoView() {} });
+  const registry = new Map(), store = new Map([["cs336-language-v1", language]]);
+  const doc = { documentElement: make("html"), body: make("body"), head: make("head"), visibilityState: "visible", title: "", getElementById(id) { if (!registry.has(id)) registry.set(id, make(id)); return registry.get(id); },
+    querySelector: () => make("q"), querySelectorAll: () => [], createElement: tag => make(tag), createTreeWalker: () => ({ nextNode: () => null }), addEventListener() {}, removeEventListener() {} };
+  const storage = { getItem: key => (store.has(key) ? store.get(key) : null), setItem: (key, value) => store.set(key, String(value)), removeItem: key => store.delete(key), clear: () => store.clear(), key: () => null, get length() { return store.size; } };
+  const win = { document: doc, localStorage: storage, sessionStorage: storage, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }),
+    location: { href: "http://localhost/", hash: "", search: "", pathname: "/", origin: "http://localhost", replace() {}, assign() {} }, history: { pushState() {}, replaceState() {}, state: null },
+    navigator: { onLine: true, serviceWorker: { register: () => Promise.resolve() }, language }, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+    fetch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({}), text: () => Promise.resolve("") }), MutationObserver: class { observe() {} disconnect() {} }, IntersectionObserver: class { observe() {} disconnect() {} unobserve() {} },
+    Node: { ELEMENT_NODE: 1, TEXT_NODE: 3 }, NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4 }, crypto: { randomUUID: () => "0", getRandomValues: array => array } };
+  const box = { ...win, window: win, console, TextEncoder, TextDecoder };
+  box.globalThis = box;
+  runInNewContext(englishSource, box, { filename: "i18n-en.js" });
+  runInNewContext(`${script}\nglobalThis.__PB={go:(view,detail)=>{appState.view=view;appState.detail=detail},nav:renderNav,dash:renderDashboard,detail:renderDetail,sprint:foundationSprintIds,counts:paperBridgeCounts,bridge:PAPER_BRIDGE,guides:GUIDE_PAGES,normalize:normalizeReadingPosition,hash:routeHash,route:value=>{location.hash=value;return routeFromLocation()},example:paperBridgeExample,labs:LABS.length,problems:HANDOUT_PROBLEMS,deciding:PROBLEM_CONCEPTS};`, box, { filename: "index.html script" });
+  const html = (id, view, detail, render) => { box.__PB.go(view, detail); box.__PB[render](); return doc.getElementById(id).innerHTML; };
+  return { ...box.__PB, html };
+};
+const pbRealms = { de: pbRealm("de"), en: pbRealm("en") };
+// ---- paper bridge: what the 2017 video and A1 share, and what they do not (v202, on the main line since v122) ---------------------
+{
+  const fail = message => { throw new Error(`paper bridge: ${message}`); };
+  const { bridge, counts, problems, deciding } = pbRealms.de;
+  let checks = 0;
+  const exactlyBoth = (owner, value) => { for (const locale of ["de", "en"]) if (typeof value?.[locale] !== "string" || !value[locale].trim()) fail(`${owner}.${locale} is empty`); if (value.de === value.en && !["Bias", "Embedding", "Training", "Position"].includes(value.de)) fail(`${owner}: the same text stands in both languages`); if (/[äöüßÄÖÜ„]/u.test(value.en)) fail(`${owner}: the English text holds German: "${value.en}"`); checks += 3; };
+  // Every row hangs on a problem of the handout; its concept has to be one that decides that problem.
+  // Two rows are a judgement the mapping does not carry, so they are named here: the problem where the
+  // place of the norm is written is the block, while the concept decides the ablation after it.
+  const judged = new Set(["a1:embedding>embeddings", "a1:transformer_block>pre-post-norm"]);
+  for (const item of [...bridge.same, ...bridge.changed]) {
+    exactlyBoth("row", item.t);
+    if (!base.concepts.some(concept => concept.id === item.concept)) fail(`unknown concept ${item.concept}`);
+    if (!problems[item.problem]) fail(`unknown handout problem ${item.problem}`);
+    if (!deciding[item.problem].includes(item.concept) && !judged.has(`${item.problem}>${item.concept}`)) fail(`${item.concept} does not decide ${item.problem}`);
+    checks += 3;
+  }
+  for (const item of bridge.changed) for (const field of ["paper", "a1", "code"]) exactlyBoth(`${item.t.de}.${field}`, item[field]);
+  for (const item of bridge.checks) { exactlyBoth("question", item.q); exactlyBoth("answer", item.a); }
+  // Lecture 3 names four differences and the handout adds the rest; each is pinned to the phrase that
+  // carries its direction, because a row with its two columns swapped reads just as smoothly.
+  const directions = [
+    ["Aufbau", /^6 Encoder- und 6 Decoder-Blöcke\./u, /^Nur Decoder/u], ["Platz der Norm", /^Post-Norm: Norm\(x \+ F\(x\)\)/u, /^Pre-Norm: x \+ F\(Norm\(x\)\)/u],
+    ["Art der Norm", /^LayerNorm: Mittelwert abziehen/u, /^RMSNorm: nur durch den quadratischen Mittelwert/u], ["Position", /^Sinus- und Kosinuswerte.*addiert/u, /^RoPE dreht Q und K/u],
+    ["Feed-Forward-Netz", /^Zwei Matrizen mit ReLU.*4 · d_model/u, /^SwiGLU: drei Matrizen.*8\/3 · d_model/u], ["Bias", /b₁ und b₂/u, /^Keine lineare Schicht und keine Norm/u],
+    ["Embedding", /teilen sich eine Matrix.*√d_model/u, /^Zwei getrennte Matrizen, kein Faktor/u], ["Training", /^Adam mit.*1\/√Schritt.*Dropout 0,1.*Label Smoothing 0,1/u, /^AdamW mit.*Kosinus/u]
+  ];
+  const directionsEn = [[/^6 encoder and 6 decoder/u, /^Decoder only/u], [/^Post-norm: Norm\(x \+ F\(x\)\)/u, /^Pre-norm: x \+ F\(Norm\(x\)\)/u], [/^LayerNorm: subtract the mean/u, /^RMSNorm: only divide/u], [/^Sine and cosine.*added/u, /^RoPE rotates Q and K/u],
+    [/^Two matrices with a ReLU.*4 · d_model/u, /^SwiGLU: three matrices.*8\/3 · d_model/u], [/b₁ and b₂/u, /^No linear layer and no norm/u], [/share one matrix.*√d_model/u, /^Two separate matrices, no factor/u], [/^Adam with.*1\/√step.*dropout 0\.1.*label smoothing 0\.1/u, /^AdamW with.*cosine/u]];
+  if (bridge.changed.length !== directions.length) fail(`${bridge.changed.length} rows against ${directions.length} pinned ones`);
+  bridge.changed.forEach((item, index) => {
+    const [title, paper, a1] = directions[index], [paperEn, a1En] = directionsEn[index];
+    if (item.t.de !== title || !paper.test(item.paper.de) || !a1.test(item.a1.de)) fail(`row ${index + 1} (${item.t.de}) no longer states ${title} in the right column`);
+    if (!paperEn.test(item.paper.en) || !a1En.test(item.a1.en)) fail(`row ${index + 1} (${item.t.en}) has the wrong side in English`);
+    checks += 2;
+  });
+
+  // The block sizes a second way: as a list of tensors, not as the closed formulas the page uses.
+  const d = 512, heads = 8, size = shapes => shapes.reduce((sum, shape) => sum + shape.reduce((a, b) => a * b, 1), 0);
+  const attention = [...Array(heads)].flatMap(() => [[d, d / heads], [d, d / heads], [d, d / heads]]).concat([[d, d]]);
+  const layerNorm = [[d], [d]], rmsNorm = [[d]];
+  const want = { paper: { self: size(attention), cross: size(attention), ffn: size([[d, 2048], [2048], [2048, d], [d]]), norm: size([layerNorm, layerNorm, layerNorm].flat()) }, a1: { self: size(attention), cross: 0, ffn: size([[1344, d], [d, 1344], [1344, d]]), norm: size([rmsNorm, rmsNorm].flat()) } };
+  const got = counts();
+  for (const side of ["paper", "a1"]) {
+    for (const part of ["self", "cross", "ffn", "norm"]) { if (got[side][part] !== want[side][part]) fail(`${side}.${part} is ${got[side][part]}, the tensor list gives ${want[side][part]}`); checks++; }
+    const total = want[side].self + want[side].cross + want[side].ffn + want[side].norm;
+    if (got[side].total !== total) fail(`${side} total is ${got[side].total} instead of ${total}`);
+    checks++;
+  }
+  if (1344 % 64 || Math.abs(8 * d / 3 - 1344) > 32) fail("1344 is not the multiple of 64 nearest to 8/3 · 512");
+  const gap = got.paper.total - got.a1.total, ffnGap = got.paper.ffn - got.a1.ffn;
+  if (got.paper.cross / gap < .95) fail("the cross-attention is not almost the whole difference");
+  if (Math.abs(ffnGap) / got.paper.ffn > .02) fail("SwiGLU does not cost about as much as the old network");
+  if (2 * 4 !== 3 * 8 / 3) fail("8 · d² is not the common size");
+  checks += 4;
+
+  // Question 2, run: bare self-attention moves its outputs along with its inputs, a causal one does not.
+  const attend = (x, causal) => x.map((q, i) => { const w = x.map((k, j) => (causal && j > i ? 0 : Math.exp(q[0] * k[0] + q[1] * k[1]))), s = w.reduce((a, b) => a + b, 0); return [0, 1].map(c => x.reduce((sum, v, j) => sum + w[j] / s * v[c], 0)); });
+  const x = [[.3, 1], [-.7, .2], [1.1, -.4]], order = [2, 0, 1], permuted = order.map(i => x[i]);
+  const drift = causal => { const plain = attend(x, causal), moved = attend(permuted, causal); return Math.max(...order.flatMap((from, to) => [0, 1].map(c => Math.abs(moved[to][c] - plain[from][c])))); };
+  if (drift(false) > 1e-12) fail("without a mask, permuting the input does not just permute the output");
+  if (drift(true) < .05) fail("a causal mask leaves the permutation invisible after all, so the answer to question 2 is wrong");
+  // Question 3, run: the variance of q·k over every sign pattern is the number of components.
+  for (const dk of [2, 4, 6]) {
+    let sum = 0, n = 0;
+    for (let bits = 0; bits < 1 << (2 * dk); bits++) { let dot = 0; for (let c = 0; c < dk; c++) dot += (bits >> c & 1 ? 1 : -1) * (bits >> (dk + c) & 1 ? 1 : -1); sum += dot * dot; n++; }
+    if (sum / n !== dk) fail(`Var(q·k) is ${sum / n} for d_k = ${dk}`);
+    checks++;
+  }
+  const answer = index => bridge.checks[index].a;
+  for (const [index, de, en] of [[0, "Nicht an den Shapes", "Not from the shapes"], [1, "Nicht streng.", "Not strictly."], [2, "dann hat q·k die Varianz d_k und streut mit √d_k", "then q·k has variance d_k and spreads with √d_k"], [2, "√64 = 8", "√64 = 8"], [3, "Kaum.", "Hardly."], [3, "ebenfalls 8 · d²", "make 8 · d² as well"]])
+    if (!answer(index).de.includes(de) || !answer(index).en.includes(en)) fail(`answer ${index + 1} lost "${de}"`);
+  checks += 8;
+
+  // The rendered page, and the ways to it.
+  const esc = text => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  for (const locale of ["de", "en"]) {
+    const realm = pbRealms[locale], page = realm.html("view-detail", "detail", { type: "guide", id: "paper-2017" }, "detail");
+    if (/undefined|NaN|\[object/u.test(page)) fail(`${locale}: the page prints a broken value`);
+    for (const item of bridge.changed) for (const field of ["t", "paper", "a1", "code"]) { const text = locale === "en" ? item[field].en : item[field].de, other = locale === "en" ? item[field].de : item[field].en; if (!page.includes(esc(text))) fail(`${locale}: "${text}" is not on the page`); if (text !== other && other.length > 12 && page.includes(esc(other))) fail(`${locale}: "${other}" is on the wrong page`); checks++; }
+    const grouped = value => (locale === "de" ? String(value).replace(/\B(?=(\d{3})+$)/gu, ".") : String(value).replace(/\B(?=(\d{3})+$)/gu, ","));
+    for (const part of ["self", "ffn", "total"]) for (const side of ["paper", "a1"]) if (!page.includes(`<td>${grouped(want[side][part] ?? got[side][part])}</td>`)) fail(`${locale}: ${side}.${part} is not in the table`);
+    if (!page.includes(`<td>−${grouped(gap)}</td>`)) fail(`${locale}: the difference has to stand as −${grouped(gap)}, A1 minus paper`);
+    for (const item of bridge.changed) if (!page.includes(`attention-explainer.html?ch=${item.chapter}&lang=${locale}`) || !page.includes(`data-open-concept="${item.concept}"`)) fail(`${locale}: the row ${item.t.de} lost its links`);
+    for (const id of ["transformer-block", "pre-post-norm"]) if (!realm.html("view-detail", "detail", { type: "concept", id }, "detail").includes('href="#detail/guide/paper-2017"')) fail(`${locale}: the page ${id} does not link the bridge`);
+    const missing = realm.html("view-detail", "detail", { type: "guide", id: "nope" }, "detail");
+    if (missing.includes("paper-bridge-row")) fail(`${locale}: an unknown guide id still renders the page`);
+    checks += 14;
+
+    // v122, main line: the page opens with a picture like the ten stations, and the picture is the table's
+    // own numbers. Its columns are pinned to their side, because a swapped pair reads just as smoothly.
+    const svg = page.slice(page.indexOf("<svg"), page.indexOf("</svg>") + 6), picture = page.indexOf("shortcut-visual-card");
+    if (!(picture > 0 && picture < page.indexOf("paper-bridge-same") && picture < page.indexOf("paper-bridge-list"))) fail(`${locale}: the page no longer opens with its picture`);
+    const unit = locale === "en" ? "parameters per block" : "Parameter je Block";
+    const leftTotal = svg.indexOf(`>${grouped(want.paper.self + want.paper.cross + want.paper.ffn + want.paper.norm)} ${unit}<`), rightTotal = svg.indexOf(`>${grouped(want.a1.self + want.a1.cross + want.a1.ffn + want.a1.norm)} ${unit}<`);
+    if (leftTotal < 0 || rightTotal < 0) fail(`${locale}: the picture does not carry the two block sizes the tensor list gives`);
+    const xOf = at => Number(svg.slice(svg.lastIndexOf("<text", at)).match(/^<text x="(\d+)"/u)?.[1]);
+    if (!(xOf(leftTotal) < 320 && xOf(rightTotal) > 320)) fail(`${locale}: the block sizes stand in the wrong columns of the picture`);
+    for (const [needle, side] of [["Norm(x + SelfAttn(x))", "left"], ["x + SelfAttn(RMSNorm(x))", "right"], ["Norm(x + FFN_ReLU(x))", "left"], ["x + SwiGLU(RMSNorm(x))", "right"], ["Norm(x + CrossAttn(x, enc))", "left"], [`d_ff = ${grouped(2048)}`, "left"], [`d_ff = ${grouped(1344)}`, "right"]]) {
+      const at = svg.indexOf(`>${needle}`);
+      if (at < 0) fail(`${locale}: the picture lost "${needle}"`);
+      if ((xOf(at) < 320) !== (side === "left")) fail(`${locale}: "${needle}" stands in the ${side === "left" ? "A1" : "2017"} column`);
+      checks++;
+    }
+    if (!/<rect class="sv-line" x="332"[^>]*stroke-dasharray/u.test(svg)) fail(`${locale}: the A1 column no longer shows the cross-attention as gone`);
+    // The worked example, computed a second way: LayerNorm of [3, 1] by hand is ([3, 1] − 2) / 1.
+    const ex = realm.example(), byHand = { post: [1, -1], pre: [3, 1] };
+    if (JSON.stringify(ex.x) !== "[3,1]" || JSON.stringify(ex.post) !== JSON.stringify(byHand.post) || JSON.stringify(ex.pre) !== JSON.stringify(byHand.pre)) fail(`the example computes ${JSON.stringify(ex)} instead of LayerNorm([3, 1]) = [1, −1] and x + 0 = [3, 1]`);
+    const example = page.slice(page.indexOf("shortcut-visual-example"), page.indexOf("</p>", page.indexOf("shortcut-visual-example")));
+    const phrases = locale === "en" ? ["Take x = [3, 1]", "Post-norm passes on LayerNorm([3, 1]) = [1, −1]", "Pre-norm passes on x + 0 = [3, 1]", "every shape fits", "transformer_block still fails"]
+      : ["Nimm x = [3, 1]", "Post-Norm gibt LayerNorm([3, 1]) = [1, −1] weiter", "Pre-Norm gibt x + 0 = [3, 1] weiter", "alle Shapes", "transformer_block schlägt trotzdem fehl"];
+    for (const phrase of phrases) { if (!example.includes(phrase)) fail(`${locale}: the example lost "${phrase}"`); checks++; }
+    checks += 5;
+
+    // The ways to it on this line: the sidebar runs video, bridge, station 1, and only then the long path;
+    // the dashboard shows the bridge between the video card and the stations; search finds it.
+    const nav = realm.html("navList", "dashboard", null, "nav");
+    const order = ["attention-explainer.html", 'data-guide-step="paper-2017"', 'data-sprint-step="1"', 'data-nav="path"'].map(needle => nav.indexOf(needle));
+    if (order.some((at, index) => at < 0 || (index && at < order[index - 1]))) fail(`${locale}: path 1 must run video, paper page, stations, and only then path 2 (positions ${order.join(", ")})`);
+    if (nav.split('data-guide-step="paper-2017"').length !== 2) fail(`${locale}: the sidebar lists the bridge more than once`);
+    const dash = realm.html("view-dashboard", "dashboard", null, "dash"), panel = dash.slice(dash.indexOf('id="shortcutPathPanel"'));
+    const dashOrder = ["shortcut-video-card", 'href="#detail/guide/paper-2017"', '<button class="compact-row-main" data-open-concept="' + realm.sprint()[0] + '"'].map(needle => panel.indexOf(needle));
+    if (dashOrder.some((at, index) => at < 0 || (index && at < dashOrder[index - 1]))) fail(`${locale}: the shortcut panel must show video, bridge, stations in that order (positions ${dashOrder.join(", ")})`);
+    const tail = page.slice(page.lastIndexOf("detail-pagination"));
+    if (!tail.includes('data-open-lecture="l03"') || !tail.includes(`data-open-concept="${realm.sprint()[0]}" data-sprint-context="foundations"`) || !tail.includes(`Station 1 / ${realm.sprint().length}`)) fail(`${locale}: the page has to lead on to station 1 and to Lecture 3`);
+    checks += 4;
+  }
+  const searchSlice = source.slice(source.indexOf("function buildSearchIndex"), source.indexOf("function openSearchItem"));
+  if (!searchSlice.includes('id:"paper-2017",kind:"external",href:"#detail/guide/paper-2017"')) fail("search does not find the bridge");
+  if (!/location\.assign\(item\.href\)/u.test(source.slice(source.indexOf("function openSearchItem"), source.indexOf("function openSearchItem") + 400))) fail("a search hit of kind external no longer follows its href");
+  const syncSlice = source.slice(source.indexOf("function syncNavState"), source.indexOf("function syncNavState") + 6000);
+  for (const needle of ['appState.detail?.type==="guide"&&byId(GUIDE_PAGES,appState.detail.id)', 'nextContext=inSprint||inGuide?"shortcut"', 'querySelectorAll("[data-guide-step]")', 'link.dataset.guideStep===appState.detail.id'])
+    if (!syncSlice.includes(needle)) fail(`the sidebar does not treat the bridge as a shortcut step (${needle})`);
+  checks += 6;
+  const hash = pbRealms.de.hash("detail", { type: "guide", id: "paper-2017" }), back = pbRealms.de.route(hash);
+  if (hash !== "#detail/guide/paper-2017" || back.detail?.type !== "guide" || back.detail.id !== "paper-2017") fail("the address does not round-trip");
+  const stored = pbRealms.de.normalize({ view: "detail", detail: { type: "guide", id: "paper-2017" }, updatedAt: "2026-12-21T00:00:00.000Z" });
+  if (stored?.detail?.type !== "guide") fail("the reading position forgets the page, so a reload would land elsewhere");
+  if (pbRealms.de.normalize({ view: "detail", detail: { type: "guide", id: "nope" }, updatedAt: "2026-12-21T00:00:00.000Z" })) fail("an unknown guide survives as a reading position");
+  checks += 4;
+  console.log(`paper bridge OK: ${checks} checks -- ${bridge.same.length} parts that carry over and ${bridge.changed.length} that A1 builds differently, each held by its column in both languages and by a handout problem its concept decides; the block sizes re-derived from a list of tensors (${grouped3(got.paper.total)} against ${grouped3(got.a1.total)}, cross-attention ${(100 * got.paper.cross / gap).toFixed(1)} % of the gap) and carried by the picture in the right columns; the worked example LayerNorm([3, 1]) = [1, −1] against x + 0 = [3, 1] recomputed; the two claims about masks and variance run rather than quoted; and sidebar, dashboard, search and the two concept pages lead to it`);
+  function grouped3(value) { return value.toLocaleString("en-US"); }
+}
+
+// ---- attention explainer: the narrated page had no guard at all (v202) ---------------------------------
+// Its own arithmetic is recomputed from q and k, every chapter is drawn in both languages against a
+// recording canvas, and the length of each audio file is read off the file.
+{
+  const fail = message => { throw new Error(`attention explainer: ${message}`); };
+  const { stat } = await import("node:fs/promises");
+  const page = await readFile(path.join(root, "attention-explainer.html"), "utf8");
+  const manifestSource = await readFile(path.join(root, "assets/attention-explainer/manifest.js"), "utf8");
+  const holder = {}; runInNewContext(manifestSource, { window: holder });
+  const manifest = holder.ATTENTION_EXPLAINER_MANIFEST;
+  let checks = 0;
+  if (manifest.chapters.length !== 8) fail(`${manifest.chapters.length} chapters, while the page and the app say eight`);
+
+  const total = { de: 0, en: 0 };
+  for (const chapter of manifest.chapters) for (const locale of ["de", "en"]) {
+    const info = chapter[locale], cues = info.cues;
+    if (cues[0].start !== 0 || Math.abs(cues[cues.length - 1].end - info.duration) > .01) fail(`${chapter.id}.${locale}: the captions do not cover the chapter`);
+    for (let i = 1; i < cues.length; i++) if (Math.abs(cues[i].start - cues[i - 1].end) > .001 || cues[i].end <= cues[i].start) fail(`${chapter.id}.${locale}: a gap or overlap before caption ${i + 1}`);
+    const bytes = (await stat(path.join(root, info.audio))).size;
+    if (Math.abs(bytes / 6000 - info.duration) > .05) fail(`${chapter.id}.${locale}: the file holds ${(bytes / 6000).toFixed(2)} s at 48 kbit/s, the manifest says ${info.duration} s`);
+    total[locale] += info.duration; checks += 3;
+  }
+  for (const locale of ["de", "en"]) if (Math.abs(total[locale] - manifest.totalDuration[locale]) > .01 || Math.abs(total[locale] - 280) > 10) fail(`${locale}: ${total[locale]} s is not the 4:40 the app promises`);
+
+  const math = manifest.mathExample, scale = Math.sqrt(math.q.length);
+  if (math.dk !== math.q.length || math.scale !== scale) fail("d_k is not the number of components of q");
+  const dots = math.candidates.map(item => item.k.reduce((sum, value, index) => sum + value * math.q[index], 0)), exps = dots.map(dot => Math.exp(dot / scale)), mass = exps.reduce((a, b) => a + b, 0);
+  math.candidates.forEach((item, index) => { if (item.dot !== dots[index] || item.scaled !== dots[index] / scale || Math.abs(item.exp - exps[index]) > .005 || Math.abs(item.weight - exps[index] / mass) > .00005) fail(`candidate ${index + 1} does not follow from q and k`); checks += 4; });
+
+  // One frame of the real page at a given address. The caption writes are counted, because the caption is a
+  // live region: rewriting it with the same text makes a screen reader start over.
+  const script = page.slice(page.lastIndexOf("<script>") + 8, page.lastIndexOf("</script>"));
+  const frame = (locale, chapter, time, act = null) => {
+    const drawn = [], writes = new Map(), elements = new Map(), listeners = {};
+    let queued = null;
+    const ctx = new Proxy({ measureText: text => ({ width: String(text).length * 7 }), fillText: text => drawn.push(String(text)), createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) }, { get: (target, key) => (key in target ? target[key] : () => {}), set: () => true });
+    const make = id => { let text = "", html = ""; const own = {}; return { id, style: {}, dataset: {}, hidden: false, tagName: "DIV", classes: new Set(),
+      get textContent() { return text; }, set textContent(value) { text = String(value); writes.set(id, (writes.get(id) || 0) + 1); }, get innerHTML() { return html; }, set innerHTML(value) { html = String(value); writes.set(id, (writes.get(id) || 0) + 1); },
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, appendChild() {}, querySelectorAll: () => [], focus() {}, closest(selector) { return selector.includes("button") && /Btn$/u.test(id) ? this : null; },
+      addEventListener(type, fn) { own[type] = fn; }, fire(type, event = {}) { own[type]?.({ target: this, preventDefault() {}, ...event }); }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 510 }), getContext: () => ctx }; };
+    const get = id => { if (!elements.has(id)) elements.set(id, make(id)); return elements.get(id); };
+    const doc = { documentElement: make("html"), getElementById: get, createElement: tag => make(tag), addEventListener: (type, fn) => { listeners[type] = fn; }, fullscreenElement: null };
+    const win = { ATTENTION_EXPLAINER_MANIFEST: manifest, devicePixelRatio: 1 };
+    const box = { window: win, document: doc, location: { search: `?lang=${locale}&ch=${chapter}&t=${time}` }, URLSearchParams, localStorage: { getItem: () => null, setItem() {} }, ResizeObserver: class { observe() {} }, requestAnimationFrame: fn => { queued = fn; }, console,
+      Audio: class { constructor() { this.paused = true; this.readyState = 4; this.currentTime = 0; } addEventListener() {} load() {} pause() {} play() { return Promise.resolve(); } } };
+    runInNewContext(script, box, { filename: "attention-explainer.html" });
+    let now = 1000; const tick = () => { const fn = queued; queued = null; fn(now); now += 100; };
+    tick();
+    if (act) act({ tick, get, listeners, writes });
+    return { drawn, get, writes };
+  };
+  const texts = { de: new Set(), en: new Set() };
+  for (const locale of ["de", "en"]) manifest.chapters.forEach((chapter, index) => chapter[locale].cues.forEach((cue, at) => {
+    for (const share of [.2, .97]) {
+      const { drawn, get } = frame(locale, index + 1, cue.start + (cue.end - cue.start) * share);
+      if (drawn.length < 5) fail(`${chapter.id}.${locale}: caption ${at + 1} draws almost nothing`);
+      for (const text of drawn) {
+        texts[locale].add(text);
+        if (/undefined|NaN|Infinity/u.test(text)) fail(`${chapter.id}.${locale}: draws "${text}"`);
+        if (locale === "de" && /\d\.\d/u.test(text)) fail(`${chapter.id}.de: "${text}" writes a decimal point`);
+        if (locale === "en" && /\d,\d/u.test(text) && !/^K=\[/u.test(text)) fail(`${chapter.id}.en: "${text}" writes a decimal comma`);
+      }
+      const note = get("illustrativeNote").textContent, wants = ["self-attention", "multi-head", "masking"].includes(chapter.id) || (chapter.id === "action" && at < 3);
+      if (Boolean(note) !== wants) fail(`${chapter.id}.${locale}: caption ${at + 1} ${wants ? "shows hand-picked numbers without saying so" : "calls computed or quoted numbers illustrative"}`);
+      if (note && !(locale === "de" ? /nicht aus einem trainierten Modell/u : /not from a trained model/u).test(note)) fail(`${locale}: the note lost its point`);
+      checks += drawn.length + 1;
+    }
+  }));
+  // Table 2 of the paper: 28.4 beats the best ensemble on EN-DE, 41.0 does not on EN-FR.
+  const cards = { de: [["28,4", "+2,0 über dem besten Ensemble (26,36)"], ["41,0", "Einzelmodell · bestes Ensemble: 41,29"]], en: [["28.4", "+2.0 above the best ensemble (26.36)"], ["41.0", "Single model · best ensemble: 41.29"]] };
+  if (!(28.4 > 26.36 && Math.abs(28.4 - 26.36 - 2) < .05 && 41.0 < 41.29)) fail("the comparison behind the two cards does not hold");
+  for (const locale of ["de", "en"]) for (const pair of cards[locale]) for (const text of pair) { if (!texts[locale].has(text)) fail(`${locale}: the result cards do not draw "${text}"`); checks++; }
+  for (const [locale, words] of [["de", ["Pre-Norm", "RMSNorm", "RoPE", "SwiGLU"]], ["en", ["pre-norm", "RMSNorm", "RoPE", "SwiGLU"]]]) if (![...texts[locale]].some(text => words.every(word => text.includes(word)))) fail(`${locale}: the closing line no longer names what changed since 2017`);
+  if (![...texts.de].some(text => text.includes("nur „den“ verrät, wer gejagt wird"))) fail("de: the word-order example again claims identical words, although der/den differ");
+
+  // Standing still, nothing may be written twice; a focused button keeps its space key; the end leads on.
+  frame("de", 3, 5, ({ tick, writes }) => { const before = writes.get("captionBar"); tick(); tick(); tick(); if (writes.get("captionBar") !== before) fail("the caption is rewritten although its text did not change"); if ((writes.get("playPauseIcon") || 0) > 1) fail("the play icon is rebuilt while standing still"); checks += 2; });
+  frame("de", 3, 5, ({ get, listeners }) => {
+    let prevented = 0; const press = target => listeners.keydown({ key: " ", target, preventDefault: () => prevented++ });
+    press(get("chaptersBtn")); if (prevented) fail("space on a focused button starts the video instead of pressing the button");
+    press(get("stage")); if (prevented !== 1) fail("space no longer plays and pauses"); checks += 2;
+  });
+  for (const locale of ["de", "en"]) frame(locale, 8, manifest.chapters[7][locale].duration - .3, ({ tick, get }) => {
+    if (!get("nextPageLink").hidden) fail("the way on shows before the video has ended");
+    get("playPauseBtn").fire("click"); for (let i = 0; i < 12; i++) tick();
+    if (get("nextPageLink").hidden) fail(`${locale}: the video ends without a way on`);
+    if (!(locale === "de" ? /Vom Paper 2017 zu deinem A1-Block/u : /From the 2017 paper to your A1 block/u).test(get("nextPageLink").textContent)) fail(`${locale}: the link at the end does not name the page`);
+    checks += 3;
+  });
+  if (!/id="nextPageLink" href="\.\/index\.html#detail\/guide\/paper-2017"/u.test(page)) fail("the link at the end does not open the bridge");
+  if (!/\.next-page\[hidden\] \{ display: none; \}/u.test(page)) fail("the .pill rule sets display, so hidden alone would leave the link visible all along");
+  const worker = await readFile(path.join(root, "sw.js"), "utf8"), builder = await readFile(path.join(root, "scripts/build-site.mjs"), "utf8");
+  for (const file of ["./attention-explainer.html", "./assets/attention-explainer/manifest.js"]) if (!worker.includes(`"${file}",`)) fail(`sw.js does not cache ${file}`);
+  if (!/cacheTarget = url\.pathname\.endsWith\("\/attention-explainer\.html"\)/u.test(worker)) fail("opening the video would overwrite the cached app again");
+  if (!builder.includes('"attention-explainer.html"') || !builder.includes('"assets"')) fail("the build leaves the video out");
+  checks += 8;
+  console.log(`attention explainer OK: ${checks} checks -- the worked example recomputed from q and k, ${manifest.chapters.length} audio files per language as long as the manifest says, every caption drawn in both languages (${texts.de.size} and ${texts.en.size} different labels), hand-picked weights marked as such, and the end of the video leads to the A1 page`);
+}

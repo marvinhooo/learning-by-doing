@@ -1,6 +1,11 @@
 # Activity
 
-Iteration Counter: 17
+Iteration Counter: 18
+
+## Inhalt - 2026-12-21 - Bruecke vom Paper 2017 zum A1-Block auf der Live-Linie (v122, geplanter Run)
+
+- Status: in Arbeit auf Branch `claude/sad-bohr-94a119` (ueber `claude/review-v121`), nicht gepusht.
+- Cache-Bump auf **v122** (`sw.js` zweimal, `index.html`, `README.md`).
 
 ## Review & Fix - 2026-12-21 - Durchsicht von v117 bis v120 (v121, manueller Run)
 
