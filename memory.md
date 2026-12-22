@@ -562,3 +562,16 @@
   sein - 1/d und 2/(d+2) fallen genau bei d = 2 zusammen. Beispielwert so waehlen, dass die
   Lesarten sich trennen, und die Koinzidenz im Guard als einzig beweisen.
 - Abgeglichen: Lectures 3, 4, 5, 7, 9. Offen: 11, 15, 16.
+
+## Bruecke 2017 -> A1 auf beiden Linien (v122)
+
+- Das Video lehrt den Transformer von 2017, A1 baut acht Teile anders (Aufbau, Platz und Art der Norm,
+  Position, FFN, Bias, Embedding, Training). Seit v122 steht die Seite `#detail/guide/paper-2017` auch
+  auf `main`, mit Grafik und Mini-Beispiel (LayerNorm([3, 1]) = [1, −1] gegen x + 0 = [3, 1]). Beim Merge
+  mit der Lernkette steht sie doppelt; die `main`-Fassung behalten. `attention-explainer.html` ist auf
+  beiden Linien byte-gleich.
+- **`.check-list li` ist ein Zwei-Spalten-Raster (Pfeil, Text).** Ein zweites Kind im `li` faellt in die
+  1,25-rem-Pfeilspalte; jede Liste mit Knopfzeile unter dem Text braucht `grid-column: 2` fuer diese Zeile.
+- **Browsertest in geplanten Laeufen:** `preview_start` ist gesperrt, `navigate` auf die `file://`-Adresse
+  der `index.html` geht. Der Hash faellt dabei weg (danach `location.hash` setzen), und `i18n-en.js` laedt
+  unter dem Vorschau-Schema nicht: Englisch dort nur fuer Inline-Texte pruefen, Konzepttitel headless.

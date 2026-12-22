@@ -457,6 +457,8 @@
       border-top: 1px solid var(--border);
     }
     .sidebar-next-btn {
+      display: flex;
+      align-items: center;
       width: 100%;
       justify-content: space-between;
       gap: .5rem;
@@ -749,6 +751,20 @@
     .field label, label.field { color: var(--muted); font-size: .82rem; }
     .field output { color: var(--text); font-family: var(--mono); }
     input[type="range"] { width: 100%; accent-color: var(--primary); }
+
+    .paper-bridge-link { display: grid; gap: .2rem; margin: 0 0 1rem; padding: .8rem 1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); text-decoration: none; }
+    .paper-bridge-link:hover { border-color: var(--primary); }
+    .paper-bridge-link span { color: var(--muted); font-size: .88rem; }
+    .paper-bridge-list { display: grid; gap: .9rem; }
+    .paper-bridge-row { padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+    .paper-bridge-row h3 { margin: 0 0 .6rem; padding: 0; border: 0; font-size: 1rem; }
+    .paper-bridge-row dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: .6rem 1.1rem; margin: 0; }
+    .paper-bridge-row dt { color: var(--muted); font: 700 .74rem var(--mono); }
+    .paper-bridge-row .is-a1 dt { color: var(--primary); }
+    .paper-bridge-row dd { margin: .2rem 0 0; }
+    .paper-bridge-links { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .6rem; margin-top: .7rem; }
+    .paper-bridge-same li + li { margin-top: .8rem; }
+    .paper-bridge-same li > .paper-bridge-links { grid-column: 2; margin-top: .45rem; }
 
     .detail-topbar {
       display: flex;
@@ -1247,6 +1263,10 @@
     .problem-points { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); }
     .problem-mode { border: 1px solid var(--border); border-radius: 999px; padding: .08rem .48rem; }
     .problem-total { margin-top: .5rem; color: var(--muted); font-size: .78rem; }
+    .quick-table-wrap { overflow-x: auto; margin: .9rem 0 .35rem; }
+    .quick-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
+    .quick-table th, .quick-table td { padding: .5rem .55rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    .quick-table thead th { color: var(--muted); font-size: .76rem; font-weight: 600; }
     .problem-legend { margin: .4rem 0 .65rem; padding: .45rem .65rem; border-radius: 8px; background: color-mix(in srgb, var(--surface-2) 65%, transparent); border: 1px solid color-mix(in srgb, var(--border) 75%, transparent); color: var(--muted); font-size: .78rem; line-height: 1.48; }
     .problem-legend strong { color: var(--text); font-weight: 650; }
     .outlook-heading { margin: 1rem 0 0; font-size: .95rem; }
@@ -1789,7 +1809,7 @@
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
   </style>
-  <script src="i18n-en.js?v=121"></script>
+  <script src="i18n-en.js?v=123"></script>
   <script src="config.js"></script>
   <script src="vendor/supabase.js"></script>
 </head>
@@ -2210,7 +2230,7 @@
         "id": "python-engineering",
         "module": "foundations",
         "title": "Python-Datenverträge: Text, Bytes, Streaming & Determinismus",
-        "level": "Prerequisite",
+        "level": "Voraussetzung",
         "summary": "Bevor ein Tokenizer Text verarbeiten kann, muss Python Rohdokumente eindeutig in Bytes übersetzen, große Korpora stückweise lesen und jede Transformation reproduzierbar ausführen.",
         "context": "Dies ist der Einstieg in die Datenkette: Rohdokument → Python-Text (str) → UTF-8-Bytes → Tokenizer → Token-IDs. Hier geht es nur bis zur verlässlichen Eingabe des Tokenizers; wie Byte-Pair Encoding die Tokens lernt und wie Token-IDs zu Trainingsbatches werden, folgt in späteren Concepts.",
         "why": "Wenn Text und Bytes verwechselt werden, Iteratoren unbemerkt leer sind oder Gleichstände zufällig entschieden werden, verändert sich der erzeugte Tokenkorpus. Das kann Zeichen beschädigen, Dokumente verlieren und zwei vermeintlich gleiche Experimente voneinander abweichen lassen.",
@@ -2246,7 +2266,7 @@
         "id": "pytorch-tensors",
         "module": "foundations",
         "title": "PyTorch-Tensoren: Storage, Strides, Views, Dtype & Device",
-        "level": "Prerequisite",
+        "level": "Voraussetzung",
         "summary": "Ein Tensor ist eine Sicht auf Speicher mit Shape, Strides, Datentyp und Gerät; diese Metadaten bestimmen Korrektheit, Kosten und erlaubte Operationen.",
         "terms": [["GPU (Graphics Processing Unit)", "Hochparalleler Spezialprozessor mit tausenden Rechenkernen, auf dem Matrixmultiplikationen und Tensorkerne ausgeführt werden. Beispiel: Eine GPU führt eine Matmul von [1024, 1024] mal [1024, 1024] in wenigen Mikrosekunden aus, während eine CPU dafür Millisekunden braucht."], ["CPU (Central Processing Unit)", "Der Hauptprozessor des Rechners, der Steuerungslogik, Daten-Pipelines und sequenzielle Python-Schritte ausführt. Beispiel: Die CPU lädt Textdateien von der SSD und tokenisiert Strings, bevor die resultierenden Token-IDs an die GPU gesendet werden."], ["Storage & Strides", "Der flache 1D-Speicherblock (Storage) eines Tensors und die Schrittweiten (Strides), die angeben, wie viele Speicherplätze ein Schritt entlang jeder Achse überspringt. Beispiel: Eine [2, 3]-Matrix in C-Reihenfolge hat Strides (3, 1) — um eine Zeile nach unten zu springen, werden 3 Zahlen im Speicher übersprungen."], ["Tensor-View (Sicht)", "Eine alternative Ansicht auf denselben Speicherblock ohne Datenkopie (etwa durch Slicing oder Transposition). Beispiel: Transponiert man x mit Shape [2, 3] und Strides (3, 1), entsteht eine View mit Shape [3, 2] und Strides (1, 3), die dieselben 6 Zahlen im Speicher nutzt."], ["Contiguous (zusammenhängend)", "Ein Tensor ist zusammenhängend, wenn seine Elemente im Speicher lückenlos in Zeilenfolge liegen. Beispiel: Nach einem Transponieren von [2, 3] zu [3, 2] ist der Tensor nicht mehr contiguous; x.contiguous() legt eine neue, wohlgeordnete Kopie im Speicher an."], ["dtype (Datentyp)", "Bestimmt das Zahlenformat und den Speicherbedarf pro Element (z. B. float32 mit 4 Bytes oder bfloat16 mit 2 Bytes). Beispiel: Ein Tensor mit 1.000.000 Elementen belegt in float32 exakt 4.000.000 Bytes (4 MB) und in bfloat16 exakt 2.000.000 Bytes (2 MB)."], ["Broadcasting", "Automatische Dimensionierung von Tensoren mit Achsenlänge 1 auf die Größe des Partners bei elementweisen Operationen. Beispiel: Die Addition von Tensor A [4, 1] und Tensor B [1, 3] expandiert beide zu [4, 3] mit insgesamt 4·3 = 12 Rechenwerten."], ["Asynchrone GPU-Ausführung", "PyTorch startet GPU-Kernel nicht-blockierend; die CPU setzt die Programmausführung fort, bevor die GPU die Rechnung beendet hat. Beispiel: Ein Python-Timer um x @ y misst ohne torch.cuda.synchronize() nur die Übergabezeit an den GPU-Treiber (z. B. 10 µs) statt der echten Rechenzeit (z. B. 2 ms)."]],
         "mental": "Stell dir einen Tensor nicht als fertigen Zahlenwürfel vor, sondern als Wegbeschreibung zu einem flachen Speicher: Startposition plus Schrittweite für jede Achse. transpose kann nur die Wegbeschreibung ändern, ohne Daten zu kopieren. Eine spätere Operation, die zusammenhängenden Speicher verlangt, muss die Daten dagegen neu anordnen. Shape allein erzählt deshalb nie die ganze Geschichte.",
@@ -2275,7 +2295,7 @@
         "id": "pytorch-state",
         "module": "foundations",
         "title": "PyTorch-Module, Zustand, Tests & reproduzierbares Resume",
-        "level": "Prerequisite",
+        "level": "Voraussetzung",
         "summary": "Ein trainierbares System besteht aus registriertem Modellzustand, Autograd-Graph, Optimizerzustand, Zufall und Datenfortschritt – nicht nur aus Gewichten.",
         "terms": [["nn.Module", "Die Basisklasse aller neuronalen Netzwerkkomponenten in PyTorch, die Untermodule, Parameter und Vorwärtsberechnungen verwaltet. Beispiel: Eine Klasse TransformerBlock(nn.Module) kapselt Attention- und FFN-Schichten und stellt sie als einheitliche Schicht bereit."], ["nn.Parameter", "Ein spezieller Tensor, der von einem nn.Module automatisch als trainierbares Gewicht registriert und vom Optimizer optimiert wird. Beispiel: self.w = nn.Parameter(torch.randn(64, 64)) wird automatisch in model.parameters() aufgelistet und bei model.to(\"cuda\") auf die GPU verschoben."], ["Buffer (register_buffer)", "Ein Tensor im Modulzustand, der nicht trainiert wird (keine Gradienten erhält), aber in Checkpoints mitgespeichert wird. Beispiel: Die RoPE-Sinus/Kosinus-Frequenztabelle der Form [T, d_head] wird mit register_buffer(\"freqs\", freqs, persistent=False) als Zustand registriert."], ["state_dict", "Ein Python-Dictionary, das die Namen aller registrierten Parameter und Buffer auf ihre aktuellen Tensoren abbildet. Beispiel: model.state_dict() liefert Schlüssel wie \"layers.0.attn.q_proj.weight\" mit dem zugehörigen Gewichtstensor."], ["Autograd & Leaf-Tensoren", "PyTorchs automatisches Differenzierungssystem, das Rechenschritte aufzeichnet und Gradienten an den Blatt-Tensoren (den Parametern) akkumuliert. Beispiel: Nach loss.backward() enthält der Parameter W das gefüllte Attribut W.grad mit exakt derselben Shape wie W."], ["zero_grad()", "Setzt die akkumulierten Gradienten aller Parameter vor dem nächsten Backward Pass auf null zurück. Beispiel: Ohne optimizer.zero_grad() würde ein neuer Gradient von 0,5 zum alten Gradienten von 0,5 zu 1,0 aufaddiert werden."], ["train() vs. eval()", "Schaltet modulspezifische Modi wie Dropout oder Batch Normalization zwischen Trainings- und Inferenzverhalten um. Beispiel: Im eval()-Modus setzt Dropout keine Neuronen mehr auf 0, während der train()-Modus zufällig Aktivierungen maskiert."], ["RNG-State (Random Number Generator)", "Der Zustand des Pseudozufallszahlengenerators, der bei Dropout und Initialisierungen entscheidet, welche Zufallszahlen fallen. Beispiel: Mit torch.manual_seed(42) erzeugt torch.randn(2) bei jedem Programmlauf exakt dieselben zwei Zahlen."]],
         "mental": "Denke an Training als Zustandsmaschine. Das Modul beschreibt die aktuelle Funktion, Autograd sammelt Ableitungen der aktuellen Ausführung, der Optimizer besitzt zusätzliche Erinnerung, und Datenpipeline sowie Zufallszahlengenerator bestimmen den nächsten Input. Ein Checkpoint ist nur dann vollständig, wenn die Maschine danach denselben nächsten Schritt ausführen könnte.",
@@ -6881,7 +6901,7 @@
       const view=value.view;let detail=null;
       if(view==="detail"){
         const source=value.detail;if(!source||typeof source.id!=="string")return null;
-        const collections={module:MODULES,concept:CONCEPTS,formula:FORMULAS,assignment:ASSIGNMENTS,lab:LABS};
+        const collections={module:MODULES,concept:CONCEPTS,formula:FORMULAS,assignment:ASSIGNMENTS,lab:LABS,guide:GUIDE_PAGES};
         const exists=source.type==="lecture"?Object.hasOwn(LECTURE_GUIDES,source.id):Object.hasOwn(collections,source.type)&&collections[source.type].some(item=>item.id===source.id);
         if(!exists)return null;
         detail={type:source.type,id:source.id};
@@ -7253,7 +7273,7 @@
     function renderNav(){
       const isEn=currentLanguage==="en";
       const sprintItems=foundationSprintConcepts();
-      const stepLinks=`<a class="nav-step is-video" href="attention-explainer.html?lang=${currentLanguage}" title="${esc(isEn?"Attention Is All You Need — Animated Video Explainer":"Attention Is All You Need — Animierter Video-Explainer")}"><span class="nav-step-num" aria-hidden="true">▶</span><span class="nav-step-title">Attention & Transformer</span><span class="nav-step-tag">Video</span></a>`+sprintItems.map((concept,idx)=>`<a class="nav-step" href="#detail/concept/${concept.id}/foundations" data-sprint-step="${idx+1}" data-concept-id="${concept.id}" title="${esc(concept.title)}"><span class="nav-step-num">${String(idx+1).padStart(2,"0")}</span><span class="nav-step-title">${esc(shortFoundationLabel(concept.id,concept.title))}</span></a>`).join("");
+      const stepLinks=`<a class="nav-step is-video" href="attention-explainer.html?lang=${currentLanguage}" title="${esc(isEn?"Attention Is All You Need — Animated Video Explainer":"Attention Is All You Need — Animierter Video-Explainer")}"><span class="nav-step-num" aria-hidden="true">▶</span><span class="nav-step-title">Attention & Transformer</span><span class="nav-step-tag">Video</span></a><a class="nav-step" href="#detail/guide/paper-2017" data-guide-step="paper-2017" title="${esc(localeValue(GUIDE_PAGES[0].title))}"><span class="nav-step-num" aria-hidden="true">⇄</span><span class="nav-step-title">Paper 2017 → A1</span></a>`+sprintItems.map((concept,idx)=>`<a class="nav-step" href="#detail/concept/${concept.id}/foundations" data-sprint-step="${idx+1}" data-concept-id="${concept.id}" title="${esc(concept.title)}"><span class="nav-step-num">${String(idx+1).padStart(2,"0")}</span><span class="nav-step-title">${esc(shortFoundationLabel(concept.id,concept.title))}</span></a>`).join("");
       const shortcutOpen=appState.navShortcutOpen!==false?" open":"";
       const courseOpen=appState.navCourseOpen!==false?" open":"";
       const lecturesExpanded=Boolean(appState.navBranchesOpen?.lectures);
@@ -7283,6 +7303,7 @@
     function syncNavState(){
       const isEn=currentLanguage==="en";
       const inSprint=Boolean(appState.view==="detail"&&appState.detail?.type==="concept"&&appState.detail.sprint&&isFoundationSprintConcept(appState.detail.id));
+      const inGuide=Boolean(appState.view==="detail"&&appState.detail?.type==="guide"&&byId(GUIDE_PAGES,appState.detail.id));
       const sprintIds=foundationSprintIds();
       const sprintIdx=inSprint?sprintIds.indexOf(appState.detail.id):-1;
       const inLecture=Boolean(appState.view==="detail"&&appState.detail?.type==="lecture"&&LECTURE_GUIDES[appState.detail.id]);
@@ -7293,7 +7314,7 @@
       const inCourseDetail=Boolean((activeLectureId&&LECTURE_GUIDES[activeLectureId])||inLab||inAssignment);
       const activeView=activeNavView();
 
-      const nextContext=inSprint?"shortcut":(inCourseDetail?"course":"overview");
+      const nextContext=inSprint||inGuide?"shortcut":(inCourseDetail?"course":"overview");
       const scGroup=document.querySelector('[data-nav-group="shortcut"]');
       const crGroup=document.querySelector('[data-nav-group="course"]');
       if(nextContext!==appState.navLastContext){
@@ -7330,6 +7351,12 @@
         link.classList.toggle("is-active",active);
         link.classList.toggle("is-branch-parent",isBranchParent);
         if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");
+      });
+
+      document.querySelectorAll("[data-guide-step]").forEach(link=>{
+        const active=Boolean(inGuide&&link.dataset.guideStep===appState.detail.id);
+        link.classList.toggle("is-active",active);
+        if(active)link.setAttribute("aria-current","step");else link.removeAttribute("aria-current");
       });
 
       document.querySelectorAll("[data-sprint-step]").forEach(link=>{
@@ -7761,7 +7788,7 @@
             <text x="357" y="81" text-anchor="middle" font-size="9.5" class="sv-warn-txt">${isEn?"fills .grad (does NOT change weights)":"füllt .grad (ändert Gewichte NICHT)"}</text>
             <text x="564" y="81" text-anchor="middle" font-size="9.5" class="sv-accent-txt">${isEn?"updates weights ✓":"ändert Gewichte ✓"}</text>
             <rect class="sv-box-accent" x="14" y="98" width="298" height="54" rx="10"/>
-            <text x="28" y="120" font-size="11.5" font-weight="700" class="sv-accent-txt">✓ nn.ModuleList([...]) / register_buffer</text>
+            <text x="28" y="120" font-size="11.5" font-weight="700" class="sv-accent-txt">✓ nn.ModuleList([...]) / nn.Parameter</text>
             <text x="28" y="140" font-size="10.5" class="sv-muted">${isEn?"Visible in parameters(), state_dict(), .to(gpu)":"Sichtbar in parameters(), state_dict(), .to(gpu)"}</text>
             <rect class="sv-box-danger" x="328" y="98" width="298" height="54" rx="10"/>
             <text x="342" y="120" font-size="11.5" font-weight="700" class="sv-danger-txt">✗ self.layers = [nn.Linear(...)]</text>
@@ -7793,7 +7820,7 @@
         },
         "matmul":{
           hook:isEn?"The inner axis must match — it gets multiplied, summed, and vanishes; the outer axes form the output shape.":"Die mittlere Achse muss gleich sein — sie wird verrechnet und verschwindet; die äußeren Achsen ergeben die Output-Form.",
-          example:isEn?"Row [2, −1] paired with column [1, 3] gives 2·1 + (−1)·3 = −1. Every output cell is just one dot product like this.":"Zeile [2, −1] gepaart mit Spalte [1, 3] ergibt 2·1 + (−1)·3 = −1. Jede Zelle im Ergebnis ist genau so ein Skalarprodukt.",
+          example:isEn?"Row [2, −1, 0] paired with column [1, 3, 5] gives 2·1 + (−1)·3 + 0·5 = −1. Every output cell is just one dot product like this — over the shared inner axis of length 3.":"Zeile [2, −1, 0] gepaart mit Spalte [1, 3, 5] ergibt 2·1 + (−1)·3 + 0·5 = −1. Jede Zelle im Ergebnis ist genau so ein Skalarprodukt über die gemeinsame innere Achse der Länge 3.",
           svg:`<svg class="shortcut-svg" viewBox="0 0 640 162" role="img" aria-label="${isEn?"Matrix multiplication shape contraction [2,3] x [3,4] -> [2,4] and dot product":"Matrixmultiplikation [2,3] mal [3,4] ergibt [2,4] und Skalarprodukt"}">
             <rect class="sv-box-primary" x="28" y="34" width="110" height="72" rx="9"/>
             <text x="83" y="64" text-anchor="middle" font-size="14" font-weight="800" class="sv-mono">A</text>
@@ -7836,19 +7863,19 @@
           example:isEn?"Logits z = [2, 1, 0] become [66.5%, 24.5%, 9.0%]. Greedy always picks 66.5%; sampling rolls a weighted die.":"Logits z = [2, 1, 0] werden zu [66,5 %, 24,5 %, 9,0 %]. Greedy nimmt immer 66,5 %; Sampling würfelt gewichtet.",
           svg:`<svg class="shortcut-svg" viewBox="0 0 640 162" role="img" aria-label="${isEn?"Logits [2, 1, 0] transformed by Softmax into probabilities 66.5%, 24.5%, 9.0%":"Logits [2, 1, 0] durch Softmax zu 66,5%, 24,5%, 9,0%"}">
             <text x="135" y="24" text-anchor="middle" font-size="11" font-weight="700" class="sv-muted">${isEn?"RAW LOGITS (any score)":"ROHE LOGITS (beliebig)"}</text>
-            <rect class="sv-box" x="45" y="38" width="180" height="28" rx="7"/><text x="135" y="56" text-anchor="middle" font-size="12" class="sv-mono">Token A:  z = 2.0</text>
-            <rect class="sv-box" x="45" y="74" width="180" height="28" rx="7"/><text x="135" y="92" text-anchor="middle" font-size="12" class="sv-mono">Token B:  z = 1.0</text>
-            <rect class="sv-box" x="45" y="110" width="180" height="28" rx="7"/><text x="135" y="128" text-anchor="middle" font-size="12" class="sv-mono">Token C:  z = 0.0</text>
+            <rect class="sv-box" x="45" y="38" width="180" height="28" rx="7"/><text x="135" y="56" text-anchor="middle" font-size="12" class="sv-mono">Token A:  z = ${isEn?"2.0":"2,0"}</text>
+            <rect class="sv-box" x="45" y="74" width="180" height="28" rx="7"/><text x="135" y="92" text-anchor="middle" font-size="12" class="sv-mono">Token B:  z = ${isEn?"1.0":"1,0"}</text>
+            <rect class="sv-box" x="45" y="110" width="180" height="28" rx="7"/><text x="135" y="128" text-anchor="middle" font-size="12" class="sv-mono">Token C:  z = ${isEn?"0.0":"0,0"}</text>
             <path class="sv-line-warn" d="M236 88 H292 M285 82 L294 88 L285 94"/>
             <text x="264" y="77" text-anchor="middle" font-size="10.5" font-weight="700" class="sv-warn-txt">Softmax</text>
             <text x="466" y="24" text-anchor="middle" font-size="11" font-weight="700" class="sv-accent-txt">${isEn?"PROBABILITIES (sum = 100%)":"WAHRSCHEINLICHKEITEN (Summe = 100 %)"}</text>
             <rect class="sv-box-accent" x="308" y="38" width="212" height="28" rx="6"/>
-            <text x="530" y="57" font-size="12" font-weight="700" class="sv-mono sv-accent-txt">66.5%</text>
+            <text x="530" y="57" font-size="12" font-weight="700" class="sv-mono sv-accent-txt">${isEn?"66.5%":"66,5 %"}</text>
             <rect class="sv-box-primary" x="308" y="74" width="78" height="28" rx="6"/>
-            <text x="396" y="93" font-size="12" font-weight="700" class="sv-mono sv-primary-txt">24.5%</text>
+            <text x="396" y="93" font-size="12" font-weight="700" class="sv-mono sv-primary-txt">${isEn?"24.5%":"24,5 %"}</text>
             <rect class="sv-box" x="308" y="110" width="29" height="28" rx="6"/>
-            <text x="347" y="129" font-size="12" class="sv-mono sv-muted">9.0%</text>
-            <text x="466" y="154" text-anchor="middle" font-size="10" class="sv-muted">66.5% + 24.5% + 9.0% = 100.0%</text>
+            <text x="347" y="129" font-size="12" class="sv-mono sv-muted">${isEn?"9.0%":"9,0 %"}</text>
+            <text x="466" y="154" text-anchor="middle" font-size="10" class="sv-muted">${isEn?"66.5% + 24.5% + 9.0% = 100.0%":"66,5 % + 24,5 % + 9,0 % = 100,0 %"}</text>
           </svg>`
         },
         "logs":{
@@ -7860,7 +7887,7 @@
             <text x="34" y="63" font-size="12" class="sv-mono">z = [1000, 1001, 1002]  →  exp(1002) = <tspan class="sv-danger-txt" font-weight="800">∞</tspan>  →  ∞ / ∞ = <tspan class="sv-danger-txt" font-weight="800">NaN</tspan></text>
             <rect class="sv-box-accent" x="16" y="90" width="608" height="60" rx="11"/>
             <text x="34" y="114" font-size="10.5" font-weight="800" class="sv-accent-txt">${isEn?"✓ MAX-SHIFT TRICK (SUBTRACT m = 1002)":"✓ MAX-SHIFT-TRICK (m = 1002 ABZIEHEN)"}</text>
-            <text x="34" y="135" font-size="12" class="sv-mono">z − m = [−2, −1, 0]  →  exp = [0.135, 0.368, 1.0]  →  <tspan class="sv-accent-txt" font-weight="800">[9.0%, 24.5%, 66.5%] ✓</tspan></text>
+            <text x="34" y="135" font-size="12" class="sv-mono">z − m = [−2, −1, 0]  →  exp = ${isEn?"[0.135, 0.368, 1.0]":"[0,135; 0,368; 1,0]"}  →  <tspan class="sv-accent-txt" font-weight="800">${isEn?"[9.0%, 24.5%, 66.5%]":"[9,0 %; 24,5 %; 66,5 %]"} ✓</tspan></text>
           </svg>`
         },
         "gradients":{
@@ -8345,6 +8372,122 @@
       const cta=isEn?"▶ Watch explainer":"▶ Explainer starten";
       return `<a class="shortcut-video-card" href="${href}"><div class="shortcut-video-thumb" aria-hidden="true"><svg class="arc-art" viewBox="0 0 320 180" fill="none"><rect width="320" height="180" fill="#050b19"/><g opacity=".22" stroke="#6d93d6" stroke-width=".6"><path d="M0 45H320M0 90H320M0 135H320M64 0V180M128 0V180M192 0V180M256 0V180"/></g><path d="M62 112 Q142 18 220 112" stroke="#f7be4a" stroke-width="3.6" stroke-linecap="round"/><path d="M62 112 Q142 18 220 112" stroke="#f7be4a" stroke-opacity=".28" stroke-width="11" stroke-linecap="round"/><path d="M220 112 Q248 64 276 112" stroke="#48c9ff" stroke-width="2.4" stroke-linecap="round"/><path d="M168 112 Q194 76 220 112" stroke="#48c9ff" stroke-opacity=".65" stroke-width="1.6"/><path d="M114 112 Q167 48 220 112" stroke="#85a8e0" stroke-opacity=".4" stroke-width="1.2"/><circle cx="141" cy="65" r="4.5" fill="#fff"/><circle cx="248" cy="88" r="3" fill="#b8f1ff"/><rect x="34" y="114" width="54" height="22" rx="6" fill="#2a2112" stroke="#f7be4a" stroke-width="1.5"/><rect x="96" y="114" width="42" height="22" rx="6" fill="#0d1b36" stroke="#3c5887"/><rect x="146" y="114" width="44" height="22" rx="6" fill="#0d1b36" stroke="#3c5887"/><rect x="198" y="114" width="44" height="22" rx="6" fill="#3a2a10" stroke="#f7be4a" stroke-width="2"/><rect x="250" y="114" width="48" height="22" rx="6" fill="#0e2a3f" stroke="#48c9ff" stroke-width="1.4"/></svg><span class="shortcut-video-play"><svg viewBox="0 0 24 24"><path d="M8 5.14v14l11-7-11-7z"/></svg></span></div><div class="shortcut-video-copy"><span class="shortcut-video-kicker">● ${kicker}</span><h3 class="shortcut-video-title">${title}</h3><p class="shortcut-video-desc">${desc}</p><div class="shortcut-video-meta"><span>${meta}</span></div></div><span class="shortcut-video-cta">${cta}</span></a>`;
     }
+    // ---- from the 2017 paper to the A1 block (2026-12-19) -----------------------------------------
+    // The video explains the 2017 model; Lecture 3 opens with that model and the variant A1 builds, and
+    // nothing in between said which parts of the video carry over. This page does, row by row. The
+    // problem names and test commands are read out of HANDOUT_PROBLEMS, the counts are computed.
+    const GUIDE_PAGES = [{id:"paper-2017",title:{"de": "Vom Paper 2017 zu deinem A1-Block", "en": "From the 2017 paper to your A1 block"}}];
+    const PAPER_BRIDGE = {
+      same:[
+        {t:{"de": "Scores durch √d_k teilen, dann Softmax", "en": "Divide the scores by √d_k, then softmax"},chapter:3,concept:"attention",problem:"a1:scaled_dot_product_attention"},
+        {t:{"de": "Mehrere Heads mit d_k = d_model / h, danach zusammenfügen und mit einer Matrix mischen", "en": "Several heads with d_k = d_model / h, then concatenate and mix with one matrix"},chapter:4,concept:"attention",problem:"a1:multihead_self_attention"},
+        {t:{"de": "Kausalmaske: −∞ auf jede spätere Position, vor dem Softmax", "en": "Causal mask: −∞ on every later position, before the softmax"},chapter:6,concept:"causal-mask",problem:"a1:scaled_dot_product_attention"},
+        {t:{"de": "Residual-Addition um jeden Unterblock", "en": "A residual addition around every sub-layer"},chapter:7,concept:"transformer-block",problem:"a1:transformer_block"},
+        {t:{"de": "Ausgabe Token für Token, jedes neue Token geht zurück in die Eingabe", "en": "Output token by token, every new token goes back into the input"},chapter:8,concept:"sampling",problem:"a1:decoding"}
+      ],
+      changed:[
+        {t:{"de": "Aufbau", "en": "Layout"},chapter:7,concept:"transformer-block",problem:"a1:transformer_lm",
+          paper:{"de": "6 Encoder- und 6 Decoder-Blöcke. Ein Decoder-Block hat drei Unterblöcke, der mittlere ist Cross-Attention.", "en": "6 encoder and 6 decoder blocks. A decoder block has three sub-layers, the middle one is cross-attention."},
+          a1:{"de": "Nur Decoder: num_layers gleiche Blöcke mit je zwei Unterblöcken.", "en": "Decoder only: num_layers identical blocks with two sub-layers each."},
+          code:{"de": "Q, K und V kommen immer aus demselben x. Eine Cross-Attention brauchst du nicht.", "en": "Q, K and V always come from the same x. You need no cross-attention."}},
+        {t:{"de": "Platz der Norm", "en": "Place of the norm"},chapter:7,concept:"pre-post-norm",problem:"a1:transformer_block",
+          paper:{"de": "Post-Norm: Norm(x + F(x)). Die Norm sitzt hinter der Addition.", "en": "Post-norm: Norm(x + F(x)). The norm sits behind the addition."},
+          a1:{"de": "Pre-Norm: x + F(Norm(x)). Nach dem letzten Block folgt noch eine Norm.", "en": "Pre-norm: x + F(Norm(x)). One more norm follows the last block."},
+          code:{"de": "„Add & LayerNorm“ aus dem Video ist in A1 die Ablation pre_norm_ablation, nicht der Block.", "en": "“Add & LayerNorm” from the video is the ablation pre_norm_ablation in A1, not the block."}},
+        {t:{"de": "Art der Norm", "en": "Kind of norm"},chapter:7,concept:"rmsnorm",problem:"a1:rmsnorm",
+          paper:{"de": "LayerNorm: Mittelwert abziehen, durch die Standardabweichung teilen, dann Gain und Bias.", "en": "LayerNorm: subtract the mean, divide by the standard deviation, then gain and bias."},
+          a1:{"de": "RMSNorm: nur durch den quadratischen Mittelwert teilen, dann ein Gain.", "en": "RMSNorm: only divide by the root mean square, then a gain."},
+          code:{"de": "Vor dem Quadrieren nach float32 wandeln, am Ende zurück.", "en": "Upcast to float32 before squaring, cast back at the end."}},
+        {t:{"de": "Position", "en": "Position"},chapter:5,concept:"rope",problem:"a1:rope",
+          paper:{"de": "Sinus- und Kosinuswerte, einmal vor dem ersten Block auf das Embedding addiert.", "en": "Sine and cosine values, added to the embedding once before the first block."},
+          a1:{"de": "RoPE dreht Q und K in jeder Attention-Schicht. V und das Embedding bleiben, wie sie sind.", "en": "RoPE rotates Q and K in every attention layer. V and the embedding stay as they are."},
+          code:{"de": "Erst in Heads aufteilen, dann drehen, dann das Skalarprodukt.", "en": "Split into heads first, then rotate, then take the dot product."}},
+        {t:{"de": "Feed-Forward-Netz", "en": "Feed-forward network"},chapter:7,concept:"swiglu",problem:"a1:positionwise_feedforward",
+          paper:{"de": "Zwei Matrizen mit ReLU dazwischen, d_ff = 4 · d_model.", "en": "Two matrices with a ReLU in between, d_ff = 4 · d_model."},
+          a1:{"de": "SwiGLU: drei Matrizen, eine davon als Tor. d_ff ≈ 8/3 · d_model, auf ein Vielfaches von 64 gerundet.", "en": "SwiGLU: three matrices, one of them a gate. d_ff ≈ 8/3 · d_model, rounded to a multiple of 64."},
+          code:{"de": "W₂(SiLU(W₁x) ⊙ W₃x). Das ⊙ multipliziert elementweise.", "en": "W₂(SiLU(W₁x) ⊙ W₃x). The ⊙ multiplies elementwise."}},
+        {t:{"de": "Bias", "en": "Bias"},chapter:7,concept:"parameter-initialization",problem:"a1:linear",
+          paper:{"de": "Das Feed-Forward-Netz addiert b₁ und b₂, auch die LayerNorm hat einen Versatz.", "en": "The feed-forward network adds b₁ and b₂, and LayerNorm has an offset too."},
+          a1:{"de": "Keine lineare Schicht und keine Norm hat einen Bias.", "en": "No linear layer and no norm has a bias."},
+          code:{"de": "Deine Linear-Klasse hat genau einen Parameter: die Gewichtsmatrix.", "en": "Your Linear class has exactly one parameter: the weight matrix."}},
+        {t:{"de": "Embedding", "en": "Embedding"},chapter:7,concept:"embeddings",problem:"a1:embedding",
+          paper:{"de": "Ein- und Ausgabe teilen sich eine Matrix, am Eingang mal √d_model.", "en": "Input and output share one matrix, times √d_model at the input."},
+          a1:{"de": "Zwei getrennte Matrizen, kein Faktor.", "en": "Two separate matrices, no factor."},
+          code:{"de": "Geteilte Gewichte nennt das Handout nur als Idee für das Leaderboard.", "en": "The handout mentions shared weights only as an idea for the leaderboard."}},
+        {t:{"de": "Training", "en": "Training"},chapter:8,concept:"schedules",problem:"a1:learning_rate_schedule",
+          paper:{"de": "Adam mit Warmup, danach fällt die Lernrate mit 1/√Schritt. Dazu Dropout 0,1 und Label Smoothing 0,1.", "en": "Adam with warmup, then the learning rate falls with 1/√step. Plus dropout 0.1 and label smoothing 0.1."},
+          a1:{"de": "AdamW mit Warmup, danach Kosinus bis zur kleinsten Lernrate.", "en": "AdamW with warmup, then a cosine down to the smallest learning rate."},
+          code:{"de": "Dropout und Label Smoothing kommen im Handout nicht vor. Lass beides weg.", "en": "Dropout and label smoothing do not appear in the handout. Leave both out."}}
+      ],
+      checks:[
+        {q:{"de": "Du baust „Add & LayerNorm“ aus Kapitel 7 in A1 nach. Woran merkst du, dass etwas nicht stimmt?", "en": "You rebuild “Add & LayerNorm” from chapter 7 in A1. How do you notice that something is wrong?"},
+          a:{"de": "Nicht an den Shapes: Die passen, und das Modell trainiert. Aber der Test zu transformer_block vergleicht Zahlen, und Norm(x + F(x)) liefert andere als x + F(Norm(x)). In §7.3 baust du die Post-Norm-Fassung noch einmal mit Absicht.", "en": "Not from the shapes: they fit, and the model trains. But the test for transformer_block compares numbers, and Norm(x + F(x)) gives different ones than x + F(Norm(x)). In §7.3 you build the post-norm version once more, on purpose."}},
+        {q:{"de": "Kapitel 5 sagt, nackte Self-Attention kenne keine Reihenfolge. Gilt das auch für dein A1-Modell, wenn du RoPE entfernst?", "en": "Chapter 5 says bare self-attention knows no order. Does that also hold for your A1 model once you remove RoPE?"},
+          a:{"de": "Nicht streng. Ohne Maske stimmt der Satz: Vertauschst du die Eingabe, vertauschen sich nur die Ausgaben. Mit Kausalmaske sieht die erste Position ein Token, die zweite zwei, die dritte drei. Daraus kann ein Decoder die Position im Prinzip ableiten, das schreibt A1 in §7.3. Deshalb ist no_pos_emb ein Experiment mit offenem Ausgang.", "en": "Not strictly. Without a mask the sentence is right: permute the input and only the outputs are permuted. With a causal mask the first position sees one token, the second two, the third three. A decoder can in principle infer the position from that, as A1 says in §7.3. That is why no_pos_emb is an experiment with an open outcome."}},
+        {q:{"de": "Das Video teilt durch √d_k, damit „große Vektoren“ den Softmax nicht sättigen. Worauf kommt es genau an?", "en": "The video divides by √d_k so that “large vectors” do not saturate the softmax. What exactly matters?"},
+          a:{"de": "Die Anzahl der Komponenten d_k. Haben q und k unabhängige Komponenten mit Mittelwert 0 und Varianz 1, dann hat q·k die Varianz d_k und streut mit √d_k. Das Teilen bringt die Streuung auf 1 zurück. d_k ist die Größe je Head: bei d_model = 512 und 8 Heads also √64 = 8.", "en": "The number of components d_k. If q and k have independent components with mean 0 and variance 1, then q·k has variance d_k and spreads with √d_k. The division brings the spread back to 1. d_k is the size per head: with d_model = 512 and 8 heads that is √64 = 8."}},
+        {q:{"de": "Das Paper nimmt d_ff = 2.048, A1 bei gleicher Breite 1.344. Spart SwiGLU also Parameter?", "en": "The paper uses d_ff = 2,048, A1 uses 1,344 at the same width. So does SwiGLU save parameters?"},
+          a:{"de": "Kaum. Zwei Matrizen mit 4 · d ergeben 8 · d², drei mit 8/3 · d ebenfalls 8 · d². Es bleiben das Abrunden von 1.365,3 auf 1.344 und die fehlenden Biases. Wirklich kleiner wird der Block, weil die Cross-Attention wegfällt.", "en": "Hardly. Two matrices with 4 · d make 8 · d², three with 8/3 · d make 8 · d² as well. What remains is rounding 1,365.3 down to 1,344 and the missing biases. The block really shrinks because the cross-attention is gone."}}
+      ]
+    };
+    // One block of each kind at the same width, so the table's "what changed" also has a size.
+    function paperBridgeCounts(d=512,paperFf=2048,a1Ff=1344){
+      const attention=4*d*d;
+      const paper={self:attention,cross:attention,ffn:2*d*paperFf+paperFf+d,norm:3*2*d};
+      const a1={self:attention,cross:0,ffn:3*d*a1Ff,norm:2*d};
+      const total=part=>part.self+part.cross+part.ffn+part.norm;
+      return {d,paperFf,a1Ff,paper:{...paper,total:total(paper)},a1:{...a1,total:total(a1)}};
+    }
+    function paperBridgeLinkMarkup(){
+      const en=currentLanguage==="en";
+      return `<a class="paper-bridge-link" href="#detail/guide/paper-2017"><strong>${esc(localeValue(GUIDE_PAGES[0].title))} →</strong><span>${en?`What you can take over from the video, and the ${PAPER_BRIDGE.changed.length} parts A1 builds differently.`:`Was du aus dem Video übernehmen kannst und welche ${PAPER_BRIDGE.changed.length} Teile A1 anders baut.`}</span></a>`;
+    }
+    function paperBridgeProof(item){
+      const en=currentLanguage==="en",[assignmentId,problemId]=item.problem.split(":"),problem=HANDOUT_PROBLEMS[item.problem],test=problem?.[5]?.split(",")[0];
+      return `<div class="paper-bridge-links"><button class="button ghost small" data-open-concept="${item.concept}">${esc(byId(CONCEPTS,item.concept)?.title||item.concept)}</button><a class="button ghost small" style="text-decoration:none" href="attention-explainer.html?ch=${item.chapter}&lang=${currentLanguage}">▶ ${en?"Chapter":"Kapitel"} ${item.chapter}</a><span class="small muted">${assignmentId.toUpperCase()} · <code data-no-i18n>${esc(problemId)}</code>${test?` · <code data-no-i18n>uv run pytest ${esc(test)}</code>`:""}</span></div>`;
+    }
+    // v122 (main line): the same page as v202 on the learning chain, opened with a picture like the ten
+    // stations. The worked example is the shortest proof that the place of the norm changes numbers, not
+    // shapes: with a sub-layer that adds nothing, post-norm still rewrites x, pre-norm hands x on unchanged.
+    const PAPER_BRIDGE_EXAMPLE = {x:[3,1]};
+    function paperBridgeExample(x=PAPER_BRIDGE_EXAMPLE.x){
+      const mean=x.reduce((a,b)=>a+b,0)/x.length,sd=Math.sqrt(x.reduce((a,b)=>a+(b-mean)**2,0)/x.length);
+      return {x,post:x.map(value=>(value-mean)/sd),pre:x.map(value=>value+0)};
+    }
+    function paperBridgeVisualMarkup(){
+      const en=currentLanguage==="en",n=value=>fixedNum(value,0),c=paperBridgeCounts(),ex=paperBridgeExample(),vec=values=>`[${values.map(value=>fixedNum(value,0).replace("-","−")).join(", ")}]`;
+      const rows=[
+        {left:"Norm(x + SelfAttn(x))",leftSub:en?"norm behind the addition":"Norm hinter der Addition",leftClass:"sv-box-warn",right:"x + SelfAttn(RMSNorm(x))",rightSub:en?"norm in front · RoPE rotates Q and K":"Norm davor · RoPE dreht Q und K",rightClass:"sv-box-primary"},
+        {left:"Norm(x + CrossAttn(x, enc))",leftSub:en?"reads the encoder output":"liest den Encoder-Ausgang",leftClass:"sv-box-danger",right:en?"no cross-attention":"keine Cross-Attention",rightSub:en?"decoder only":"nur Decoder",rightClass:"",dashed:true},
+        {left:"Norm(x + FFN_ReLU(x))",leftSub:`d_ff = ${n(c.paperFf)} · ${en?"with bias":"mit Bias"}`,leftClass:"sv-box-warn",right:"x + SwiGLU(RMSNorm(x))",rightSub:`d_ff = ${n(c.a1Ff)} · ${en?"no bias":"ohne Bias"}`,rightClass:"sv-box-primary"},
+        {left:"× 6 → Linear + Softmax",leftSub:en?"matrix = embedding · input × √d_model":"Matrix = Embedding · Eingang × √d_model",leftClass:"sv-box",right:"× num_layers → RMSNorm → LM-Head",rightSub:en?"own matrix · no factor":"eigene Matrix · kein Faktor",rightClass:"sv-box-primary"}
+      ];
+      const rowSvg=rows.map((row,index)=>{
+        const y=30+index*62,link=index<rows.length-1?`<path class="sv-line" d="M160 ${y+50}V${y+62}M480 ${y+50}V${y+62}"/>`:"";
+        const right=row.dashed?`<rect class="sv-line" x="332" y="${y}" width="296" height="50" rx="10" stroke-dasharray="5 4"/>`:`<rect class="${row.rightClass}" x="332" y="${y}" width="296" height="50" rx="10"/>`;
+        return `<rect class="${row.leftClass}" x="12" y="${y}" width="296" height="50" rx="10"/>${right}${link}<text x="160" y="${y+22}" text-anchor="middle" font-size="12.5" font-weight="700" class="sv-mono">${esc(row.left)}</text><text x="160" y="${y+40}" text-anchor="middle" font-size="10.5" class="sv-muted">${esc(row.leftSub)}</text><text x="480" y="${y+22}" text-anchor="middle" font-size="12.5" font-weight="700" class="${row.dashed?"sv-muted":"sv-mono"}">${esc(row.right)}</text><text x="480" y="${y+40}" text-anchor="middle" font-size="10.5" class="sv-muted">${esc(row.rightSub)}</text>`;
+      }).join("");
+      const label=en?"The 2017 decoder block with post-norm next to the A1 block with pre-norm":"Der Decoder-Block von 2017 mit Post-Norm neben dem A1-Block mit Pre-Norm";
+      const svg=`<svg class="shortcut-svg" viewBox="0 0 640 300" role="img" aria-label="${esc(label)}"><text x="160" y="19" text-anchor="middle" font-size="12" font-weight="700" class="sv-warn-txt">Paper 2017 · Post-Norm</text><text x="480" y="19" text-anchor="middle" font-size="12" font-weight="700" class="sv-primary-txt">A1 · Pre-Norm</text>${rowSvg}<text x="160" y="290" text-anchor="middle" font-size="11" class="sv-muted">${n(c.paper.total)} ${en?"parameters per block":"Parameter je Block"}</text><text x="480" y="290" text-anchor="middle" font-size="11" class="sv-muted">${n(c.a1.total)} ${en?"parameters per block":"Parameter je Block"}</text></svg>`;
+      const hook=en?"Same building blocks, different order: in the paper the norm sits behind the addition, in A1 in front of the sub-layer. The cross-attention disappears, and one last norm comes at the end.":"Gleiche Bausteine, andere Reihenfolge: Im Paper sitzt die Norm hinter der Addition, in A1 vor der Unterschicht. Die Cross-Attention fällt weg, und ganz am Ende kommt noch eine Norm.";
+      const example=en?`Take x = ${vec(ex.x)} and a sub-layer that adds nothing yet (F = 0). Post-norm passes on LayerNorm(${vec(ex.x)}) = ${vec(ex.post)} (gain 1, bias 0), so it changes x without any contribution. Pre-norm passes on x + 0 = ${vec(ex.pre)}: the residual path stays clean. That is why every shape fits with the wrong variant, and the test for transformer_block still fails.`:`Nimm x = ${vec(ex.x)} und eine Unterschicht, die noch nichts beiträgt (F = 0). Post-Norm gibt LayerNorm(${vec(ex.x)}) = ${vec(ex.post)} weiter (Gain 1, Bias 0), verändert x also ohne jeden Beitrag. Pre-Norm gibt x + 0 = ${vec(ex.pre)} weiter: Der Residualweg bleibt frei. Deshalb passen mit der falschen Variante alle Shapes, und der Test zu transformer_block schlägt trotzdem fehl.`;
+      return `<div class="shortcut-visual-card"><p class="shortcut-visual-hook"><span class="shortcut-visual-kicker">${en?"In short":"Kurz gesagt"}</span><span>${esc(hook)}</span></p><div class="shortcut-svg-wrap">${svg}</div><span class="shortcut-svg-hint" aria-hidden="true">${en?"↔ Swipe diagram horizontally":"↔ Grafik seitlich wischen"}</span><p class="shortcut-visual-example"><strong>${en?"Quick example:":"Mini-Beispiel:"}</strong> ${esc(example)}</p></div>`;
+    }
+    function renderGuideDetail(el){
+      const en=currentLanguage==="en",L=localeValue,n=value=>fixedNum(value,0),c=paperBridgeCounts(),sprint=foundationSprintIds(),firstStep=sprint[0];
+      const same=PAPER_BRIDGE.same.map(item=>`<li><strong>${esc(L(item.t))}</strong>${paperBridgeProof(item)}</li>`).join("");
+      const changed=PAPER_BRIDGE.changed.map((item,index)=>`<article class="paper-bridge-row"><h3>${index+1} · ${esc(L(item.t))}</h3><dl><div><dt>Paper 2017</dt><dd>${esc(L(item.paper))}</dd></div><div class="is-a1"><dt>A1</dt><dd>${esc(L(item.a1))}</dd></div><div><dt>${en?"In your code":"In deinem Code"}</dt><dd>${esc(L(item.code))}</dd></div></dl>${paperBridgeProof(item)}</article>`).join("");
+      const rows=[[en?"Self-attention":"Self-Attention","self"],[en?"Cross-attention":"Cross-Attention","cross"],[en?"Feed-forward network":"Feed-Forward-Netz","ffn"],[en?"Norms":"Normen","norm"],[en?"One block":"Ein Block","total"]].map(([label,key])=>`<tr><th scope="row">${label}</th><td>${n(c.paper[key])}</td><td>${n(c.a1[key])}</td><td>${n(c.a1[key]-c.paper[key]).replace("-","−")}</td></tr>`).join("");
+      el.innerHTML=`<div class="detail-topbar">${backButton("dashboard",en?"Overview":"Übersicht")}</div><div class="view-header" style="margin-top:1rem"><p class="eyebrow">${en?"Shortcut Path · after the video · Lecture 3":"Shortcut-Weg · nach dem Video · Lecture 3"}</p><h1>${esc(L(GUIDE_PAGES[0].title))}</h1><p class="lede">${en?"The video shows the transformer of 2017. Lecture 3 starts from the same model, and A1 builds a newer variant of it. Here is what carries over and what you must not copy.":"Das Video zeigt den Transformer von 2017. Lecture 3 beginnt mit demselben Modell, A1 baut eine neuere Variante davon. Hier steht, was du übernehmen kannst und was du nicht abschreiben darfst."}</p></div><div class="detail-layout"><div class="detail-body">`
+        +`<section class="reading-section detail-section"><h2>${en?"How to picture it":"So kannst du dir das vorstellen"}</h2>${paperBridgeVisualMarkup()}</section>`
+        +`<section class="reading-section detail-section"><h2>${en?"This stays the same":"Das bleibt gleich"}</h2><ul class="check-list paper-bridge-same">${same}</ul></section>`
+        +`<section class="reading-section detail-section"><h2>${en?`A1 builds these ${PAPER_BRIDGE.changed.length} parts differently`:`Diese ${PAPER_BRIDGE.changed.length} Teile baut A1 anders`}</h2><div class="paper-bridge-list">${changed}</div></section>`
+        +`<section class="reading-section detail-section"><h2>${en?"What that does to the size of a block":"Was das für die Größe eines Blocks heißt"}</h2><p>${en?`Parameters of one decoder block at d_model = ${c.d}, the width of the paper's base model and of A1's TinyStories model. The paper uses d_ff = ${n(c.paperFf)}, A1 uses ${n(c.a1Ff)}.`:`Parameter eines Decoder-Blocks bei d_model = ${c.d}, der Breite des Basismodells im Paper und des TinyStories-Modells in A1. Das Paper nimmt d_ff = ${n(c.paperFf)}, A1 nimmt ${n(c.a1Ff)}.`}</p><div class="quick-table-wrap"><table class="quick-table"><caption class="sr-only">${en?"Parameters per block, 2017 against A1":"Parameter je Block, 2017 gegen A1"}</caption><thead><tr><th scope="col">${en?"Part":"Teil"}</th><th scope="col">Paper 2017</th><th scope="col">A1</th><th scope="col">${en?"Difference":"Differenz"}</th></tr></thead><tbody>${rows}</tbody></table></div><p>${en?"Almost the whole difference is the cross-attention. SwiGLU costs about as much as the old network: it is meant to learn better, not to be smaller.":"Fast die ganze Differenz ist die Cross-Attention. SwiGLU kostet etwa so viel wie das alte Netz: Es soll besser lernen, nicht kleiner sein."}</p></section>`
+        +`<section class="reading-section detail-section"><h2>${en?"Check yourself":"Prüf dich selbst"}</h2><p class="muted">${en?"Answer out loud first, then open the solution.":"Antworte zuerst laut, dann öffne die Lösung."}</p>${selfCheckMarkup(PAPER_BRIDGE.checks.map(item=>L(item.q)),PAPER_BRIDGE.checks.map(item=>L(item.a)),en?"Show model answer":"Musterlösung anzeigen")}</section>`
+        +`</div><aside class="detail-aside"><div class="aside-group aside-toc-group" data-page-toc></div><div class="aside-group"><p class="aside-heading is-shortcut">${en?"Shortcut Path":"Shortcut-Weg"}</p><div class="aside-links"><a class="aside-link is-accent" href="attention-explainer.html?lang=${currentLanguage}"><span>▶ ${en?"Attention Video":"Attention-Video"}</span><span aria-hidden="true">↗</span></a><button class="aside-link" data-open-concept="${firstStep}" data-sprint-context="foundations"><span>${en?"Next station":"Nächste Station"} (1/${sprint.length})</span><span aria-hidden="true">→</span></button><button class="aside-link" data-back="dashboard"><span>← ${en?"Overview":"Übersicht"}</span></button></div></div></aside></div>`
+        +`<nav class="detail-pagination" style="gap:.7rem;flex-wrap:wrap" aria-label="${en?"Next step":"Nächster Schritt"}"><button class="button detail-next" data-open-lecture="l03"><span class="detail-next-label">${en?"The reasons behind it":"Die Gründe dahinter"}</span><span class="detail-next-title">Lecture 3 →</span></button><button class="button primary detail-next" data-open-concept="${firstStep}" data-sprint-context="foundations"><span class="detail-next-label">${en?"Shortcut goes on":"Shortcut geht weiter"} · Station 1 / ${sprint.length}</span><span class="detail-next-title">${esc(byId(CONCEPTS,firstStep)?.title||"")} →</span></button></nav>`;
+      bindOpeners(el);bindBack(el);
+    }
     function shortcutStageMapMarkup(){
       const isEn=currentLanguage==="en";
       const stages=[
@@ -8361,7 +8504,7 @@
       if(!items.length)return "";
       const isEn=currentLanguage==="en";
       const rows=items.map((concept,index)=>`<article class="compact-row"><button class="compact-row-main" data-open-concept="${concept.id}" data-sprint-context="foundations"><span class="compact-row-head"><span class="badge">Station ${String(index+1).padStart(2,"0")}</span><span class="compact-row-title">${esc(concept.title)}</span></span><span class="compact-row-summary">${esc(concept.summary)}</span></button></article>`).join("");
-      return `<div class="panel" id="shortcutPathPanel"><p class="eyebrow">${isEn?"Path 1 · Shortcut (Primary Start)":"Weg 1 · Shortcut (Hauptkonzept)"}</p><h2>${isEn?"Build the Transformer & foundations visually":"Transformer & Grundlagen visuell aufbauen"}</h2><p class="muted">${isEn?`Watch the 5-min animated Attention video, then walk through ${items.length} short visual stations — each starts with a diagram and concrete numbers before opening the full textbook rules.`:`Schau zuerst das 5-Minuten-Attention-Video und geh danach ${items.length} kompakte, visuelle Stationen durch – jede startet mit Grafik und Zahlenbeispiel, die langen Fachdetails klappst du erst bei Bedarf auf.`}</p><p class="muted small">≈ 5 min ${isEn?"video":"Video"} · ≈ ${foundationSprintMinutes()} min ${isEn?`deep-dive reading (${items.length} stations) · orientation only, never a target or score`:`Volltext (${items.length} Stationen) · nur Orientierung, kein Soll und keine Wertung`}</p>${shortcutStageMapMarkup()}${attentionVideoShortcutMarkup()}<div class="collection-list">${rows}</div></div>`;
+      return `<div class="panel" id="shortcutPathPanel"><p class="eyebrow">${isEn?"Path 1 · Shortcut (Primary Start)":"Weg 1 · Shortcut (Hauptkonzept)"}</p><h2>${isEn?"Build the Transformer & foundations visually":"Transformer & Grundlagen visuell aufbauen"}</h2><p class="muted">${isEn?`Watch the 5-min animated Attention video, then walk through ${items.length} short visual stations — each starts with a diagram and concrete numbers before opening the full textbook rules.`:`Schau zuerst das 5-Minuten-Attention-Video und geh danach ${items.length} kompakte, visuelle Stationen durch – jede startet mit Grafik und Zahlenbeispiel, die langen Fachdetails klappst du erst bei Bedarf auf.`}</p><p class="muted small">≈ 5 min ${isEn?"video":"Video"} · ≈ ${foundationSprintMinutes()} min ${isEn?`deep-dive reading (${items.length} stations) · orientation only, never a target or score`:`Volltext (${items.length} Stationen) · nur Orientierung, kein Soll und keine Wertung`}</p>${shortcutStageMapMarkup()}${attentionVideoShortcutMarkup()}${paperBridgeLinkMarkup()}<div class="collection-list">${rows}</div></div>`;
     }
     function renderDashboard(){
       const el=document.getElementById("view-dashboard"),diagnosed=Boolean(user.diagnostic),review=reviewStats(),firstId="l01",first=LECTURE_GUIDES[firstId],firstSprintId=foundationSprintIds()[0]||"python-engineering",isEn=currentLanguage==="en";
@@ -8472,7 +8615,7 @@
     function renderDetail(){
       const el=document.getElementById("view-detail"),d=appState.detail;if(!d){navigate("dashboard",null,{historyMode:"replace"});return}
       if(d.type==="lecture"&&LECTURE_GUIDES[d.id]){renderLectureDetail(el,d.id);return}
-      const lookups={module:[MODULES,renderModuleDetail,"path"],concept:[CONCEPTS,renderConceptDetail,"path"],formula:[FORMULAS,renderFormulaDetail,"formulas"],assignment:[ASSIGNMENTS,renderAssignmentDetail,"assignments"],lab:[LABS,renderLabDetail,"labs"]},entry=lookups[d.type],item=entry&&byId(entry[0],d.id);
+      const lookups={module:[MODULES,renderModuleDetail,"path"],concept:[CONCEPTS,renderConceptDetail,"path"],formula:[FORMULAS,renderFormulaDetail,"formulas"],assignment:[ASSIGNMENTS,renderAssignmentDetail,"assignments"],lab:[LABS,renderLabDetail,"labs"],guide:[GUIDE_PAGES,renderGuideDetail,"dashboard"]},entry=lookups[d.type],item=entry&&byId(entry[0],d.id);
       if(item){entry[1](el,item);return}
       el.innerHTML=`${backButton(entry?.[2]||"dashboard","Zurück zur Übersicht")}<div class="view-header" style="margin-top:1rem"><p class="eyebrow">Nicht gefunden</p><h1>Dieser Lerninhalt existiert nicht.</h1><p class="lede">Der Link ist möglicherweise veraltet. Nutze die Navigation oder kehre zur Übersicht zurück.</p></div>`;bindBack(el);
     }
@@ -8607,10 +8750,12 @@
       const positionStrip=inSprint?conceptSprintPositionMarkup(c):conceptLecturePositionMarkup(c,lectureId);
       const formulaHeading=inSprint?(currentLanguage==="en"?"Linked formula lessons for this foundation":"Verknüpfte Formelerklärungen dieser Grundlage"):(currentLanguage==="en"?"Curated formula lessons for this lecture":"Kuratierte Formelerklärungen dieser Lecture");
       const continuationMarkup=inSprint?conceptSprintContinuation(c):conceptContinuation(c,lectureId);
+      // A shortcut station opens with its picture: the dashboard promises that every station starts with a diagram and numbers.
+      const pictureSection=`<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"How to picture it":"So kannst du dir das vorstellen"}</h2><div class="callout accent">${esc(c.mental)}</div>${foundationVisualMarkup(c)}</section>`;
       const savedConcept=isBookmarked("concept",c.id);
       const saveConceptLabel=savedConcept?(currentLanguage==="en"?"★ Saved":"★ Gespeichert"):(currentLanguage==="en"?"☆ Save":"☆ Speichern");
       const detailWords=c.details.reduce((sum,p)=>sum+countWords(p),0),detailMin=Math.max(1,Math.round(detailWords/150)),deepDiveOpen=appState.openDeepDiveIds?.has(c.id)?" open":"";
-      el.innerHTML=`<div class="detail-topbar">${backButton("path",currentLanguage==="en"?"Lectures":"Lectures")}<div class="detail-topbar-actions"><button class="button small ${savedConcept?"primary":"ghost"}" id="bookmarkConcept">${saveConceptLabel}</button><button class="button ghost small" id="openNotes">✎ ${currentLanguage==="en"?"Notes":"Notizen"}</button></div></div><div class="view-header" style="margin-top:1rem"><p class="eyebrow">${eyebrowPrefix}${esc(c.level)}</p><h1>${esc(c.title)}</h1>${positionStrip}</div><div class="detail-layout"><div class="detail-body">${conceptOrientationMarkup(c,lectureId)}<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"How to picture it":"So kannst du dir das vorstellen"}</h2><div class="callout accent">${esc(c.mental)}</div>${foundationVisualMarkup(c)}</section>${conceptExamplePrimer(c,lectureId)}<section class="reading-section detail-section"><p class="eyebrow">${hasWorkedPrimer?(currentLanguage==="en"?"After the worked example":"Nach dem gerechneten Beispiel"):(currentLanguage==="en"?"Step by step":"Schritt für Schritt")}</p><h2>${hasWorkedPrimer?(currentLanguage==="en"?"The exact rules":"Die genauen Regeln"):(currentLanguage==="en"?"How it works, step by step":"So funktioniert es, Schritt für Schritt")}</h2>${inSprint?`<details class="shortcut-deep-dive" data-deep-dive-disclosure="${esc(c.id)}"${deepDiveOpen}><summary><span>${currentLanguage==="en"?"Read full technical rules":"Alle exakten Regeln aufklappen"}</span><span class="shortcut-deep-dive-meta">${c.details.length} ${currentLanguage==="en"?"paragraphs":"Absätze"} · ≈ ${detailMin} min</span><span class="shortcut-deep-dive-chev" aria-hidden="true">⌄</span></summary><div class="shortcut-deep-dive-body">${c.details.map(paragraph=>`<p>${esc(paragraph)}</p>`).join("")}</div></details>`:c.details.map(paragraph=>`<p>${esc(paragraph)}</p>`).join("")}</section><section class="reading-section detail-section"><h2>${currentLanguage==="en"?"Common misconceptions":"Typische Fehlannahmen"}</h2><ul class="check-list">${c.pitfalls.map(pitfall=>`<li>${esc(pitfall)}</li>`).join("")}</ul></section>${conceptLabsMarkup(c)}<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"Self-check with model answers":"Selbstcheck mit Musterantworten"}</h2><p class="muted">${currentLanguage==="en"?"Think first, then reveal the explanation. Nothing needs to be typed and no answer changes a readiness score.":"Denke zuerst selbst nach und öffne dann die Erklärung. Du musst nichts eintippen, und keine Antwort verändert eine Readiness-Wertung."}</p>${selfCheckMarkup(c.checks,c.answers)}</section>${formulaIds.length?`<section class="reading-section detail-section"><h2>${formulaHeading}</h2><p class="muted">${currentLanguage==="en"?"Each card begins with the question, names, and a worked small case. The equation comes last.":"Jede Karte beginnt mit Frage, Namen und einem gerechneten kleinen Fall. Die Gleichung kommt zuletzt."}</p><div class="accordion-list">${formulaIds.map(id=>byId(FORMULAS,id)).filter(Boolean).map(f=>formulaAccordion(f,c.id)).join("")}</div></section>`:""}${conceptProblemMarkup(c)}</div><aside class="detail-aside"><div class="aside-group aside-toc-group" data-page-toc></div>${inSprint?`<div class="aside-group"><p class="aside-heading is-shortcut">${currentLanguage==="en"?"Shortcut Path":"Shortcut-Weg"}</p><div class="aside-links"><a class="aside-link is-accent" href="attention-explainer.html?lang=${currentLanguage}"><span>▶ ${currentLanguage==="en"?"Attention Video":"Attention-Video"}</span><span aria-hidden="true">↗</span></a>${nextSprintId?`<button class="aside-link" data-open-concept="${nextSprintId}" data-sprint-context="foundations"><span>${currentLanguage==="en"?"Next station":"Nächste Station"} (${sprintIndex+2}/${sprintPages.length})</span><span aria-hidden="true">→</span></button>`:""}<button class="aside-link" data-back="dashboard"><span>← ${currentLanguage==="en"?"Overview":"Übersicht"}</span></button></div></div>`:""}${lectureId?`<div class="aside-group"><p class="aside-heading">${currentLanguage==="en"?"Used in":"Verwendet in"}</p><div class="aside-links"><button class="aside-link" data-open-lecture="${lectureId}"><span>Lecture ${lectureNumber(lectureId)} · ${esc(stripLecturePrefix(source.label))}</span><span aria-hidden="true">→</span></button></div><p class="aside-note">${esc(localeValue(lecture.why))}</p></div>`:""}<div class="aside-group"><p class="aside-heading">${currentLanguage==="en"?"Sources":"Quellen"}</p><div style="display:grid;gap:.35rem">${c.sources.map(id=>sourceAnchor(id)).join("")}</div></div></aside></div>${continuationMarkup}`;
+      el.innerHTML=`<div class="detail-topbar">${backButton("path",currentLanguage==="en"?"Lectures":"Lectures")}<div class="detail-topbar-actions"><button class="button small ${savedConcept?"primary":"ghost"}" id="bookmarkConcept">${saveConceptLabel}</button><button class="button ghost small" id="openNotes">✎ ${currentLanguage==="en"?"Notes":"Notizen"}</button></div></div><div class="view-header" style="margin-top:1rem"><p class="eyebrow">${eyebrowPrefix}${esc(c.level)}</p><h1>${esc(c.title)}</h1>${positionStrip}</div><div class="detail-layout"><div class="detail-body">${inSprint?pictureSection+conceptOrientationMarkup(c,lectureId):conceptOrientationMarkup(c,lectureId)+pictureSection}${conceptExamplePrimer(c,lectureId)}<section class="reading-section detail-section"><p class="eyebrow">${hasWorkedPrimer?(currentLanguage==="en"?"After the worked example":"Nach dem gerechneten Beispiel"):(currentLanguage==="en"?"Step by step":"Schritt für Schritt")}</p><h2>${hasWorkedPrimer?(currentLanguage==="en"?"The exact rules":"Die genauen Regeln"):(currentLanguage==="en"?"How it works, step by step":"So funktioniert es, Schritt für Schritt")}</h2>${inSprint?`<details class="shortcut-deep-dive" data-deep-dive-disclosure="${esc(c.id)}"${deepDiveOpen}><summary><span>${currentLanguage==="en"?"Read full technical rules":"Alle exakten Regeln aufklappen"}</span><span class="shortcut-deep-dive-meta">${c.details.length} ${currentLanguage==="en"?"paragraphs":"Absätze"} · ≈ ${detailMin} min</span><span class="shortcut-deep-dive-chev" aria-hidden="true">⌄</span></summary><div class="shortcut-deep-dive-body">${c.details.map(paragraph=>`<p>${esc(paragraph)}</p>`).join("")}</div></details>`:c.details.map(paragraph=>`<p>${esc(paragraph)}</p>`).join("")}${c.id==="transformer-block"||c.id==="pre-post-norm"?paperBridgeLinkMarkup():""}</section><section class="reading-section detail-section"><h2>${currentLanguage==="en"?"Common misconceptions":"Typische Fehlannahmen"}</h2><ul class="check-list">${c.pitfalls.map(pitfall=>`<li>${esc(pitfall)}</li>`).join("")}</ul></section>${conceptLabsMarkup(c)}<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"Self-check with model answers":"Selbstcheck mit Musterantworten"}</h2><p class="muted">${currentLanguage==="en"?"Think first, then reveal the explanation. Nothing needs to be typed and no answer changes a readiness score.":"Denke zuerst selbst nach und öffne dann die Erklärung. Du musst nichts eintippen, und keine Antwort verändert eine Readiness-Wertung."}</p>${selfCheckMarkup(c.checks,c.answers)}</section>${formulaIds.length?`<section class="reading-section detail-section"><h2>${formulaHeading}</h2><p class="muted">${currentLanguage==="en"?"Each card begins with the question, names, and a worked small case. The equation comes last.":"Jede Karte beginnt mit Frage, Namen und einem gerechneten kleinen Fall. Die Gleichung kommt zuletzt."}</p><div class="accordion-list">${formulaIds.map(id=>byId(FORMULAS,id)).filter(Boolean).map(f=>formulaAccordion(f,c.id)).join("")}</div></section>`:""}${conceptProblemMarkup(c)}</div><aside class="detail-aside"><div class="aside-group aside-toc-group" data-page-toc></div>${inSprint?`<div class="aside-group"><p class="aside-heading is-shortcut">${currentLanguage==="en"?"Shortcut Path":"Shortcut-Weg"}</p><div class="aside-links"><a class="aside-link is-accent" href="attention-explainer.html?lang=${currentLanguage}"><span>▶ ${currentLanguage==="en"?"Attention Video":"Attention-Video"}</span><span aria-hidden="true">↗</span></a>${nextSprintId?`<button class="aside-link" data-open-concept="${nextSprintId}" data-sprint-context="foundations"><span>${currentLanguage==="en"?"Next station":"Nächste Station"} (${sprintIndex+2}/${sprintPages.length})</span><span aria-hidden="true">→</span></button>`:""}<button class="aside-link" data-back="dashboard"><span>← ${currentLanguage==="en"?"Overview":"Übersicht"}</span></button></div></div>`:""}${lectureId?`<div class="aside-group"><p class="aside-heading">${currentLanguage==="en"?"Used in":"Verwendet in"}</p><div class="aside-links"><button class="aside-link" data-open-lecture="${lectureId}"><span>Lecture ${lectureNumber(lectureId)} · ${esc(stripLecturePrefix(source.label))}</span><span aria-hidden="true">→</span></button></div><p class="aside-note">${esc(localeValue(lecture.why))}</p></div>`:""}<div class="aside-group"><p class="aside-heading">${currentLanguage==="en"?"Sources":"Quellen"}</p><div style="display:grid;gap:.35rem">${c.sources.map(id=>sourceAnchor(id)).join("")}</div></div></aside></div>${continuationMarkup}`;
       bindBack(el);bindDisclosureState(el,"[data-formula-disclosure]",appState.openFormulaIds,"formulaDisclosure");bindDisclosureState(el,"[data-terms-disclosure]",appState.openConceptTermsIds,"termsDisclosure");bindDisclosureState(el,"[data-deep-dive-disclosure]",appState.openDeepDiveIds,"deepDiveDisclosure");bindOpeners(el);el.querySelector("[data-path-overview]")?.addEventListener("click",()=>navigate("path"));document.getElementById("bookmarkConcept").onclick=()=>toggleBookmark("concept",c.id,"#bookmarkConcept");document.getElementById("openNotes").onclick=()=>navigate("notes")
     }
     function renderFormulaDetail(el,f){
@@ -17249,6 +17394,7 @@ p99 went from 12.4ms to 8.1ms but RSS is back to ~78MB, so it is a real tradeoff
 
     function buildSearchIndex(){return [
       {type:"Video",title:currentLanguage==="en"?"Attention Is All You Need — Video Explainer":"Attention Is All You Need — Video-Explainer",desc:currentLanguage==="en"?"8 narrated animated chapters: Self-Attention, Q/K/V, Multi-Head, Positional Encoding, Causal Mask, Transformer":"8 vertonte animierte Kapitel: Self-Attention, Q/K/V, Multi-Head, Positional Encoding, Causal Mask, Transformer",id:"attention-explainer",kind:"external",href:`attention-explainer.html?lang=${currentLanguage}`,text:"Attention Is All You Need Vaswani 2017 Transformer Video Explainer Voiceover Self-Attention Multi-Head Positional Encoding Causal Masking Encoder Decoder Shortcut Abkürzung"},
+      {type:"Guide",title:localeValue(GUIDE_PAGES[0].title),desc:currentLanguage==="en"?"What carries over from the video and what A1 builds differently":"Was aus dem Video bleibt und was A1 anders baut",id:"paper-2017",kind:"external",href:"#detail/guide/paper-2017",text:`Paper 2017 Vaswani A1 Pre-Norm Post-Norm RMSNorm RoPE SwiGLU Bias Cross-Attention Encoder Decoder ${PAPER_BRIDGE.changed.map(item=>localeValue(item.t)).join(" ")}`},
       ...LECTURE_IDS.map(id=>({type:"Lecture",title:`Lecture ${lectureNumber(id)} · ${SOURCES[id].label.replace(/^Lecture \d+ - /,"")}`,desc:localeValue(LECTURE_GUIDES[id].plain),id,kind:"lecture",text:`${SOURCES[id].label} ${JSON.stringify(LECTURE_GUIDES[id])}`})),
       ...CONCEPTS.map(x=>({type:"Konzept",title:x.title,desc:x.summary,id:x.id,kind:"concept",text:[x.title,x.summary,x.context,x.why,x.terms,x.mental,x.details,x.pitfalls,x.checks,x.answers,x.formulas].flat(Infinity).join(" ")})),
       ...FORMULAS.map(x=>({type:"Formel",title:x.title,desc:strip(x.expr),id:x.id,kind:"formula",text:Object.values(x).flat(3).join(" ")})),
