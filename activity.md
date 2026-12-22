@@ -2,6 +2,25 @@
 
 Iteration Counter: 19
 
+## UI und Pruefregeln - 2026-12-22 - Uebersicht ohne Dopplung, kleiner Stationstitel, Waechter fuer die Grafiken (v124)
+
+- Status: abgeschlossen auf Branch `claude/merge-lernkette`, nicht gepusht. Manueller Lauf, Zaehler unveraendert.
+- Auftrag des Nutzers: Liste der zehn Stationen aus der Uebersicht nehmen (Phasenkarte und Seitenleiste
+  zeigen sie schon), Stationstitel kleiner, Pruefregeln fuer v117-v120 **vor** dem Merge mit der Lernkette.
+- UI: Die Uebersicht zeigt Phasenkarte, Video und Bruecke. Stationen tragen `.view-header.is-station`
+  (einzeiliger Titel), damit das Bild sofort sichtbar ist; Lecture-Seiten behalten den grossen Titel.
+  Die Lab-Zahl der Uebersicht kommt aus `LABS.length`.
+- Neue Waechter:
+  - `printed equations`: wertet gedruckte Gleichungen aus (Einheiten, Komma/Punkt je Sprache, halbe letzte Stelle).
+  - `shortcut visuals`: rechnet je Station die ganze Zahlenfolge von Satz, Zeichnung, Sprachlabel und Beispiel
+    nach; dazu Balkenlaengen, Kastenbreiten und hervorgehobene Zelle. 433 Zahlen in beiden Sprachen.
+  - `shortcut navigation`: Reihenfolge, Nummern, Badge, Positionsleiste, Weiter-Knopf, keine zweite Liste.
+- Mutationstest: 3.911 veraenderte Grafikzahlen, 0 entkommen; 12 Navigationsfehler, 0 entkommen, eine reine
+  Wortlautaenderung bleibt wie gewollt gruen.
+- Gefundene und behobene Textfehler: `nn.Linear(4,4)` und `[2,3]` ohne Leerzeichen; `perplexity-eval` nannte
+  die Log-Wahrscheinlichkeits-Summe positiv (jetzt −200 bzw. −2000).
+- Cache-Bump auf **v124** (`sw.js` zweimal, `index.html`, `README.md`).
+
 ## Integration & Inhalt - 2026-12-22 - Claude-Linie auf Nutzer-v121 gehoben, Fachkorrekturen der Kette live-faehig (v123, geplanter Run)
 
 - Status: abgeschlossen auf Branch `claude/epic-knuth-8cd57a`, **Fast-Forward auf `main` moeglich**

@@ -19462,9 +19462,9 @@ const pbRealm = language => {
   const box = { ...win, window: win, console, TextEncoder, TextDecoder };
   box.globalThis = box;
   runInNewContext(englishSource, box, { filename: "i18n-en.js" });
-  runInNewContext(`${script}\nglobalThis.__PB={go:(view,detail)=>{appState.view=view;appState.detail=detail},nav:renderNav,dash:renderDashboard,detail:renderDetail,sprint:foundationSprintIds,counts:paperBridgeCounts,bridge:PAPER_BRIDGE,guides:GUIDE_PAGES,normalize:normalizeReadingPosition,hash:routeHash,route:value=>{location.hash=value;return routeFromLocation()},example:paperBridgeExample,labs:LABS.length,problems:HANDOUT_PROBLEMS,deciding:PROBLEM_CONCEPTS};`, box, { filename: "index.html script" });
+  runInNewContext(`${script}\nglobalThis.__PB={go:(view,detail)=>{appState.view=view;appState.detail=detail},nav:renderNav,dash:renderDashboard,detail:renderDetail,sprint:foundationSprintIds,counts:paperBridgeCounts,bridge:PAPER_BRIDGE,guides:GUIDE_PAGES,normalize:normalizeReadingPosition,hash:routeHash,route:value=>{location.hash=value;return routeFromLocation()},example:paperBridgeExample,visual:id=>foundationVisualMarkup({id}),sync:syncNavState,labs:LABS.length,problems:HANDOUT_PROBLEMS,deciding:PROBLEM_CONCEPTS};`, box, { filename: "index.html script" });
   const html = (id, view, detail, render) => { box.__PB.go(view, detail); box.__PB[render](); return doc.getElementById(id).innerHTML; };
-  return { ...box.__PB, html };
+  return { ...box.__PB, html, text: id => doc.getElementById(id).textContent, inner: id => doc.getElementById(id).innerHTML };
 };
 const pbRealms = { de: pbRealm("de"), en: pbRealm("en") };
 // ---- paper bridge: what the 2017 video and A1 share, and what they do not (v202, on the main line since v122) ---------------------
@@ -19588,8 +19588,8 @@ const pbRealms = { de: pbRealm("de"), en: pbRealm("en") };
     if (order.some((at, index) => at < 0 || (index && at < order[index - 1]))) fail(`${locale}: path 1 must run video, paper page, stations, and only then path 2 (positions ${order.join(", ")})`);
     if (nav.split('data-guide-step="paper-2017"').length !== 2) fail(`${locale}: the sidebar lists the bridge more than once`);
     const dash = realm.html("view-dashboard", "dashboard", null, "dash"), panel = dash.slice(dash.indexOf('id="shortcutPathPanel"'));
-    const dashOrder = ["shortcut-video-card", 'href="#detail/guide/paper-2017"', '<button class="compact-row-main" data-open-concept="' + realm.sprint()[0] + '"'].map(needle => panel.indexOf(needle));
-    if (dashOrder.some((at, index) => at < 0 || (index && at < dashOrder[index - 1]))) fail(`${locale}: the shortcut panel must show video, bridge, stations in that order (positions ${dashOrder.join(", ")})`);
+    const dashOrder = ["shortcut-stage-map", "shortcut-video-card", 'href="#detail/guide/paper-2017"'].map(needle => panel.indexOf(needle));
+    if (dashOrder.some((at, index) => at < 0 || (index && at < dashOrder[index - 1]))) fail(`${locale}: the shortcut panel must show the stage map, the video and then the bridge (positions ${dashOrder.join(", ")})`);
     const tail = page.slice(page.lastIndexOf("detail-pagination"));
     if (!tail.includes('data-open-lecture="l03"') || !tail.includes(`data-open-concept="${realm.sprint()[0]}" data-sprint-context="foundations"`) || !tail.includes(`Station 1 / ${realm.sprint().length}`)) fail(`${locale}: the page has to lead on to station 1 and to Lecture 3`);
     checks += 4;
@@ -19616,6 +19616,278 @@ const pbRealms = { de: pbRealm("de"), en: pbRealm("en") };
   checks += 4;
   console.log(`paper bridge OK: ${checks} checks -- ${bridge.same.length} parts that carry over and ${bridge.changed.length} that A1 builds differently, each held by its column in both languages and by a handout problem its concept decides; the block sizes re-derived from a list of tensors (${grouped3(got.paper.total)} against ${grouped3(got.a1.total)}, cross-attention ${(100 * got.paper.cross / gap).toFixed(1)} % of the gap) and carried by the picture in the right columns; the worked example LayerNorm([3, 1]) = [1, −1] against x + 0 = [3, 1] recomputed; the two claims about masks and variance run rather than quoted; and sidebar, dashboard, search and the two concept pages lead to it`);
   function grouped3(value) { return value.toLocaleString("en-US"); }
+}
+
+// ---- printed equations: a helper of the two blocks below (v124) ----------------------------------------
+// A printed equation is a promise to a reader with a calculator. This reads one the way that reader does:
+// numbers in the locale's spelling, units as factors, and the right side allowed to be off by half of its
+// last printed digit. A side that carries a symbol (14 · w = 42, 2y = 14) is not arithmetic and is skipped.
+const EQ_UNITS = { "%": .01, "TFLOP/s": 1e12, "FLOP/s": 1, FLOPs: 1, "TB/s": 1e12, "GB/s": 1e9, "Gbit/s": 1.25e8, TB: 1e12, GB: 1e9, MB: 1e6, KiB: 1024, MiB: 2 ** 20, GiB: 2 ** 30, ms: 1e-3, s: 1, "Mrd.": 1e9, Milliarden: 1e9, billion: 1e9, "Mio.": 1e6, Millionen: 1e6, million: 1e6, Billionen: 1e12, trillion: 1e12, Bytes: 1, Byte: 1, bytes: 1, byte: 1, B: 1 };
+const EQ_UNIT_LIST = Object.keys(EQ_UNITS).sort((a, b) => b.length - a.length).map(unit => unit.replace(/\./gu, "\\.")).join("|");
+const EQ_SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+function printedEquations(text, locale, bare = false) {
+  const number = locale === "de" ? /\d+(?:\.\d{3})*(?:,\d+)?/uy : /\d+(?:,\d{3})*(?:\.\d+)?/uy;
+  const tokens = [], at = (regex, i) => { regex.lastIndex = i; return regex.exec(text)?.[0] ?? null; };
+  for (let i = 0; i < text.length;) {
+    const c = text[i];
+    if (/\s/u.test(c)) { i++; continue; }
+    const word = at(/[\p{L}_][\p{L}\p{M}\d_'’]*/uy, i);
+    if (word) { tokens.push({ t: "word", s: word, i, end: i + word.length }); i += word.length; continue; }
+    const digits = at(number, i);
+    if (digits) {
+      let end = i + digits.length;
+      const sup = at(new RegExp(`[⁻${EQ_SUP}]+`, "uy"), end) || "", fraction = digits.split(locale === "de" ? "," : ".")[1]?.length || 0;
+      end += sup.length;
+      let value = Number((locale === "de" ? digits.replace(/\./gu, "").replace(",", ".") : digits.replace(/,/gu, ""))), err = fraction ? .5 * 10 ** -fraction : 0, ulp = 10 ** -fraction;
+      if (sup) { value **= Number([...sup].map(s => (s === "⁻" ? "-" : EQ_SUP.indexOf(s))).join("")); err = 0; }
+      const unit = at(new RegExp(`[ \\u00a0]?(${EQ_UNIT_LIST})(?![\\p{L}\\d_/²·-]|\\.\\p{L})`, "uy"), end);
+      if (unit) { const f = bare ? 1 : EQ_UNITS[unit.trim()]; value *= f; err *= f; ulp *= f; end += unit.length; }
+      const glued = !unit && /[\p{L}_(²]/u.test(text[end] || "") ? "word" : "num";   // 2y, 2N and x² are symbols, not numbers
+      if (!fraction && !sup) { const zeros = digits.replace(/\D/gu, "").match(/[1-9](0*)$/u)?.[1].length || 0; ulp *= 10 ** zeros; }   // "≈ 140" promises two digits
+      tokens.push({ t: glued, s: text.slice(i, end), value, err, ulp, unit: Boolean(unit), i, end }); i = end; continue;
+    }
+    tokens.push({ t: /[·×/+]/u.test(c) || c === "−" || c === "-" ? "op" : c === "=" || c === "≈" ? "eq" : c === "(" ? "lp" : c === ")" ? "rp" : "other", s: c === "−" ? "-" : c === "×" ? "·" : c, i, end: i + 1 }); i++;
+  }
+  tokens.forEach((k, p) => { if (k.t === "word" && /^(?:von|of)$/u.test(k.s) && tokens[p - 1]?.t === "num" && tokens[p + 1]?.t === "num") { k.t = "op"; k.s = "/"; } });
+  // Recursive descent; returns { value, err, ulp, next } or null.
+  const atom = p => {
+    const k = tokens[p];
+    if (!k) return null;
+    if (k.t === "num") return { value: k.value, err: k.err, ulp: k.ulp, next: p + 1 };
+    if (k.s === "-") { const a = atom(p + 1); return a && { ...a, value: -a.value }; }
+    if (k.t === "lp") { const a = sum(p + 1); return a && tokens[a.next]?.t === "rp" ? { ...a, ulp: 0, next: a.next + 1 } : null; }
+    return null;
+  };
+  const product = p => {
+    let a = atom(p);
+    while (a && tokens[a.next]?.t === "op" && "·/".includes(tokens[a.next].s)) {
+      const b = atom(a.next + 1);
+      if (!b) break;
+      const div = tokens[a.next].s === "/", value = div ? a.value / b.value : a.value * b.value;
+      a = { value, err: div ? a.err / Math.abs(b.value) + Math.abs(value / b.value) * b.err : Math.abs(a.value) * b.err + Math.abs(b.value) * a.err, ulp: 0, next: b.next };
+    }
+    return a;
+  };
+  const sum = p => {
+    let a = product(p);
+    while (a && tokens[a.next]?.t === "op" && "+-".includes(tokens[a.next].s)) {
+      const b = product(a.next + 1);
+      if (!b) break;
+      a = { value: tokens[a.next].s === "+" ? a.value + b.value : a.value - b.value, err: a.err + b.err, ulp: 0, next: b.next };
+    }
+    return a;
+  };
+  const out = [];
+  tokens.forEach((eq, e) => {
+    if (eq.t !== "eq") return;
+    const right = sum(e + 1);
+    if (!right || tokens[right.next]?.t === "op") return;                          // = 14 · x
+    let left = null, start = e;
+    for (let s = 0; s < e && !left; s++) {
+      if (tokens[s].t === "rp" || (tokens[s].t === "op" && tokens[s].s !== "-") || ["op", "other"].includes(tokens[s - 1]?.t) && tokens[s - 1].s !== ";" && tokens[s - 1].s !== "," && tokens[s - 1].s !== "|" && tokens[s - 1].s !== ":" && tokens[s - 1].s !== ".") continue;
+      if (tokens[s].s === "-" && tokens[s - 1] && !["eq", "lp"].includes(tokens[s - 1].t)) continue;   // the minus of "x − 2"
+      if (tokens[s - 1]?.t === "word" && tokens[s - 1].end === tokens[s].i) continue;
+      const a = sum(s);
+      if (a && a.next === e) { left = a; start = s; }
+    }
+    if (!left) return;
+    const single = start === e - 1 && right.next === e + 2;
+    if (start === e - 1 && !(single && tokens[start].unit && tokens[e + 1].unit)) return;   // "ln 2 ≈ 0,693", "Faktor 8 = H/H_kv"
+    const slack = right.err + (eq.s === "≈" && !right.err ? .5 * right.ulp : 0) + 1e-9 * Math.max(1, Math.abs(right.value));
+    out.push({ text: text.slice(tokens[start].i, tokens[right.next - 1].end), left: left.value, right: right.value, ok: Math.abs(left.value - right.value) <= slack, start: tokens[start].i });
+  });
+  if (!bare && out.some(item => !item.ok)) { const plain = new Map(printedEquations(text, locale, true).map(item => [item.start, item.ok])); for (const item of out) if (!item.ok && plain.get(item.start)) item.ok = true; }   // "2 · 3 · 25 = 150 MB"
+  return out;
+}
+
+// ---- shortcut visuals: every number the station graphics print, computed again (v124) ----------------
+// The graphics are hand-written SVG text, so nothing connected a printed 14.9 to a calculation. Wording may
+// change freely; what is held is the arithmetic. Per station a small calculation of its own yields the exact
+// sequence of numerals for the sentence, the drawing, its spoken label and the example. On top of that every
+// printed equation is evaluated, and the pairing is read off the drawing -- which bar belongs to which logit,
+// which slot is highlighted -- because a sequence cannot see that two boxes traded places.
+const svDecode = text => text.replace(/<[^>]+>/gu, "").replace(/\s{2,}·\s{2,}/gu, " | ").replace(/&lt;/gu, "<").replace(/&gt;/gu, ">").replace(/&quot;/gu, '"').replace(/&#39;/gu, "'").replace(/&amp;/gu, "&").replace(/\s+/gu, " ").trim();
+const svAttr = (attrs, name) => attrs.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`, "u"))?.[1] ?? "";
+const svTexts = markup => [...markup.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/gu)].map(([, attrs, body]) => ({ x: Number(svAttr(attrs, "x")), y: Number(svAttr(attrs, "y")), text: svDecode(body) }));
+const svRects = markup => [...markup.matchAll(/<rect\b([^>]*)\/>/gu)].map(([, attrs]) => ({ x: Number(svAttr(attrs, "x")), y: Number(svAttr(attrs, "y")), w: Number(svAttr(attrs, "width")), h: Number(svAttr(attrs, "height")), cls: svAttr(attrs, "class") }));
+const svHolds = (rect, text) => text.x >= rect.x && text.x <= rect.x + rect.w && text.y >= rect.y && text.y <= rect.y + rect.h;
+const svParts = markup => ({ hook: svDecode(markup.match(/shortcut-visual-kicker">[^<]*<\/span><span>([\s\S]*?)<\/span><\/p>/u)?.[1] || ""), svg: markup.slice(markup.indexOf("<svg"), markup.indexOf("</svg>") + 6), label: svDecode(markup.match(/aria-label="([^"]*)"/u)?.[1] || ""), example: svDecode(markup.match(/shortcut-visual-example"><strong>[^<]*<\/strong>([\s\S]*?)<\/p>/u)?.[1] || "") });
+const SV_NAMES = /\b(?:UTF-8|FP32|FP16|FP8|BF16|W4A16|A[1-5]|H100|1D|1F1B)\b/gu;   // names that carry a digit without stating a quantity
+const svNumerals = (text, locale) => text.replace(SV_NAMES, " ").match(locale === "de" ? /\d+(?:\.\d{3})*(?:,\d+)?/gu : /\d+(?:,\d{3})*(?:\.\d+)?/gu) || [];
+const svFmt = (value, digits, locale) => value.toFixed(digits).replace(".", locale === "de" ? "," : ".");
+const svSoftmax = z => { const m = Math.max(...z), e = z.map(value => Math.exp(value - m)), s = e.reduce((a, b) => a + b, 0); return e.map(value => value / s); };
+const svSlope = f => (f(1e-5) - f(-1e-5)) / 2e-5;
+
+const svStations = {
+  "python-engineering": ({ texts, rects, fail }) => {
+    const bytes = [...Buffer.from("café", "utf8")], accent = [...Buffer.from("é", "utf8")];
+    const lit = rects.filter(rect => rect.cls.includes("danger")).map(rect => texts.find(text => svHolds(rect, text))?.text);
+    if (lit.join() !== accent.join()) fail(`the highlighted cells are ${lit.join(", ")}, the bytes of é are ${accent.join(", ")}`);
+    if (texts.filter(text => text.text.startsWith('"café"')).length !== 2) fail("the round trip no longer shows café on both sides");
+    return { svg: [0, 2 ** 8 - 1, ...bytes, accent.length, 1], example: accent };
+  },
+  "pytorch-tensors": ({ texts, rects, fail }) => {
+    const storage = [10, 20, 30, 40, 50, 60], shape = [2, 3], strides = [shape[1], 1], [i, j] = [1, 2], slot = i * strides[0] + j * strides[1];
+    const read = (rows, columns, down, right) => Array.from({ length: rows * columns }, (_, k) => storage[Math.floor(k / columns) * down + k % columns * right]);
+    const cells = rects.filter(rect => rect.h === 32).sort((a, b) => a.x - b.x), lit = cells.findIndex(rect => rect.cls.includes("warn"));
+    if (cells.map(rect => texts.find(text => svHolds(rect, text))?.text).join() !== storage.join()) fail("the storage row is out of order");
+    if (lit !== slot) fail(`slot ${lit} is highlighted, the example reads slot ${slot}`);
+    return { svg: [storage.length, 0, ...storage, ...shape, ...strides, ...read(2, 3, 3, 1), 1, 3, 2, 1, 3, ...read(3, 2, 1, 3)], example: [i, j, i, strides[0], j, strides[1], slot, storage[slot], j, i, j, strides[1], i, strides[0], slot, storage[slot]] };
+  },
+  "pytorch-state": ({ texts, rects, fail }) => {
+    const row = rects.filter(rect => rect.y === 30).sort((a, b) => a.x - b.x).map(rect => ({ rect, name: texts.find(text => svHolds(rect, text))?.text }));
+    if (row.map(item => item.name).join(" ") !== "zero_grad forward loss backward clip optimizer.step") fail(`the training step runs ${row.map(item => item.name).join(" → ")}`);
+    const under = name => { const { rect } = row.find(item => item.name === name); return texts.find(text => text.y > 66 && text.y < 90 && text.x >= rect.x && text.x <= rect.x + rect.w)?.text || ""; };
+    if (!/\.grad.*(?:NICHT|NOT)/u.test(under("backward")) || !/ändert Gewichte|updates weights/u.test(under("optimizer.step"))) fail("the two notes under backward and optimizer.step traded places");
+    const box = kind => { const rect = rects.find(item => item.y > 90 && item.cls.includes(kind)); return texts.filter(text => svHolds(rect, text)).map(text => text.text).join(" "); };
+    if (!/ModuleList.*Parameter/u.test(box("accent")) || /register_buffer/u.test(box("accent"))) fail("the green box names something parameters() does not return");
+    if (!/self\.layers = \[/u.test(box("danger"))) fail("the plain Python list no longer stands in the red box");
+    return { svg: [1], example: [4, 4] };
+  },
+  "shapes": ({ texts, fail }) => {
+    const [B, T, H, d_h] = [2, 4, 8, 64], D = H * d_h, value = { B, T, H, D, d_h };
+    const symbols = texts.filter(text => /^\[[A-Z]/u.test(text.text));
+    if (symbols.map(text => text.text).join(" ") !== "[B, T, D] [B, H, T, d_h] [B, H, T, T]") fail("the three shapes in symbols changed");
+    for (const symbol of symbols) { const want = symbol.text.replace(/[A-Zd]\w*/gu, name => value[name]); if (texts.find(text => text.x === symbol.x && text.y > symbol.y && /^\[\d/u.test(text.text))?.text !== want) fail(`${symbol.text} does not stand over ${want}`); }
+    return { svg: [B, T, D, B, H, T, d_h, B, H, T, T, D, H, d_h], example: [B, T, D, H, d_h, B, H, T, d_h, T, d_h] };
+  },
+  "matmul": ({ fail, example }) => {
+    const [m, k, n] = [2, 3, 4], row = [2, -1, 0], column = [1, 3, 5], dot = row.reduce((sum, value, i) => sum + value * column[i], 0), minus = value => String(value).replace("-", "−");
+    const spelled = `${row.map((value, i) => `${value < 0 ? `(${minus(value)})` : value}·${column[i]}`).join(" + ")} = ${minus(dot)}`;
+    if (!example.includes(`[${row.map(minus).join(", ")}]`) || !example.includes(spelled)) fail(`the example does not read ${spelled}`);
+    return { label: [m, k, k, n, m, n], svg: [m, k, k, n, k, m, n, 2, 2, m, k, n, 2 * m * k * n], example: [...row.map(Math.abs), ...column, ...row.flatMap((value, i) => [Math.abs(value), column[i]]), Math.abs(dot), row.length] };
+  },
+  "einsum-notation": ({ texts, fail }) => {
+    const main = texts.find(text => text.text.includes("→"))?.text || fail("the main pattern is gone"), [inputs, output] = main.split("→"), names = side => side.trim().replace(/^\.\.\./u, "").trim().split(/\s+/u);
+    const [left, right] = inputs.split(",").map(names), out = names(output), legend = name => texts.find(text => text.text.startsWith(`${name} =`))?.text || "";
+    const gone = left.filter(name => right.includes(name) && !out.includes(name)), stays = right.filter(name => out.includes(name));
+    if (gone.join() !== "d_in" || !/summiert|summed/u.test(legend("d_in"))) fail(`the pattern sums over ${gone.join(", ") || "nothing"}, the legend says "${legend("d_in")}"`);
+    if (stays.join() !== "d_out" || !/bleibt|stays/u.test(legend("d_out"))) fail(`the pattern keeps ${stays.join(", ")}, the legend says "${legend("d_out")}"`);
+    for (const [name, axis] of [["Linear", "d_in"], ["Scores", "d_k"], ["Values", "k"]]) {
+      const [first, second] = (texts.find(text => text.text.startsWith(`${name}: `))?.text.slice(name.length + 2) || fail(`the pattern ${name} is gone`)).split(",").map(names), shared = first.filter(item => second.includes(item));
+      if (shared.join() !== axis) fail(`${name} shares ${shared.join(", ") || "no axis"} instead of ${axis}`);
+    }
+    return { hook: [1, 2] };
+  },
+  "probability": ({ texts, rects, fail, locale }) => {
+    const logits = [2, 1, 0], p = svSoftmax(logits), shown = p.map(value => svFmt(100 * value, 1, locale)), plain = logits.map(value => svFmt(value, 1, locale)), scale = [];
+    logits.forEach((_, index) => {
+      const row = texts.find(text => text.text.endsWith(`z = ${plain[index]}`)) || fail(`the logit ${plain[index]} is gone`), bar = rects.find(rect => rect.x > 300 && row.y >= rect.y && row.y <= rect.y + rect.h);
+      if (!texts.some(text => text.x > 300 && Math.abs(text.y - row.y) <= 2 && text.text.startsWith(shown[index]))) fail(`the logit ${plain[index]} does not stand next to ${shown[index]} %`);
+      scale.push(bar.w / p[index]);
+    });
+    if (Math.max(...scale) / Math.min(...scale) > 1.03) fail(`the bars are not proportional to the probabilities (${scale.map(value => value.toFixed(0)).join(", ")} px per unit)`);
+    return { hook: [100], label: [...logits, ...shown], svg: [...plain, 100, ...shown, ...shown, svFmt(100, 1, locale)], example: [...logits, ...shown, shown[0]] };
+  },
+  "logs": ({ texts, fail, locale, example }) => {
+    const z = [1000, 1001, 1002], m = Math.max(...z), shifted = z.map(value => value - m), size = shifted.map(Math.abs), sep = locale === "de" ? "; " : ", ";
+    const exp = shifted.map(value => svFmt(Math.exp(value), value ? 3 : 1, locale)), p = svSoftmax(z).map(value => svFmt(100 * value, 1, locale)), percent = locale === "de" ? " %" : "%", spelled = `[${shifted.map(value => String(value).replace("-", "−")).join(", ")}]`;
+    if (Number.isFinite(Math.exp(m)) || !texts.some(text => text.text.includes(`exp(${m}) = ∞`))) fail(`exp(${m}) does not overflow, or the naive row no longer says so`);
+    if (!texts.some(text => text.text === `z − m = ${spelled} → exp = [${exp.join(sep)}] → [${p.map(value => value + percent).join(sep)}] ✓`) || !example.includes(spelled)) fail(`the shifted row does not run ${spelled} → [${exp.join(sep)}] → [${p.join(sep)}]`);
+    return { svg: [...z, m, m, ...size, ...exp, ...p], example: [m, m, ...z, ...size] };
+  },
+  "gradients": ({ texts, fail, locale }) => {
+    const x = 2, w = 3, loss = (input, weight) => (weight * input + 1) ** 2, a = x * w, y = a + 1, L = loss(x, w), step = .001;
+    const grad = { w: svSlope(h => loss(x, w + h)), x: svSlope(h => loss(x + h, w)), a: svSlope(h => (a + h + 1) ** 2), y: svSlope(h => (y + h) ** 2), L: 1 }, round = name => Math.round(grad[name]);
+    for (const [head, name] of [["x=", "w"], ["a = ", "a"], ["y = ", "y"], ["L = ", "L"]]) {
+      const node = texts.find(text => text.text.startsWith(head)) || fail(`the node ${name} is gone`), under = texts.find(text => text.x === node.x && text.y > node.y && text.y < node.y + 30)?.text || "";
+      if (!under.startsWith(`dL/d${name}`) || Number(under.split("=").pop()) !== round(name)) fail(`under "${node.text}" stands "${under}", the measured slope is ${grad[name].toFixed(3)}`);
+    }
+    return { label: [1, 2], svg: [x, w, round("w"), a, round("a"), 1, y, 2, round("y"), L, 1, round("a"), round("a"), x, round("w"), round("a"), round("x")], example: [1, x, w, svFmt(step, 3, locale), svFmt(loss(x, w + step) - L, 3, locale), round("w")] };
+  },
+  "resource-accounting": ({ texts, rects, fail, locale }) => {
+    const parts = [["BF16 W", 2], ["BF16 g", 2], ["FP32 Master W", 4], ["AdamW m", 4], ["AdamW v", 4]], total = parts.reduce((sum, [, bytes]) => sum + bytes, 0), perByte = [];
+    for (const [name, bytes] of parts) {
+      const label = texts.find(text => text.text === name) || fail(`the part ${name} is gone`), rect = rects.find(item => svHolds(item, label));
+      if (texts.find(text => text.x === label.x && text.y < label.y && svHolds(rect, text))?.text !== `${bytes} B`) fail(`${name} is not drawn with ${bytes} bytes`);
+      perByte.push(rect.w / bytes);
+    }
+    if (Math.max(...perByte) / Math.min(...perByte) > 1.06) fail(`the boxes are not as wide as their bytes (${perByte.map(value => value.toFixed(1)).join(", ")} px per byte)`);
+    // 12 · L · D²: four D × D matrices of attention, two D × 4D of the MLP. 6 · N · D: one forward and two backward passes of 2 · N each.
+    const params = D => 4 * D * D + 2 * D * 4 * D, forward = 2, backward = 2 * forward;
+    return { hook: [total], label: [total], svg: [total, 1, total, ...parts.map(([, bytes]) => bytes), params(1), ...(locale === "de" ? [2] : []), params(2) / params(1), forward + backward, forward, backward], example: [1, total, svFmt(total * 1e9 / 2 ** 30, 1, locale), 2] };
+  }
+};
+function svAudit(id, markup, locale) {
+  const parts = svParts(markup), fail = message => { throw new Error(`shortcut visuals: ${id} (${locale}): ${message}`); };
+  if (!parts.hook || !parts.example || !parts.svg.startsWith("<svg")) fail("the card lost its sentence, its drawing or its example");
+  const texts = svTexts(parts.svg), want = svStations[id]({ ...parts, texts, rects: svRects(parts.svg), fail, locale }), lines = { hook: [parts.hook], label: [parts.label], svg: texts.map(text => text.text), example: [parts.example] };
+  let count = 0;
+  for (const [place, list] of Object.entries(lines)) {
+    const got = list.flatMap(text => svNumerals(text, locale)), expected = (want[place] || []).map(String);
+    if (got.join(" ") !== expected.join(" ")) { const at = expected.findIndex((value, k) => value !== got[k]); fail(`${place} prints ${got.join(" ") || "no number"}, the calculation gives ${expected.join(" ") || "none"}${at >= 0 ? ` (first difference: ${got[at]} instead of ${expected[at]})` : ""}`); }
+    count += got.length;
+    for (const eq of list.flatMap(text => printedEquations(text, locale))) { if (!eq.ok) fail(`"${eq.text}" does not add up (left ${eq.left}, right ${eq.right})`); count++; }
+  }
+  return count;
+}
+{
+  const fail = message => { throw new Error(`shortcut visuals: ${message}`); };
+  const ids = pbRealms.de.sprint();
+  let numbers = 0;
+  if (ids.join() !== Object.keys(svStations).join()) fail(`the stations are ${ids.join(", ")}, this block computes ${Object.keys(svStations).join(", ")}`);
+  for (const locale of ["de", "en"]) for (const id of ids) numbers += svAudit(id, pbRealms[locale].visual(id), locale);
+
+  // Fixtures through the same code: a number, an order or a pairing that went wrong.
+  const caught = (id, locale, from, to) => {
+    const markup = pbRealms[locale].visual(id), broken = markup.replace(from, to);
+    if (broken === markup) fail(`fixture cannot fire: ${id} (${locale}) does not contain ${from}`);
+    try { svAudit(id, broken, locale); } catch { return true; }
+    return false;
+  };
+  const fixtures = [
+    ["python-engineering", "de", ">195<", ">196<"], ["pytorch-tensors", "de", "strides (1, 3)", "strides (3, 1)"], ["pytorch-tensors", "en", 'sv-box-warn" x="470"', 'sv-box-warn" x="398"'],
+    ["pytorch-state", "de", /backward<\/text>([\s\S]*?)>clip</u, "clip</text>$1>backward<"], ["shapes", "en", "[2, 8, 4, 4]", "[2, 8, 4, 64]"], ["matmul", "de", "2·2·3·4 = 48", "2·2·3·4 = 24"],
+    ["einsum-notation", "en", "Scores: ...q d_k, ...k d_k", "Scores: ...q d_k, ...k d_v"], ["probability", "de", 'width="78"', 'width="118"'], ["probability", "en", /y="57"([\s\S]*?)y="93"/u, 'y="93"$1y="57"'],
+    ["logs", "de", "0,368", "0.368"], ["gradients", "en", "dL/dw=28", "dL/dw=14"], ["resource-accounting", "de", "14,9 GiB", "16,0 GiB"], ["resource-accounting", "en", "AdamW m", "BF16 m"]
+  ];
+  const missed = fixtures.filter(args => !caught(...args)).map(args => `${args[0]} ${args[2]}`);
+  if (missed.length) fail(`fixture(s) not caught, so this block cannot see: ${missed.join("; ")}`);
+  console.log(`shortcut visuals OK: ${numbers} numerals and equations in ${ids.length} graphics and both languages, each the exact sequence a calculation of its own gives -- café really encoded, both views read through their strides, softmax and the max shift evaluated, the slopes measured by finite differences, bytes summed; bars and boxes are as wide as their values and the highlighted slot is the one the example reads; ${fixtures.length} fixtures caught`);
+}
+
+// ---- shortcut navigation: one order, shown in one place per page (v124) ---------------------------------
+// The sidebar, the stage map and the station pages each spell the order of the shortcut out by hand
+// ("04–06", "Station 4 / 10"). They have to agree with the module list, and the overview must not list the
+// ten stations a second time next to its stage map (removed in v124: the same ten steps stood there three times).
+{
+  const fail = message => { throw new Error(`shortcut navigation: ${message}`); };
+  let checks = 0;
+  for (const locale of ["de", "en"]) {
+    const realm = pbRealms[locale], ids = realm.sprint(), nav = realm.html("navList", "dashboard", null, "nav");
+    const steps = [...nav.matchAll(/data-sprint-step="(\d+)" data-concept-id="([^"]+)"[^>]*><span class="nav-step-num">(\d+)<\/span><span class="nav-step-title">([^<]+)</gu)];
+    if (steps.map(step => step[2]).join() !== ids.join()) fail(`${locale}: the sidebar lists ${steps.map(step => step[2]).join(", ")}`);
+    steps.forEach(([, step, id, shown, label], index) => { if (Number(step) !== index + 1 || shown !== String(index + 1).padStart(2, "0")) fail(`${locale}: ${id} is numbered ${shown}`); if (label.length > 24) fail(`${locale}: the label "${label}" does not fit the sidebar`); checks += 2; });
+    if (new Set(steps.map(step => step[4])).size !== ids.length) fail(`${locale}: two stations share a sidebar label`);
+    for (const [view, count] of [["path", 17], ["labs", realm.labs], ["assignments", 5]]) { const shown = nav.match(new RegExp(`data-nav="${view}">[\\s\\S]*?nav-branch-count">(\\d+)<`, "u"))?.[1]; if (Number(shown) !== count) fail(`${locale}: the sidebar counts ${shown} next to ${view}, there are ${count}`); checks++; }
+
+    // The stage map: consecutive ranges that cover the ten stations once, each opening at its first station.
+    const dash = realm.html("view-dashboard", "dashboard", null, "dash"), panel = dash.slice(dash.indexOf('id="shortcutPathPanel"'), dash.indexOf('class="section-row"'));
+    const stages = [...panel.matchAll(/class="shortcut-stage" data-open-concept="([^"]+)" data-sprint-context="foundations"><span class="shortcut-stage-num">(\d+)–(\d+)</gu)];
+    let from = 1;
+    for (const [, id, low, high] of stages) { if (Number(low) !== from || ids[from - 1] !== id) fail(`${locale}: the stage ${low}–${high} opens ${id}, station ${from} is ${ids[from - 1]}`); from = Number(high) + 1; checks++; }
+    if (from !== ids.length + 1) fail(`${locale}: the stage map covers stations 1–${from - 1} of ${ids.length}`);
+    if (panel.split('data-sprint-context="foundations"').length - 1 !== stages.length || panel.includes("compact-row")) fail(`${locale}: the overview lists the stations a second time next to its stage map`);
+    if (!dash.includes(`17 Lectures · ${realm.labs} Labs`)) fail(`${locale}: the overview names another number of labs than ${realm.labs}`);
+    checks += 3;
+
+    // Every station: its place in the badge, in the strip and on the way on.
+    ids.forEach((id, index) => {
+      const page = realm.html("view-detail", "detail", { type: "concept", id, sprint: true }, "detail"), place = `Station ${index + 1} / ${ids.length}`;
+      realm.sync();
+      if (realm.text("navShortcutBadge") !== place) fail(`${locale}: at ${id} the sidebar badge reads "${realm.text("navShortcutBadge")}" instead of "${place}"`);
+      const strip = [...page.slice(page.indexOf("lecture-position-steps"), page.indexOf("lecture-position-note")).matchAll(/lecture-position-step( is-current)?"/gu)].map(hit => Boolean(hit[1]));
+      if (!page.includes(`<strong class="lecture-position-value">${place}</strong>`) || strip.length !== ids.length || strip.indexOf(true) !== index || strip.lastIndexOf(true) !== index) fail(`${locale}: the strip of ${id} does not show ${place}`);
+      const next = ids[index + 1], tail = page.slice(page.lastIndexOf("detail-pagination")), side = realm.inner("sidebarContext");
+      const target = next ? `data-open-concept="${next}" data-sprint-context="foundations"` : 'data-open-lecture="l01"';
+      if (!tail.includes(target) || !side.includes(target)) fail(`${locale}: ${id} does not lead on to ${next || "Lecture 1"} at the end of the page and in the sidebar`);
+      if (!page.includes('class="view-header is-station"')) fail(`${locale}: ${id} opens with the large title again, which pushes its picture below the fold`);
+      checks += 4;
+    });
+    if (/view-header is-station/u.test(realm.html("view-detail", "detail", { type: "concept", id: ids[0] }, "detail"))) fail(`${locale}: the lecture page of ${ids[0]} is styled as a shortcut station`);
+  }
+  if (!/\.view-header\.is-station h1 \{[^}]*max-width: none;[^}]*font-size: clamp\(/u.test(source)) fail("the smaller station title lost its rule");
+  console.log(`shortcut navigation OK: ${checks + 1} checks -- the sidebar, the stage map, the badge, the strip and the way on all follow the module's own order in both languages; the overview shows the ten stations once`);
 }
 
 // ---- attention explainer: the narrated page had no guard at all (v202) ---------------------------------
