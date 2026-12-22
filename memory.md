@@ -575,3 +575,20 @@
 - **Browsertest in geplanten Laeufen:** `preview_start` ist gesperrt, `navigate` auf die `file://`-Adresse
   der `index.html` geht. Der Hash faellt dabei weg (danach `location.hash` setzen), und `i18n-en.js` laedt
   unter dem Vorschau-Schema nicht: Englisch dort nur fuer Inline-Texte pruefen, Konzepttitel headless.
+
+## Kette -> main feldweise, byte-gleich (v123)
+
+- **Drei-Wege-Port statt Merge:** Merge-Basis von `main` und Kette ist `5a95cf5` (v116). Ein Feld wird nur
+  uebernommen, wenn `main` es seit der Basis nicht geaendert hat und die Kette schon; der Rohtext wird
+  byte-gleich kopiert (Literal-Scanner ueber `{...}`/`[...]`, nicht `JSON.stringify`), damit ein spaeterer
+  Merge dieselbe Aenderung zweimal sieht und nicht kollidiert. `formulas`-Felder und jeder Text, dessen
+  Zahlen nur eine Kettenkarte herleitet („im Beispiel der Karte"), bleiben zurueck.
+- **Probe-Merge der Kette (22.12.):** 40 Konflikte in `index.html`, alle CSS/Navigation/Renderer; Inhalte
+  konfliktfrei. Der volle Merge ist eine UI-Entscheidung des Nutzers, kein Inhaltsproblem.
+- `attention-explainer.html` ist seit dem Nutzer-v121 **nicht mehr** byte-gleich mit der Kette: Play/Pause
+  und Voice setzen `d`-Attribute stabiler Pfade (`playPausePath`, `voicePath`), der Pill hat
+  `lastChapterPillKey`; beim Merge diese Fassung behalten.
+- **Browser-Vorschau haelt einen Schnappschuss:** `location.reload()` laedt nach einer Dateiaenderung den
+  alten Stand (`claude-preview-page:`); nach jedem Edit erneut `navigate` auf die `file://`-Adresse.
+  Unter diesem Schema laedt auch `assets/attention-explainer/manifest.js` nicht, das Video ist dort nur
+  headless pruefbar.

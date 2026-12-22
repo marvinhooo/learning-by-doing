@@ -2,9 +2,59 @@
 
 Iteration Counter: 19
 
-## Integration & Inhalt - 2026-12-22 - Claude-Linie v121/v122 auf den Nutzer-Stand v121 gehoben (v123, geplanter Run)
+## Integration & Inhalt - 2026-12-22 - Claude-Linie auf Nutzer-v121 gehoben, Fachkorrekturen der Kette live-faehig (v123, geplanter Run)
 
-- Status: in Arbeit. Geplanter Lauf, Zaehler 18 -> 19.
+- Status: abgeschlossen auf Branch `claude/epic-knuth-8cd57a`, **Fast-Forward auf `main` moeglich**
+  (`main` = `origin/main` = `aba706d` ist Vorfahre), nicht gepusht. Geplanter Lauf, Zaehler 18 -> 19.
+- **Befund 1:** `main` war am 22.12. um 01:08 mit dem Nutzer-Fix v121 (Play/Pause, stabile SVG-Pfade,
+  Viewport) weitergegangen, auf `ed9e043` statt auf der Claude-Linie v121/v122 (`claude/sad-bohr-94a119`).
+  Damit war die Bruecke „Vom Paper 2017 zu deinem A1-Block" nicht mehr per Fast-Forward anwendbar.
+- **Zusammenfuehrung (`4e75067`):** Konflikte nur in den Versionszeilen und zwei Stellen von `syncUI()` im
+  Explainer. Behalten: der Nutzer-Code fuer Play/Pause und Voice (d-Attribute, Zustandsschluessel), der
+  Kapitel-Pill per `lastChapterPillKey`; aus der Claude-Linie `setText` fuer Texte, Hinweis
+  „Zahlen zur Veranschaulichung", Link zur Bruecke am Videoende, Leertaste auf fokussiertem Knopf,
+  BLEU gegen das beste Ensemble, deutsche Dezimalkommas. `setHtml`/`lastHtml` entfallen (verwaist).
+- **Befund 2:** Ein Probe-Merge der Lernkette (`claude/sharp-nash-659b5a`, v202) in `main` ergibt 40
+  Konfliktstellen in `index.html`, **alle in CSS, Navigation und Renderern** (v117-Vorfassung der Kette
+  gegen v117–v121 des Nutzers); die Lerninhalte (CONCEPTS, FORMULAS, LABS) verschmelzen konfliktfrei.
+  Der volle Merge bleibt eine Nutzerentscheidung (Navigation, regulaerer Pfad, 4 Etappen).
+- **Fachkorrekturen der Kette auf `main` (`886e45d`):** Per Drei-Wege-Vergleich gegen die Merge-Basis
+  `5a95cf5` (v116) nur Felder, die allein die Kette geaendert hat und die keine dort fehlende Karte
+  voraussetzen, **byte-gleich** uebernommen (ein spaeterer Merge sieht dieselbe Aenderung zweimal):
+  30 Felder in 16 Konzepten und je ein Feld in 4 Formelkarten, DE und EN.
+  - Korrekturen: Clipping argumentierte in SGD-Schritten, A1 trainiert mit AdamW (Spitzenschritt
+    0,447214, v erholt sich erst nach 301 bzw. 11.508 Schritten); E = 1,69 stammt aus MassiveText, nicht
+    WebText; SFT maskiert nicht in jedem Rezept den Prompt, A5s Supplement packt und trainiert auf jedem
+    Token; Bloom 9,59 statt abgeschnittener 9,58 Mio. Bits; B_crit-Tausch nur weit unterhalb verlustfrei
+    (an B_crit 62,5 % der Schritte, 2,5-fache Tokens); MaxRL-Normalisierer gewichtet Schwierigkeit, nicht
+    Laenge.
+  - Ergaenzungen mit Assignment-Bezug: A1 `unicode1`/`unicode2` (chr(0), ungueltige Zwei-Byte-Folgen,
+    13 nie benutzte Bytewerte), A1-Maskenkonvention (True = sichtbar), A2-DDP (Broadcast vor dem ersten
+    Schritt, Hook, `wait()` vor `optimizer.step()`), A3-Durchsatz mit `n_evals` (f = 1,333333), zwei
+    IsoFLOPs-Proben, MLA (32.768 -> 576, Faktor 56,8889, 2,25 GQA-Gruppen), feingranulare und geteilte
+    Experten (C(64,8) = 4.426.165.368; genau 1/8), Token Dropping zaehlt den Batch, Logit-Tensor [B, T, V],
+    Softmax-Overflow ab 88, Flash-Backward als PyTorch-Funktion, zwei Kartentexte ohne Plattform-Historie.
+  - **Bewusst nicht uebernommen:** IsoFLOPs-Frage 5 und GRPO-Varianten-Frage 3 (ihre Zahlen leitet nur eine
+    Karte der Kette her), alle `formulas`-Felder (49 Karten fehlen auf `main`), `sources` von
+    `model-parallelism` und `parameter-init`, die Fallstrick-Ergaenzung von `zero-stage-ceiling` (verweist
+    auf das Lab `zero-stage-evidence`). DE-Zusammenfassung von `attention-variants` um MLA ergaenzt (die
+    Kette hatte das nur auf Englisch).
+- **Fakten gegen Quellen geprueft:** A1 S. 24 (Maske), A1 unicode1, A2 (broadcast,
+  `register_post_accumulate_grad_hook`, `handle.wait()`), A3 S. 4/6 (2^18 Validierungstokens, `n_evals` 16,
+  1.048.576 Trainingstokens), A5-Supplement (Packing), L9 („The smaller the loss target"), L10
+  (N·H = 16384 -> 512, + 64 fuer RoPE).
+- **Guard `ported corrections`** (neu, 97. Block): rechnet jede Zahl aus dem Modell nach (AdamW-Spitze und
+  Erholung, MLA, Binomialkoeffizienten, A3-Auswertungsarbeit, UTF-8 ueber alle Skalarwerte kodiert,
+  B_crit, Bloom, float32-Overflow) und verankert sie am Satz, der sie druckt, in beiden Sprachen; prueft die
+  Richtung der Maskenkonvention und dass WebText und 9,58 nicht zurueckkommen. Mutationstest im
+  Schlank-Harness: 46 Mutationen, 46 gefangen, 0 entkommen, 0 inert, Kontrolle vorher und nachher gruen
+  (ein erster Lauf fand „2,5" als Teilstring von „62,5 %": Tokens tragen jetzt ihr Nachbarwort).
+- Volle Suite gruen, 97 OK-Zeilen (~82 s); `check-term-examples.py`: 150 Begriffslisten, 0 falsche
+  Gleichungen. Browser (`file://`): Clipping- und MLA-Seite zeigen die neuen Texte, kein Ueberlauf; der
+  Explainer laedt in der Vorschau sein Manifest nicht (gleiche Einschraenkung wie `i18n-en.js`), dort
+  zaehlt der Headless-Guard `attention explainer` (4.410 Pruefungen, inkl. Play-Icon und Link am Ende).
+- **Offen:** (1) Push/Fast-Forward von `main`: Entscheidung beim Nutzer. (2) Voller Merge der Lernkette
+  (40 UI-Konflikte). (3) Drei Saetze im Sprechertext (Kapitel 3, 5, 8) neu vertonen.
 - Cache-Bump auf **v123** (`sw.js` zweimal, `index.html`, `README.md`).
 
 ## Inhalt - 2026-12-21 - Bruecke vom Paper 2017 zum A1-Block auf der Live-Linie (v122, geplanter Run)
