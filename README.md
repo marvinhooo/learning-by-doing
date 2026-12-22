@@ -2,7 +2,7 @@
 
 Inoffizielle, zweisprachige Lernplattform für Stanford CS336 „Language Models from Scratch“. Englisch ist die Standardsprache, Deutsch lässt sich jederzeit zuschalten. Das Projekt ist nicht mit Stanford verbunden und erzeugt keine Assignment-Lösungen.
 
-Der Lernpfad folgt direkt den 17 Lectures. Jede Lecture beginnt mit einer einfachen Einordnung: Worum geht es, warum ist das wichtig und welches Vorwissen wird vorausgesetzt? Danach folgen die wichtigsten Konzepte, die für diese Lecture kuratierten Formeln, passende Experimente und der seitengenaue Link zur Originalquelle. Jede Formelerklärung beginnt mit einer konkreten Frage, erklärt Namen, Symbole und ungewohnte Operatoren in Alltagssprache, setzt einen kleinen Zahlenfall vollständig ein und rechnet ihn vor; erst danach erscheint die allgemeine Gleichung. Vertiefend stehen 75 Konzepte, 89 Formeln, 72 Symbole, 70 Glossarbegriffe und 64 interaktive Labs bereit.
+Der Lernpfad folgt direkt den 17 Lectures. Jede Lecture beginnt mit einer einfachen Einordnung: Worum geht es, warum ist das wichtig und welches Vorwissen wird vorausgesetzt? Danach folgen die wichtigsten Konzepte, die für diese Lecture kuratierten Formeln, passende Experimente und der seitengenaue Link zur Originalquelle. Jede Formelerklärung beginnt mit einer konkreten Frage, erklärt Namen, Symbole und ungewohnte Operatoren in Alltagssprache, setzt einen kleinen Zahlenfall vollständig ein und rechnet ihn vor; erst danach erscheint die allgemeine Gleichung. Vertiefend stehen 75 Konzepte, 138 Formeln, 72 Symbole, 70 Glossarbegriffe und 76 interaktive Labs bereit.
 
 ## Empfohlener Lernfluss
 
@@ -16,6 +16,18 @@ Der Lernpfad folgt direkt den 17 Lectures. Jede Lecture beginnt mit einer einfac
 
 Freitext, Selbsteinstufungen, Seitenaufrufe und manuelle Haken zählen nirgends als Nachweis. Persönliche Notizen sind optional und bleiben getrennt vom Lernstatus.
 
+## Regulärer Pfad (80/20)
+
+Der reguläre Pfad (bis Version 170 „Schnellpfad“) gehört zum langen Weg und ist dessen kürzere Fassung. Er folgt den fünf Assignments statt den 17 Lectures und behält je Station die Handout-Probleme, die mit wenig Zeit die meisten Punkte tragen. Jede der 17 Stationen beginnt mit einem Kurzcheck aus zwei bis fünf Fragen samt Erklärung. Zu einer falschen Antwort gehört ein Link auf die eine Seite, die genau diese Lücke schließt, und über dem Knopf steht, welche Probleme der Station der Check nicht abgefragt hat; ob du eine Station kannst, entscheidest du danach selbst per Knopf. Das ordnet nur den Weg und zählt nirgends als Nachweis. Darunter stehen die Aufgabe, die Seiten hinter den Fragen und eingeklappt alle weiteren Links zu Lecture, Konzepten, Formeln und Labs sowie die Probleme der Station mit Adapter und Testbefehl. Was der reguläre Pfad weglässt – lange GPU-Läufe, Leaderboards, Messreihen auf echter Hardware, Läufe über große Korpora –, steht unter jedem Assignment offen da, mit Punkten und Grund. Die Abdeckungstabelle rechnet die Seite selbst aus den Handout-Punkten aus.
+
+## Shortcut-Weg (Video, zehn Steps, vier Etappen)
+
+Die Seitenleiste trennt seit Version 202 zwei Wege: den Shortcut-Weg und den langen Weg. Formeln, Glossar, Abrufkarten und Notizen stehen darunter für beide.
+
+Der Shortcut-Weg beginnt mit einem vertonten Video zu „Attention Is All You Need“ (`attention-explainer.html`, acht Kapitel, knapp fünf Minuten, Deutsch und Englisch). Die Seite „Vom Paper 2017 zu deinem A1-Block“ sagt danach, was davon in Assignment 1 gleich bleibt und welche acht Teile dort anders gebaut werden, jeweils mit Konzept, Handout-Problem und Testbefehl. Es folgen die zehn Grundlagen-Steps in fester Reihenfolge und vier Etappen zu LLM-Systemen.
+
+Die vier Etappen zielen nicht auf die Assignments, sondern darauf, moderne LLM-Systeme am Whiteboard zu erklären und durchzurechnen – für Interviews und Praxis. Vier Etappen zu je etwa 6 bis 8 Stunden: moderner Transformer-Block mit KV-Cache, Speicher- und Roofline-Mathematik an einem 70B-Modell, verteiltes Training und MoE, Serving und Debugging. Jede Etappe hat drei Kurzcheck-Fragen mit demselben „Kann ich“-Knopf wie der reguläre Pfad, die Kernideen in je einem Satz, genau eine Praxisaufgabe mit aufklappbarer Lösungsskizze, eine externe Quelle und Links in die passenden Lectures, Formeln und Labs. Was der Weg bewusst weglässt, steht mit Grund am Ende. Die Zahlen der Lösungsskizzen folgen aus der Llama-3-70B-Konfiguration und den H100-Daten der Aufgabe; der Guard `shortcut path` rechnet sie unabhängig nach.
+
 Die Plattform spart Lecture-Nacharbeit und Suchzeit, ersetzt aber nicht das eigenständige Implementieren, Testen, Profiling oder die exakten Schnittstellen und Regeln der Handouts.
 
 ## Architektur
@@ -25,7 +37,7 @@ Die Plattform spart Lecture-Nacharbeit und Suchzeit, ersetzt aber nicht das eige
 - `localStorage` speichert Änderungen sofort auf dem Gerät; Supabase synchronisiert sie nach dem Login.
 - Auch die zuletzt gelesene Seite mit Lecture-Kontext und relativer Scrollposition wird synchronisiert. Anmeldung, Rückkehr zum Tab und Wiederverbindung übernehmen den jüngeren Lesestand; ausdrücklich geöffnete Direktlinks haben Vorrang. Sprache und Farbschema bleiben auf dem Gerät. Die relative Scrollposition ist bei unterschiedlichen Bildschirmgrößen eine Annäherung, kein exakter Absatzanker.
 - Eine Progressive Web App (PWA) ermöglicht die Installation auf iPhone und iPad.
-- Service-Worker-Cache und Sprachbundle verwenden aktuell Version 124.
+- Service-Worker-Cache und Sprachbundle verwenden aktuell Version 179.
 - Die PDFs werden durch `.gitignore` vom öffentlichen Repository ausgeschlossen.
 - Auf iPhone und iPad besitzen zentrale Controls mindestens 44 Pixel große Touch-Ziele; Labs stapeln im Portrait-Modus für lesbare Erklärungen und Antwortoptionen.
 
