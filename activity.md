@@ -2,6 +2,21 @@
 
 Iteration Counter: 17
 
+## Fix - 2026-12-22 - Play/Pause-Button & Viewport-Passung im Attention-Video behoben (v121)
+
+- Status: abgeschlossen, auf Nutzerwunsch.
+- **`attention-explainer.html`:**
+  - `.stage-frame` richtet sich jetzt zusaetzlich nach `100dvh` (inkl. kompakter `@media (max-height: 760px)`-
+    Regel), sodass die untere Steuerleiste samt Play/Pause-Button auch auf `1280×720`, `1366×768`,
+    `1440×780` und `920×700` vollstaendig im Viewport sichtbar bleibt statt unten abgeschnitten zu werden.
+  - Stabile `<path id="playPausePath">` / `<path id="voicePath">` statt `innerHTML`-Neuerzeugung
+    alle `90 ms` in `syncUI()` (inkl. `aria-hidden="true"`, `pointer-events: none` und Change-Guards
+    fuer Play/Pause, Voice und Chapter-Pill).
+  - Play/Pause-Button mit fester `min-width: 98px` (auch mobil, `min-height: 44px`), klarem
+    Farbwechsel zwischen **Play** (gold) und **Pause** (cyan `.is-playing`), `aria-pressed`,
+    `aria-label` und `title`.
+- Cache-Bump auf **v121** (`sw.js` zweimal, `index.html`, `README.md`).
+
 ## UX - 2026-12-20 - Visuelle Veranschaulichungen, Kurzfassung & Progressive Disclosure im Shortcut (v120)
 
 - Status: abgeschlossen, auf Nutzerwunsch.

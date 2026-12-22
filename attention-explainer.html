@@ -206,13 +206,13 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: 260px;
+      min-height: 0;
       width: 100%;
     }
     .stage-frame {
       position: relative;
-      width: 100%;
-      max-width: 1280px;
+      width: min(100%, 1280px, calc(max(220px, 100dvh - 282px) * (1280 / 510)));
+      max-height: max(220px, calc(100dvh - 282px));
       aspect-ratio: 1280 / 510;
       border-radius: 20px;
       overflow: hidden;
@@ -336,7 +336,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 7px;
       min-height: 36px;
       min-width: 36px;
       padding: 0 12px;
@@ -346,22 +346,34 @@
       color: var(--text);
       font-size: 0.82rem;
       font-weight: 600;
+      line-height: 1;
       cursor: pointer;
       white-space: nowrap;
-      transition: all 140ms ease;
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
     }
     .ctrl-btn:hover {
       background: rgba(31, 52, 94, 0.9);
       border-color: var(--border-strong);
     }
     .ctrl-btn.primary {
-      background: linear-gradient(135deg, rgba(247, 190, 74, 0.24), rgba(72, 201, 255, 0.16));
-      border-color: rgba(247, 190, 74, 0.58);
+      background: linear-gradient(135deg, rgba(247, 190, 74, 0.24), rgba(247, 190, 74, 0.12));
+      border-color: rgba(247, 190, 74, 0.65);
       color: #fff;
-      min-width: 92px;
+      min-width: 98px;
+      box-shadow: 0 0 0 1px rgba(247, 190, 74, 0.12) inset;
     }
     .ctrl-btn.primary:hover {
-      background: linear-gradient(135deg, rgba(247, 190, 74, 0.34), rgba(72, 201, 255, 0.24));
+      background: linear-gradient(135deg, rgba(247, 190, 74, 0.34), rgba(247, 190, 74, 0.2));
+      border-color: rgba(247, 190, 74, 0.85);
+    }
+    .ctrl-btn.primary.is-playing {
+      background: linear-gradient(135deg, rgba(72, 201, 255, 0.24), rgba(83, 223, 198, 0.14));
+      border-color: rgba(72, 201, 255, 0.68);
+      box-shadow: 0 0 14px rgba(72, 201, 255, 0.18), 0 0 0 1px rgba(72, 201, 255, 0.12) inset;
+    }
+    .ctrl-btn.primary.is-playing:hover {
+      background: linear-gradient(135deg, rgba(72, 201, 255, 0.34), rgba(83, 223, 198, 0.22));
+      border-color: rgba(72, 201, 255, 0.9);
     }
     .ctrl-btn.icon-only {
       padding: 0;
@@ -372,11 +384,14 @@
       border-color: rgba(111, 131, 163, 0.24);
     }
     .ctrl-btn svg {
+      display: block;
       width: 15px;
       height: 15px;
       fill: currentColor;
       flex-shrink: 0;
+      pointer-events: none;
     }
+    .ctrl-btn span { pointer-events: none; }
 
     /* Timeline Scrubber */
     .timeline-area {
@@ -535,6 +550,24 @@
     .chapter-card-title { font-weight: 700; font-size: 0.94rem; }
     .chapter-card-sub { color: var(--muted); font-size: 0.79rem; line-height: 1.35; }
 
+    /* Short Laptop / Browser-Pane Heights */
+    @media (max-height: 760px) and (min-width: 921px) {
+      .app {
+        padding-top: max(10px, env(safe-area-inset-top));
+        padding-bottom: max(10px, env(safe-area-inset-bottom));
+        gap: 6px;
+      }
+      .scene-header h1 { font-size: clamp(1.22rem, 2.2vw, 1.72rem); }
+      .scene-header p { margin-top: 3px; font-size: 0.84rem; }
+      .caption-wrap { min-height: 44px; }
+      .caption { padding: 8px 16px; font-size: 0.9rem; }
+      .player-bar { padding: 8px 12px; }
+      .stage-frame {
+        width: min(100%, 1280px, calc(max(220px, 100dvh - 238px) * (1280 / 510)));
+        max-height: max(220px, calc(100dvh - 238px));
+      }
+    }
+
     /* Mobile Responsive */
     @media (max-width: 920px) {
       .player-bar {
@@ -544,7 +577,11 @@
       .ctrl-group.left { justify-content: center; flex-wrap: wrap; }
       .ctrl-group.right { justify-content: center; flex-wrap: wrap; }
       .timeline-area { width: 100%; min-width: 0; }
-      .stage-frame { aspect-ratio: 1280 / 610; }
+      .stage-frame {
+        width: min(100%, calc(max(180px, 100dvh - 365px) * (1280 / 610)));
+        max-height: max(180px, calc(100dvh - 365px));
+        aspect-ratio: 1280 / 610;
+      }
       .pill.hide-sm { display: none; }
     }
     @media (max-width: 600px) {
@@ -556,9 +593,9 @@
       .scene-header h1 { font-size: 1.24rem; overflow-wrap: anywhere; }
       .scene-header p { font-size: 0.78rem; }
       .explore-badge { top: 6px; right: 8px; font-size: 0.64rem; padding: 3px 8px; max-width: calc(100% - 16px); }
-      .ctrl-btn { min-height: 40px; padding: 0 10px; }
-      .ctrl-btn.icon-only { width: 40px; }
-      .ctrl-btn.primary { min-width: 82px; }
+      .ctrl-btn { min-height: 44px; padding: 0 11px; }
+      .ctrl-btn.icon-only { width: 44px; }
+      .ctrl-btn.primary { min-width: 98px; }
       .caption-wrap { padding: 0; min-height: 44px; }
       .caption { padding: 8px 12px; font-size: 0.82rem; width: 100%; max-width: 100%; }
       .big-play { width: 66px; height: 66px; }
@@ -615,18 +652,18 @@
 
     <footer class="player-bar" role="region" aria-label="Video player controls">
       <div class="ctrl-group left">
-        <button type="button" class="ctrl-btn primary" id="playPauseBtn">
-          <svg viewBox="0 0 24 24" id="playPauseIcon"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+        <button type="button" class="ctrl-btn primary" id="playPauseBtn" aria-label="Play" aria-pressed="false" title="Play (Space)">
+          <svg viewBox="0 0 24 24" width="15" height="15" id="playPauseIcon" aria-hidden="true"><path id="playPausePath" d="M8 5.14v14l11-7-11-7z"/></svg>
           <span id="playPauseLabel">Play</span>
         </button>
         <button type="button" class="ctrl-btn icon-only" id="prevBtn" title="Vorheriges Kapitel" aria-label="Previous chapter">
-          <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
         </button>
         <button type="button" class="ctrl-btn icon-only" id="nextBtn" title="Nächstes Kapitel" aria-label="Next chapter">
-          <svg viewBox="0 0 24 24"><path d="M16 18h2V6h-2zm-11 0l8.5-6L5 6z"/></svg>
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M16 18h2V6h-2zm-11 0l8.5-6L5 6z"/></svg>
         </button>
         <button type="button" class="ctrl-btn icon-only" id="replayBtn" title="Von vorne" aria-label="Replay">
-          <svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
         </button>
       </div>
 
@@ -643,13 +680,13 @@
 
       <div class="ctrl-group right">
         <button type="button" class="ctrl-btn" id="voiceBtn" title="Voiceover an/aus" aria-pressed="true">
-          <svg viewBox="0 0 24 24" id="voiceIcon"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+          <svg viewBox="0 0 24 24" width="15" height="15" id="voiceIcon" aria-hidden="true"><path id="voicePath" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
           <span id="voiceLabel">Voice</span>
         </button>
         <button type="button" class="ctrl-btn" id="speedBtn" title="Geschwindigkeit">1×</button>
         <button type="button" class="ctrl-btn" id="chaptersBtn">Kapitel</button>
         <button type="button" class="ctrl-btn icon-only" id="fsBtn" title="Vollbild" aria-label="Fullscreen">
-          <svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
         </button>
       </div>
     </footer>
@@ -1107,14 +1144,21 @@
     const startHint = document.getElementById("startHint");
     const bigPlayBtn = document.getElementById("bigPlayBtn");
     const playPauseBtn = document.getElementById("playPauseBtn");
-    const playPauseIcon = document.getElementById("playPauseIcon");
+    const playPausePath = document.getElementById("playPausePath");
     const playPauseLabel = document.getElementById("playPauseLabel");
     const prevBtn = document.getElementById("prevBtn");
     const nextBtn = document.getElementById("nextBtn");
     const replayBtn = document.getElementById("replayBtn");
     const voiceBtn = document.getElementById("voiceBtn");
-    const voiceIcon = document.getElementById("voiceIcon");
+    const voicePath = document.getElementById("voicePath");
     const voiceLabel = document.getElementById("voiceLabel");
+    const PLAY_ICON_D = "M8 5.14v14l11-7-11-7z";
+    const PAUSE_ICON_D = "M6 19h4V5H6v14zm8-14v14h4V5h-4z";
+    const VOICE_ON_D = "M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z";
+    const VOICE_OFF_D = "M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z";
+    let lastPlayBtnKey = "";
+    let lastVoiceBtnKey = "";
+    let lastChapterPillKey = "";
     const speedBtn = document.getElementById("speedBtn");
     const chaptersBtn = document.getElementById("chaptersBtn");
     const fsBtn = document.getElementById("fsBtn");
@@ -1212,7 +1256,11 @@
       backLink.textContent = t.back;
       sceneTitle.textContent = info.title;
       sceneSubtitle.textContent = info.subtitle;
-      chapterPill.innerHTML = `<strong>${ch.num} / 08</strong> <span id="chapterPillLabel">${info.short}</span>`;
+      const pillKey = `${lang}:${ch.num}:${info.short}`;
+      if (pillKey !== lastChapterPillKey) {
+        lastChapterPillKey = pillKey;
+        chapterPill.innerHTML = `<strong>${ch.num} / 08</strong> <span id="chapterPillLabel">${info.short}</span>`;
+      }
       chaptersBtn.textContent = t.chapters;
       prevBtn.title = t.prevTitle;
       nextBtn.title = t.nextTitle;
@@ -1233,19 +1281,28 @@
       startOverlay.classList.toggle("hidden", playing || (startedOnce && !ended));
       startHint.textContent = ended ? t.replayHint : t.startHint(total);
 
-      // Play/Pause button
-      playPauseLabel.textContent = playing ? t.pause : t.play;
-      playPauseIcon.innerHTML = playing
-        ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
-        : '<path d="M8 5.14v14l11-7-11-7z"/>';
+      // Play/Pause button (only mutate DOM when state actually changes)
+      const playBtnKey = `${lang}:${playing}:${ended}`;
+      if (playBtnKey !== lastPlayBtnKey) {
+        lastPlayBtnKey = playBtnKey;
+        const label = playing ? t.pause : t.play;
+        playPauseLabel.textContent = label;
+        playPauseBtn.classList.toggle("is-playing", playing);
+        playPauseBtn.setAttribute("aria-pressed", String(playing));
+        playPauseBtn.setAttribute("aria-label", ended ? t.replayTitle : label);
+        playPauseBtn.title = ended ? `${t.replayTitle} (Space)` : `${label} (Space)`;
+        playPausePath.setAttribute("d", playing ? PAUSE_ICON_D : PLAY_ICON_D);
+      }
 
-      // Voice button
-      voiceLabel.textContent = voiceEnabled ? t.voiceOn : t.voiceOff;
-      voiceBtn.setAttribute("aria-pressed", String(voiceEnabled));
-      voiceBtn.classList.toggle("muted", !voiceEnabled);
-      voiceIcon.innerHTML = voiceEnabled
-        ? '<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>'
-        : '<path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>';
+      // Voice button (only mutate DOM when state actually changes)
+      const voiceBtnKey = `${lang}:${voiceEnabled}`;
+      if (voiceBtnKey !== lastVoiceBtnKey) {
+        lastVoiceBtnKey = voiceBtnKey;
+        voiceLabel.textContent = voiceEnabled ? t.voiceOn : t.voiceOff;
+        voiceBtn.setAttribute("aria-pressed", String(voiceEnabled));
+        voiceBtn.classList.toggle("muted", !voiceEnabled);
+        voicePath.setAttribute("d", voiceEnabled ? VOICE_ON_D : VOICE_OFF_D);
+      }
 
       // Progress
       const pct = total > 0 ? clamp(globalT / total) * 100 : 0;
