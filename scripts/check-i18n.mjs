@@ -19716,3 +19716,131 @@ const pbRealms = { de: pbRealm("de"), en: pbRealm("en") };
   checks += 8;
   console.log(`attention explainer OK: ${checks} checks -- the worked example recomputed from q and k, ${manifest.chapters.length} audio files per language as long as the manifest says, every caption drawn in both languages (${texts.de.size} and ${texts.en.size} different labels), hand-picked weights marked as such, and the end of the video leads to the A1 page`);
 }
+
+// ---- ported corrections (v123): chain texts on the main line, every number recomputed ----------
+// v123 copies 30 fields of 16 concepts and one field each of 4 formula cards from the learning chain (v137-v202)
+// onto the live main line, byte-identical, so a later merge of the chain sees the same change
+// twice instead of a conflict. Several are corrections of statements main still made: clipping
+// reasoned in SGD steps although A1 trains with AdamW, E = 1.69 was attributed to WebText, the
+// SFT details said every recipe masks the prompt although A5's supplement packs and trains on
+// every token, the Bloom example truncated 9.585 to 9.58. The chain held most of these numbers
+// in blocks that also read cards main does not have, so here each one is recomputed from first
+// principles and anchored to the one string that prints it, in both languages -- a number the
+// guard computes but cannot find in its sentence fails, and so does the wrong number left over.
+{
+  const pcFail = message => { throw new Error(`ported corrections: ${message}`); };
+  let pcChecks = 0;
+  const pcGroup = (locale, digits) => digits.replace(/\B(?=(\d{3})+(?!\d))/gu, locale === "de" ? "." : ",");
+  const pcFmt = (locale, x, digits = 0) => { const [whole, frac] = x.toFixed(digits).split("."); return pcGroup(locale, whole) + (frac ? (locale === "de" ? "," : ".") + frac : ""); };
+  const pcText = (locale, id, field, index, kind = "concept") => {
+    const entry = kind === "formula" ? (locale === "de" ? baseFormulas[id] : englishFormulas[id]) : (locale === "de" ? baseConcepts[id] : englishConcepts[id]);
+    if (!entry) pcFail(`${locale}: ${kind} ${id} is gone`);
+    let value = entry[field];
+    if (index !== undefined) value = Array.isArray(value) ? value[index] : undefined;
+    if (Array.isArray(value)) value = value.join(" ");
+    if (typeof value !== "string") pcFail(`${locale} ${id}.${field}${index === undefined ? "" : `[${index}]`} is missing`);
+    return value;
+  };
+  const pcNeed = (locale, where, text, tokens) => { for (const token of tokens) { if (!text.includes(token)) pcFail(`${locale} ${where} no longer prints ${token}`); pcChecks++; } };
+  const pcNot = (locale, where, text, tokens, why) => { for (const token of tokens) { if (text.includes(token)) pcFail(`${locale} ${where} prints ${token} -- ${why}`); pcChecks++; } };
+
+  // --- the models, before a character of the app is read -----------------------------------------
+  // Clipping under AdamW (A1's optimizer). A spike of norm K enters m with (1-b1) and v with (1-b2):
+  // the spike step tends to (1-b1)/sqrt(1-b2) normal steps, and v stays inflated until the decayed
+  // excess b2^m (1-b2)(K^2-1) drops below the normal level 1.
+  const B1 = 0.9, K = 1e4, LR = 1e-3;
+  // From the steady state m = v = 1 (gradients of norm 1, a normal step of 1), one spike of norm K:
+  const spikeStep = b2 => ((1 - B1) * K + B1) / Math.sqrt((1 - b2) * K * K + b2);
+  const peak = (1 - B1) / Math.sqrt(1 - 0.95);
+  if (Math.abs(spikeStep(0.95) / peak - 1) > 1e-3) pcFail(`the spike step ${spikeStep(0.95)} does not tend to (1-b1)/sqrt(1-b2) = ${peak}`);
+  if (!(peak < 1)) pcFail("the spike step under AdamW is not smaller than a normal one, so 'clipping protects v rather than the step' would not follow");
+  const recovery = b2 => { let m = 0; while (b2 ** m * (1 - b2) * (K * K - 1) >= 1) m++; return m; };
+  const rec95 = recovery(0.95), rec999 = recovery(0.999);
+  if (rec95 !== 301 || rec999 !== 11508) pcFail(`v recovers after ${rec95} and ${rec999} steps, not 301 and 11,508`);
+  pcChecks += 3;
+  // MLA, DeepSeek-V2 (lecture 10: "reduce N*H = 16384 to C = 512", plus 64 for RoPE).
+  const H = 128, DH = 128, DC = 512, DR = 64;
+  const mha = 2 * H * DH, mla = DC + DR, mlaFactor = mha / mla, mlaGroups = mla / (2 * DH), slideRatio = (H * DH) / DC;
+  if (Math.floor(mlaGroups) !== 2 || mlaGroups === 2) pcFail(`576 elements are ${mlaGroups} GQA groups, so 'finer than any integral GQA' is wrong`);
+  if (slideRatio !== 32 || Math.abs(mlaFactor - slideRatio) < 1) pcFail("the slide's N*H/C no longer differs from the true factor, so the pitfall has nothing to warn about");
+  pcChecks += 2;
+  // Fine-grained and shared experts: chosen subsets C(n, k).
+  const binom = (n, k) => { let r = 1n; for (let i = 0n; i < BigInt(k); i++) r = r * (BigInt(n) - i) / (i + 1n); return Number(r); };
+  const coarse = binom(16, 2), fine = binom(64, 8), olmoe = binom(32, 4), shared = binom(31, 3);
+  if (64 / 4 !== 16 || 8 / 4 !== 2) pcFail("8 of 64 quarters are no longer the same total and active parameters as 2 of 16");
+  if (shared * 8 !== olmoe || 4 / 32 !== 1 / 8) pcFail(`one shared expert leaves ${shared}/${olmoe}, not exactly k/n = 1/8 of the subsets`);
+  pcChecks += 2;
+  // A3's example request (handout p. 6): n_evals 16, 2^18 validation tokens each, 1,048,576 training tokens.
+  const N_EVALS = 16, VAL_TOKENS = 2 ** 18, TRAIN_TOKENS = 1_048_576;
+  const evalTokens = N_EVALS * VAL_TOKENS, evalRatio = evalTokens / TRAIN_TOKENS, evalWork = evalRatio / 3, shown = 1 / (1 + evalWork);
+  if (evalRatio !== 4) pcFail(`the evaluation reads ${evalRatio} times the training tokens, the answer says four`);
+  pcChecks++;
+  // UTF-8: which byte values never occur, measured by encoding every scalar value once.
+  let everyScalar = "";
+  for (let cp = 0; cp <= 0x10ffff; cp++) if (cp < 0xd800 || cp > 0xdfff) everyScalar += String.fromCodePoint(cp);
+  const seenBytes = new Set(new TextEncoder().encode(everyScalar));
+  const neverBytes = [...Array(256).keys()].filter(b => !seenBytes.has(b)).map(b => b.toString(16).toUpperCase());
+  const expectNever = ["C0", "C1", ...[...Array(11).keys()].map(i => (0xf5 + i).toString(16).toUpperCase())];
+  if (neverBytes.join() !== expectNever.join()) pcFail(`the bytes that never occur in UTF-8 are ${neverBytes.join(" ")}, not C0, C1 and F5-FF`);
+  const fatal = new TextDecoder("utf-8", { fatal: true });
+  for (const bytes of [[0x80, 0x80], [0xc0, 0x80]]) { let threw = false; try { fatal.decode(new Uint8Array(bytes)); } catch { threw = true; } if (!threw) pcFail(`${bytes.map(b => b.toString(16)).join(" ")} decodes although the answer says it cannot`); }
+  if ([...new TextEncoder().encode("\0")].join() !== "0") pcFail("the shortest form of code point 0 is no longer the single byte 0");
+  const withNul = ("this is a test" + "\0" + "string").length, withoutNul = ("this is a test" + "string").length;
+  if (withNul !== 21 || withoutNul !== 20) pcFail(`the NUL example has lengths ${withNul}/${withoutNul}, not 21/20`);
+  if ("hello".length !== new TextEncoder().encode("hello").length || "café".length === new TextEncoder().encode("café").length) pcFail("per-byte decoding no longer works exactly for pure ASCII");
+  pcChecks += 6;
+  // Critical batch: S/S_min = 1 + B_crit/B.
+  const steps = (b, bCrit = 1) => 1 + bCrit / b;
+  const atCrit = steps(4) / steps(1), farBelow = steps(4e-3) / steps(1e-3);
+  if (Math.abs(farBelow - 0.25) > 0.01) pcFail(`far below B_crit a 4x batch needs ${farBelow} of the steps, not a quarter`);
+  pcChecks++;
+  // Bloom filter at n = 10^6 and 1 % FPR: m = -n ln p / (ln 2)^2.
+  const bloomBits = -1e6 * Math.log(0.01) / Math.log(2) ** 2;
+  // float32 overflow of exp.
+  const expLimit = Math.log((2 - 2 ** -23) * 2 ** 127);
+  if (Math.floor(expLimit) !== 88 || Math.fround(Math.exp(1000)) !== Infinity) pcFail(`exp overflows float32 above ${expLimit}, not about 88`);
+  pcChecks++;
+
+  // --- the sentences, in both languages ----------------------------------------------------------
+  for (const locale of ["de", "en"]) {
+    const f = (x, d) => pcFmt(locale, x, d);
+    pcNeed(locale, "clipping.terms[6]", pcText(locale, "clipping", "terms", 6), [f(K), f(K * LR, 1), f(peak, 6), f(rec95)]);
+    pcNeed(locale, "clipping.answers[2]", pcText(locale, "clipping", "answers", 2), [f(peak, 6), f(rec95), f(rec999), f(K)]);
+    pcNeed(locale, "clipping.checks[2]", pcText(locale, "clipping", "checks", 2), ["AdamW"]);
+    pcNeed(locale, "attention-variants.title", pcText(locale, "attention-variants", "title"), ["MLA"]);
+    pcNeed(locale, "attention-variants.summary", pcText(locale, "attention-variants", "summary"), ["Multi-Head Latent Attention (MLA)"]);
+    pcNeed(locale, "attention-variants.terms[3]", pcText(locale, "attention-variants", "terms", 3), [f(mha), `${DC} + ${DR} = ${mla}`, f(mlaFactor, 4), f(mlaGroups, 2)]);
+    pcNeed(locale, "attention-variants.answers[2]", pcText(locale, "attention-variants", "answers", 2), [f(mlaGroups, 2), f(2 * DH), f(2 * 2 * DH), `d_h^R = ${DR}`]);
+    pcNeed(locale, "attention-variants.pitfalls[3]", pcText(locale, "attention-variants", "pitfalls", 3), [f(H * DH), f(mlaFactor, 4), f(slideRatio)]);
+    pcNeed(locale, "attention-variants.details[3]", pcText(locale, "attention-variants", "details", 3), [f(H * DH), `d_c = ${DC}`]);
+    pcNeed(locale, "attention-variants.checks[2]", pcText(locale, "attention-variants", "checks", 2), [f(mla), `2 · ${H} · ${DH}`]);
+    pcNeed(locale, "moe.terms[8]", pcText(locale, "moe", "terms", 8), [f(coarse), f(fine)]);
+    pcNeed(locale, "moe.terms[9]", pcText(locale, "moe", "terms", 9), [f(olmoe), f(shared), locale === "de" ? "Achtel" : "eighth"]);
+    pcNeed(locale, "resource-accounting.answers[2]", pcText(locale, "resource-accounting", "answers", 2), [f(evalTokens), f(evalWork, 6), f(shown, 6), "2¹⁸"]);
+    pcNeed(locale, "resource-accounting.terms[5]", pcText(locale, "resource-accounting", "terms", 5), ["[B, T, V]"]);
+    pcNeed(locale, "unicode.answers[2]", pcText(locale, "unicode", "answers", 2), ["chr(0)", f(withNul), f(withoutNul)]);
+    pcNeed(locale, "unicode.answers[3]", pcText(locale, "unicode", "answers", 3), ["\\x80\\x80", "\\xc0\\x80", `${neverBytes.length} `, "C0, C1", "F5", "FF", "hello"]);
+    pcNeed(locale, "isoflops.answers[2]", pcText(locale, "isoflops", "answers", 2), [f(10 ** 0.5, 4)]);
+    pcNeed(locale, "scaling-practice.terms[7]", pcText(locale, "scaling-practice", "terms", 7), [f(atCrit * 100, 1), f(4 * atCrit, 1), "B_crit"]);
+    pcNeed(locale, "bloom-filters.terms[2]", pcText(locale, "bloom-filters", "terms", 2), [f(bloomBits / 1e6, 2), `${f(bloomBits / 8 / 1e6, 2)} MB`]);
+    pcNot(locale, "bloom-filters.terms[2]", pcText(locale, "bloom-filters", "terms", 2), [f(Math.trunc(bloomBits / 1e4) / 100, 2)], `the truncated bit count, while m = ${bloomBits.toFixed(1)} rounds up`);
+    pcNeed(locale, "power-laws.terms[1]", pcText(locale, "power-laws", "terms", 1), [f(1.69, 2), "MassiveText"]);
+    pcNot(locale, "power-laws.terms[1]", pcText(locale, "power-laws", "terms", 1), ["WebText"], "Hoffmann et al. fit E = 1.69 on MassiveText");
+    pcNeed(locale, "softmax.pitfall", pcText(locale, "softmax", "pitfall", undefined, "formula"), [String(Math.floor(expLimit)), locale === "de" ? "[1000; 1000]" : "[1000, 1000]", locale === "de" ? "[0,5; 0,5]" : "[0.5, 0.5]", "NaN"]);
+    pcNeed(locale, "flash-backward.intuition", pcText(locale, "flash-backward", "intuition", undefined, "formula"), ["torch.compile", "Triton"]);
+    pcNeed(locale, "causal-mask.pitfalls[3]", pcText(locale, "causal-mask", "pitfalls", 3), ["True", "False"]);
+    pcNeed(locale, "ddp-zero-fsdp.details[0]", pcText(locale, "ddp-zero-fsdp", "details", 0), ["wait()", "optimizer.step()"]);
+    if (!/broadcast/iu.test(pcText(locale, "ddp-zero-fsdp", "details", 0))) pcFail(`${locale} ddp-zero-fsdp.details[0] no longer says how the weights start identical`);
+    if (!(locale === "de" ? /verkettet/u : /concatenat/u).test(pcText(locale, "rlvr-systems", "details", 3))) pcFail(`${locale} rlvr-systems.details[3] says again that every SFT recipe masks the prompt; A5's supplement packs and trains on every token`);
+    pcChecks += 2;
+    for (const id of ["moe-balance-gradient", "estimation-rate"]) pcNot(locale, `${id}.purpose`, pcText(locale, id, "purpose", undefined, "formula"), [locale === "de" ? "Plattform" : "platform"], "a learning text speaks about the platform's own history");
+  }
+  // Every ported concept keeps question and answer in step, in both languages.
+  for (const id of ["resource-accounting", "unicode", "clipping", "attention-variants", "isoflops"]) {
+    const de = baseConcepts[id], en = englishConcepts[id];
+    if (de.checks.length !== de.answers.length || en.checks.length !== en.answers.length) pcFail(`${id}: a question without its answer`);
+    if (en.checks.length !== de.checks.length || en.terms.length !== de.terms.length) pcFail(`${id}: English and German no longer ask the same questions`);
+    pcChecks += 2;
+  }
+  console.log(`ported corrections OK: ${pcChecks} checks -- 30 fields of 16 concepts and 4 card fields taken over from the learning chain, every number recomputed in both languages: AdamW's spike step ${peak.toFixed(6)} and v's recovery after ${rec95}/${rec999} steps, MLA ${mha} -> ${mla} (factor ${mlaFactor.toFixed(4)}, ${mlaGroups} GQA groups), C(64,8) = ${fine} against ${coarse} and the shared expert's exact 1/8, A3's evaluation work f = ${evalWork.toFixed(6)}, the ${neverBytes.length} bytes UTF-8 never uses measured over all scalar values, B_crit's ${(atCrit * 100).toFixed(1)} %, the Bloom ${(bloomBits / 1e6).toFixed(2)} million bits, and the two corrections that must not come back (WebText, the truncated 9.58)`);
+}
