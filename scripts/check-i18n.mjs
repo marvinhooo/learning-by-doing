@@ -19770,7 +19770,7 @@ const pbRealms = { de: pbRealm("de"), en: pbRealm("en") };
   if (64 / 4 !== 16 || 8 / 4 !== 2) pcFail("8 of 64 quarters are no longer the same total and active parameters as 2 of 16");
   if (shared * 8 !== olmoe || 4 / 32 !== 1 / 8) pcFail(`one shared expert leaves ${shared}/${olmoe}, not exactly k/n = 1/8 of the subsets`);
   pcChecks += 2;
-  // A3's example request (handout p. 6): n_evals 16, 2^18 validation tokens each, 1,048,576 training tokens.
+  // A3's example request (handout p. 6: n_evals 16, total_train_tokens 1,048,576) and p. 4 (2^18 validation tokens).
   const N_EVALS = 16, VAL_TOKENS = 2 ** 18, TRAIN_TOKENS = 1_048_576;
   const evalTokens = N_EVALS * VAL_TOKENS, evalRatio = evalTokens / TRAIN_TOKENS, evalWork = evalRatio / 3, shown = 1 / (1 + evalWork);
   if (evalRatio !== 4) pcFail(`the evaluation reads ${evalRatio} times the training tokens, the answer says four`);
@@ -19802,6 +19802,8 @@ const pbRealms = { de: pbRealm("de"), en: pbRealm("en") };
   pcChecks++;
 
   // --- the sentences, in both languages ----------------------------------------------------------
+  // A bare number is no anchor when the same sentence carries it inside another one (2,5 sits in
+  // 62,5 %), so each token below keeps the word that only this number stands next to.
   for (const locale of ["de", "en"]) {
     const f = (x, d) => pcFmt(locale, x, d);
     pcNeed(locale, "clipping.terms[6]", pcText(locale, "clipping", "terms", 6), [f(K), f(K * LR, 1), f(peak, 6), f(rec95)]);
@@ -19810,7 +19812,7 @@ const pbRealms = { de: pbRealm("de"), en: pbRealm("en") };
     pcNeed(locale, "attention-variants.title", pcText(locale, "attention-variants", "title"), ["MLA"]);
     pcNeed(locale, "attention-variants.summary", pcText(locale, "attention-variants", "summary"), ["Multi-Head Latent Attention (MLA)"]);
     pcNeed(locale, "attention-variants.terms[3]", pcText(locale, "attention-variants", "terms", 3), [f(mha), `${DC} + ${DR} = ${mla}`, f(mlaFactor, 4), f(mlaGroups, 2)]);
-    pcNeed(locale, "attention-variants.answers[2]", pcText(locale, "attention-variants", "answers", 2), [f(mlaGroups, 2), f(2 * DH), f(2 * 2 * DH), `d_h^R = ${DR}`]);
+    pcNeed(locale, "attention-variants.answers[2]", pcText(locale, "attention-variants", "answers", 2), [f(mlaGroups, 2), `2 · ${DH} = ${f(2 * DH)}`, f(2 * 2 * DH), `d_h^R = ${DR}`]);
     pcNeed(locale, "attention-variants.pitfalls[3]", pcText(locale, "attention-variants", "pitfalls", 3), [f(H * DH), f(mlaFactor, 4), f(slideRatio)]);
     pcNeed(locale, "attention-variants.details[3]", pcText(locale, "attention-variants", "details", 3), [f(H * DH), `d_c = ${DC}`]);
     pcNeed(locale, "attention-variants.checks[2]", pcText(locale, "attention-variants", "checks", 2), [f(mla), `2 · ${H} · ${DH}`]);
@@ -19818,17 +19820,19 @@ const pbRealms = { de: pbRealm("de"), en: pbRealm("en") };
     pcNeed(locale, "moe.terms[9]", pcText(locale, "moe", "terms", 9), [f(olmoe), f(shared), locale === "de" ? "Achtel" : "eighth"]);
     pcNeed(locale, "resource-accounting.answers[2]", pcText(locale, "resource-accounting", "answers", 2), [f(evalTokens), f(evalWork, 6), f(shown, 6), "2¹⁸"]);
     pcNeed(locale, "resource-accounting.terms[5]", pcText(locale, "resource-accounting", "terms", 5), ["[B, T, V]"]);
-    pcNeed(locale, "unicode.answers[2]", pcText(locale, "unicode", "answers", 2), ["chr(0)", f(withNul), f(withoutNul)]);
+    pcNeed(locale, "unicode.answers[2]", pcText(locale, "unicode", "answers", 2), ["chr(0)", locale === "de" ? `${withNul} statt ${withoutNul}` : `${withNul} instead of ${withoutNul}`]);
     pcNeed(locale, "unicode.answers[3]", pcText(locale, "unicode", "answers", 3), ["\\x80\\x80", "\\xc0\\x80", `${neverBytes.length} `, "C0, C1", "F5", "FF", "hello"]);
     pcNeed(locale, "isoflops.answers[2]", pcText(locale, "isoflops", "answers", 2), [f(10 ** 0.5, 4)]);
-    pcNeed(locale, "scaling-practice.terms[7]", pcText(locale, "scaling-practice", "terms", 7), [f(atCrit * 100, 1), f(4 * atCrit, 1), "B_crit"]);
+    pcNeed(locale, "scaling-practice.terms[7]", pcText(locale, "scaling-practice", "terms", 7), [`${f(atCrit * 100, 1)} %`, locale === "de" ? `${f(4 * atCrit, 1)}-Fache` : `${f(4 * atCrit, 1)} times`, "B_crit"]);
     pcNeed(locale, "bloom-filters.terms[2]", pcText(locale, "bloom-filters", "terms", 2), [f(bloomBits / 1e6, 2), `${f(bloomBits / 8 / 1e6, 2)} MB`]);
     pcNot(locale, "bloom-filters.terms[2]", pcText(locale, "bloom-filters", "terms", 2), [f(Math.trunc(bloomBits / 1e4) / 100, 2)], `the truncated bit count, while m = ${bloomBits.toFixed(1)} rounds up`);
     pcNeed(locale, "power-laws.terms[1]", pcText(locale, "power-laws", "terms", 1), [f(1.69, 2), "MassiveText"]);
     pcNot(locale, "power-laws.terms[1]", pcText(locale, "power-laws", "terms", 1), ["WebText"], "Hoffmann et al. fit E = 1.69 on MassiveText");
     pcNeed(locale, "softmax.pitfall", pcText(locale, "softmax", "pitfall", undefined, "formula"), [String(Math.floor(expLimit)), locale === "de" ? "[1000; 1000]" : "[1000, 1000]", locale === "de" ? "[0,5; 0,5]" : "[0.5, 0.5]", "NaN"]);
     pcNeed(locale, "flash-backward.intuition", pcText(locale, "flash-backward", "intuition", undefined, "formula"), ["torch.compile", "Triton"]);
-    pcNeed(locale, "causal-mask.pitfalls[3]", pcText(locale, "causal-mask", "pitfalls", 3), ["True", "False"]);
+    // A1 p. 24: "positions with a mask value of True should collectively sum to 1" -- the direction, not just both words.
+    if (!(locale === "de" ? /True-Positionen summieren sich zu eins, die der False-Positionen sind null/u : /True positions sum to one, those of the False positions are zero/u).test(pcText(locale, "causal-mask", "pitfalls", 3))) pcFail(`${locale} causal-mask.pitfalls[3] no longer states A1's convention that True positions carry the weight`);
+    pcChecks++;
     pcNeed(locale, "ddp-zero-fsdp.details[0]", pcText(locale, "ddp-zero-fsdp", "details", 0), ["wait()", "optimizer.step()"]);
     if (!/broadcast/iu.test(pcText(locale, "ddp-zero-fsdp", "details", 0))) pcFail(`${locale} ddp-zero-fsdp.details[0] no longer says how the weights start identical`);
     if (!(locale === "de" ? /verkettet/u : /concatenat/u).test(pcText(locale, "rlvr-systems", "details", 3))) pcFail(`${locale} rlvr-systems.details[3] says again that every SFT recipe masks the prompt; A5's supplement packs and trains on every token`);
