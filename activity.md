@@ -2,6 +2,38 @@
 
 Iteration Counter: 82
 
+## UI und Lerntexte - 2026-12-23 - Etappen und regulaerer Pfad einfach, mit Bild und Beispiel (v181)
+
+- Status: lokal auf Branch `claude/merge-lernkette`, **nicht gepusht**. Manueller Lauf, Zaehler unveraendert (82).
+  Baut als Fast-Forward auf dem geplanten Lauf v180 auf (`claude/amazing-stonebraker-bc011c`), der parallel entstand.
+- Auftrag des Nutzers: „mach alles so clean und aufgeraeumt wie moeglich", Erklaerungen einfach halten, mit
+  Beispielen belegen und verbildlichen, wo es das Verstehen erleichtert.
+- Etappen: Die eine lange Seite `#shortcut` ist aufgeloest. Jede der vier Etappen ist jetzt eine eigene Seite
+  (`#detail/stage/<id>`) nach dem Muster der Stationen: Bild, Ideen mit je einem Beispiel, Aufgabe in Schritten,
+  Kurzcheck, Quellen. Die alten Fachsaetze stehen unveraendert hinter „Genauer ansehen". Die Bilder rechnen ihre
+  Zahlen aus der Wertetabelle der Etappe 2. Eine falsche Antwort fuehrt zur passenden Idee auf derselben Seite,
+  „Kann ich - weiter" zur naechsten Etappe. Seitenleiste, Uebersicht und Suche fuehren zu jeder Etappe einzeln;
+  der Suchtitel beginnt wie bei den Lectures mit der Nummer, sonst stand bei „Etappe 2" ein Lab vorn.
+- Aus v180 uebernommen: die vier CSS-Regeln fuer schmale Bildschirme samt Waechter `phone width`, das
+  Roofline-Diagramm (jetzt in der Skizze der Etappe 2, deren Schritt (5) es zeichnen laesst) und das
+  ReLU-Gegenbeispiel (Skizze der Etappe 3). Die uebrigen v180-Bilder ersetzen die neuen Seiten; ihr Waechter
+  `stage visuals` ist in `shortcut stages` aufgegangen.
+- Regulaerer Pfad: kurzer Kopf mit einem Bild (Punkte je Assignment), Tabelle und Problemliste eingeklappt,
+  Aufgaben als Schritte. Kein Lerntext ist weggefallen.
+- **Datenverlust behoben, bevor er live ging:** `readStoredUser` laeuft frueh im Skript, `GUIDE_PAGES` stand rund
+  1.400 Zeilen darunter. Sobald eine Detailseite als Leseposition gespeichert war, warf die Pruefung einen Fehler,
+  `catch` lieferte einen leeren Nutzer, und der naechste Klick ueberschrieb den ganzen Fortschritt. Entstanden mit
+  v202 der Lernkette, nie veroeffentlicht (`main` hat den Zugriff nicht). Die Liste steht jetzt oben.
+- Waechter: neuer Block `shortcut stages` (Beispiele, Bilder, Zeichnungen, Seiten, Knoepfe, deutsche Woerter auf
+  englischen Seiten, Neuladen mit gespeichertem Stand); `shortcut path` und `precision-thresholds` lesen die
+  Konfiguration aus der Tabelle statt aus dem Aufgabentext.
+- Pruefung: volle Suite in sechs parallelen Teilen, 2.311 von 2.311 Abschnitten, 173 OK-Zeilen, 0 Fehler.
+  Gegentest mit 81 eingebauten Fehlern: 80 gefangen, 0 inert, beide Kontrollen gruen. Der eine nicht gefangene
+  (200 statt 199 Token-Abstaende in der Summe) aendert keine gedruckte Zahl: 3,371 und 3,388 s runden beide auf 3,4.
+- Handy (375 px, alle `<details>` offen): 0 von 348 Seiten zu breit, Deutsch und Englisch; Gegenprobe ohne die
+  Regeln: 18. Im Browser geprueft: Uebersicht, alle vier Etappen, regulaerer Pfad, Suche, Grundlagencheck.
+- Cache-Bump auf **v181** (sw.js zweimal, index.html, README).
+
 ## Inhalt & Layout - 2026-12-23 - Die vier Etappen beginnen mit einem Bild, keine Seite laeuft auf dem Handy mehr ueber (v180, geplanter Run)
 
 - Status: abgeschlossen auf Branch `claude/amazing-stonebraker-bc011c`, **nicht gepusht**. Der Branch ist ein

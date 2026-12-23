@@ -3,7 +3,6 @@ window.CS336_EN = Object.freeze({
     "dashboard": "Overview",
     "path": "Lectures",
     "quick": "Regular path",
-    "shortcut": "4 stages",
     "labs": "Labs",
     "formulas": "Formulas & Symbols",
     "assignments": "Assignments",

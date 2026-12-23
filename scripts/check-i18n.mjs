@@ -21784,7 +21784,7 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
       const asked = (cut(blank, index).match(/<p class="muted small quick-asked">([\s\S]*?)<\/p>/) || ["", ""])[1].replace(/<[^>]+>/g, "");
       if (asked !== line) qpFail(`${locale}: ${station.id} says "${asked}" instead of "${line}"`);
       // The links lead with the pages behind the questions; every other link is folded, none is lost.
-      const links = cut(blank, index).split('<h3 class="quick-step">')[3], [front, folded = ""] = links.split('<details class="answer-disclosure quick-more">');
+      const links = cut(blank, index).split('<h3 class="quick-step">')[3].split('<details class="shortcut-deep-dive quick-problems">')[0], [front, folded = ""] = links.split('<details class="answer-disclosure quick-more">');
       const opened = html => [...html.matchAll(/data-open-(lecture|concept|formula|lab)="([^"]+)"/g)].map(hit => `${hit[1]}:${hit[2]}`);
       const targets = [...new Set(station.checks.map(check => check.go.join(":")))], everything = ["lecture", "concept", "formula", "lab"].flatMap(type => station[`${type}s`].map(id => `${type}:${id}`));
       if (opened(front).join() !== targets.join()) qpFail(`${locale}: ${station.id} leads with ${opened(front).join(", ")} instead of ${targets.join(", ")}`);
@@ -21799,8 +21799,11 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
     qpChecks += 3;
     const stations = blank.match(/data-quick-station="/g) || [];
     if (stations.length !== QP.stations.length) qpFail(`${locale}: ${stations.length} stations rendered instead of ${QP.stations.length}`);
-    for (const station of QP.stations) {
-      for (const field of ["title", "gain", "task", "cut"]) {
+    for (const [index, station] of QP.stations.entries()) {
+      // The task stands there as steps: put together again they are the whole task, in both languages.
+      const steps = [...cut(blank, index).split('<h3 class="quick-step">')[2].matchAll(/<li>([\s\S]*?)<\/li>/g)].map(hit => hit[1]), whole = station.task[locale].replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      if (steps.length ? steps.join(" ") !== whole : !cut(blank, index).includes(`<p>${whole}</p>`)) qpFail(`${locale}: the steps of ${station.id} are not its whole task`);
+      for (const field of ["title", "gain", "cut"]) {
         const own = station[field][locale].replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
         if (!blank.includes(own)) qpFail(`${locale}: ${station.id}'s ${field} is not on the page`);
         if (station[field][other] !== station[field][locale] && blank.includes(station[field][other].replace(/&/g, "&amp;").replace(/"/g, "&quot;"))) qpFail(`${locale}: ${station.id}'s ${field} appears in the other language`);
@@ -40356,16 +40359,18 @@ ${sliceDeclaration(source, "expNum")}
   console.log(`card eval metric floor OK: ${emChecks} checks -- lecture 12 line ${EM_SRC.smoothLine} ("${EM_SRC.smoothQuote}") printed no number, lecture 1 p. ${EM_SRC.l01Page} shows MMLU on its ${EM_SRC.panelG} % guessing line, and the floor had 0 hits in the app. Held in exact rational arithmetic over ${EM_CS.length} option counts and ${EM_NS.length} item counts: the band at the floor in headroom units is exactly 2/sqrt((C-1)n), so ${EM_SRC.mmluChoices} options at 3n equal ${EM_SRC.proChoices} at n at every n (MMLU-Pro's change acts like tripling n, which line ${EM_SRC.saturationLine} does not say); the band relative to the floor ranks every pair of option counts the OTHER way round at every n, which is pitfall (3); noise binds from n* = 1/(4p(1-p)) on (4/3 and 25/9), the step ratio is at most sqrt(n) with equality only at p = 1/2 (A5's ${EM_SRC.a5Val} gives exactly 32), and the exercise is ${needA} because the inequality is strict (${needLoose} with <=). Every printed figure comes out of two routes and is read back in order in both languages with fixed hit counts and the other spelling forbidden; the words of the floor stand nowhere outside this card, and four fixtures keep the block honest`);
 }
 
-// ---- shortcut path: the third way, four stages for systems and interviews (2026-12-10) ---------
-// The shortcut makes promises a reader cannot check by looking. First, its solution sketches carry
+// ---- shortcut path: four stages for systems and interviews (2026-12-10, simpler since v181) -----
+// The stages make promises a reader cannot check by looking. First, their solution sketches carry
 // the numbers a reader holds a whole sheet of arithmetic against, so a typo there teaches a wrong
-// figure with authority. This block reads the Llama 3 70B configuration and the H100 figures back out
-// of the stage-2 task, in both languages, recomputes every sketch figure by its own route and looks it
-// up, in the locale's spelling, in the sketch of its stage; the qualitative verdicts next to them
-// ("far below 50 ms", "almost a quarter", "a whole H100") are checked as inequalities. Second, the
-// progress shares user.quickPath with the quick path, so a stage id equal to a station id would share
-// a verdict without anyone noticing. Third, the page goes through the real app in both languages, and
-// a stored attempt is called right and wrong where it is.
+// figure with authority. This block reads the Llama 3 70B configuration and the H100 figures out of
+// the table the stage-2 task prints and the training run out of its last step, recomputes every
+// sketch figure by its own route and looks it up, in the locale's spelling, in the texts of its
+// stage; the qualitative verdicts next to them ("far below 50 ms", "almost a quarter", "a whole
+// H100") are checked as inequalities. Second, the progress shares user.quickPath with the regular
+// path, so a stage id equal to a station id would share a verdict without anyone noticing. Third,
+// every idea owes the reader a plain sentence, an example and the exact version, and every question
+// names the idea that answers it. The examples, the pictures and the pages themselves are held by
+// `shortcut stages` further down.
 {
   const scFail = message => { throw new Error(`shortcut path: ${message}`); };
   let scChecks = 0;
@@ -40385,15 +40390,25 @@ ${sliceDeclaration(source, "expNum")}
       if (ids.has(stage.id)) return `stage id ${stage.id} appears twice`;
       if (scStations.has(stage.id)) return `stage id ${stage.id} is also a quick-path station, and both would share one record in user.quickPath`;
       ids.add(stage.id);
-      for (const field of ["title", "gain", "task", "source"]) if (!scTranslated(stage[field])) return `${stage.id}.${field} is missing a language or untranslated`;
-      if (stage.focus.length < 4) return `${stage.id} has ${stage.focus.length} core sentences instead of at least four`;
-      for (const [i, item] of stage.focus.entries()) if (!scText(item.t) || !scTranslated(item.d)) return `${stage.id} core sentence ${i + 1} is missing a language or untranslated`;
+      for (const field of ["short", "title", "gain", "task", "source"]) if (!scTranslated(stage[field])) return `${stage.id}.${field} is missing a language or untranslated`;
+      if (stage.steps.length < 3) return `${stage.id} has a task of ${stage.steps.length} steps instead of at least three`;
+      for (const [i, step] of stage.steps.entries()) if (!scTranslated(step)) return `${stage.id} step ${i + 1} is missing a language or untranslated`;
+      if (stage.focus.length < 4) return `${stage.id} has ${stage.focus.length} ideas instead of at least four`;
+      for (const [i, item] of stage.focus.entries()) {
+        if (!scText(item.t)) return `${stage.id} idea ${i + 1} has no title in both languages`;
+        for (const [field, name] of [["s", "plain sentence"], ["e", "example"], ["d", "exact version"]]) if (!scTranslated(item[field])) return `${stage.id} idea ${i + 1} has no ${name}, or not in both languages`;
+        for (const locale of ["de", "en"]) if (!/\d/u.test(item.e[locale])) return `the ${locale} example of ${stage.id} idea ${i + 1} holds no number`;
+      }
+      const symbols = (stage.given || []).map(row => row[0]);
+      if (new Set(symbols).size !== symbols.length) return `${stage.id} gives a symbol twice`;
+      for (const [symbol, meaning, value] of stage.given || []) if (!scText(meaning) || !(value > 0)) return `${stage.id} gives ${symbol} without a meaning in both languages or without a value`;
       if (stage.solution.length < 4) return `${stage.id} has a solution sketch of ${stage.solution.length} lines instead of at least four`;
-      for (const [i, line] of stage.solution.entries()) if (!scTranslated(line)) return `${stage.id} solution line ${i + 1} is missing a language or untranslated`;
+      for (const [i, line] of stage.solution.entries()) if (!scTranslated(line) || (line.deep && !scTranslated(line.deep))) return `${stage.id} solution line ${i + 1} is missing a language or untranslated`;
       if (stage.checks.length !== 3) return `${stage.id} has ${stage.checks.length} check questions instead of three`;
       for (const [i, check] of stage.checks.entries()) {
         if (check.opts.length !== 3) return `${stage.id} question ${i + 1} has ${check.opts.length} options instead of three`;
         if (!Number.isInteger(check.a) || check.a < 0 || check.a >= check.opts.length) return `${stage.id} question ${i + 1} has no valid answer key`;
+        if (!stage.focus[check.idea]) return `${stage.id} question ${i + 1} names no idea to read up on`;
         if (!scTranslated(check.q) || !scTranslated(check.why) || !check.opts.every(scText)) return `${stage.id} question ${i + 1} is missing a language or untranslated`;
         for (const locale of ["de", "en"]) if (new Set(check.opts.map(o => o[locale])).size !== 3) return `${stage.id} question ${i + 1} repeats an option in ${locale}`;
       }
@@ -40418,18 +40433,19 @@ ${sliceDeclaration(source, "expNum")}
     const stage = id => path.stages.find(s => s.id === id);
     const math = stage("sc-math"), dist = stage("sc-dist"), serve = stage("sc-serve"), arch = stage("sc-arch");
     if (!math || !dist || !serve || !arch) return "a stage the numbers live in is gone";
-    // the configuration, read out of the task in both spellings; both must name the same model
-    const cfg = {};
+    // the configuration, read out of the table the task prints, the training run out of its steps
+    const given = Object.fromEntries((math.given || []).map(row => [row[0], row[2]])), units = Object.fromEntries((math.given || []).map(row => [row[0], row[3] || ""]));
+    const cfg = { D: given.d, L: given.L, H: given.H, Hkv: given.H_kv, dh: given.d_head, F: given.d_ff, V: given.V, P: given.P * 1e12, BW: given.BW * 1e12, mem: given.M * 1e9 };
+    if (Object.values(cfg).some(value => !(value > 0))) return "the stage-2 table no longer states the whole configuration";
+    if (`${units.P}, ${units.BW}, ${units.M}` !== "TFLOP/s, TB/s, GB") return "the stage-2 table states the H100 in other units than the ones it is read in";
     for (const locale of ["de", "en"]) {
-      const sep = locale === "de" ? "\\." : ",", dec = locale === "de" ? "," : "\\.", n = `\\d{1,3}(?:${sep}\\d{3})*`;
-      const hit = math.task[locale].match(new RegExp(`d = (${n}), L = (\\d+), H = (\\d+), H_kv = (\\d+), d_head = (\\d+), d_ff = (${n}), V = (${n})`, "u"));
-      const hw = math.task[locale].match(new RegExp(`\\((\\d+) TFLOP/s in BF16, (\\d+${dec}\\d+) TB/s, (\\d+) GB\\)`, "u"));
-      const run = math.task[locale].match(locale === "de" ? /D = (\d+) · N auf (\d+) GPUs bei (\d+) % MFU/u : /D = (\d+) · N on (\d+) GPUs at (\d+) % MFU/u);
-      if (!hit || !hw || !run) return `the ${locale} stage-2 task no longer states the configuration in a readable form`;
-      const int = text => Number(text.replace(/[.,]/g, ""));
-      const read = { D: int(hit[1]), L: int(hit[2]), H: int(hit[3]), Hkv: int(hit[4]), dh: int(hit[5]), F: int(hit[6]), V: int(hit[7]), P: Number(hw[1]) * 1e12, BW: Number(hw[2].replace(",", ".")) * 1e12, mem: Number(hw[3]) * 1e9, tpp: Number(run[1]), gpus: Number(run[2]), mfu: Number(run[3]) / 100 };
-      if (locale === "en" && JSON.stringify(read) !== JSON.stringify(cfg)) return "the German and the English stage-2 task name different configurations";
+      const run = math.steps.map(step => step[locale]).join(" ").match(locale === "de" ? /D = (\d+) · N auf (\d+) GPUs bei (\d+) % MFU/u : /D = (\d+) · N on (\d+) GPUs at (\d+) % MFU/u);
+      if (!run) return `the ${locale} stage-2 task no longer states the training run in a readable form`;
+      const read = { tpp: Number(run[1]), gpus: Number(run[2]), mfu: Number(run[3]) / 100 };
+      if (locale === "en" && Object.keys(read).some(key => read[key] !== cfg[key])) return "the German and the English stage-2 task name different training runs";
       Object.assign(cfg, read);
+      const cluster = dist.task[locale].match(locale === "de" ? /auf (\d+) H100, also (\d+) Knoten mit je (\d+) GPUs/u : /on (\d+) H100s, that is (\d+) nodes of (\d+) GPUs/u);
+      if (!cluster || Number(cluster[1]) !== cfg.gpus || Number(cluster[2]) * Number(cluster[3]) !== cfg.gpus) return `the ${locale} stage-3 task does not lay out the ${cfg.gpus} GPUs of stage 2`;
     }
     const { D, L, H, Hkv, dh, F, V, P, BW, mem } = cfg;
     if (D !== H * dh) return `d = ${D} is not H · d_head = ${H * dh}`;
@@ -40504,14 +40520,14 @@ ${sliceDeclaration(source, "expNum")}
         [math, `4k ${de ? "Kontext" : "context"} ${f(kv * ctx4 / 2 ** 30, 2)} GiB, 32k ${de ? "Kontext" : "context"} ${kv * ctx32 / 2 ** 30} GiB`],
         [math, `${de ? "mit" : "with"} ${H} ${de ? "KV-Heads" : "KV heads"}`], [math, `${kv * ctx32 * group / 2 ** 30} GiB`],
         [math, `${f(w16 / 1e9, 1)} GB / ${f(BW / 1e12, 2)} TB/s = ${f(w16 / BW * 1e3, 1)} ms`],
-        [math, `${de ? "über" : "over"} 8 GPUs ${f(w16 / (8 * BW) * 1e3, 1)} ms`], [math, `≈ ${Math.round(8 * BW / w16)} ${de ? "Tokens/s" : "tokens/s"}`],
-        [math, de ? `ab B ≈ ${Math.round(kneeAt(2))} compute-bound` : `compute-bound from B ≈ ${Math.round(kneeAt(2))}`],
+        [math, de ? `Auf 8 GPUs verteilt sind es ${f(w16 / (8 * BW) * 1e3, 1)} ms` : `Spread over 8 GPUs it is ${f(w16 / (8 * BW) * 1e3, 1)} ms`], [math, `≈ ${Math.round(8 * BW / w16)} ${de ? "Tokens/s" : "tokens/s"}`],
+        [math, de ? `ab B ≈ ${Math.round(kneeAt(2))} das Rechnen (compute-bound)` : `compute is the limit from B ≈ ${Math.round(kneeAt(2))} on (compute-bound)`],
         [math, de ? `In FP8 liegt das Knie bei ≈ ${f(kneeAt(1), 1)}, in W4A16 bei ≈ ${f(kneeAt(0.5), 1)}.` : `In FP8 the knee sits at ≈ ${f(kneeAt(1), 1)}, in W4A16 at ≈ ${f(kneeAt(0.5), 1)}.`],
         [math, de ? `ab B ≈ ${Math.round(w16 / (kv * ctx4))} mehr Byte als die Gewichte` : `more bytes than the weights from B ≈ ${Math.round(w16 / (kv * ctx4))}`],
         [math, de ? `Intensität ${attnAt(2)} memory-bound` : `memory-bound at intensity ${attnAt(2)}`],
         [math, `D = ${f(tokens / 1e12, 2)} ${de ? "Billionen" : "trillion"}`], [math, `C = 6ND = ${s(flops, 2)} FLOPs`],
         [math, `${cfg.gpus} · ${P / 1e12} TFLOP/s · ${f(cfg.mfu, 1)} = ${s(rate, 2)} FLOP/s`], [math, `${Math.round(days)} ${de ? "Tage" : "days"}`],
-        [dist, `${f(16 * N / 1e12, 2)} TB / ${cfg.gpus} = ${f(16 * N / cfg.gpus / 1e9, 1)} GB`],
+        [dist, `${i(Math.round(16 * N / 1e9))} GB / ${cfg.gpus} = ${f(16 * N / cfg.gpus / 1e9, 1)} GB`],
         [dist, `4 ${byte} · N / 16 = ${f(4 * N / 16 / 1e9, 1)} GB`], [dist, `12 ${byte} · N / 64 = ${f(12 * N / 64 / 1e9, 1)} GB`],
         [dist, `${f((4 * N / 16 + 12 * N / 64) / 1e9, 1)} GB`], [dist, `16 ${de ? "Microbatches" : "microbatches"} 1/${16 + 2 - 1} ≈ ${f(100 / (16 + 2 - 1), 1)} %`],
         [dist, de ? `je Richtung rund ${Math.round(nvlink / ib)}-mal langsamer` : `about ${Math.round(nvlink / ib)} times slower than NVLink per direction`], [dist, `${Math.round(days)} ${de ? "Tage" : "days"}`],
@@ -40526,6 +40542,7 @@ ${sliceDeclaration(source, "expNum")}
         [dist, de ? `${nvlink / 1e9} GB/s je Richtung; die oft zitierten ${2 * nvlink / 1e9} GB/s zählen beide Richtungen` : `${nvlink / 1e9} GB/s per direction; the often quoted ${2 * nvlink / 1e9} GB/s counts both directions`],
         [dist, `≈ ${ib / 1e9} GB/s ${de ? "je Richtung und GPU bei" : "per direction and GPU at"} ${ib * 8 / 1e9} Gbit/s`],
         [dist, de ? `8N statt 6N FLOPs je Token, ≈ ${Math.round(100 * (8 / 6 - 1))} % mehr Rechenzeit` : `8N instead of 6N FLOPs per token, ≈ ${Math.round(100 * (8 / 6 - 1))} % more compute time`],
+        [dist, de ? `Bei 4k Kontext passt in Variante A mit TP allein ${fits(mem, stateA, heldPerSeq(false))} Sequenz, mit Sequence-Parallelismus passen ${fits(mem, stateA, heldPerSeq(true))}. In Variante B passen ${fits(mem, stateB, heldPerSeq(true))}` : `At 4k context, variant A fits ${fits(mem, stateA, heldPerSeq(false))} sequence with TP alone and ${fits(mem, stateA, heldPerSeq(true))} with sequence parallelism. Variant B fits ${fits(mem, stateB, heldPerSeq(true))}`],
         [dist, de ? `bei 4k Kontext und ohne Dropout: Jede Schicht hebt für den Backward ${f(split + heldWhole, 2)} Werte je Token und Einheit von d auf` : `at 4k context and without dropout: for the backward pass every layer keeps ${f(split + heldWhole, 2)} values per token and unit of d`],
         [dist, de ? "die vier Eingänge der Norms und Linearschichten, Q, K und V, den Attention-Ausgang und vier d_ff-breite Zwischenwerte im SwiGLU" : "the four inputs of the norms and linear layers, Q, K and V, the attention output and four d_ff-wide intermediates in the SwiGLU"],
         [dist, de ? `TP = ${distTp} teilt davon ${f(split, 2)}, die übrigen ${heldWhole} erst Sequence-Parallelismus` : `TP = ${distTp} divides ${f(split, 2)} of them, and only sequence parallelism divides the remaining ${heldWhole}`],
@@ -40538,7 +40555,7 @@ ${sliceDeclaration(source, "expNum")}
         [serve, de ? `auf den vier GPUs zusammen ${f(room / 1e9, 1)} GB` : `${f(room / 1e9, 1)} GB remain for the KV cache across the four GPUs`]
       ];
     };
-    const body = (s, locale) => [...s.solution.map(line => line[locale]), ...s.focus.map(item => item.d[locale]), ...s.checks.map(check => check.why[locale])].join(" ");
+    const body = (s, locale) => [...s.solution.flatMap(line => [line[locale], line.deep?.[locale] || ""]), ...s.focus.flatMap(item => [item.s[locale], item.e[locale], item.d[locale]]), ...s.checks.map(check => check.why[locale])].join(" ");
     scNeedles = 0;
     for (const locale of ["de", "en"]) {
       for (const [s, needle] of want(locale)) {
@@ -40562,11 +40579,17 @@ ${sliceDeclaration(source, "expNum")}
     "sc-dist": ["All-Gather der Gewichte", "Damit die Nichtlinearität lokal wirkt", "Gleiche Bubble"],
     "sc-serve": ["Die Fragmentierung des KV-Speichers", "Die Ausgabe folgt exakt dem großen Modell", "Prefill-Decode-Disaggregation"]
   };
+  // The idea a wrong answer sends the reader to, by its title: an index alone would follow any reordering.
+  const SC_IDEAS = {
+    "sc-arch": ["GQA", "RoPE", "SwiGLU"], "sc-math": ["Speicher im Training", "Decode und Batchgröße", "FlashAttention"],
+    "sc-dist": ["ZeRO-1/2/3 und FSDP", "Tensor-Parallelismus", "Pipeline-Parallelismus"], "sc-serve": ["PagedAttention", "Speculative Decoding", "Chunked Prefill gegen Disaggregation"]
+  };
   const scKeys = path => {
     for (const stage of path.stages) for (const [i, check] of stage.checks.entries()) {
       const start = SC_KEYS[stage.id]?.[i];
       if (!start) return `${stage.id} question ${i + 1} has no entry in the independent answer table`;
       if (!check.opts[check.a].de.startsWith(start)) return `${stage.id} question ${i + 1} keys "${check.opts[check.a].de}" instead of the option starting "${start}"`;
+      if (!stage.focus[check.idea]?.t.de.startsWith(SC_IDEAS[stage.id][i])) return `${stage.id} question ${i + 1} sends a wrong answer to "${stage.focus[check.idea]?.t.de}" instead of "${SC_IDEAS[stage.id][i]}"`;
     }
     const gqa = path.stages.find(stage => stage.id === "sc-arch").checks[0];
     if (!/64 Query-Heads und 8 KV-Heads/u.test(gqa.q.de) || gqa.opts[gqa.a].de !== `Um den Faktor ${64 / 8}`) return "the GQA question no longer keys H/H_kv";
@@ -40575,78 +40598,7 @@ ${sliceDeclaration(source, "expNum")}
   const scVerdict = scAudit(SC) || scKeys(SC) || scNumbers(SC);
   if (scVerdict) scFail(scVerdict);
   const scSpellings = scNeedles;
-  scChecks += scSpellings + SC.stages.reduce((n, s) => n + s.checks.length + s.focus.length + s.solution.length + s.lectures.length + s.concepts.length + s.formulas.length + s.labs.length, 0);
-
-  // --- the wiring: a nav entry, a section and a renderer ---------------------------------------------
-  if (!base.nav.some(item => item[0] === "shortcut")) scFail("NAV_ITEMS has no shortcut entry");
-  if (!source.includes('<section class="view" id="view-shortcut" data-view="shortcut" hidden></section>')) scFail("index.html has no view-shortcut section");
-  if (!/const renders=\{[^}]*shortcut:renderShortcut/.test(source)) scFail("renderCurrent does not route shortcut to renderShortcut");
-  if (!source.includes('data-go="shortcut"')) scFail("the dashboard no longer offers the shortcut");
-  scChecks += 4;
-
-  // --- the page, through the real app, in both languages ----------------------------------------------
-  const scScript = source.slice(source.indexOf("<script>") + 8, source.lastIndexOf("</script>")).replace(/\n\s*init\(\);\s*$/u, "\n");
-  const scSandbox = language => {
-    const make = id => ({ id, value: "", innerHTML: "", textContent: "", hidden: false, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-      addEventListener() {}, removeEventListener() {}, setAttribute() {}, getAttribute: () => null, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, focus() {}, scrollIntoView() {} });
-    const registry = new Map(), store = new Map();
-    const doc = { documentElement: make("html"), body: make("body"), head: make("head"), visibilityState: "visible", title: "", getElementById(id) { if (!registry.has(id)) registry.set(id, make(id)); return registry.get(id); },
-      querySelector: () => make("q"), querySelectorAll: () => [], createElement: tag => make(tag), createTreeWalker: () => ({ nextNode: () => null }), addEventListener() {}, removeEventListener() {} };
-    const storage = { getItem: key => (store.has(key) ? store.get(key) : null), setItem: (key, value) => store.set(key, String(value)), removeItem: key => store.delete(key), clear: () => store.clear(), key: () => null, get length() { return store.size; } };
-    const win = { document: doc, localStorage: storage, sessionStorage: storage, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }),
-      location: { href: "http://localhost/", hash: "", search: "", pathname: "/", origin: "http://localhost", replace() {}, assign() {} }, history: { pushState() {}, replaceState() {}, state: null },
-      navigator: { onLine: true, serviceWorker: { register: () => Promise.resolve() }, clipboard: { writeText: () => Promise.resolve() }, language },
-      requestAnimationFrame: () => 0, cancelAnimationFrame() {}, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
-      fetch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({}), text: () => Promise.resolve("") }),
-      MutationObserver: class { observe() {} disconnect() {} }, IntersectionObserver: class { observe() {} disconnect() {} unobserve() {} },
-      Node: { ELEMENT_NODE: 1, TEXT_NODE: 3 }, NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4 }, crypto: { randomUUID: () => "00000000-0000-4000-8000-000000000000", getRandomValues: array => array } };
-    const box = { ...win, window: win, console, TextEncoder, TextDecoder };
-    box.globalThis = box;
-    runInNewContext(englishSource, box, { filename: "i18n-en.js" });
-    runInNewContext(`${scScript}\nglobalThis.__SC={markup:shortcutMarkup,setLanguage:l=>{currentLanguage=l;refreshLanguageResources();},setState:v=>{user.quickPath=v;quickOpenStations.clear();shortcutOpenInitialized=false;}};`, box, { filename: "index.html script" });
-    box.__SC.setLanguage(language);
-    return box.__SC;
-  };
-  const scEsc = text => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const [scFirst, scSecond] = SC.stages, scWrong = (scFirst.checks[1].a + 1) % 3;
-  const scStored = { [scFirst.id]: { answers: scFirst.checks.map((check, i) => (i === 1 ? scWrong : check.a)), status: "known", lastAt: "2026-12-10T00:00:00.000Z" } };
-  for (const locale of ["de", "en"]) {
-    const other = locale === "de" ? "en" : "de", app = scSandbox(locale);
-    app.setState({});
-    const blank = app.markup();
-    if ((blank.match(/data-quick-station="sc-/g) || []).length !== SC.stages.length) scFail(`${locale}: not every stage renders`);
-    if (!blank.includes(`data-quick-station="${scFirst.id}" open`) || (blank.match(/data-quick-station="sc-[a-z]+" open/g) || []).length !== 1) scFail(`${locale}: a blank state does not open exactly the first stage`);
-    for (const [index, stage] of SC.stages.entries()) {
-      const next = SC.stages[index + 1], block = blank.slice(blank.indexOf(`data-quick-station="${stage.id}"`), next ? blank.indexOf(`data-quick-station="${next.id}"`) : blank.indexOf("quick-later"));
-      // Sentences must not leak across languages. The short focus titles are excluded from that half:
-      // they are technical terms ("Continuous Batching") that the English link titles carry as well.
-      const sentences = [stage.title, stage.gain, stage.task, stage.source, ...stage.focus.map(item => item.d), ...stage.solution], texts = [...sentences, ...stage.focus.map(item => item.t)];
-      for (const text of texts) if (!block.includes(scEsc(text[locale]))) scFail(`${locale}: ${stage.id} does not show "${text[locale].slice(0, 60)}"`);
-      for (const text of sentences) if (text[other] !== text[locale] && block.includes(scEsc(text[other]))) scFail(`${locale}: ${stage.id} shows "${text[other].slice(0, 60)}" from the other language`);
-      for (const [i] of stage.checks.entries()) {
-        const values = [...block.matchAll(new RegExp(`name="qp-${stage.id}-${i}" value="(\\d)"`, "g"))].map(hit => Number(hit[1])).sort();
-        if (values.join() !== "0,1,2") scFail(`${locale}: ${stage.id} question ${i + 1} does not render each option exactly once`);
-      }
-      for (const [kind, attr] of [["lectures", "lecture"], ["concepts", "concept"], ["formulas", "formula"], ["labs", "lab"]]) for (const id of stage[kind]) if (!block.includes(`data-open-${attr}="${id}"`)) scFail(`${locale}: ${stage.id} does not link the ${attr} ${id}`);
-      if (!block.includes(locale === "de" ? `Etappe ${index + 1}</span>` : `Stage ${index + 1}</span>`)) scFail(`${locale}: ${stage.id} is not numbered ${index + 1}`);
-      scChecks += texts.length + stage.checks.length + 2;
-    }
-    const hours = locale === "de" ? `≈ ${SC.hours[0]}–${SC.hours[1]} Std.` : `≈ ${SC.hours[0]}–${SC.hours[1]} h`;
-    if (blank.split(hours).length - 1 !== SC.stages.length) scFail(`${locale}: the hours "${hours}" do not stand once per stage`);
-    if (!blank.includes(locale === "de" ? "0 von 4 Etappen" : "0 of 4 stages")) scFail(`${locale}: an empty state does not count zero stages`);
-    for (const item of SC.cut) if (!blank.includes(scEsc(item.d[locale]))) scFail(`${locale}: the cut item "${item.t[locale]}" is not listed`);
-    scChecks += SC.cut.length + 2;
-    // a stored attempt: right is called right, wrong is called wrong, and the reader's verdict shows
-    app.setState(scStored);
-    const tried = app.markup(), firstBlock = tried.slice(tried.indexOf(`data-quick-station="${scFirst.id}"`), tried.indexOf(`data-quick-station="${scSecond.id}"`));
-    const verdicts = [...firstBlock.matchAll(/<div class="feedback (good|bad)">/g)].map(hit => hit[1]).join();
-    if (verdicts !== "good,bad,good") scFail(`${locale}: a stored attempt renders ${verdicts} instead of good,bad,good`);
-    if (!firstBlock.includes(locale === "de" ? "2 von 3 richtig" : "2 of 3 correct")) scFail(`${locale}: the score line of a stored attempt is wrong`);
-    if (!firstBlock.includes('data-status-value="known" aria-pressed="true"') || !firstBlock.includes('data-status-value="learn" aria-pressed="false"')) scFail(`${locale}: the reader's verdict is not shown as pressed`);
-    if (!tried.includes(locale === "de" ? "1 von 4 Etappen" : "1 of 4 stages")) scFail(`${locale}: one stage marked known is not counted`);
-    if (!tried.includes(`data-quick-station="${scSecond.id}" open`) || tried.includes(`data-quick-station="${scFirst.id}" open`)) scFail(`${locale}: the open stage is not the first one the reader has not marked`);
-    scChecks += 5;
-  }
+  scChecks += scSpellings + SC.stages.reduce((n, s) => n + 2 * s.checks.length + 3 * s.focus.length + s.steps.length + s.solution.length + s.lectures.length + s.concepts.length + s.formulas.length + s.labs.length, 0);
 
   // --- fixtures: the audit and the number check must see the defects they exist for -------------------
   const scBust = (mutate, check) => { const copy = JSON.parse(JSON.stringify(SC)); mutate(copy); return check(copy) !== ""; };
@@ -40657,15 +40609,20 @@ ${sliceDeclaration(source, "expNum")}
     scBust(p => { p.stages[1].checks[0].a = 3; }, scAudit),                                                           // key out of range
     scBust(p => { p.stages[3].checks[2].why.en = p.stages[3].checks[2].why.de; }, scAudit),                           // untranslated
     scBust(p => { const l = scAt(p, "sc-math").solution[0]; l.de = l.de.replace("70,55 Mrd.", "70,56 Mrd."); }, scNumbers), // a typo in a sketch figure
-    scBust(p => { const t = scAt(p, "sc-math").task; t.de = t.de.replace("d_ff = 28.672", "d_ff = 28.674"); t.en = t.en.replace("d_ff = 28,672", "d_ff = 28,674"); }, scNumbers), // config drifts from the sketch
-    scBust(p => { const t = scAt(p, "sc-math").task; t.en = t.en.replace("H_kv = 8", "H_kv = 16"); }, scNumbers),        // the two languages name different models
+    scBust(p => { scAt(p, "sc-math").given.find(row => row[0] === "d_ff")[2] += 2; }, scNumbers),                      // config drifts from the sketch
+    scBust(p => { const t = scAt(p, "sc-math").steps.at(-1); t.en = t.en.replace("40 % MFU", "50 % MFU"); }, scNumbers), // the two languages name different runs
+    scBust(p => { scAt(p, "sc-math").given.pop(); }, scNumbers),                                                      // the table loses the memory of the H100
+    scBust(p => { const l = scAt(p, "sc-math").solution[4].deep; l.de = l.de.replace("147,6", "147,5"); }, scNumbers), // a typo in a folded part
+    scBust(p => { delete scAt(p, "sc-serve").focus[3].e; }, scAudit),                                                 // an idea without its example
+    scBust(p => { scAt(p, "sc-arch").checks[2].idea = 9; }, scAudit),                                                 // a wrong answer leads nowhere
+    scBust(p => { scAt(p, "sc-arch").checks[2].idea = 2; }, scKeys),                                                  // a wrong answer leads to another idea
     scBust(p => { const l = scAt(p, "sc-serve").solution[1]; l.en = l.en.replace("16.9 ms", "16,9 ms"); }, scNumbers), // the other language's decimal mark
     scBust(p => { scAt(p, "sc-dist").checks[2].a = 1; }, scKeys),                                                 // a moved answer key
     scBust(p => { const t = scAt(p, "sc-serve").task; t.de = t.de.replace("TPOT ≤ 50 ms", "TPOT ≤ 20 ms"); t.en = t.en.replace("TPOT ≤ 50 ms", "TPOT ≤ 20 ms"); }, scNumbers) // a target the sketch no longer meets
   ];
   if (!scCaught.every(Boolean)) scFail(`fixture(s) ${scCaught.map((c, i) => (c ? "" : i + 1)).filter(Boolean).join(", ")} not caught, so the audit cannot see`);
   scChecks += scCaught.length;
-  console.log(`shortcut path OK: ${scChecks} checks -- ${SC.stages.length} stages with ids apart from the ${scStations.size} quick-path stations they share user.quickPath with; every figure of the solution sketches (${scSpellings} spellings over both languages) recomputed from the Llama 3 70B configuration the stage-2 task prints (identical in both languages) and read back in each locale's spelling, the qualitative verdicts held as inequalities; the page rendered through the real app in both languages with every text, option, link and the stored-attempt verdicts in place; ${scCaught.length} fixtures caught`);
+  console.log(`shortcut path OK: ${scChecks} checks -- ${SC.stages.length} stages with ids apart from the ${scStations.size} regular-path stations they share user.quickPath with, every idea with a plain sentence, an example and the exact version; every figure of the solution sketches (${scSpellings} spellings over both languages) recomputed from the Llama 3 70B configuration the stage-2 table prints and read back in each locale's spelling, the qualitative verdicts held as inequalities; ${scCaught.length} fixtures caught`);
 }
 
 // ---- kv-equivalence: three checks, three different questions (v196) ----------------------
@@ -41055,25 +41012,17 @@ ${sliceDeclaration(source, "expNum")}
   const cmp = (x, y) => { const l = x.n * y.d, r = y.n * x.d; return l < r ? -1 : l > r ? 1 : 0; };
   const eqF = (x, y) => cmp(x, y) === 0;
 
-  // the configuration, read out of the stage-2 task in both spellings -- the same source the
-  // stage's own arithmetic is graded against, and read here a second time so a drift in either
-  // the lab's constants or the task text shows up as a disagreement
+  // the configuration, read out of the stage-2 table -- the same source the stage's own arithmetic
+  // is graded against, and read here a second time so a drift in either the lab's constants or the
+  // table shows up as a disagreement
   const SCP = readConstant("SHORTCUT_PATH"), scpMath = SCP.stages.find(stage => stage.id === "sc-math"),
     scpServe = SCP.stages.find(stage => stage.id === "sc-serve");
   if (!scpMath || !scpServe) pthFail("the shortcut stages this lab is built on are gone");
-  const cfg = {};
-  for (const locale of ["de", "en"]) {
-    const sep = locale === "de" ? "\\." : ",", dec = locale === "de" ? "," : "\\.", n = `\\d{1,3}(?:${sep}\\d{3})*`;
-    const hit = scpMath.task[locale].match(new RegExp(`d = (${n}), L = (\\d+), H = (\\d+), H_kv = (\\d+), d_head = (\\d+), d_ff = (${n}), V = (${n})`, "u"));
-    const hw = scpMath.task[locale].match(new RegExp(`\\((\\d+) TFLOP/s in BF16, (\\d+${dec}\\d+) TB/s, (\\d+) GB\\)`, "u"));
-    if (!hit || !hw) pthFail(`the ${locale} stage-2 task no longer states the configuration in a readable form`);
-    const int = text => BigInt(text.replace(/[.,]/g, ""));
-    const read = { D: int(hit[1]), L: int(hit[2]), H: int(hit[3]), Hkv: int(hit[4]), dh: int(hit[5]), Fd: int(hit[6]), V: int(hit[7]),
-      peak: BigInt(hw[1]) * 10n ** 12n, bwNum: BigInt(hw[2].replace(/[.,]/, "")), bwScale: 10n ** BigInt(hw[2].replace(/[.,]/, "x").split("x")[1].length) };
-    if (locale === "en" && JSON.stringify(read, (k, v) => typeof v === "bigint" ? String(v) : v) !== JSON.stringify(cfg, (k, v) => typeof v === "bigint" ? String(v) : v))
-      pthFail("the German and the English stage-2 task name different configurations");
-    Object.assign(cfg, read);
-  }
+  const row = symbol => scpMath.given.find(item => item[0] === symbol) || pthFail(`the stage-2 table no longer states ${symbol}`);
+  const int = symbol => BigInt(row(symbol)[2]), bwDigits = String(row("BW")[2]).split(".")[1] || "";
+  if (row("P")[3] !== "TFLOP/s" || row("BW")[3] !== "TB/s") pthFail("the stage-2 table states the H100 in other units than the ones it is read in");
+  const cfg = { D: int("d"), L: int("L"), H: int("H"), Hkv: int("H_kv"), dh: int("d_head"), Fd: int("d_ff"), V: int("V"),
+    peak: int("P") * 10n ** 12n, bwNum: BigInt(String(row("BW")[2]).replace(".", "")), bwScale: 10n ** BigInt(bwDigits.length) };
   // the bandwidth as an exact rational, not 3.35e12 as a float
   const BWF = F(cfg.bwNum * 10n ** 12n, cfg.bwScale), PEAK = F(cfg.peak), IMACH = div(PEAK, BWF);
   // the parameter count by matrix shape, in BigInt
@@ -41268,13 +41217,13 @@ ${sliceDeclaration(source, "expNum")}
   // PTH_PRINTED is a claim about the stage's text. If the stage ever reprints another number, the
   // lab's "factor against the printed figure" would silently compare against a figure nobody reads.
   {
-    const body = locale => [...scpMath.solution.map(line => line[locale]), ...scpMath.focus.map(item => item.d[locale]),
+    const body = locale => [...scpMath.solution.flatMap(line => [line[locale], line.deep?.[locale] || ""]), ...scpMath.focus.map(item => item.d[locale]),
       ...scpMath.checks.map(check => check.why[locale])].join(" ");
     const wanted = locale => locale === "de"
-      ? [[`ab B ≈ ${pth.PTH_PRINTED.knee} compute-bound`, "knee"],
+      ? [[`ab B ≈ ${pth.PTH_PRINTED.knee} das Rechnen (compute-bound)`, "knee"],
          [`ab B ≈ ${pth.PTH_PRINTED.crossover} mehr Byte als die Gewichte`, "crossover"],
          [`Intensität ${pth.PTH_PRINTED.attn} memory-bound`, "attn"]]
-      : [[`compute-bound from B ≈ ${pth.PTH_PRINTED.knee}`, "knee"],
+      : [[`compute is the limit from B ≈ ${pth.PTH_PRINTED.knee} on (compute-bound)`, "knee"],
          [`more bytes than the weights from B ≈ ${pth.PTH_PRINTED.crossover}`, "crossover"],
          [`memory-bound at intensity ${pth.PTH_PRINTED.attn}`, "attn"]];
     for (const locale of ["de", "en"]) for (const [needle, key] of wanted(locale)) {
@@ -41334,8 +41283,8 @@ ${sliceDeclaration(source, "expNum")}
     pthChecks += 5;
     // the corrected stage prose has to carry every figure of the finding, in each locale's spelling
     const fx = (value, digits, locale) => value.toFixed(digits).replace(".", locale === "de" ? "," : ".");
-    const serveBody = locale => [...scpServe.solution.map(line => line[locale]), ...scpServe.focus.map(item => item.d[locale])].join(" ");
-    const mathBody = locale => [...scpMath.solution.map(line => line[locale]), ...scpMath.focus.map(item => item.d[locale])].join(" ");
+    const wholeBody = (stage, locale) => [...stage.solution.flatMap(line => [line[locale], line.deep?.[locale] || ""]), ...stage.focus.map(item => item.d[locale])].join(" ");
+    const serveBody = locale => wholeBody(scpServe, locale), mathBody = locale => wholeBody(scpMath, locale);
     let pthNeedles = 0;
     for (const locale of ["de", "en"]) {
       // v201: the stage prints these at one decimal, like every other figure of its sketch, and the
@@ -41607,7 +41556,7 @@ ${sliceDeclaration(source, "expNum")}
   // count is silent about a second copy, and the cross-check of (5) carries the same formula for its own
   // reason -- so one of the two could be broken while the needle still matched.
   {
-    const mathAll = locale => scpMath.solution.map(line => line[locale]).join("\n");
+    const mathAll = locale => scpMath.solution.flatMap(line => [line[locale], line.deep?.[locale] || ""]).join("\n");
     for (const locale of ["de", "en"]) for (const [needle, expected] of [["B_w = I · b_w/2", 2], ["2H/(H_kv · b_kv)", 1]]) {
       const found = mathAll(locale).split(needle).length - 1;
       if (found !== expected) pthFail(`${locale}: stage 2 reads "${needle}" ${found} times instead of ${expected}, so a needle without a count would miss a broken copy`);
@@ -41742,7 +41691,7 @@ ${sliceDeclaration(source, "expNum")}
     pthFail(`fixture(s) ${pthCaught.map((ok, index) => (ok ? "" : index + 1)).filter(Boolean).join(", ")} do not hold, so the pattern the lab teaches is no longer the one it computes`);
   pthChecks += pthCaught.length;
 
-  console.log(`precision-thresholds OK: ${pthChecks + pthCells + pthExpCells + pthScreenCells} checks -- ${pthCells} quantities over ${settings.length} control settings against exact rational arithmetic (BigInt, no float) on a configuration read back out of the stage-2 task in both spellings, ${pthExpCells} exponent cells against an independently written dependency table of which ${pthNonPower} are required to be no pure power at all, both directions of every invariance (B_c/B_w free of b_w but moving in b_kv and S, the crossover and the weight share bound to the ratio b_w/b_kv over 36 pairs, no threshold moving with t), the two coincidences proved to hold in BF16 and to fail in every other format, S* = ${num(div(mul(two, F(NEXACT)), mul(IMACH, exact(two, two, 1n, 1n, 1n).kvToken))).toFixed(1)} straddled by the lab's own context options, the stage-4 flip recomputed and then required figure by figure inside the corrected stage prose in both languages, ${pthScreenCells} cells read back off the screen in both languages, three keyed answers earned from the measured sets, and ${pthCaught.length} fixtures`);
+  console.log(`precision-thresholds OK: ${pthChecks + pthCells + pthExpCells + pthScreenCells} checks -- ${pthCells} quantities over ${settings.length} control settings against exact rational arithmetic (BigInt, no float) on a configuration read back out of the stage-2 table, ${pthExpCells} exponent cells against an independently written dependency table of which ${pthNonPower} are required to be no pure power at all, both directions of every invariance (B_c/B_w free of b_w but moving in b_kv and S, the crossover and the weight share bound to the ratio b_w/b_kv over 36 pairs, no threshold moving with t), the two coincidences proved to hold in BF16 and to fail in every other format, S* = ${num(div(mul(two, F(NEXACT)), mul(IMACH, exact(two, two, 1n, 1n, 1n).kvToken))).toFixed(1)} straddled by the lab's own context options, the stage-4 flip recomputed and then required figure by figure inside the corrected stage prose in both languages, ${pthScreenCells} cells read back off the screen in both languages, three keyed answers earned from the measured sets, and ${pthCaught.length} fixtures`);
 }
 
 // ---- zero-stage-evidence: the table that cannot prove its own claim (v198) -------------------
@@ -42187,15 +42136,15 @@ ${sliceDeclaration(source, "expNum")}
 // ---- paper bridge, main line (v122): the full-script realm the two blocks below render through ------
 // Ported from the learning chain (v202). It runs the whole app script against a stub DOM, so a guard can
 // render the page, the sidebar and the dashboard exactly as the app does instead of slicing source text.
-const pbRealm = language => {
+const pbRealm = (language, stored = null) => {
   const script = source.slice(source.indexOf("<script>") + 8, source.lastIndexOf("</script>")).replace(/\n\s*init\(\);\s*$/u, "\n");
   const make = id => ({ id, value: "", innerHTML: "", textContent: "", hidden: false, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-    addEventListener() {}, removeEventListener() {}, setAttribute() {}, getAttribute: () => null, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, focus() {}, scrollIntoView() {} });
-  const registry = new Map(), store = new Map([["cs336-language-v1", language]]);
+    addEventListener() {}, removeEventListener() {}, setAttribute() {}, getAttribute: () => null, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, contains: () => false, focus() {}, scrollIntoView() {} });
+  const registry = new Map(), store = new Map([["cs336-language-v1", language], ...(stored ? [["cs336-lernwerk-v2:guest", JSON.stringify(stored)]] : [])]);
   const doc = { documentElement: make("html"), body: make("body"), head: make("head"), visibilityState: "visible", title: "", getElementById(id) { if (!registry.has(id)) registry.set(id, make(id)); return registry.get(id); },
     querySelector: () => make("q"), querySelectorAll: () => [], createElement: tag => make(tag), createTreeWalker: () => ({ nextNode: () => null }), addEventListener() {}, removeEventListener() {} };
   const storage = { getItem: key => (store.has(key) ? store.get(key) : null), setItem: (key, value) => store.set(key, String(value)), removeItem: key => store.delete(key), clear: () => store.clear(), key: () => null, get length() { return store.size; } };
-  const win = { document: doc, localStorage: storage, sessionStorage: storage, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }),
+  const win = { scrollY: 0, innerHeight: 900, scrollTo() {}, document: doc, localStorage: storage, sessionStorage: storage, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }),
     location: { href: "http://localhost/", hash: "", search: "", pathname: "/", origin: "http://localhost", replace() {}, assign() {} }, history: { pushState() {}, replaceState() {}, state: null },
     navigator: { onLine: true, serviceWorker: { register: () => Promise.resolve() }, language }, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
     fetch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({}), text: () => Promise.resolve("") }), MutationObserver: class { observe() {} disconnect() {} }, IntersectionObserver: class { observe() {} disconnect() {} unobserve() {} },
@@ -42203,7 +42152,7 @@ const pbRealm = language => {
   const box = { ...win, window: win, console, TextEncoder, TextDecoder };
   box.globalThis = box;
   runInNewContext(englishSource, box, { filename: "i18n-en.js" });
-  runInNewContext(`${script}\nglobalThis.__PB={go:(view,detail)=>{appState.view=view;appState.detail=detail},nav:renderNav,dash:renderDashboard,detail:renderDetail,sprint:foundationSprintIds,counts:paperBridgeCounts,bridge:PAPER_BRIDGE,guides:GUIDE_PAGES,normalize:normalizeReadingPosition,hash:routeHash,route:value=>{location.hash=value;return routeFromLocation()},example:paperBridgeExample,visual:id=>foundationVisualMarkup({id}),stageVisual:id=>shortcutStageVisualMarkup(SHORTCUT_PATH.stages.find(s=>s.id===id)),stageIds:()=>SHORTCUT_PATH.stages.map(s=>s.id),shortcut:shortcutMarkup,sync:syncNavState,stages:SHORTCUT_PATH.stages.length,labs:LABS.length,problems:HANDOUT_PROBLEMS,deciding:PROBLEM_CONCEPTS};`, box, { filename: "index.html script" });
+  runInNewContext(`${script}\nglobalThis.__PB={go:(view,detail)=>{appState.view=view;appState.detail=detail},nav:renderNav,dash:renderDashboard,detail:renderDetail,sprint:foundationSprintIds,counts:paperBridgeCounts,bridge:PAPER_BRIDGE,guides:GUIDE_PAGES,normalize:normalizeReadingPosition,hash:routeHash,route:value=>{location.hash=value;return routeFromLocation()},example:paperBridgeExample,visual:id=>foundationVisualMarkup({id}),sync:syncNavState,stages:SHORTCUT_PATH.stages.length,labs:LABS.length,problems:HANDOUT_PROBLEMS,deciding:PROBLEM_CONCEPTS,path:SHORTCUT_PATH,regular:QUICK_PATH,assignments:ASSIGNMENTS.map(item=>item.id),quick:quickPathMarkup,stageVisual:stageVisualMarkup,stageDrawing:stageDrawingMarkup,stagePage:renderStageDetail,where:()=>appState,me:()=>user,attempt:value=>{user.quickPath=value},search:searchAll};`, box, { filename: "index.html script" });
   const html = (id, view, detail, render) => { box.__PB.go(view, detail); box.__PB[render](); return doc.getElementById(id).innerHTML; };
   return { ...box.__PB, html, text: id => doc.getElementById(id).textContent, inner: id => doc.getElementById(id).innerHTML };
 };
@@ -42346,7 +42295,7 @@ const pbRealms = { de: pbRealm("de"), en: pbRealm("en") };
   if (!searchSlice.includes('id:"paper-2017",kind:"external",href:"#detail/guide/paper-2017"')) fail("search does not find the bridge");
   if (!/location\.assign\(item\.href\)/u.test(source.slice(source.indexOf("function openSearchItem"), source.indexOf("function openSearchItem") + 400))) fail("a search hit of kind external no longer follows its href");
   const syncSlice = source.slice(source.indexOf("function syncNavState"), source.indexOf("function syncNavState") + 6000);
-  for (const needle of ['appState.detail?.type==="guide"&&byId(GUIDE_PAGES,appState.detail.id)', 'nextContext=inSprint||inGuide||appState.view==="shortcut"?"shortcut"', 'querySelectorAll("[data-guide-step]")', 'link.dataset.guideStep===appState.detail.id'])
+  for (const needle of ['appState.detail?.type==="guide"&&byId(GUIDE_PAGES,appState.detail.id)', 'nextContext=inSprint||inGuide||stageIdx>=0?"shortcut"', 'querySelectorAll("[data-guide-step]")', 'link.dataset.guideStep===appState.detail.id'])
     if (!syncSlice.includes(needle)) fail(`the sidebar does not treat the bridge as a shortcut step (${needle})`);
   checks += 6;
   const hash = pbRealms.de.hash("detail", { type: "guide", id: "paper-2017" }), back = pbRealms.de.route(hash);
@@ -42453,7 +42402,7 @@ const svTexts = markup => [...markup.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>
 const svRects = markup => [...markup.matchAll(/<rect\b([^>]*)\/>/gu)].map(([, attrs]) => ({ x: Number(svAttr(attrs, "x")), y: Number(svAttr(attrs, "y")), w: Number(svAttr(attrs, "width")), h: Number(svAttr(attrs, "height")), cls: svAttr(attrs, "class") }));
 const svHolds = (rect, text) => text.x >= rect.x && text.x <= rect.x + rect.w && text.y >= rect.y && text.y <= rect.y + rect.h;
 const svParts = markup => ({ hook: svDecode(markup.match(/shortcut-visual-kicker">[^<]*<\/span><span>([\s\S]*?)<\/span><\/p>/u)?.[1] || ""), svg: markup.slice(markup.indexOf("<svg"), markup.indexOf("</svg>") + 6), label: svDecode(markup.match(/aria-label="([^"]*)"/u)?.[1] || ""), example: svDecode(markup.match(/shortcut-visual-example"><strong>[^<]*<\/strong>([\s\S]*?)<\/p>/u)?.[1] || "") });
-const SV_NAMES = /\b(?:UTF-8|FP32|FP16|FP8|BF16|W4A16|A[1-5]|H100|1D|1F1B)\b/gu;   // names that carry a digit without stating a quantity
+const SV_NAMES = /\b(?:UTF-8|FP32|FP16|FP8|BF16|W4A16|A[1-5]|H100s?|1D|1F1B)\b/gu;   // names that carry a digit without stating a quantity
 const svNumerals = (text, locale) => text.replace(SV_NAMES, " ").match(locale === "de" ? /\d+(?:\.\d{3})*(?:,\d+)?/gu : /\d+(?:,\d{3})*(?:\.\d+)?/gu) || [];
 const svFmt = (value, digits, locale) => value.toFixed(digits).replace(".", locale === "de" ? "," : ".");
 const svSoftmax = z => { const m = Math.max(...z), e = z.map(value => Math.exp(value - m)), s = e.reduce((a, b) => a + b, 0); return e.map(value => value / s); };
@@ -42549,10 +42498,10 @@ const svStations = {
     return { hook: [total], label: [total], svg: [total, 1, total, ...parts.map(([, bytes]) => bytes), params(1), ...(locale === "de" ? [2] : []), params(2) / params(1), forward + backward, forward, backward], example: [1, total, svFmt(total * 1e9 / 2 ** 30, 1, locale), 2] };
   }
 };
-function svAudit(id, markup, locale) {
-  const parts = svParts(markup), fail = message => { throw new Error(`shortcut visuals: ${id} (${locale}): ${message}`); };
+function svAudit(id, markup, locale, calculate = svStations[id], block = "shortcut visuals") {
+  const parts = svParts(markup), fail = message => { throw new Error(`${block}: ${id} (${locale}): ${message}`); };
   if (!parts.hook || !parts.example || !parts.svg.startsWith("<svg")) fail("the card lost its sentence, its drawing or its example");
-  const texts = svTexts(parts.svg), want = svStations[id]({ ...parts, texts, rects: svRects(parts.svg), fail, locale }), lines = { hook: [parts.hook], label: [parts.label], svg: texts.map(text => text.text), example: [parts.example] };
+  const texts = svTexts(parts.svg), want = calculate({ ...parts, texts, rects: svRects(parts.svg), fail, locale }), lines = { hook: [parts.hook], label: [parts.label], svg: texts.map(text => text.text), example: [parts.example] };
   let count = 0;
   for (const [place, list] of Object.entries(lines)) {
     const got = list.flatMap(text => svNumerals(text, locale)), expected = (want[place] || []).map(String);
@@ -42587,6 +42536,353 @@ function svAudit(id, markup, locale) {
   console.log(`shortcut visuals OK: ${numbers} numerals and equations in ${ids.length} graphics and both languages, each the exact sequence a calculation of its own gives -- café really encoded, both views read through their strides, softmax and the max shift evaluated, the slopes measured by finite differences, bytes summed; bars and boxes are as wide as their values and the highlighted slot is the one the example reads; ${fixtures.length} fixtures caught`);
 }
 
+// ---- shortcut stages: four pages, their examples and their pictures (v181) ------------------------------
+// Each stage is a page built like a station: a picture, the ideas with one example each, the task, the check.
+// What a reader could work out with a pencil is worked out here a second time: every example by a small
+// calculation of its own, every picture from the table stage 2 prints, and the numerals of a text have to be
+// exactly that sequence. Then the pages go through the app in both languages, blank and with a stored attempt,
+// and their buttons are pressed. The last part loads a stored user the way a reload does.
+{
+  const fail = message => { throw new Error(`shortcut stages: ${message}`); };
+  const { path } = pbRealms.de, at = id => path.stages.find(stage => stage.id === id);
+  let checks = 0, numbers = 0;
+  const sum = list => list.reduce((a, b) => a + b, 0), upTo = n => Array.from({ length: n }, (_, k) => k + 1), near = (a, b, slack) => Math.abs(a - b) <= slack;
+  const numerals = (text, locale) => svNumerals(text.replace(new RegExp(`[${EQ_SUP}]+`, "gu"), hit => ` ${[...hit].map(c => EQ_SUP.indexOf(c)).join("")}`), locale);
+  // A calculation returns numbers; a function in the list is a number that prints with decimals or thousands marks.
+  const dec = (value, digits) => locale => svFmt(value, digits, locale), int = value => locale => Math.round(value).toLocaleString(locale === "de" ? "de-DE" : "en-US");
+  const spell = (list, locale) => list.map(value => String(typeof value === "function" ? value(locale) : value));
+
+  // --- the model as a list of matrices, not as the closed formula the page uses ---------------------------
+  const g = Object.fromEntries(at("sc-math").given.map(row => [row[0], row[2]]));
+  const size = shapes => sum(shapes.map(shape => shape.reduce((a, b) => a * b, 1)));
+  const layer = [[g.d, g.H * g.d_head], [g.d, g.H_kv * g.d_head], [g.d, g.H_kv * g.d_head], [g.H * g.d_head, g.d], [g.d, g.d_ff], [g.d, g.d_ff], [g.d_ff, g.d], [g.d], [g.d]];
+  const N = g.L * size(layer) + size([[g.V, g.d], [g.d, g.V], [g.d]]), peak = g.P * 1e12, bw = g.BW * 1e12, GB = 1e9, day = 86400;
+  const kvToken = g.L * 2 * g.H_kv * g.d_head * 2;                                   // K and V, two bytes each
+  const read = 2 * N / bw, compute = batch => 2 * N * batch / peak, knee = read / compute(1);
+  // One prefill of T tokens: every weight once per token, and position t scores and sums t keys, 4 · d FLOPs each.
+  const prefill = T => { let attention = 0; for (let t = 1; t <= T; t++) attention += 4 * g.d * t; return 2 * N * T + g.L * attention; };
+  const tp = 4, batch = 64, ctx = 4096, reach = .5, ttft = prefill(ctx) / (tp * peak * reach), weights = 2 * N / tp / bw, cache = batch * ctx * kvToken / tp / bw, tpot = weights + cache;
+  const net = { inside: 18 * 25, between: 400 / 8 }, state = 16 * N / GB;            // GB/s per direction: 18 NVLinks of 25, one port of 400 Gbit/s
+  const [limitTtft, limitTpot] = at("sc-serve").task.de.match(/TTFT ≤ (\d+) s .*TPOT ≤ (\d+) ms/u)?.slice(1).map(Number) || fail("the stage-4 task lost its limits");
+  const mfu = Number(at("sc-math").steps.at(-1).de.match(/bei (\d+) % MFU/u)?.[1]) || fail("the stage-2 task lost its MFU");
+  const toy = at("sc-arch").task.de.match(/H = (\d+) Query-Heads, H_kv = (\d+) KV-Heads/u)?.slice(1).map(Number) || fail("the stage-1 task lost its heads");
+  const spike = Number(at("sc-serve").steps.at(-1).de.match(/bei Schritt (\d+)\.(\d+)/u)?.slice(1).join("")) || fail("the stage-4 task lost its step");
+
+  // --- one calculation per idea, in the order of the ideas ------------------------------------------------
+  const examples = {
+    "sc-arch": [
+      () => { const [H, kv] = toy, heads = k => upTo(H).map(h => h - 1).filter(h => Math.floor(h / (H / kv)) === k); return [H, kv, ...upTo(kv).flatMap(k => [heads(k - 1)[0], heads(k - 1).at(-1), k - 1]), H, kv, H / kv]; },
+      () => { const score = (a, b, w = .3) => Math.cos(a * w) * Math.cos(b * w) + Math.sin(a * w) * Math.sin(b * w); if (!near(score(7, 5), score(107, 105), 1e-9) || near(score(7, 5), score(7, 4), 1e-3)) fail("a rotation no longer depends on the distance alone"); return [7, 5, 107, 105, 7 - 5]; },
+      () => { const x = [3, 4], rms = Math.sqrt(sum(x.map(v => v * v)) / x.length); if (!near(Math.sqrt(sum(x.map(v => (v / rms) ** 2)) / x.length), 1, 1e-12)) fail("RMSNorm does not bring the token to 1"); return [...x, ...x.map(v => v * v), x.length, dec(rms, 2), dec(rms, 2), ...x.map(v => dec(v / rms, 2))]; },
+      () => { const classic = size([[1, 4], [4, 1]]), gated = size([[1, 8 / 3], [1, 8 / 3], [8 / 3, 1]]); if (!near(classic, gated, 1e-12)) fail("the two feed-forward nets differ in size"); return [2, 4, classic, 2, 3, 8, 3, classic, 2]; },
+      () => { const seen = svSoftmax([.4, 1.3, -.2, -Infinity]); if (!near(sum(seen), 1, 1e-12)) fail("the masked softmax does not sum to 1"); return [3, ...upTo(3), 4, seen[3]]; },
+      () => [4, 4 + 1, 1, 4]
+    ],
+    "sc-math": [
+      () => [g.P, dec(g.BW, 2), g.P, dec(g.BW, 2), Math.round(knee)],
+      () => { const own = b => 2 * N * b / (2 * N), attention = g.H * 4 * g.d_head / (2 * g.H_kv * g.d_head * 2); return [32, own(1), own(32), g.H, g.H_kv, attention]; },
+      () => { const parts = [2, 2, 4, 4, 4]; return [...parts, sum(parts), 1, 1e9 * sum(parts) / GB]; },
+      () => [Math.round(N / 1e10) * 10, 2, g.L, g.H_kv, g.d_head, 2, kvToken / 1024, int(ctx), dec(ctx * kvToken / 2 ** 30, 2)],
+      () => { const flops = 6 * 1e9 * 20e9, power = Math.floor(Math.log10(flops)); return [1, 20, 6, 10, 9, 2, 10, 10, dec(flops / 10 ** power, 1), 10, power, mfu, dec(flops / (peak * mfu / 100) / day, 1)]; },
+      locale => { const cells = ctx * ctx, mib = cells * 4 / 2 ** 20; return [int(ctx), int(ctx), int(ctx), dec(cells / 1e6, 1), ...(locale === "de" ? [4, mib] : [mib, 4])]; },
+      () => { if (!(2 * N / GB > g.M && N / GB <= g.M)) fail("FP8 is not the first format whose weights fit on one H100"); return [Math.round(N / 1e10) * 10, dec(2 * N / GB, 1), 2, dec(N / GB, 1), 1, dec(N / 2 / GB, 1), 4, g.M]; }
+    ],
+    "sc-dist": [
+      () => [4, ...upTo(4), ...upTo(4), sum(upTo(4))],
+      locale => { const [w, grad, opt] = [2, 2, 12], held = [w + grad + opt, w + grad + opt / 8, w + (grad + opt) / 8, (w + grad + opt) / 8].map((bytes, k) => dec(7 * bytes, [0, 1, 2, 0][k])); return [7, 8, held[0], ...(locale === "de" ? [1, held[1], 2, held[2], 3, held[3]] : [held[1], 1, held[2], 2, held[3], 3])]; },
+      () => [4, g.L, 4, g.L, 4 * g.L],
+      () => [int(ctx), 8, int(ctx), 8, ctx / 8],
+      () => { const p = 2, m = 16, slots = m + p - 1, idle = upTo(p).flatMap(s => upTo(slots).filter(t => t < s || t > s + m - 1)).length / (p * slots); return [p, m, p, 1, m, p, 1, 1, slots, dec(100 * idle, 1)]; },
+      () => [net.inside, net.between, net.inside / net.between, 90, dec(90 / net.inside, 1), dec(90 / net.between, 1)],
+      () => [8, 2, 8, 2, 8, 100 * 2 / 8],
+      () => [1, 8, int(1e6), 8, int(1e6 / 8)]
+    ],
+    "sc-serve": [
+      () => [10, 7, 10, 7],
+      () => [10, 100, 100, 10, 100 - 10],
+      () => { const blocks = Math.ceil(500 / 16); return [500, 16, blocks, blocks, 16, 500, blocks * 16 - 500, int(8192), int(8192 - 500)]; },
+      () => [int(2000), 100, 100, int(2000 + 100)],
+      () => { const T = 32768, long = prefill(T) / (tp * peak * reach), pieces = T / 512; return [T / 1024, tp, dec(long, 2), pieces, 512, Math.round(long / pieces * 1e3)]; },
+      () => { const accept = .8, drafts = 4; let expected = 0, chain = 1; for (let k = 0; k < drafts; k++) { expected += (k + 1) * chain * (1 - accept); chain *= accept; } expected += (drafts + 1) * chain; return [drafts, 100 * accept, dec(expected, 1), 1]; },
+      () => [int(spike)],
+      () => [mfu, 10, mfu, 10, mfu / 10]
+    ]
+  };
+  // A sequence of numerals cannot see that "faster" became "slower"; the few examples that state a direction pin it.
+  const directions = [
+    ["sc-arch", 0, "4-mal kleiner", "4 times smaller"], ["sc-math", 0, "Darunter bremst das Lesen, darüber das Rechnen", "below it reading is the limit, above it compute"], ["sc-math", 6, "erst ab FP8", "only from FP8 on"],
+    ["sc-dist", 5, "9-mal schneller", "9 times faster"], ["sc-serve", 7, "4-mal so lange", "4 times as long"]
+  ];
+  const auditExample = (stage, i, text, locale) => {
+    const got = numerals(text, locale), want = spell(examples[stage.id][i](locale), locale);
+    if (got.join(" ") !== want.join(" ")) return `${locale}: the example of ${stage.id} idea ${i + 1} prints ${got.join(" ")}, the calculation gives ${want.join(" ")}`;
+    const wrong = printedEquations(text, locale).find(eq => !eq.ok);
+    return wrong ? `${locale}: ${stage.id} idea ${i + 1}: "${wrong.text}" does not add up` : "";
+  };
+  for (const stage of path.stages) {
+    if (examples[stage.id]?.length !== stage.focus.length) fail(`${stage.id} has ${stage.focus.length} ideas, this block computes ${examples[stage.id]?.length ?? 0}`);
+    for (const locale of ["de", "en"]) {
+      stage.focus.forEach((item, i) => { const verdict = auditExample(stage, i, item.e[locale], locale); if (verdict) fail(verdict); numbers += numerals(item.e[locale], locale).length; });
+      // every other printed equation of the stage, whoever wrote it
+      const rest = [stage.gain, stage.task, ...stage.steps, ...stage.focus.flatMap(item => [item.s, item.d]), ...stage.solution.flatMap(line => [line, line.deep || line]), ...stage.checks.flatMap(check => [check.q, ...check.opts, check.why])];
+      for (const text of new Set(rest.map(value => value[locale]))) for (const eq of printedEquations(text.replace(/ plus [Cc]ache (?=\d)/gu, " + "), locale)) { if (!eq.ok) fail(`${locale}: ${stage.id}: "${eq.text}" does not add up (left ${eq.left}, right ${eq.right})`); numbers++; }
+    }
+  }
+  for (const [id, i, de, en] of directions) for (const [locale, phrase] of [["de", de], ["en", en]]) { if (!at(id).focus[i].e[locale].includes(phrase)) fail(`${locale}: the example of ${id} idea ${i + 1} no longer says "${phrase}"`); checks++; }
+
+  // --- the pictures: numerals in order, bars as long as their values, labels at the bar they belong to -----
+  const rowsOf = (rects, h) => [...new Set(rects.filter(rect => rect.h === h).map(rect => rect.y))].sort((a, b) => a - b).map(y => rects.filter(rect => rect.h === h && rect.y === y).sort((a, b) => a.x - b.x));
+  const beside = (texts, rect) => texts.filter(text => text.y >= rect.y && text.y <= rect.y + rect.h && text.x >= rect.x + rect.w).sort((a, b) => a.x - b.x)[0]?.text || "";
+  const vertical = (svg, cls) => Number(svg.match(new RegExp(`class="${cls}"[^>]* d="M([\\d.]+) [\\d.]+ V`, "u"))?.[1]);
+  const pictures = {
+    "sc-arch": ({ texts, rects, fail, locale }) => {
+      const [H, kv] = toy, prompt = 4, steps = rowsOf(rects, 28), column = name => texts.find(text => text.text === name)?.x ?? fail(`the column "${name}" is gone`);
+      const withX = column(locale === "de" ? "mit Cache" : "with cache"), withoutX = column(locale === "de" ? "ohne Cache" : "without cache"), total = { with: 0, without: 0 }, printed = [];
+      if (steps.length !== 3) fail(`${steps.length} rows of tokens instead of the prefill and two decode steps`);
+      steps.forEach((row, i) => {
+        const cells = row.map(rect => texts.find(text => svHolds(rect, text))?.text), fresh = row.filter(rect => rect.cls !== "sv-box").length;
+        if (cells.join() !== upTo(prompt + i).join()) fail(`row ${i + 1} shows the tokens ${cells.join(", ")}`);
+        if (fresh !== (i ? 1 : prompt) || (i && row.at(-1).cls === "sv-box")) fail(`row ${i + 1} marks ${fresh} tokens as computed`);
+        for (const [x, value] of [[withX, fresh], [withoutX, row.length]]) if (texts.find(text => text.x === x && text.y >= row[0].y && text.y <= row[0].y + 28)?.text !== String(value)) fail(`row ${i + 1} counts wrongly in the column at ${x}`);
+        total.with += fresh; total.without += row.length; printed.push(...(i ? [i] : []), ...cells, fresh, row.length);
+      });
+      const [queries, stores] = rowsOf(rects, 20);
+      if (queries?.length !== H || stores?.length !== kv || stores.some(store => queries.filter(q => q.x + q.w / 2 > store.x && q.x + q.w / 2 < store.x + store.w).length !== H / kv)) fail(`the drawing no longer puts ${H / kv} query heads on each KV head`);
+      return { svg: [...printed, total.with, total.without, H, kv, H, kv, H / kv], example: [prompt, steps.length - 1, ...upTo(3).map(k => prompt + k - 1), total.without, prompt, 1, 1, total.with] };
+    },
+    "sc-math": ({ svg, texts, rects, fail }) => {
+      const batches = [1, 64, Math.round(knee)], bars = rowsOf(rects, 12).flat(), formats = [[2, 2 * N], [1, N], [.5, N / 2]], sizes = rowsOf(rects, 14).flat(), scale = sizes[0].w / (2 * N);
+      batches.forEach((b, i) => {
+        const [slow, fast] = [bars[2 * i], bars[2 * i + 1]];
+        if (slow?.cls !== "sv-box-primary" || fast?.cls !== "sv-box-warn") fail(`batch ${b} lost its two bars`);
+        // the reading time does not know the batch, so all three reading bars are the same length
+        if (slow.w !== bars[0].w || !near(fast.w, slow.w * compute(b) / read, .06)) fail(`at batch ${b} the bars are ${slow.w} and ${fast.w} long, they should be ${bars[0].w} and ${(bars[0].w * compute(b) / read).toFixed(1)}`);
+        if (!/^(?:lesen|read) /u.test(beside(texts, slow)) || !/^(?:rechnen|compute) /u.test(beside(texts, fast))) fail(`batch ${b} names its bars wrongly`);
+      });
+      sizes.forEach((bar, i) => {
+        const bytes = formats[i][1], fits = bytes / GB <= g.M;
+        if (!near(bar.w, bytes * scale, .2) || bar.cls !== (fits ? "sv-box-accent" : "sv-box-danger") || !beside(texts, bar).endsWith(fits ? "✓" : "✗")) fail(`format ${i + 1} is drawn with the wrong length or the wrong verdict`);
+      });
+      if (sizes.length !== 3 || !near(vertical(svg, "sv-line-warn"), sizes[0].x + g.M * GB * scale, .2)) fail(`the line of the ${g.M} GB stands in the wrong place`);
+      const ms = dec(read * 1e3, 1), gb = value => dec(value / GB, 1);
+      return { hook: [Math.round(knee)], svg: [...batches.flatMap(b => [b, ms, dec(compute(b) * 1e3, compute(b) * 1e3 < 1 ? 2 : 1)]), Math.round(knee), gb(2 * N), gb(N), 4, gb(N / 2), g.M], example: [Math.round(N / 1e10) * 10, dec(N / 1e9, 2), 2, gb(2 * N), gb(2 * N), dec(g.BW, 2), ms, dec(compute(1) * 1e3, 2)] };
+    },
+    "sc-dist": ({ texts, rects, fail, locale }) => {
+      const boxes = rowsOf(rects, 34).flat().map(rect => texts.find(text => svHolds(rect, text))?.text), node = locale === "de" ? "Knoten" : "node", bars = rowsOf(rects, 14).flat(), mb = 90;
+      if (boxes.filter(text => text.startsWith("GPU ")).length !== 8 || boxes.filter(text => text.startsWith(`${node} `)).length !== 8) fail(`the drawing shows ${boxes.join(", ")}`);
+      if (!near(bars[1].w / bars[0].w, net.inside / net.between, .05)) fail(`the bars stand at ${(bars[1].w / bars[0].w).toFixed(2)} to 1, the times at ${net.inside / net.between} to 1`);
+      const under = name => { const head = texts.find(text => text.text.startsWith(name) && /GB\/s/u.test(text.text)); return texts.find(text => text.x === head.x && text.y > head.y)?.text || ""; };
+      if (!under("NVLink").includes("(TP)") || !under("InfiniBand").includes("(PP)") || !under("InfiniBand").includes("FSDP")) fail("tensor parallelism has to stand under NVLink, FSDP and pipeline under InfiniBand");
+      const times = [dec(mb / net.inside, 1), dec(mb / net.between, 1)], gpus = 8 * 8;
+      return { hook: [net.inside / net.between], label: [mb], svg: [1, 8, 8, ...upTo(8), ...upTo(8), net.inside, net.between, mb, ...times], example: [Math.round(N / 1e10) * 10, int(state), g.M, gpus, int(state), gpus, dec(state / gpus, 1)] };
+    },
+    "sc-serve": ({ svg, texts, rects, fail }) => {
+      const line = rowsOf(rects, 36).flat(), pitch = line[2].x - line[1].x, [first, second] = rowsOf(rects, 16), limitAt = vertical(svg, "sv-line-danger"), full = limitAt - first[0].x;
+      if (!near((line[0].w + 2) / pitch, ttft / tpot, .15) || line.slice(1).some(rect => rect.cls !== "sv-box-warn") || line[0].cls !== "sv-box-primary") fail(`the prefill is ${((line[0].w + 2) / pitch).toFixed(1)} token steps long, it should be ${(ttft / tpot).toFixed(1)}`);
+      if (!near(first[0].w / full, ttft / limitTtft, .005)) fail("the TTFT bar does not show its share of the limit");
+      if (second.map(rect => rect.cls).join() !== "sv-box-warn,sv-box-accent" || !near((second[1].x - second[0].x) / full, weights * 1e3 / limitTpot, .005) || !near((second[1].x + second[1].w - second[0].x) / full, tpot * 1e3 / limitTpot, .005)) fail("the TPOT bar does not show its two shares of the limit");
+      const swatches = rects.filter(rect => rect.h === 12 && rect.w === 12);
+      if (swatches.map(rect => `${rect.cls} ${/^(?:Gewichte|read weights)/u.test(beside(texts, rect)) ? "weights" : "cache"}`).join() !== "sv-box-warn weights,sv-box-accent cache") fail("the legend of the TPOT bar names the wrong colours");
+      const answer = 200, tail = (answer - 1) * tpot, ms = value => dec(value * 1e3, 1);
+      return { svg: [dec(ttft, 2), ms(tpot), dec(ttft, 2), limitTtft, ms(tpot), limitTpot, ms(weights), ms(cache)], example: [int(ctx), answer, tp, batch, dec(ttft, 2), answer - 1, ms(tpot), dec(tail, 1), dec(ttft + tail, 1)] };
+    }
+  };
+  // The one picture of the regular path: points per assignment, taken from the handout table problem by problem.
+  const regularPicture = ({ texts, rects, fail }) => {
+    const { problems, regular, assignments } = pbRealms.de, core = new Set(regular.stations.flatMap(station => station.core.map(id => `${station.a}:${id}`)));
+    // the supplement of assignment 5 is optional and stays out of the count, as in the table below the picture
+    const optional = new Set(Object.entries(regular.later).filter(([, why]) => why === "supplement").map(([key]) => key).concat(regular.stations.filter(station => station.id === "a5s-core").flatMap(station => station.core.map(id => `${station.a}:${id}`))));
+    const rows = assignments.map(a => { const keys = Object.keys(problems).filter(key => key.startsWith(`${a}:`) && !optional.has(key)), inside = keys.filter(key => core.has(key)), total = (list, k) => sum(list.map(key => problems[key][k])); return { a, count: keys.length, inside: inside.length, points: total(keys, 0), kept: total(inside, 0), gpu: total(keys, 2), keptGpu: total(inside, 2) }; });
+    const bars = rowsOf(rects, 16), scale = bars[0][0].w / rows[0].points;
+    rows.forEach((row, i) => {
+      const [whole, part] = [...bars[i]].sort((a, b) => b.w - a.w), kept = part || whole;
+      if (bars[i].length !== 2 || !near(whole.w, row.points * scale, .2) || !near(kept.w, row.kept * scale, .2) || bars[i].find(rect => rect.w === kept.w && rect.cls === "sv-box-primary") === undefined) fail(`the bars of ${row.a} do not show ${row.kept} of ${row.points} points`);
+      if (texts.find(text => text.x < whole.x && text.y >= whole.y && text.y <= whole.y + 16)?.text !== row.a.toUpperCase()) fail(`the bars of ${row.a} carry another name`);
+    });
+    const all = key => sum(rows.map(row => row[key])), show = value => Number.isInteger(value) ? value : dec(value, 1), one = rows[0];
+    return { hook: [all("kept"), all("points"), Math.round(100 * all("kept") / all("points")), show(all("keptGpu")), show(all("gpu"))], svg: rows.flatMap(row => [row.kept, row.points]), example: [1, one.inside, one.count, one.kept, one.points, show(one.gpu), show(one.keptGpu)] };
+  };
+  // The two drawings a task asks for stand in its solution sketch.
+  const circles = svg => [...svg.matchAll(/<circle\b([^>]*)\/>/gu)].map(([, attrs]) => ({ x: Number(svAttr(attrs, "cx")), y: Number(svAttr(attrs, "cy")), cls: svAttr(attrs, "class") }));
+  const inside = (texts, rect) => texts.filter(text => svHolds(rect, text)).map(text => text.text).join(" ");
+  const drawings = {
+    // The axes are read off their own tick labels; then every dot has to sit on min(P, BW · I), wear the colour of
+    // its side of the ridge and stand next to its own name.
+    "sc-math": ({ hook, svg, texts, rects, fail, locale }) => {
+      const de = locale === "de", value = text => Number(text.replace(de ? /\./gu : /,/gu, "")), attention = g.H / g.H_kv, roof = I => Math.min(g.P, g.BW * I), tight = (a, b) => near(a, b, .06);
+      const axis = (ticks, want, name) => {
+        if (ticks.map(tick => tick.v).join() !== want.join()) fail(`the ${name} axis is labelled ${ticks.map(tick => tick.v).join(", ")}`);
+        const [a, b] = [ticks[0], ticks.at(-1)], per = (b.at - a.at) / Math.log10(b.v / a.v);
+        if (ticks.some(tick => !tight(a.at + per * Math.log10(tick.v / a.v), tick.at))) fail(`the ${name} ticks are off their log scale`);
+        return I => a.at + per * Math.log10(I / a.v);
+      };
+      const X = axis(texts.filter(text => text.y === 195).map(text => ({ at: text.x, v: value(text.text) })), [1, 10, 100, 1000, 10000], "x"), Y = axis(texts.filter(text => text.x === 52).map(text => ({ at: text.y - 4, v: value(text.text) })), [1, 10, 100, 1000], "y");
+      const line = svg.match(/class="sv-line-primary" d="M([\d.]+) ([\d.]+) L([\d.]+) ([\d.]+) H([\d.]+)"/u)?.slice(1).map(Number) || fail("the roof is gone");
+      if (![X(1), Y(roof(1)), X(g.P / g.BW), Y(g.P), X(1e4)].every((want, k) => tight(line[k], want))) fail(`the roof runs ${line.join(", ")}, the table puts it elsewhere`);
+      const names = [[1, de ? "Gewichte, 1 Anfrage" : "weights, 1 request"], [attention, de ? "Attention im Decode" : "attention in decode"], [batch, de ? `Gewichte, ${batch} Anfragen` : `weights, ${batch} requests`], [g.P / g.BW, de ? "Knick" : "ridge"], [ctx, "Prefill"]], dots = circles(svg);
+      if (dots.length !== names.length) fail(`${dots.length} dots instead of ${names.length}`);
+      for (const [I, name] of names) {
+        const dot = dots.find(item => tight(item.x, X(I))) || fail(`no dot at intensity ${+I.toFixed(1)}`), side = I < g.P / g.BW ? "danger" : I > g.P / g.BW ? "accent" : "warn", closest = [...texts].sort((a, b) => Math.hypot(a.x - dot.x, a.y - dot.y) - Math.hypot(b.x - dot.x, b.y - dot.y))[0];
+        if (!tight(dot.y, Y(roof(I))) || dot.cls !== `sv-box-${side}`) fail(`the dot at intensity ${+I.toFixed(1)} is off the roof or wears the colour of the other side`);
+        if (!closest.text.startsWith(name)) fail(`the dot at intensity ${+I.toFixed(1)} stands next to "${closest.text}" instead of "${name}"`);
+      }
+      const says = cls => inside(texts, rects.find(rect => rect.cls === cls && rect.w === 170) || fail(`the box for ${cls} is gone`));
+      if (says("sv-box-danger") !== (de ? "links vom Knick Das Lesen bremst memory-bound" : "left of the ridge reading is the limit memory-bound") || says("sv-box-accent") !== (de ? "rechts vom Knick Das Rechnen bremst compute-bound" : "right of the ridge compute is the limit compute-bound")) fail("the two boxes no longer say which side is limited by what");
+      if (!hook.includes(de ? "Auf der Schräge bremst das Lesen, auf dem flachen Dach das Rechnen" : "On the slope reading is the limit, on the flat roof compute is")) fail("the sentence mixes up slope and flat roof");
+      const whole = [1, 10, 100, 1000, 10000].map(int), bwText = dec(g.BW, 2);
+      return { svg: [...whole, ...whole.slice(0, 4), 1, dec(roof(1), 2), dec(roof(attention), 1), batch, dec(roof(batch), 0), Math.round(knee), int(roof(ctx))], example: [1, 1, bwText, dec(roof(1), 2), dec(100 * roof(1) / g.P, 2), batch, batch, bwText, dec(roof(batch), 0), attention, bwText, dec(roof(attention), 1)] };
+    },
+    // Columns before rows on both GPUs, f before the split and g after it -- and why it is not the other way round.
+    "sc-dist": ({ hook, svg, texts, rects, example, fail, locale }) => {
+      const de = locale === "de", cut = name => rects.filter(rect => texts.some(text => text.text === name && svHolds(rect, text))).sort((a, b) => a.y - b.y), lanes = [cut("W₁"), cut(de ? "Aktivierung" : "activation"), cut("W₂")];
+      const want = de ? [["W₁ linke Spalten", "Aktivierung bleibt lokal", "W₂ obere Zeilen"], ["W₁ rechte Spalten", "Aktivierung bleibt lokal", "W₂ untere Zeilen"]] : [["W₁ left columns", "activation stays local", "W₂ upper rows"], ["W₁ right columns", "activation stays local", "W₂ lower rows"]];
+      want.forEach((row, k) => {
+        const run = lanes.map(list => list[k]);
+        if (run.some(rect => !rect) || run.map(rect => inside(texts, rect)).join("; ") !== row.join("; ")) fail(`GPU ${k + 1} holds ${run.map(rect => rect ? inside(texts, rect) : "nothing").join("; ")}`);
+        if (new Set(run.map(rect => rect.y)).size !== 1 || !(run[0].x + run[0].w < run[1].x && run[1].x + run[1].w < run[2].x)) fail(`GPU ${k + 1} does not run W₁, activation, W₂ in this order`);
+        if (!texts.some(text => text.text === `GPU ${k + 1}` && text.x === run[0].x && text.y < run[0].y && text.y > run[0].y - 12)) fail(`the lane of GPU ${k + 1} lost its name`);
+      });
+      const node = name => { const label = texts.find(text => text.text === name) || fail(`${name} is gone`); return circles(svg).find(dot => dot.x === label.x && near(dot.y, label.y, 6)) || fail(`${name} has no circle`); };
+      if (!(node("f").x < lanes[0][0].x) || !(node("g").x > lanes[2][0].x + lanes[2][0].w)) fail("f has to stand before the split and g after the second matrix");
+      for (const note of de ? ["f: im Forward nichts, im Backward All-Reduce", "g: im Forward All-Reduce, im Backward nichts"] : ["f: nothing forward, all-reduce backward", "g: all-reduce forward, nothing backward"]) if (!texts.some(text => text.text === note)) fail(`"${note}" is gone, so f and g no longer say what they do in each direction`);
+      if (!hook.includes(de ? "W₁ wird nach Spalten geteilt, W₂ nach Zeilen" : "W₁ is split by columns, W₂ by rows")) fail("the sentence no longer splits W₁ by columns and W₂ by rows");
+      const relu = x => Math.max(0, x), [a, b] = [-1, 2], sign = x => String(x).replace("-", "−"), apart = relu(a) + relu(b), whole = relu(a + b);
+      if (apart === whole || !example.includes(`ReLU(${sign(a)}) + ReLU(${b}) = ${apart}`) || !example.includes(`ReLU(${sign(a)} + ${b}) = ${whole}`)) fail("the example no longer shows that the sum of the activations is not the activation of the sum");
+      return { svg: [1, 2], example: [-a, b, 0, -a, b, apart, -a, b, whole] };
+    }
+  };
+  const cardOf = html => html.slice(html.indexOf('<div class="shortcut-visual-card">'));
+  const painted = {};
+  for (const locale of ["de", "en"]) {
+    const plain = calculate => parts => { const want = calculate({ ...parts, locale }); return Object.fromEntries(Object.entries(want).map(([place, list]) => [place, spell(list, locale)])); };
+    for (const [id, calculate] of [...Object.entries(pictures), ["regular path", regularPicture], ...Object.entries(drawings).map(([id, calculate]) => [`${id} drawing`, calculate])]) {
+      const markup = id === "regular path" ? cardOf(pbRealms[locale].quick()) : id.endsWith(" drawing") ? pbRealms[locale].stageDrawing(id.split(" ")[0]) : pbRealms[locale].stageVisual(id);
+      painted[`${id} ${locale}`] = [markup, plain(calculate)];
+      numbers += svAudit(id, markup, locale, plain(calculate), "shortcut stages");
+    }
+  }
+
+  // Language. A German word typed into an English branch stands in the source itself, so no comparison of the two
+  // renders can vouch against it; the suite's vocabulary of words only the German side uses can. The other way round,
+  // a drawing text that reads the same in both languages has to be a name, a unit or a number.
+  const words = markup => { const card = svParts(cardOf(markup)); return [card.hook, card.label, card.example, ...svTexts(card.svg).map(text => text.text)]; };
+  const german = text => { const rest = text.replace(/\bpools\b/gu, ""); return germanResidueWords(rest).join(", ") || (GERMAN_WORDS.test(rest) ? "a German function word or an umlaut" : ""); };   // "pools" is English here; the vocabulary only knows it from German prose
+  const NEUTRAL = /\b(?:Prefill|Decode|Query-Heads|KV-Heads|GPU|NVLink|InfiniBand|TTFT|TPOT|TFLOP|GB|MB|ms|memory-bound|compute-bound|BF16|FP8|A[1-5]|X|f|g|s)\b/gu;
+  const auditWords = (key, de, en) => {
+    if (de.length !== en.length) return `${key}: ${de.length} German texts against ${en.length} English ones`;
+    const leak = en.find(text => german(text)); if (leak) return `${key}: "${leak}" is German in the English picture (${german(leak)})`;
+    const same = de.find((text, i) => text === en[i] && /\p{L}{2,}/u.test(text.replace(NEUTRAL, "")));
+    return same ? `${key}: "${same}" reads the same in both languages` : "";
+  };
+  for (const key of Object.keys(painted).filter(name => name.endsWith(" de"))) { const verdict = auditWords(key.slice(0, -3), words(painted[key][0]), words(painted[`${key.slice(0, -3)} en`][0])); if (verdict) fail(verdict); checks++; }
+
+  // --- the pages, through the app -------------------------------------------------------------------------
+  const esc = text => text.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;").replace(/"/gu, "&quot;");
+  const pageOf = (realm, stage) => realm.html("view-detail", "detail", { type: "stage", id: stage.id }, "detail");
+  const auditPage = (page, stage, index, locale) => {
+    const de = locale === "de", other = de ? "en" : "de", last = index === path.stages.length - 1, has = (part, text) => part.includes(esc(text));
+    const heads = de ? ["So kannst du dir das vorstellen", `${stage.focus.length} Ideen, jede mit Beispiel`, "Deine Aufgabe", "Kurzcheck", "Zum Nachlesen und Üben"] : ["How to picture it", `${stage.focus.length} ideas, each with an example`, "Your task", "Quick check", "Read more and practise"];
+    const sections = page.split('<section class="reading-section detail-section"').slice(1).map(part => part.split("</section>")[0]);
+    const shown = sections.map(part => part.match(/<h2>([^<]+)<\/h2>/u)?.[1]);
+    if (shown.join(" | ") !== heads.join(" | ")) return `the sections are ${shown.join(" | ")}`;
+    const [picture, ideas, task, check, more] = sections;
+    if (picture.split("shortcut-visual-card").length !== 2) return "the page does not open with its picture";
+    const cards = ideas.split('<article class="stage-idea"').slice(1), exact = de ? "Genauer ansehen" : "See the exact version", folded = text => `<details class="answer-disclosure"><summary>${exact}</summary><p>${esc(text)}</p></details>`;
+    if (cards.length !== stage.focus.length) return `${cards.length} idea cards instead of ${stage.focus.length}`;
+    for (const [i, item] of stage.focus.entries()) {
+      const want = [`data-stage-idea-card="${i}"`, `<h3>${esc(item.t[locale])}</h3>`, `<p>${esc(item.s[locale])}</p>`, `</strong> ${esc(item.e[locale])}</p>`, folded(item.d[locale])], order = want.map(needle => cards[i].indexOf(needle));
+      if (order.some((position, k) => position < 0 || (k && position < order[k - 1]))) return `idea ${i + 1} does not run title, plain sentence, example, exact version`;
+    }
+    const [open, sketch] = task.split('<details class="shortcut-deep-dive">');
+    if (!sketch || /<details class="shortcut-deep-dive" open/u.test(task)) return "the solution sketch is not folded away";
+    if (!has(open, stage.task[locale]) || stage.steps.some(step => !open.includes(`<li>${esc(step[locale])}</li>`))) return "the task is incomplete";
+    for (const [symbol, meaning, value, unit] of stage.given || []) if (!open.includes(`<code data-no-i18n>${symbol}</code> ${esc(meaning[locale])}</dt><dd>${Number.isInteger(value) ? int(value)(locale) : svFmt(value, 2, locale)}${unit ? ` ${unit}` : ""}</dd>`)) return `the table does not give ${symbol}`;
+    for (const line of stage.solution) if (has(open, line[locale]) || !has(sketch, line[locale]) || (line.deep && !sketch.includes(folded(line.deep[locale])))) return `the sketch does not hold "${line[locale].slice(0, 50)}" in its place`;
+    if (sketch.split("shortcut-visual-card").length - 1 !== (stage.id in drawings ? 1 : 0) || open.includes("shortcut-visual-card")) return "the drawing the task asks for has to stand once, inside the folded sketch";
+    for (const [i, question] of stage.checks.entries()) {
+      const values = [...check.matchAll(new RegExp(`name="qp-${stage.id}-${i}" value="(\\d)"`, "gu"))].map(hit => hit[1]).sort().join();
+      if (values !== "0,1,2" || !has(check, question.q[locale]) || question.opts.some(option => !has(check, option[locale]))) return `question ${i + 1} is incomplete`;
+    }
+    if (!check.includes(`>${last ? (de ? "Kann ich" : "I know this") : de ? "Kann ich – weiter" : "I know this – move on"}</button>`)) return "the verdict button promises the wrong thing";
+    if (!has(more, stage.source[locale])) return "the source is gone";
+    for (const [kind, type] of [["lectures", "lecture"], ["concepts", "concept"], ["formulas", "formula"], ["labs", "lab"]]) for (const id of stage[kind]) if (more.split(`data-open-${type}="${id}"`).length !== 2) return `the ${type} ${id} is not linked exactly once`;
+    const pages = stage.lectures.length + stage.concepts.length + stage.formulas.length;
+    if (!more.includes(de ? `Passende Seiten im Kurs (${pages})` : `Matching pages in the course (${pages})`)) return "the page count is wrong";
+    if (path.cut.some(item => has(more, item.d[locale]) !== (index === 0))) return "what the path leaves out belongs on the first stage, whole";
+    if (page.split(de ? `≈ ${path.hours[0]}–${path.hours[1]} Std.` : `≈ ${path.hours[0]}–${path.hours[1]} h`).length !== 2) return "the hours do not stand there once";
+    const sentences = [stage.title, stage.gain, stage.task, stage.source, ...stage.steps, ...stage.focus.flatMap(item => [item.s, item.e, item.d]), ...stage.solution.flatMap(line => line.deep ? [line, line.deep] : [line])];
+    const leak = sentences.find(text => has(page, text[other]));
+    if (leak) return `it shows "${leak[other].slice(0, 60)}" from the other language`;
+    const residue = de ? undefined : page.replace(/<code data-no-i18n>[^<]*<\/code>/gu, "").replace(/<[^>]+>/gu, "\n").split("\n").map(svDecode).find(text => text && german(text));
+    return residue ? `"${residue.slice(0, 80)}" is German on the English page (${german(residue)})` : "";
+  };
+  const attemptOf = stage => ({ [stage.id]: { answers: stage.checks.map((check, i) => (i === 1 ? (check.a + 1) % 3 : check.a)), status: "known", lastAt: "2026-12-23T00:00:00.000Z" } });
+  for (const locale of ["de", "en"]) {
+    const realm = pbRealms[locale], de = locale === "de";
+    path.stages.forEach((stage, index) => {
+      realm.attempt({});
+      const blank = pageOf(realm, stage), verdict = auditPage(blank, stage, index, locale);
+      if (verdict) fail(`${locale}: ${stage.id}: ${verdict}`);
+      if (/class="feedback/u.test(blank) || stage.checks.some(check => blank.includes(esc(check.why[locale])))) fail(`${locale}: ${stage.id} gives its answers away before the check`);
+      // a stored attempt with the second question wrong: it is called wrong and leads to its idea
+      realm.attempt(attemptOf(stage));
+      const tried = pageOf(realm, stage), marks = [...tried.matchAll(/<div class="feedback (good|bad)">/gu)].map(hit => hit[1]).join(), idea = stage.checks[1].idea;
+      if (marks !== "good,bad,good") fail(`${locale}: ${stage.id}: a stored attempt reads ${marks}`);
+      if (tried.split("data-stage-idea=").length !== 2 || !tried.includes(`data-stage-idea="${idea}">↑ ${de ? "Genau das nachlesen: " : "Read up on exactly this: "}${esc(stage.focus[idea].t[locale])}</button>`)) fail(`${locale}: ${stage.id}: the wrong answer does not lead to its idea`);
+      if (!tried.includes(de ? "2 von 3 richtig" : "2 of 3 correct") || !tried.includes('data-status-value="known" aria-pressed="true"') || !tried.includes('data-status-value="learn" aria-pressed="false"')) fail(`${locale}: ${stage.id}: the score or the reader's verdict is not shown`);
+      // the two buttons, pressed: down to the idea, and on to the next stage
+      const asked = [], jump = { dataset: { stageIdea: String(idea) } }, know = { dataset: { quickStatus: stage.id, statusValue: "known" } };
+      const el = { innerHTML: "", querySelectorAll: selector => selector === "[data-stage-idea]" ? [jump] : selector === "[data-quick-status]" ? [know] : [], querySelector: selector => { asked.push(selector); return null; } };
+      realm.attempt({}); realm.go("detail", { type: "stage", id: stage.id }); realm.stagePage(el, realm.path.stages[index]); jump.onclick();
+      if (asked.at(-1) !== `[data-stage-idea-card="${idea}"]`) fail(`${locale}: ${stage.id}: the button of the wrong answer looks for ${asked.at(-1)}`);
+      know.onclick();
+      if (realm.me().quickPath[stage.id]?.status !== "known" || realm.where().detail?.id !== (path.stages[index + 1] || stage).id) fail(`${locale}: ${stage.id}: "Kann ich" is not kept or does not lead on`);
+      checks += 5;
+    });
+    realm.attempt({});
+    // whoever types the number or the title of a stage gets that stage first, and it opens its page
+    path.stages.forEach((stage, index) => {
+      for (const query of [`${locale === "en" ? "Stage" : "Etappe"} ${index + 1}`, stage.title[locale]]) {
+        const first = realm.search(query)[0];
+        if (first?.href !== `#detail/stage/${stage.id}`) fail(`${locale}: a search for "${query}" puts "${first?.title}" first`);
+        checks++;
+      }
+    });
+  }
+  // the old single page is gone, and nothing still points at it
+  for (const left of ['data-view="shortcut"', 'data-go="shortcut"', 'href="#shortcut"', "renderShortcut(", "shortcutMarkup("]) if (source.includes(left)) fail(`index.html still holds ${left}, but the page behind it is gone`);
+  if (base.nav.some(item => item[0] === "shortcut") || pbRealms.de.route("#shortcut").view !== "dashboard") fail("an old address of the stages has to land on the overview");
+  checks += 6;
+
+  // --- a reload must not lose the progress (v181) ----------------------------------------------------------
+  // The stored user is read long before the script has run to its end. Before v181 the check of the reading position
+  // touched a list declared further down; the error was swallowed, an empty user took its place, and the next click
+  // stored that one: after any visit to a lecture, a lab or a stage a reload wiped everything.
+  const kept = { theme: "light", notes: "meine Notiz", quickPath: { "a1-bpe": { status: "known" } }, labDone: { grpo: true } };
+  for (const [view, detail] of [["detail", { type: "stage", id: "sc-dist" }], ["detail", { type: "guide", id: "paper-2017" }], ["detail", { type: "lecture", id: "l03" }], ["quick", null], ["shortcut", null]]) {
+    const me = pbRealm("de", { ...kept, readingPosition: { view, detail, scrollRatio: .5, updatedAt: "2026-12-23T08:00:00.000Z" } }).me(), place = detail ? `${detail.type} ${detail.id}` : view;
+    for (const [key, value] of Object.entries(kept)) if (JSON.stringify(me[key]) !== JSON.stringify(value)) fail(`after a visit to ${place} a reload loses ${key}`);
+    if (view !== "shortcut" && (me.readingPosition?.view !== view || me.readingPosition?.detail?.id !== detail?.id)) fail(`a reload forgets that ${place} was open`);
+    checks += Object.keys(kept).length + 1;
+  }
+
+  // --- fixtures through the same code: a number, a bar, a label, a page part that went wrong -----------------
+  const broken = (key, from, to) => { const [markup, calculate] = painted[key], next = markup.replace(from, to); if (next === markup) fail(`fixture cannot fire: ${key} does not contain ${from}`); try { svAudit(key, next, key.endsWith("de") ? "de" : "en", calculate, "shortcut stages"); } catch { return true; } return false; };
+  const spoiled = (id, i, locale, from, to) => { const text = at(id).focus[i].e[locale], next = text.replace(from, to); if (next === text) fail(`fixture cannot fire: ${id} idea ${i + 1}`); return auditExample(at(id), i, next, locale) !== ""; };
+  const page = pageOf(pbRealms.de, at("sc-dist")), torn = (from, to) => { const next = page.replace(from, to); if (next === page) fail(`fixture cannot fire: the page does not contain ${from}`); return auditPage(next, at("sc-dist"), 2, "de") !== ""; };
+  const fixtures = [
+    broken("sc-arch de", ">15<", ">14<"), broken("sc-arch en", 'class="sv-box-warn"', 'class="sv-box"'), broken("sc-math de", "42,1 ms", "42.1 ms"), broken("sc-math en", /width="330"/u, 'width="230"'), broken("sc-math de", "✗", "✓"),
+    broken("sc-dist de", "NVLink: 450", "NVLink: 900"), broken("sc-dist en", "for tensor parallelism (TP)", "for FSDP or pipeline (PP)"), broken("sc-serve de", "TPOT 16,9", "TPOT 19,6"), broken("sc-serve en", "M570 136", "M500 136"), broken("regular path de", "81 von 109", "81 von 190"),
+    broken("sc-math drawing de", "214", "241"), broken("sc-math drawing en", 'class="sv-box-danger" cx="222.6"', 'class="sv-box-accent" cx="222.6"'), broken("sc-math drawing de", 'cy="108.6"', 'cy="98.6"'), broken("sc-math drawing en", "L282.3 30.2", "L290.3 30.2"), broken("sc-math drawing de", "Das Lesen bremst", "Das Rechnen bremst"),
+    broken("sc-dist drawing de", "linke Spalten", "obere Zeilen"), broken("sc-dist drawing en", "ReLU(−1 + 2) = 1", "ReLU(−1 + 2) = 2"), broken("sc-dist drawing de", "g: im Forward All-Reduce, im Backward nichts", "g: im Forward nichts, im Backward All-Reduce"),
+    auditWords("fixture", ["neuer Token"], ["neuer Token"]) !== "", auditWords("fixture", ["read from cache"], ["read from cache"]) !== "", auditWords("fixture", ["GPU 1", "450 GB/s"], ["GPU 1", "450 GB/s"]) === "",
+    spoiled("sc-math", 4, "de", "10²⁰", "10²¹"), spoiled("sc-dist", 1, "en", "26.25", "26.52"), spoiled("sc-arch", 2, "de", "0,85", "0.85"),
+    torn("shortcut-visual-card\"><p class=\"shortcut-visual-hook\"><span class=\"shortcut-visual-kicker\">Kurz gesagt</span><span>W₁", "stage-sketch\"><p class=\"shortcut-visual-hook\"><span class=\"shortcut-visual-kicker\">Kurz gesagt</span><span>W₁"), torn('data-stage-idea-card="4"', 'data-stage-idea-card="5"'), torn('<details class="shortcut-deep-dive">', '<details class="shortcut-deep-dive" open>')
+  ];
+  if (!fixtures.every(Boolean)) fail(`fixture(s) ${fixtures.map((hit, i) => (hit ? "" : i + 1)).filter(Boolean).join(", ")} not caught, so this block cannot see`);
+  console.log(`shortcut stages OK: ${checks + fixtures.length} checks and ${numbers} numerals and equations -- every example of the ${sum(path.stages.map(stage => stage.focus.length))} ideas is the exact sequence a calculation of its own gives, in both languages; the four pictures, the two drawings in the sketches and the picture of the regular path have dots and bars where their values put them, bars as long as their values and labels at the right bar; every page runs picture, ideas, task, check, sources, keeps its answers folded until the check, sends a wrong answer to its idea and "Kann ich" to the next stage; a stored user survives a reload from every kind of page; ${fixtures.length} fixtures caught`);
+}
+
 // ---- shortcut navigation: one order, shown in one place per page (v124) ---------------------------------
 // The sidebar, the stage map and the station pages each spell the order of the shortcut out by hand
 // ("04–06", "Station 4 / 10"). They have to agree with the module list, and the overview must not list the
@@ -42604,18 +42900,27 @@ function svAudit(id, markup, locale) {
 
     // Every view has exactly one place in the grouped sidebar: a view missing here is only reachable by its address.
     for (const [view] of base.nav) { const hits = nav.split(`data-nav="${view}"`).length - 1; if (hits !== 1) fail(`${locale}: the sidebar lists the view "${view}" ${hits} times instead of once`); checks++; }
-    const order = ["attention-explainer.html", 'data-guide-step="paper-2017"', 'data-sprint-step="1"', 'data-nav="shortcut"', 'data-nav="path"', 'data-nav="quick"', 'data-nav="formulas"'].map(needle => nav.indexOf(needle));
+    const order = ["attention-explainer.html", 'data-guide-step="paper-2017"', 'data-sprint-step="1"', 'data-stage-step="sc-arch"', 'data-nav="path"', 'data-nav="quick"', 'data-nav="formulas"'].map(needle => nav.indexOf(needle));
     if (order.some((at, index) => at < 0 || (index && at < order[index - 1]))) fail(`${locale}: path 1 must run video, bridge, stations, stages, then path 2 with the regular path, then the shared tools (positions ${order.join(", ")})`);
 
     // The stage map: consecutive ranges that cover the ten stations once, each opening at its first station.
     const dash = realm.html("view-dashboard", "dashboard", null, "dash"), panel = dash.slice(dash.indexOf('id="shortcutPathPanel"'), dash.indexOf('class="section-row"'));
-    const stages = [...panel.matchAll(/class="shortcut-stage" data-open-concept="([^"]+)" data-sprint-context="foundations"><span class="shortcut-stage-num">(\d+)–(\d+)</gu)];
+    const phases = [...panel.matchAll(/class="shortcut-stage" data-open-concept="([^"]+)" data-sprint-context="foundations"><span class="shortcut-stage-num">(\d+)–(\d+)</gu)];
     let from = 1;
-    for (const [, id, low, high] of stages) { if (Number(low) !== from || ids[from - 1] !== id) fail(`${locale}: the stage ${low}–${high} opens ${id}, station ${from} is ${ids[from - 1]}`); from = Number(high) + 1; checks++; }
+    for (const [, id, low, high] of phases) { if (Number(low) !== from || ids[from - 1] !== id) fail(`${locale}: the stage ${low}–${high} opens ${id}, station ${from} is ${ids[from - 1]}`); from = Number(high) + 1; checks++; }
     if (from !== ids.length + 1) fail(`${locale}: the stage map covers stations 1–${from - 1} of ${ids.length}`);
-    if (panel.split('data-sprint-context="foundations"').length - 1 !== stages.length || panel.includes("compact-row")) fail(`${locale}: the overview lists the stations a second time next to its stage map`);
-    for (const needle of [`17 Lectures · ${realm.labs} Labs`, locale === "en" ? `Video + ${ids.length} Stations + ${realm.stages} Stages` : `Video + ${ids.length} Stationen + ${realm.stages} Etappen`, 'data-go="shortcut"', 'data-go="quick"', 'data-go="path"']) if (!dash.includes(needle)) fail(`${locale}: the overview does not show "${needle}"`);
+    if (panel.split('data-sprint-context="foundations"').length - 1 !== phases.length || panel.includes("compact-row")) fail(`${locale}: the overview lists the stations a second time next to its stage map`);
+    for (const needle of [`17 Lectures · ${realm.labs} Labs`, locale === "en" ? `Video + ${ids.length} Stations + ${realm.stages} Stages` : `Video + ${ids.length} Stationen + ${realm.stages} Etappen`, 'href="#detail/stage/sc-arch"', 'data-go="quick"', 'data-go="path"']) if (!dash.includes(needle)) fail(`${locale}: the overview does not show "${needle}"`);
     checks += 8;
+
+    // The four stages: the same order in the sidebar and on the overview, each leading to its own page.
+    const list = realm.path.stages, mark = locale === "en" ? "S" : "E";
+    const entries = [...nav.matchAll(/href="#detail\/stage\/([a-z-]+)" data-stage-step="([a-z-]+)"[^>]*><span class="nav-step-num">([^<]+)<\/span><span class="nav-step-title">([^<]+)</gu)];
+    if (entries.map(hit => `${hit[1]} ${hit[2]} ${hit[3]} ${hit[4]}`).join("; ") !== list.map((stage, index) => `${stage.id} ${stage.id} ${mark}${index + 1} ${stage.short[locale].replace(/&/gu, "&amp;")}`).join("; ")) fail(`${locale}: the sidebar lists the stages as ${entries.map(hit => hit.slice(1).join(" ")).join("; ")}`);
+    if (list.some(stage => stage.short[locale].length > 24)) fail(`${locale}: a stage label does not fit the sidebar`);
+    const tiles = [...panel.slice(panel.indexOf("is-systems")).matchAll(/href="#detail\/stage\/([a-z-]+)"/gu)].map(hit => hit[1]).slice(0, list.length);
+    if (tiles.join() !== list.map(stage => stage.id).join()) fail(`${locale}: the overview lists the stages as ${tiles.join(", ")}`);
+    checks += 3;
 
     // Every station: its place in the badge, in the strip and on the way on.
     ids.forEach((id, index) => {
@@ -42625,16 +42930,30 @@ function svAudit(id, markup, locale) {
       const strip = [...page.slice(page.indexOf("lecture-position-steps"), page.indexOf("lecture-position-note")).matchAll(/lecture-position-step( is-current)?"/gu)].map(hit => Boolean(hit[1]));
       if (!page.includes(`<strong class="lecture-position-value">${place}</strong>`) || strip.length !== ids.length || strip.indexOf(true) !== index || strip.lastIndexOf(true) !== index) fail(`${locale}: the strip of ${id} does not show ${place}`);
       const next = ids[index + 1], tail = page.slice(page.lastIndexOf("detail-pagination")), side = realm.inner("sidebarContext");
-      const target = next ? `data-open-concept="${next}" data-sprint-context="foundations"` : 'href="#shortcut"';
+      const target = next ? `data-open-concept="${next}" data-sprint-context="foundations"` : 'href="#detail/stage/sc-arch"';
       if (!tail.includes(target) || !side.includes(target)) fail(`${locale}: ${id} does not lead on to ${next || "the four stages"} at the end of the page and in the sidebar`);
       if (!next && !tail.includes('data-open-lecture="l01"')) fail(`${locale}: the last station closes the door to Lecture 1`);
       if (!page.includes('class="view-header is-station"')) fail(`${locale}: ${id} opens with the large title again, which pushes its picture below the fold`);
       checks += 4;
     });
     if (/view-header is-station/u.test(realm.html("view-detail", "detail", { type: "concept", id: ids[0] }, "detail"))) fail(`${locale}: the lecture page of ${ids[0]} is styled as a shortcut station`);
+
+    // Every stage: the badge, the strip, the marked entry and the way on; the last one opens both doors.
+    list.forEach((stage, index) => {
+      const page = realm.html("view-detail", "detail", { type: "stage", id: stage.id }, "detail"), place = `${locale === "en" ? "Stage" : "Etappe"} ${index + 1} / ${list.length}`;
+      realm.sync();
+      if (realm.text("navShortcutBadge") !== place) fail(`${locale}: at ${stage.id} the sidebar badge reads "${realm.text("navShortcutBadge")}" instead of "${place}"`);
+      const strip = [...page.slice(page.indexOf("lecture-position-steps"), page.indexOf("lecture-position-note")).matchAll(/lecture-position-step( is-current)?"/gu)].map(hit => Boolean(hit[1]));
+      if (!page.includes(`<strong class="lecture-position-value">${place}</strong>`) || strip.length !== list.length || strip.indexOf(true) !== index || strip.lastIndexOf(true) !== index) fail(`${locale}: the strip of ${stage.id} does not show ${place}`);
+      const next = list[index + 1], tail = page.slice(page.lastIndexOf("detail-pagination")), side = realm.inner("sidebarContext");
+      for (const target of next ? [`href="#detail/stage/${next.id}"`] : ['data-open-lecture="l01"']) if (!tail.includes(target) || !side.includes(target)) fail(`${locale}: ${stage.id} does not lead on to ${next?.id || "Lecture 1"} at the end of the page and in the sidebar`);
+      if (!next && !tail.includes('data-go="quick"')) fail(`${locale}: the last stage does not offer the regular path`);
+      if (!page.includes('class="view-header is-station"')) fail(`${locale}: ${stage.id} opens with the large title, which pushes its picture below the fold`);
+      checks += 4;
+    });
   }
   if (!/\.view-header\.is-station h1 \{[^}]*max-width: none;[^}]*font-size: clamp\(/u.test(source)) fail("the smaller station title lost its rule");
-  console.log(`shortcut navigation OK: ${checks + 1} checks -- the sidebar, the stage map, the badge, the strip and the way on all follow the module's own order in both languages; the overview shows the ten stations once`);
+  console.log(`shortcut navigation OK: ${checks + 1} checks -- the sidebar, the stage map, the badge, the strip and the way on all follow the module's own order in both languages, for the ten stations and for the four stages; the overview shows every one of them once`);
 }
 
 // ---- attention explainer: the narrated page had no guard at all (v202) ---------------------------------
@@ -42868,199 +43187,13 @@ function svAudit(id, markup, locale) {
   console.log(`ported corrections OK: ${pcChecks} checks -- 30 fields of 16 concepts and 4 card fields taken over from the learning chain, every number recomputed in both languages: AdamW's spike step ${peak.toFixed(6)} and v's recovery after ${rec95}/${rec999} steps, MLA ${mha} -> ${mla} (factor ${mlaFactor.toFixed(4)}, ${mlaGroups} GQA groups), C(64,8) = ${fine} against ${coarse} and the shared expert's exact 1/8, A3's evaluation work f = ${evalWork.toFixed(6)}, the ${neverBytes.length} bytes UTF-8 never uses measured over all scalar values, B_crit's ${(atCrit * 100).toFixed(1)} %, the Bloom ${(bloomBits / 1e6).toFixed(2)} million bits, and the two corrections that must not come back (WebText, the truncated 9.58)`);
 }
 
-// ---- stage visuals: the four stages open with a picture, every number in it computed again (v180) ----------------
-// v120 gave the ten stations a picture before the text; the four stages behind them, the second half of the same
-// path, were still text only, with sketches like stage 2's point (5) that carry eight numbers in one paragraph. Each
-// stage now opens its learning part with a drawing in the stations' format. Its numbers come from the stage tasks:
-// d, H and H_kv from stage 1, the 70B configuration and the H100 from stage 2, TP = 8 from stage 3's variant A,
-// B = 64 and TP = 4 from stage 4's sketch -- all read out of the texts, so a changed task moves the picture's check
-// with it. Held as in `shortcut visuals`: the exact sequence of numerals per place and every printed equation; and on
-// top the pairings a sequence cannot see: which query head reads which K/V head, where a dot sits on the roofline and
-// which side of the knee its colour claims, which GPU holds columns and which rows, how long a bar is. One sequence
-// stays blind by construction: with d = 64 and H = 8, d_head is 8 as well, so [B, 8, T, 8] cannot tell H from d_head.
-{
-  const fail = message => { throw new Error(`stage visuals: ${message}`); };
-  const SC = readConstant("SHORTCUT_PATH"), stage = id => SC.stages.find(item => item.id === id) || fail(`the stage ${id} is gone`);
-  const grab = (text, regex, what) => (text.match(regex) || fail(`${what} is no longer readable`)).slice(1);
-  const plain = text => Number(text.replace(/\./gu, "").replace(",", "."));
-  const [sd, sH, sHkv] = grab(stage("sc-arch").task.de, /etwa d = (\d+), H = (\d+), H_kv = (\d+)/u, "the stage-1 model size").map(Number);
-  const [D, L, H, Hkv, dh, F, V] = grab(stage("sc-math").task.de, /d = ([\d.]+), L = (\d+), H = (\d+), H_kv = (\d+), d_head = (\d+), d_ff = ([\d.]+), V = ([\d.]+)/u, "the stage-2 configuration").map(plain);
-  const [peak, BW] = grab(stage("sc-math").task.de, /\((\d+) TFLOP\/s in BF16, (\d+,\d+) TB\/s/u, "the stage-2 hardware").map(plain);
-  const [distTp] = grab(stage("sc-dist").solution[1].de, /Variante A: TP = (\d+) im Knoten/u, "stage 3's tensor-parallel degree").map(Number);
-  const [serveTp] = grab(stage("sc-serve").solution[0].de, /BF16 mit TP = (\d+):/u, "stage 4's tensor-parallel degree").map(Number);
-  const [serveB] = grab(stage("sc-serve").solution[1].de, /bei B = (\d+) und 4k Kontext/u, "stage 4's batch").map(Number);
-  const [tpot] = grab(stage("sc-serve").task.de, /TPOT ≤ (\d+) ms/u, "stage 4's TPOT target").map(Number);
-  const N = L * (2 * D * D + 2 * D * Hkv * dh + 3 * D * F + 2 * D) + 2 * V * D + D, ctx = 4096;
-  const range = n => [...Array(n).keys()], minus = value => String(value).replace("-", "−");
-  const ssInt = (value, locale) => String(value).replace(/\B(?=(\d{3})+(?!\d))/gu, locale === "de" ? "." : ",");
-  const ssColour = cls => (cls.match(/sv-box-(\w+)/u) || [, "plain"])[1];
-  const ssPaths = svg => [...svg.matchAll(/<path\b([^>]*)\/>/gu)].map(([, attrs]) => ({ cls: svAttr(attrs, "class"), d: svAttr(attrs, "d") }));
-
-  const ssStages = {
-    "sc-arch": ({ texts, rects, svg, fail, example }) => {
-      const g = sH / sHkv, dHead = sd / sH, T = 6, k = 2, pre = T - k, head = 5, reads = Math.floor(head / g);
-      if (!Number.isInteger(g) || !Number.isInteger(dHead)) fail(`d = ${sd}, H = ${sH} and H_kv = ${sHkv} do not divide`);
-      const kv = range(sHkv).map(j => {
-        const label = texts.find(text => text.text === `K/V-Head ${j}`) || fail(`K/V head ${j} is gone`), rect = rects.find(item => svHolds(item, label)) || fail(`K/V head ${j} has no box`);
-        return { j, rect, mid: rect.x + rect.w / 2 };
-      });
-      const lines = ssPaths(svg).map(path => path.d.match(/^M([\d.]+) ([\d.]+) L([\d.]+) ([\d.]+)$/u)).filter(Boolean).map(hit => hit.slice(1).map(Number));
-      if (texts.filter(text => /^q\d+$/u.test(text.text)).length !== sH) fail(`the drawing has not ${sH} query heads`);
-      for (const h of range(sH)) {
-        const label = texts.find(text => text.text === `q${h}`) || fail(`query head ${h} is gone`), rect = rects.find(item => svHolds(item, label)) || fail(`q${h} has no box`), want = kv[Math.floor(h / g)];
-        if (ssColour(rect.cls) !== ssColour(want.rect.cls)) fail(`q${h} wears the colour of another K/V head than ${want.j} = ${h} // ${g}; a repeat where repeat_interleave belongs looks exactly like this`);
-        const line = lines.find(item => item[0] === label.x) || fail(`q${h} has no line to its K/V head`);
-        if (line[2] !== want.mid) fail(`the line from q${h} ends at x = ${line[2]}, K/V head ${want.j} is centred at ${want.mid}`);
-      }
-      const cells = rects.filter(rect => rect.y === 134).sort((a, b) => a.x - b.x).map(rect => ({ rect, p: texts.find(text => svHolds(rect, text))?.text }));
-      if (cells.map(cell => cell.p).join() !== range(T).join()) fail(`the positions read ${cells.map(cell => cell.p).join(", ")}`);
-      const decoded = cells.filter(cell => ssColour(cell.rect.cls) === "accent").map(cell => Number(cell.p));
-      if (decoded.join() !== range(k).map(i => pre + i).join()) fail(`the decode steps are drawn at ${decoded.join(", ")}, a prefill of ${pre} tokens puts them at ${range(k).map(i => pre + i).join(", ")}`);
-      if (!example.includes(`${head} // ${g} = ${reads}`)) fail(`the example does not compute ${head} // ${g} = ${reads}`);
-      return { label: [sH, sHkv], svg: [sH, sHkv, sH, sHkv, g, ...range(sH), ...range(sHkv), sHkv, dHead, sH, dHead, g, ...range(T), pre, k, pre, 0], example: [sH, sHkv, head, reads, head, g, reads, sHkv, sH, g, pre, pre, 0] };
-    },
-    "sc-math": ({ texts, svg, fail, locale }) => {
-      const knee = peak / BW, batch = 1, attnI = 2 * H / (Hkv * 2), roof = I => Math.min(peak, BW * I), near = (a, b) => Math.abs(a - b) <= .06;
-      const f1 = value => svFmt(value, 1, locale), f2 = value => svFmt(value, 2, locale), num = text => Number(text.replace(locale === "de" ? /\./gu : /,/gu, ""));
-      // The axes come from their own tick labels; a y label sits 3 below its gridline, where a baseline puts it.
-      const axis = (ticks, name) => {
-        const [a, b] = [ticks[0], ticks.at(-1)], per = (b.at - a.at) / Math.log10(b.v / a.v);
-        for (const tick of ticks) if (Math.abs(a.at + per * Math.log10(tick.v / a.v) - tick.at) > .01) fail(`the ${name} tick ${tick.v} is off its log scale`);
-        return value => a.at + per * Math.log10(value / a.v);
-      };
-      const xt = texts.filter(text => text.y === 194).map(text => ({ at: text.x, v: num(text.text) })), yt = texts.filter(text => text.x === 54).map(text => ({ at: text.y - 3, v: num(text.text) }));
-      if (xt.map(tick => tick.v).join() !== "1,10,100,1000,10000" || yt.map(tick => tick.v).join() !== "1,10,100,1000") fail("the axes no longer run over four and three decades");
-      const X = axis(xt, "x"), Y = axis(yt, "y");
-      const [x0, y0, x1, y1, x2] = (ssPaths(svg).find(path => path.cls === "sv-line-primary")?.d.match(/^M([\d.]+) ([\d.]+) L([\d.]+) ([\d.]+) H([\d.]+)$/u) || fail("the roof is gone")).slice(1).map(Number);
-      if (!near(x0, X(1)) || !near(y0, Y(roof(1)))) fail(`the roof starts at (${x0}, ${y0}), the bandwidth line passes (${X(1).toFixed(2)}, ${Y(roof(1)).toFixed(2)})`);
-      if (!near(x1, X(knee)) || !near(y1, Y(peak))) fail(`the knee is drawn at (${x1}, ${y1}); ${peak} / ${BW} puts it at (${X(knee).toFixed(2)}, ${Y(peak).toFixed(2)})`);
-      if (!near(x2, X(1e4))) fail("the flat roof does not run to the end of the axis");
-      // Every dot sits on the roof at its own intensity, and its colour says which side of the knee it is on.
-      const dots = [...svg.matchAll(/<circle\b([^>]*)\/>/gu)].map(([, attrs]) => ({ x: Number(svAttr(attrs, "cx")), y: Number(svAttr(attrs, "cy")), cls: svAttr(attrs, "class") }));
-      const at = [batch, attnI, knee, ctx];
-      if (dots.length !== at.length) fail(`${dots.length} dots instead of ${at.length}`);
-      for (const I of at) {
-        const dot = dots.find(item => near(item.x, X(I))) || fail(`no dot at intensity ${+I.toFixed(1)}`), side = I < knee ? "danger" : I > knee ? "accent" : "warn";
-        if (!near(dot.y, Y(roof(I)))) fail(`the dot at I = ${+I.toFixed(1)} sits at y = ${dot.y}, the roof is at ${Y(roof(I)).toFixed(2)}`);
-        if (ssColour(dot.cls) !== side) fail(`the dot at I = ${+I.toFixed(1)} is coloured ${ssColour(dot.cls)}, its side of the knee is ${side}`);
-      }
-      const ticks = values => values.map(value => ssInt(value, locale));
-      return {
-        label: [f2(BW), Math.round(knee), peak],
-        svg: [...ticks([1, 10, 100, 1000, 10000]), ...ticks([1, 10, 100, 1000]), batch, batch, f2(roof(batch)), attnI, f1(roof(attnI)), peak, f2(BW), Math.round(knee), ssInt(ctx, locale), ssInt(ctx, locale), peak],
-        // the weight GEMMs at batch B have intensity B · 2/b_w, so in BF16 their knee is the machine's
-        example: [batch, f1(2 * N / 1e9), f2(BW), f1(2 * N / (BW * 1e12) * 1e3), f2(BW), peak, f2(100 * BW / peak), Math.round(knee * 2 / 2)]
-      };
-    },
-    "sc-dist": ({ texts, rects, fail, example, locale }) => {
-      const gpus = 2, per = F / distTp, sub = "₀₁", de = locale === "de", relu = value => Math.max(0, value), [a, b] = [-1, 2];
-      if (!Number.isInteger(per)) fail(`d_ff = ${F} does not split over TP = ${distTp}`);
-      const rows = range(gpus).map(g => {
-        const first = texts.find(text => text.text.startsWith(`GPU ${g}:`)) || fail(`GPU ${g} is gone`), second = texts.find(text => text.text === (de ? `Zeilen B${sub[g]} von W₂` : `rows B${sub[g]} of W₂`)) || fail(`GPU ${g} holds no rows of W₂`);
-        if (first.text !== (de ? `GPU ${g}: Spalten A${sub[g]} von W₁` : `GPU ${g}: columns A${sub[g]} of W₁`)) fail(`GPU ${g} reads "${first.text}" instead of holding columns of W₁`);
-        const left = rects.find(rect => svHolds(rect, first)) || fail(`"${first.text}" has no box around it`), right = rects.find(rect => svHolds(rect, second)) || fail(`"${second.text}" has no box around it`);
-        if (left.x >= right.x) fail(`GPU ${g} multiplies by W₂ before W₁`);
-        if (ssColour(left.cls) !== ssColour(right.cls)) fail(`the two halves of GPU ${g} wear different colours`);
-        if (!texts.some(text => svHolds(left, text) && text.text === `Y${sub[g]} = φ(X · A${sub[g]})`) || !texts.some(text => svHolds(right, text) && text.text === `Z${sub[g]} = Y${sub[g]} · B${sub[g]}`)) fail(`GPU ${g} does not compute its own Y${sub[g]} and Z${sub[g]}`);
-        return { left, colour: ssColour(left.cls) };
-      });
-      if (new Set(rows.map(row => row.colour)).size !== gpus) fail("both GPUs wear one colour");
-      const box = name => rects.find(rect => svHolds(rect, texts.find(text => text.text === name) || fail(`the operator ${name} is gone`))) || fail(`the operator ${name} has no box around it`);
-      if (box("f").x >= Math.min(...rows.map(row => row.left.x)) || box("g").x <= Math.max(...rows.map(row => row.left.x + row.left.w))) fail("f does not stand before the split, or g not after it");
-      if (!texts.some(text => text.text === `Z = ${range(gpus).map(g => `Z${sub[g]}`).join(" + ")}`)) fail("the all-reduce does not sum what the GPUs computed");
-      if (!texts.some(text => text.text.includes(de ? "f: vorwärts Identität, rückwärts All-Reduce · g: umgekehrt" : "f: forward identity, backward all-reduce · g: the other way round"))) fail("f and g no longer say what they do in each direction");
-      if (relu(a) + relu(b) === relu(a + b) || !example.includes(`ReLU(${minus(a)}) + ReLU(${b}) = ${relu(a) + relu(b)}`) || !example.includes(`ReLU(${minus(a)} + ${b}) = ${relu(a + b)}`)) fail("the example no longer shows that the sum of activations is not the activation of the sum");
-      return { label: [gpus], svg: [...range(gpus), Math.floor(N / 1e9), distTp, ssInt(F, locale), distTp, ssInt(per, locale)], example: [-a, b, -a, b, relu(a) + relu(b), -a, b, relu(a + b)] };
-    },
-    "sc-serve": ({ texts, rects, svg, fail, locale }) => {
-      const f1 = value => svFmt(value, 1, locale), f2 = value => svFmt(value, 2, locale), ms = bytes => bytes / (BW * 1e12) * 1e3, kvToken = 2 * L * Hkv * dh * 2, weights = 2 * N / serveTp, cache = serveB * ctx * kvToken / serveTp;
-      const w = ms(weights), c = ms(cache), rows = [[w, c], [w / 2, c], [w / 2, c / 2]];   // FP8 is one byte per value, BF16 two
-      const ys = [...new Set(rects.filter(rect => rect.h === 24).map(rect => rect.y))].sort((p, q) => p - q), scale = [];
-      if (ys.length !== rows.length) fail(`${ys.length} bars instead of ${rows.length}`);
-      rows.forEach(([wt, ca], i) => {
-        const weight = rects.find(rect => rect.h === 24 && rect.y === ys[i] && ssColour(rect.cls) === "primary"), held = rects.find(rect => rect.h === 24 && rect.y === ys[i] && ssColour(rect.cls) === "accent");
-        if (!weight || !held) fail(`bar ${i + 1} lost a segment`);
-        if (Math.abs(held.x - (weight.x + weight.w)) > .06) fail(`bar ${i + 1}: the cache does not start where the weights end`);
-        scale.push(weight.w / wt, held.w / ca);
-        const shown = texts.find(text => text.y === ys[i] + 16 && text.x > held.x)?.text, want = `${f1(wt)} + ${f1(ca)} = ${f1(wt + ca)} ms`;
-        if (shown !== want) fail(`bar ${i + 1} reads "${shown}", the bytes give ${want}`);
-      });
-      if (Math.max(...scale) / Math.min(...scale) > 1.01) fail(`the segments are not as long as their milliseconds (${scale.map(value => value.toFixed(2)).join(", ")} px per ms)`);
-      const line = Number(ssPaths(svg).find(path => path.cls === "sv-line-warn")?.d.match(/^M([\d.]+) /u)?.[1]), origin = rects.find(rect => rect.y === ys[0] && ssColour(rect.cls) === "primary").x;
-      if (!(Math.abs(origin + tpot * scale[0] - line) <= .5)) fail(`the target line stands at x = ${line}, ${tpot} ms is at ${(origin + tpot * scale[0]).toFixed(1)}`);
-      const saving = 1 - (rows[1][0] + rows[1][1]) / (w + c);
-      return {
-        label: [tpot],
-        svg: [serveB, ssInt(ctx, locale), serveTp, svFmt(BW, 2, locale), tpot, ...rows.flatMap(([wt, ca]) => [f1(wt), f1(ca), f1(wt + ca)]), Math.round(100 * saving), 100 * (1 - 1 / 2)],
-        example: [serveB, ssInt(ctx, locale), serveTp, f2(weights / 1e9), f2(cache / 1e9), f2((weights + cache) / 1e9), f2(BW), f1(w + c), tpot, f1(w + c), f1(w / 2 + c), f1(w / 2 + c / 2)]
-      };
-    }
-  };
-
-  // The same reading as svAudit, plus one thing a stage picture adds: nothing of the other language in it.
-  const ssAudit = (id, markup, locale) => {
-    const parts = svParts(markup), stop = message => fail(`${id} (${locale}): ${message}`);
-    if (!parts.hook || !parts.example || !parts.svg.startsWith("<svg")) stop("the card lost its sentence, its drawing or its example");
-    const texts = svTexts(parts.svg), want = ssStages[id]({ ...parts, texts, rects: svRects(parts.svg), fail: stop, locale });
-    const lines = { hook: [parts.hook], label: [parts.label], svg: texts.map(text => text.text), example: [parts.example] };
-    let count = 0;
-    for (const [place, list] of Object.entries(lines)) {
-      const got = list.flatMap(text => svNumerals(text, locale)), expected = (want[place] || []).map(String);
-      if (got.join(" ") !== expected.join(" ")) { const k = expected.findIndex((value, i) => value !== got[i]); stop(`${place} prints ${got.join(" ") || "no number"}, the calculation gives ${expected.join(" ") || "none"}${k >= 0 ? ` (first difference: ${got[k]} instead of ${expected[k]})` : ""}`); }
-      count += got.length;
-      for (const eq of list.flatMap(text => printedEquations(text, locale))) { if (!eq.ok) stop(`"${eq.text}" does not add up (left ${eq.left}, right ${eq.right})`); count++; }
-    }
-    // the reference is the unaltered picture of this language, so a sentence slipped in cannot vouch for itself
-    const textsOf = card => { const p = svParts(card); return [p.hook, p.example, svAttr(p.svg.slice(0, p.svg.indexOf(">")), "aria-label"), ...svTexts(p.svg).map(item => item.text)]; };
-    // That reference is the same source, so a German word typed into an English branch stands in both and vouches for
-    // itself. The suite's corpus detector does not share the source: it asks the app's vocabulary which words only the
-    // German side ever uses -- "Positionen" in the English picture is one, "memory-bound" in both is not.
-    if (locale === "en") for (const text of textsOf(markup)) if (GERMAN_WORDS.test(text) || germanResidueWords(text).length) stop(`"${text}" is German in the English picture (${germanResidueWords(text).join(", ") || "a German function word or an umlaut"})`);
-    const mine = new Set(textsOf(pbRealms[locale].stageVisual(id)));
-    for (const text of textsOf(pbRealms[locale === "de" ? "en" : "de"].stageVisual(id))) if (!mine.has(text) && markup.includes(text)) stop(`"${text}" from the other language stands in the picture`);
-    return count;
-  };
-
-  let numbers = 0, placed = 0;
-  const ids = pbRealms.de.stageIds();
-  if (ids.join() !== Object.keys(ssStages).join()) fail(`the stages are ${ids.join(", ")}, this block computes ${Object.keys(ssStages).join(", ")}`);
-  for (const locale of ["de", "en"]) {
-    const page = pbRealms[locale].shortcut();
-    for (const [index, id] of ids.entries()) {
-      const markup = pbRealms[locale].stageVisual(id);
-      numbers += ssAudit(id, markup, locale);
-      // the picture stands in its own stage, after the check and before the core sentences
-      const next = ids[index + 1], block = page.slice(page.indexOf(`data-quick-station="${id}"`), next ? page.indexOf(`data-quick-station="${next}"`) : page.indexOf("quick-later"));
-      const picture = block.indexOf(locale === "de" ? ">2 · So kannst du dir das vorstellen<" : ">2 · How to picture it<"), card = block.indexOf(markup), core = block.indexOf(locale === "de" ? ">3 · Der Kern in Sätzen<" : ">3 · The core in sentences<"), check = block.indexOf(locale === "de" ? ">1 · Kurzcheck<" : ">1 · Quick check<");
-      if (check < 0 || !(check < picture && picture < card && card < core) || block.split("shortcut-visual-card").length !== 2) fail(`${id} (${locale}): the picture does not stand once between the quick check and the core sentences`);
-      placed++;
-    }
-  }
-
-  // Fixtures through the same code: a pairing, a position, a dot, a bar or a number that went wrong.
-  const caught = (id, locale, from, to) => {
-    const markup = pbRealms[locale].stageVisual(id), broken = markup.replace(from, to);
-    if (broken === markup) fail(`fixture cannot fire: ${id} (${locale}) does not contain ${from}`);
-    try { ssAudit(id, broken, locale); } catch { return true; }
-    return false;
-  };
-  const fixtures = [
-    ["sc-arch", "de", 'class="sv-box-accent" x="314"', 'class="sv-box-primary" x="314"'], ["sc-arch", "en", 'd="M338 54 L368 82"', 'd="M338 54 L128 82"'], ["sc-arch", "de", 'class="sv-box-accent" x="328"', 'class="sv-box" x="328"'],
-    ["sc-math", "de", "≈ 295</text>", "≈ 296</text>"], ["sc-math", "en", 'cy="108.6"', 'cy="98.6"'], ["sc-math", "de", "L282.3 30.2", "L290.3 30.2"], ["sc-math", "en", 'class="sv-box-danger" cx="141.3"', 'class="sv-box-accent" cx="141.3"'],
-    ["sc-dist", "de", "g: umgekehrt", "g: ebenso"], ["sc-dist", "en", "3,584 columns", "3,548 columns"], ["sc-dist", "de", "ReLU(−1 + 2) = 1", "ReLU(−1 + 2) = 2"], ["sc-dist", "en", "GPU 1: columns A₁ of W₁", "GPU 1: rows A₁ of W₁"],
-    ["sc-serve", "de", 'x="260.6" y="40" width="55.1"', 'x="260.6" y="40" width="65.1"'], ["sc-serve", "en", "16.9 ms</text>", "17.0 ms</text>"], ["sc-serve", "de", 'd="M600 34 V142"', 'd="M560 34 V142"'], ["sc-serve", "en", "TPOT target 50 ms", "TPOT-Vorgabe 50 ms"]
-  ];
-  const missed = fixtures.filter(args => !caught(...args)).map(args => `${args[0]} ${args[2]}`);
-  if (missed.length) fail(`fixture(s) not caught, so this block cannot see: ${missed.join("; ")}`);
-  console.log(`stage visuals OK: ${numbers} numerals and equations in ${ids.length} stage pictures and both languages, each the exact sequence a calculation from the stage tasks gives -- GQA's h // ${sH / sHkv} read off colours and lines, the roofline's knee and four dots placed by ${peak} / ${BW} and coloured by their side, Megatron's columns before rows with f and g, three TPOT bars as long as their milliseconds against ${tpot} ms; ${placed} placements between check and core sentences; ${fixtures.length} fixtures caught`);
-}
-
 // ---- phone width: no page wider than a phone (v180) ---------------------------------------------------
 // Measured in the browser at 375 px over all 332 routes, both languages, every <details> open: 23 routes scrolled
 // sideways. Two single-column grids sized their column to the widest unbreakable token inside them (`1fr` is
 // minmax(auto, 1fr)), and ordinary text overflowed its box: worked chains like ℓ′=e^(2−3)·1,368+…≈1,503, code names
 // like torch.nn.functional.scaled_dot_product_attention, the German heading "Kandidatenwahrscheinlichkeit". Layout
-// cannot be measured here, so this block holds the four rules that took the count to zero.
+// cannot be measured here, so this block holds the four rules that took the count to zero, and since v181 the same
+// column for the head of the regular path and the last section of a stage: their pictures stand inside a grid.
 {
   const fail = message => { throw new Error(`phone width: ${message}`); };
   const css = source.slice(source.indexOf("<style>"), source.indexOf("</style>"));
@@ -43068,10 +43201,11 @@ function svAudit(id, markup, locale) {
   const rules = [
     [css, /\.formula-learning-sequence \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/u, "the formula steps size their column to their widest token again"],
     [media(1180), /\.accordion-body-grid \{ grid-template-columns: minmax\(0, 1fr\); \}/u, "the one-column accordion grid sizes its column to its widest token again"],
+    [css, /\.stage-more, \.quick-intro \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/u, "a picture inside the head of the regular path widens the page again"],
     [css, /\n\s*main \{ overflow-wrap: break-word; \}/u, "running text no longer wraps an unbroken token at the edge"],
     [media(430), /h1, h2 \{ -webkit-hyphens: auto; hyphens: auto; \}/u, "headings on a phone break a long compound without a hyphen"]
   ];
   for (const [where, rule, message] of rules) if (!rule.test(where)) fail(message);
   if (/\.(?:formula-learning-sequence|accordion-body-grid) \{[^}]*grid-template-columns: 1fr;/u.test(css)) fail("a bare 1fr column is back on one of the two grids");
-  console.log(`phone width OK: ${rules.length + 1} rules -- the formula steps and the one-column accordion grid as minmax(0, 1fr), unbroken tokens wrap inside main, headings on a phone hyphenate`);
+  console.log(`phone width OK: ${rules.length + 1} rules -- the formula steps, the one-column accordion grid and the head of the regular path as minmax(0, 1fr), unbroken tokens wrap inside main, headings on a phone hyphenate`);
 }

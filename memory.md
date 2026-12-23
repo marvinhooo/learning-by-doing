@@ -2421,9 +2421,8 @@
 
 - Das Video lehrt den Transformer von 2017, A1 baut acht Teile anders (Aufbau, Platz und Art der Norm,
   Position, FFN, Bias, Embedding, Training). Seit v122 steht die Seite `#detail/guide/paper-2017` auch
-  auf `main`, mit Grafik und Mini-Beispiel (LayerNorm([3, 1]) = [1, −1] gegen x + 0 = [3, 1]). Beim Merge
-  mit der Lernkette steht sie doppelt; die `main`-Fassung behalten. `attention-explainer.html` ist auf
-  beiden Linien byte-gleich.
+  auf `main`, mit Grafik und Mini-Beispiel (LayerNorm([3, 1]) = [1, −1] gegen x + 0 = [3, 1]). Seit dem
+  Merge v179 gibt es sie nur noch einmal, in der `main`-Fassung.
 - **`.check-list li` ist ein Zwei-Spalten-Raster (Pfeil, Text).** Ein zweites Kind im `li` faellt in die
   1,25-rem-Pfeilspalte; jede Liste mit Knopfzeile unter dem Text braucht `grid-column: 2` fuer diese Zeile.
 - **Browsertest in geplanten Laeufen:** `preview_start` ist gesperrt, `navigate` auf die `file://`-Adresse
@@ -2449,7 +2448,7 @@
 
 ## Eine Referenz aus derselben Quelle buergt fuer sich selbst (v180)
 
-- Der Sprachvergleich im Waechter `stage visuals` verglich eine englische Grafik mit der deutschen
+- Der Sprachvergleich im Waechter `stage visuals` (seit v181 Teil von `shortcut stages`) verglich eine englische Grafik mit der deutschen
   **derselben Realm**. Gegen eingebaute Fixtures (Markup nachtraeglich veraendert) funktioniert das. Steht
   das deutsche Wort aber schon im englischen Zweig von `index.html`, enthaelt die Referenz denselben Fehler,
   und der Waechter bleibt gruen. Erst die Mutation am Quelltext hat das gezeigt. Fixtures allein haetten es
@@ -2460,3 +2459,17 @@
   waechst dann auf ihr breitestes unteilbares Token. Abhilfe ist `minmax(0, 1fr)`, fuer Fliesstext dazu
   `overflow-wrap: break-word` auf `main`. Messung im Browser bei 375 px mit allen `<details>` offen, immer mit
   Gegenprobe (Regeln per Probe-Style abschalten: es muessen wieder 23 Routen erscheinen).
+
+## Eine Konstante vor ihrer Deklaration loescht den Lernstand still (v181)
+
+- `readStoredUser` laeuft frueh im Skript und faengt jeden Fehler mit `catch { return normalizeUser(); }`. Liest
+  die Normalisierung eine `const`, die erst weiter unten steht, wirft das einen ReferenceError, der Nutzer ist
+  danach leer, und der naechste Klick speichert das Leere. Kein Test sah das, weil keiner mit gespeichertem Stand
+  startete. **Regel:** Alles, was `normalizeUser` liest, steht oberhalb von `let user = readStoredUser(...)`; der
+  Waechter `shortcut stages` laedt die Seite deshalb mit gespeichertem Stand neu (fuenf Seitenarten).
+- **Handy-Durchgang schnell und trotzdem ehrlich:** `renderCurrent()` zeichnet die Seite, schaltet sie aber nicht
+  sichtbar. Wer alle Routen in einer Schleife misst, muss `.view[hidden]` selbst umschalten, sonst misst er 348-mal
+  dieselbe sichtbare Seite und meldet 0. So dauert der Durchgang 8 s je Sprache; mit Wartezeiten je Seite drosselt
+  der verdeckte Browser die Zeitgeber, und es werden Minuten. Die Gegenprobe ohne die Regeln gehoert immer dazu.
+- **Verteilte Suite:** Der volle Lauf dauert am Stueck rund 6 Minuten. In unabhaengige Teile zerlegt (jeder Block
+  mit genau den Anweisungen, die er braucht) sind es mit sechs Prozessen unter 3 Minuten bei gleichem Ergebnis.
