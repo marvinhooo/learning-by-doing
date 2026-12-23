@@ -4,7 +4,42 @@ Iteration Counter: 82
 
 ## Inhalt & Layout - 2026-12-23 - Die vier Etappen beginnen mit einem Bild, keine Seite laeuft auf dem Handy mehr ueber (v180, geplanter Run)
 
-- Status: in Arbeit auf Branch `claude/amazing-stonebraker-bc011c` (Fast-Forward von `claude/merge-lernkette`).
+- Status: abgeschlossen auf Branch `claude/amazing-stonebraker-bc011c`, **nicht gepusht**. Der Branch ist ein
+  Fast-Forward von `claude/merge-lernkette` (20a7784, v179); `main` hat sich seit v121 nicht bewegt. Geplanter Lauf,
+  Zaehler 81 -> 82.
+- Pruefung des Merges v179 im Browser (`file://`, 332 Routen je Sprache): keine Abstuerze, keine Konsolenfehler;
+  jedes „NaN" auf einer Seite ist Lerninhalt (Softmax-Ueberlauf u. a.).
+- Befund Handy: Bei 375 px und offenen `<details>` scrollten **23 von 332 Routen** seitlich. Ursachen: zwei
+  einspaltige Grids mit `1fr` (= minmax(auto, 1fr), die Spalte waechst auf das breiteste Token) und Fliesstext mit
+  langen Token (Rechenketten in Callouts, `torch.nn.functional.scaled_dot_product_attention`, die Ueberschrift
+  „Kandidatenwahrscheinlichkeit"). Behoben mit vier CSS-Regeln: `.formula-learning-sequence` und
+  `.accordion-body-grid` (unter 1180 px) auf `minmax(0, 1fr)`, `main { overflow-wrap: break-word; }`, Silbentrennung
+  fuer `h1, h2` unter 430 px. Gemessen: **0 von 332** in DE und EN; Gegenprobe mit abgeschalteten Regeln wieder 23.
+- Lernhebel: Die vier Etappen (zweite Haelfte des Shortcut-Wegs) waren Textwaende, die zehn Stationen davor beginnen
+  mit einem Bild. Jede Etappe hat jetzt den Schritt „2 · So kannst du dir das vorstellen" mit einer Grafik im Stil der
+  Stationen, gerechnet mit den Zahlen ihrer eigenen Aufgabe:
+  - Etappe 1: 8 Query-Heads auf 2 K/V-Heads (Gruppe 4, Farbe und Linie je Head), Cache `[B, 2, T, 8]`, Prefill 4 +
+    Decode 2, erster Decode-Token mit RoPE-Position 4.
+  - Etappe 2: Roofline der H100 (Knick 989 / 3,35 ≈ 295) mit Decode B = 1, Attention im Decode (I ≈ 8) und Prefill.
+  - Etappe 3: Megatron-MLP auf 2 GPUs (W₁ nach Spalten, W₂ nach Zeilen, f und g), ReLU-Gegenbeispiel, TP = 8 am 70B.
+  - Etappe 4: TPOT-Balken bei B = 64, 4k Kontext, TP = 4: 16,9 / 11,7 / 8,5 ms gegen 50 ms; FP8 nur fuer die
+    Gewichte spart 31 %, nicht 50 %.
+- Waechter:
+  - `stage visuals`: liest d, H, H_kv, die 70B-Konfiguration, die H100, TP, B und das TPOT-Ziel aus den
+    Etappentexten und rechnet jede Zahl der vier Grafiken in beiden Sprachen nach (258 Zahlen und Gleichungen),
+    dazu Geometrie (Head -> K/V-Head, Punkte auf dem Dach und ihre Farbe je Seite des Knicks, Spalten vor Zeilen,
+    Balkenlaengen, Ziellinie), die Platzierung zwischen Kurzcheck und Kernsaetzen und deutsche Woerter in der
+    englischen Grafik ueber den Korpus-Detektor der Suite. 15 eingebaute Fixtures.
+  - `phone width`: haelt die vier CSS-Regeln fest und schliesst ein nacktes `1fr` an beiden Grids aus.
+- Mutationstest (Schlank-Harness, Kopie im Scratchpad): **49 Mutationen** an Grafiken, Beispielen, Platzierung und
+  CSS, 49 vom neuen Block gefangen, 0 entkommen, 0 inert, Kontrolle vorher und nachher gruen. Der erste Durchgang
+  fand zwei Luecken: Ein deutsches Wort im englischen Zweig blieb unsichtbar, weil der Sprachvergleich seine Referenz
+  aus derselben (mutierten) Quelle nahm. Und ein fehlender Kasten liess den Waechter mit einem TypeError abbrechen
+  statt mit einer Meldung. Beide geschlossen.
+- Volle Suite gruen: 161 OK-Zeilen (Basis 159), 6:02 min.
+- Offen (bewusst nicht umgesetzt, Navigationsentscheidung des Nutzers vom 22./23.12.): Nach Station 10 fuehrt kein
+  direkter Weg zum Assignment-Einstieg (regulaerer Pfad A1·1 „Bytes und BPE-Tokenizer"); Station 10 bietet Etappe 1
+  oder Lecture 1 an. Vorschlag: ein dritter Knopf „Direkt zu A1".
 - Cache-Bump auf **v180** (`sw.js` zweimal, `index.html`, `README.md`).
 
 ## Integration - 2026-12-22/23 - Lernkette mit dem Nutzerstand zusammengefuehrt (v179)

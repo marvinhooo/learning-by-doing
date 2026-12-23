@@ -134,10 +134,12 @@ Eine offline-first, interaktive zweisprachige Lernhilfe, die einen Lernenden mit
 
 - Stand 2026-12-21 (Cache v121): Shortcut-Stationen beginnen mit Bild und Zahlenbeispiel, danach Orientierung; Konzeptseiten im langen Weg behalten Orientierung vorn.
 - Stand 2026-12-22 (Cache v123): Die Live-Linie traegt die geprueften Fachkorrekturen der Lernkette in 16 Konzepten und 4 Formelkarten (u. a. Clipping unter AdamW, A1-Unicode-Fragen, A1-Maskenkonvention, A2-DDP-Broadcast, A3-Auswertungsarbeit, MLA, geteilte Experten, SFT-Packing in A5), soweit sie keine dort fehlende Karte voraussetzen.
+- Stand 2026-12-23 (Cache v180): Die vier Etappen beginnen wie die Stationen mit einem Bild aus den Zahlen ihrer Aufgabe (GQA und Decode-Positionen, Roofline der H100, Megatron-MLP, TPOT-Balken); keine der 332 Routen scrollt bei 375 px mehr seitlich.
 
 ## Offener Rest
 
-- Seit v179 gibt es nur noch eine Linie: Branch `claude/merge-lernkette` (nicht gepusht) ist ein Fast-Forward von `main` (live `aba706d`, Nutzer-v121) und enthaelt Bruecke, korrigierten Explainer, die Uebersicht ohne Dopplung (v124) und die ganze Lernkette bis v202: vier Etappen, regulaerer Pfad mit Kurzchecks, 12 Labs und 49 Formelkarten. Veroeffentlicht ist davon noch nichts; der Push braucht das ausdrueckliche Ja des Nutzers.
+- Seit v179 gibt es nur noch eine Linie: Branch `claude/merge-lernkette` (nicht gepusht) ist ein Fast-Forward von `main` (live `aba706d`, Nutzer-v121) und enthaelt Bruecke, korrigierten Explainer, die Uebersicht ohne Dopplung (v124) und die ganze Lernkette bis v202: vier Etappen, regulaerer Pfad mit Kurzchecks, 12 Labs und 49 Formelkarten. v180 (Etappen-Bilder, Handy-Breite) liegt als Fast-Forward darauf auf `claude/amazing-stonebraker-bc011c`. Veroeffentlicht ist davon noch nichts; der Push braucht das ausdrueckliche Ja des Nutzers.
+- Produktentscheidung offen: Nach Station 10 fuehrt kein direkter Weg zum ersten Assignment-Schritt (regulaerer Pfad A1·1); Station 10 bietet Etappe 1 oder Lecture 1 an. Wer die Assignments loesen will, braucht den Weg dorthin bisher ueber die Navigation.
 - Drei Saetze im deutschen und englischen Sprechertext des Explainers (Kapitel 3, 5, 8) sind ungenau und brauchen eine neue Aufnahme.
 - Geraeteuebergreifender Lesestand ist am 2026-10-05 lokal implementiert und mit dreizehn Browser-Regressionsfaellen gegen einen lokalen Cloud-Ersatz geprueft. Die Veroeffentlichung ist am 2026-10-06 autorisiert und wird auf dem aktuellen GitHub-Stand vorbereitet; Live-Auslieferung und Pruefung mit einem echten angemeldeten Konto stehen noch aus. Keine Datenbankmigration erforderlich.
 

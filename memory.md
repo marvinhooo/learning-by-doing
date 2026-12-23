@@ -2446,3 +2446,17 @@
   alten Stand (`claude-preview-page:`); nach jedem Edit erneut `navigate` auf die `file://`-Adresse.
   Unter diesem Schema laedt auch `assets/attention-explainer/manifest.js` nicht, das Video ist dort nur
   headless pruefbar.
+
+## Eine Referenz aus derselben Quelle buergt fuer sich selbst (v180)
+
+- Der Sprachvergleich im Waechter `stage visuals` verglich eine englische Grafik mit der deutschen
+  **derselben Realm**. Gegen eingebaute Fixtures (Markup nachtraeglich veraendert) funktioniert das. Steht
+  das deutsche Wort aber schon im englischen Zweig von `index.html`, enthaelt die Referenz denselben Fehler,
+  und der Waechter bleibt gruen. Erst die Mutation am Quelltext hat das gezeigt. Fixtures allein haetten es
+  nicht gezeigt. **Lehre: eine Referenz muss eine Quelle haben, die die Mutation nicht beruehrt.** Fuer
+  Sprachlecks ist das der Korpus-Detektor (`GERMAN_WORDS` + `germanResidueWords`): Er leitet das Vokabular
+  aus den Datenkonstanten und dem Sprachpaket ab, nicht aus den Ternaries des Renderers.
+- **Handy-Ueberlauf:** `grid-template-columns: 1fr` heisst minmax(auto, 1fr). Eine einspaltige Grid-Spalte
+  waechst dann auf ihr breitestes unteilbares Token. Abhilfe ist `minmax(0, 1fr)`, fuer Fliesstext dazu
+  `overflow-wrap: break-word` auf `main`. Messung im Browser bei 375 px mit allen `<details>` offen, immer mit
+  Gegenprobe (Regeln per Probe-Style abschalten: es muessen wieder 23 Routen erscheinen).
