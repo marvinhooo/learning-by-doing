@@ -642,6 +642,8 @@
     .button.small { padding: .42rem .65rem; font-size: .82rem; }
     .button[disabled] { opacity: .45; cursor: not-allowed; }
 
+    /* v180: a long unbroken token (a worked chain like ℓ′=e^(2−3)·1,368+…, a code name, a German compound) wraps at the edge instead of widening the whole page on a phone */
+    main { overflow-wrap: break-word; }
     main { width: min(1480px, 100%); margin: 0 auto; padding: 2rem max(clamp(1rem, 4vw, 3rem), env(safe-area-inset-right)) calc(5rem + env(safe-area-inset-bottom)) max(clamp(1rem, 4vw, 3rem), env(safe-area-inset-left)); scroll-margin-top: calc(5.5rem + env(safe-area-inset-top)); }
     .view[hidden] { display: none; }
     .view-header { margin-bottom: 1.6rem; }
@@ -1119,7 +1121,7 @@
     .formula-vars { display: grid; grid-template-columns: auto 1fr; gap: .3rem .7rem; margin: 0; font-size: .82rem; }
     .formula-vars dt { color: var(--accent); font-family: var(--mono); }
     .formula-vars dd { margin: 0; color: var(--muted); }
-    .formula-learning-sequence { display: grid; gap: 0; }
+    .formula-learning-sequence { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
     .formula-learning-step { padding: .9rem 0; border-top: 1px solid var(--border); }
     .formula-learning-step:first-child { border-top: 0; }
     .formula-learning-label { display: block; margin-bottom: .4rem; color: var(--accent); font: 800 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; }
@@ -1671,7 +1673,7 @@
       .filter-select { width: 100%; }
       .quick-actions { grid-template-columns: 1fr; }
       .quick-action + .quick-action { border-left: 0; }
-      .accordion-body-grid { grid-template-columns: 1fr; }
+      .accordion-body-grid { grid-template-columns: minmax(0, 1fr); }
       .accordion-item > summary, .group-disclosure > summary, .timeline-disclosure > summary { padding-inline: .55rem; }
       .accordion-body { padding-inline: .55rem; }
       .group-disclosure .collection-list { margin-inline: .55rem; }
@@ -1698,6 +1700,7 @@
       .shape-step { grid-template-columns: 1.65rem minmax(0, 1fr); gap: .55rem; }
       .shape-step-number { width: 1.55rem; height: 1.55rem; }
       .calculation-row { grid-template-columns: 1fr; gap: .15rem; }
+      h1, h2 { -webkit-hyphens: auto; hyphens: auto; }
     }
 
     @media (min-width: 900px) and (max-width: 1180px) {
@@ -1815,7 +1818,7 @@
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
   </style>
-  <script src="i18n-en.js?v=179"></script>
+  <script src="i18n-en.js?v=180"></script>
   <script src="config.js"></script>
   <script src="vendor/supabase.js"></script>
 </head>
@@ -9260,6 +9263,107 @@
     // source and the list of what this way leaves out.
     let shortcutOpenInitialized=false;
     function shortcutHours(){const en=currentLanguage==="en",[low,high]=SHORTCUT_PATH.hours;return en?`≈ ${low}–${high} h`:`≈ ${low}–${high} Std.`}
+    // v180: the four stages open their learning part with a picture, like the ten stations before them. Each drawing carries
+    // the numbers of its own stage task (d = 64, H = 8, H_kv = 2 in stage 1, the 70B model on H100 in stages 2 to 4); the
+    // guard `stage visuals` computes every one of them again and reads the pairings off the drawing.
+    function shortcutStageVisualMarkup(stage){
+      const isEn=currentLanguage==="en";
+      const visuals={
+        "sc-arch":{
+          hook:isEn?"During decoding the model computes only the new token; it reads the keys and values of all earlier tokens from the cache. GQA makes that cache smaller, because several query heads share one K/V head.":"Beim Decode rechnet das Modell nur den neuen Token; Keys und Values aller früheren Tokens liest es aus dem Cache. GQA macht diesen Cache kleiner, weil sich mehrere Query-Heads einen K/V-Head teilen.",
+          example:isEn?"With H = 8 and H_kv = 2, query head 5 reads K/V head 1, because 5 // 4 = 1. The cache keeps 2 heads instead of 8, so 4 times fewer bytes. After a prefill of 4 tokens, RoPE rotates the first decode token with position 4; whoever takes 0 keeps a correct prefill and gets a wrong decode.":"Mit H = 8 und H_kv = 2 liest Query-Head 5 den K/V-Head 1, denn 5 // 4 = 1. Gecacht werden 2 statt 8 Köpfe, also 4-mal weniger Bytes. Nach einem Prefill von 4 Tokens dreht RoPE den ersten Decode-Token mit Position 4; wer 0 nimmt, behält einen richtigen Prefill und bekommt einen falschen Decode.",
+          svg:`<svg class="shortcut-svg" viewBox="0 0 640 196" role="img" aria-label="${isEn?"8 query heads read 2 K/V heads; the cache grows by one position per decode step":"8 Query-Heads lesen 2 K/V-Heads; der Cache wächst um eine Position je Decode-Schritt"}">
+            <text x="14" y="16" font-size="11" font-weight="700" class="sv-muted">${isEn?"8 query heads share 2 K/V heads: group = 8 / 2 = 4":"8 Query-Heads teilen sich 2 K/V-Heads: Gruppe = 8 / 2 = 4"}</text>
+            ${[0,1,2,3,4,5,6,7].map(h=>{const g=h<4?"primary":"accent",x=14+60*h;return `<rect class="sv-box-${g}" x="${x}" y="26" width="48" height="26" rx="6"/><text x="${x+24}" y="44" text-anchor="middle" font-size="12" font-weight="700" class="sv-mono sv-${g}-txt">q${h}</text><path class="sv-line-${g}" d="M${x+24} 54 L${h<4?128:368} 82"/>`}).join("")}
+            <rect class="sv-box-primary" x="14" y="84" width="228" height="28" rx="8"/>
+            <text x="128" y="103" text-anchor="middle" font-size="11" font-weight="700" class="sv-primary-txt">K/V-Head 0</text>
+            <rect class="sv-box-accent" x="254" y="84" width="228" height="28" rx="8"/>
+            <text x="368" y="103" text-anchor="middle" font-size="11" font-weight="700" class="sv-accent-txt">K/V-Head 1</text>
+            <rect class="sv-box" x="498" y="26" width="128" height="86" rx="10"/>
+            <text x="562" y="44" text-anchor="middle" font-size="10" font-weight="700" class="sv-muted">${isEn?"cache per layer":"Cache je Schicht"}</text>
+            <text x="562" y="64" text-anchor="middle" font-size="12" font-weight="700" class="sv-mono">[B, 2, T, 8]</text>
+            <text x="562" y="82" text-anchor="middle" font-size="9.5" class="sv-muted sv-mono">${isEn?"instead of [B, 8, T, 8]":"statt [B, 8, T, 8]"}</text>
+            <text x="562" y="102" text-anchor="middle" font-size="10.5" font-weight="700" class="sv-accent-txt">${isEn?"4× fewer bytes":"4× weniger Bytes"}</text>
+            <text x="14" y="152" font-size="10" font-weight="700" class="sv-muted">${isEn?"Positions":"Positionen"}</text>
+            ${[0,1,2,3,4,5].map(p=>{const x=96+58*p,dec=p>=4;return `<rect class="${dec?"sv-box-accent":"sv-box"}" x="${x}" y="134" width="50" height="26" rx="6"/><text x="${x+25}" y="152" text-anchor="middle" font-size="12" font-weight="700" class="sv-mono${dec?" sv-accent-txt":""}">${p}</text>`}).join("")}
+            <text x="208" y="178" text-anchor="middle" font-size="9.5" class="sv-muted">${isEn?"prefill: 4 tokens in one pass":"Prefill: 4 Tokens in einem Pass"}</text>
+            <text x="382" y="178" text-anchor="middle" font-size="9.5" class="sv-accent-txt">${isEn?"decode: 2 steps":"Decode: 2 Schritte"}</text>
+            <rect class="sv-box-warn" x="452" y="130" width="174" height="36" rx="9"/>
+            <text x="539" y="145" text-anchor="middle" font-size="9.5" class="sv-muted">${isEn?"first decode token:":"erster Decode-Token:"}</text>
+            <text x="539" y="160" text-anchor="middle" font-size="10.5" font-weight="700" class="sv-warn-txt">${isEn?"RoPE position 4, not 0":"RoPE-Position 4, nicht 0"}</text>
+          </svg>`
+        },
+        "sc-math":{
+          hook:isEn?"Every operation has an intensity: how many FLOPs it computes per byte it reads from memory. Left of the knee the GPU waits for memory, right of it for its arithmetic units.":"Jede Operation hat eine Intensität: wie viele FLOPs sie je Byte aus dem Speicher rechnet. Links vom Knick wartet die GPU auf den Speicher, rechts davon auf ihre Rechenwerke.",
+          example:isEn?"Decoding with batch 1 reads all weights for every token: 141.1 GB / 3.35 TB/s ≈ 42.1 ms. Meanwhile it computes at only 3.35 of 989 TFLOP/s, 0.34 % of the peak. A larger batch fills the arithmetic units until the weight GEMMs reach the knee at B ≈ 295.":"Decode mit Batch 1 liest je Token alle Gewichte: 141,1 GB / 3,35 TB/s ≈ 42,1 ms. Gerechnet wird dabei mit nur 3,35 von 989 TFLOP/s, 0,34 % der Spitze. Mehr Batch füllt die Rechenwerke, bis die Gewichts-GEMMs bei B ≈ 295 den Knick erreichen.",
+          svg:`<svg class="shortcut-svg" viewBox="0 0 640 214" role="img" aria-label="${isEn?"H100 roofline: bandwidth 3.35 TB/s up to the knee at 295 FLOPs per byte, 989 TFLOP/s above it":"Roofline der H100: Bandbreite 3,35 TB/s bis zum Knick bei 295 FLOPs je Byte, darüber 989 TFLOP/s"}">
+            <text x="60" y="20" text-anchor="middle" font-size="9.5" font-weight="700" class="sv-muted">TFLOP/s (log)</text>
+            <path class="sv-line" d="M60 30 V180 H420"/>
+            ${[["1",60],["10",150],["100",240],[isEn?"1,000":"1.000",330],[isEn?"10,000":"10.000",420]].map(([t,x])=>`<text x="${x}" y="194" text-anchor="middle" font-size="9" class="sv-muted sv-mono">${t}</text>`).join("")}
+            ${[["1",180],["10",130],["100",80],[isEn?"1,000":"1.000",30]].map(([t,y])=>`<text x="54" y="${y+3}" text-anchor="end" font-size="9" class="sv-muted sv-mono">${t}</text>`).join("")}
+            <text x="240" y="209" text-anchor="middle" font-size="9.5" class="sv-muted">${isEn?"intensity I = FLOPs per byte from HBM (log)":"Intensität I = FLOPs je Byte aus dem HBM (log)"}</text>
+            <path class="sv-line-primary" d="M60 153.7 L282.3 30.2 H420"/>
+            <circle class="sv-box-danger" cx="60" cy="153.7" r="5"/>
+            <text x="70" y="172" font-size="9.5" font-weight="700" class="sv-danger-txt">${isEn?"decode, B = 1: I ≈ 1 → 3.35 TFLOP/s":"Decode, B = 1: I ≈ 1 → 3,35 TFLOP/s"}</text>
+            <circle class="sv-box-danger" cx="141.3" cy="108.6" r="5"/>
+            <text x="152" y="122" font-size="9.5" font-weight="700" class="sv-danger-txt">${isEn?"attention in decode: I ≈ 8 → 26.8 TFLOP/s":"Attention im Decode: I ≈ 8 → 26,8 TFLOP/s"}</text>
+            <circle class="sv-box-warn" cx="282.3" cy="30.2" r="5"/>
+            <text x="282" y="20" text-anchor="middle" font-size="9.5" font-weight="700" class="sv-warn-txt">${isEn?"knee: 989 / 3.35 ≈ 295":"Knick: 989 / 3,35 ≈ 295"}</text>
+            <circle class="sv-box-accent" cx="385.1" cy="30.2" r="5"/>
+            <text x="385" y="50" text-anchor="middle" font-size="9.5" font-weight="700" class="sv-accent-txt">${isEn?"prefill, 4,096 tokens":"Prefill, 4.096 Tokens"}</text>
+            <text x="385" y="63" text-anchor="middle" font-size="9.5" class="sv-accent-txt">${isEn?"I ≈ 4,096 → 989 TFLOP/s":"I ≈ 4.096 → 989 TFLOP/s"}</text>
+            <rect class="sv-box-danger" x="470" y="36" width="160" height="62" rx="10"/>
+            <text x="550" y="56" text-anchor="middle" font-size="10.5" font-weight="700" class="sv-danger-txt">${isEn?"left of the knee":"links vom Knick"}</text>
+            <text x="550" y="72" text-anchor="middle" font-size="10.5" class="sv-mono">memory-bound</text>
+            <text x="550" y="88" text-anchor="middle" font-size="9.5" class="sv-muted">${isEn?"decode · softmax · norms":"Decode · Softmax · Norms"}</text>
+            <rect class="sv-box-accent" x="470" y="110" width="160" height="62" rx="10"/>
+            <text x="550" y="130" text-anchor="middle" font-size="10.5" font-weight="700" class="sv-accent-txt">${isEn?"right of the knee":"rechts vom Knick"}</text>
+            <text x="550" y="146" text-anchor="middle" font-size="10.5" class="sv-mono">compute-bound</text>
+            <text x="550" y="162" text-anchor="middle" font-size="9.5" class="sv-muted">${isEn?"prefill · large GEMMs":"Prefill · große GEMMs"}</text>
+          </svg>`
+        },
+        "sc-dist":{
+          hook:isEn?"Tensor parallelism splits the matrices of every block over the GPUs of one node. W₁ is split by columns and W₂ by rows: the activation then acts locally, and one all-reduce per MLP is enough.":"Tensor-Parallelismus teilt die Matrizen jedes Blocks über die GPUs eines Knotens. W₁ wird nach Spalten geteilt, W₂ nach Zeilen: So wirkt die Aktivierung lokal, und je MLP genügt ein einziges All-Reduce.",
+          example:isEn?"Why W₁ by columns? Split by rows, each GPU would hold only a partial sum of its activation's input, say −1 and 2. Then ReLU(−1) + ReLU(2) = 2, while ReLU(−1 + 2) = 1 is right. Split by columns, each GPU holds whole outputs of W₁ and may apply the activation itself; the sum comes only after W₂.":"Warum W₁ nach Spalten? Nach Zeilen geteilt hätte jede GPU nur eine Teilsumme der Eingabe ihrer Aktivierung, etwa −1 und 2. Dann ergibt ReLU(−1) + ReLU(2) = 2, richtig wäre ReLU(−1 + 2) = 1. Nach Spalten geteilt hält jede GPU ganze Ausgänge von W₁ und darf die Aktivierung selbst anwenden; summiert wird erst nach W₂.",
+          svg:`<svg class="shortcut-svg" viewBox="0 0 640 210" role="img" aria-label="${isEn?"Megatron MLP on 2 GPUs: W₁ split by columns, W₂ by rows, one all-reduce at the end":"Megatron-MLP auf 2 GPUs: W₁ nach Spalten, W₂ nach Zeilen geteilt, ein All-Reduce am Ende"}">
+            <rect class="sv-box" x="14" y="84" width="56" height="36" rx="8"/>
+            <text x="42" y="107" text-anchor="middle" font-size="15" font-weight="700" class="sv-mono">X</text>
+            <path class="sv-line" d="M70 102 H84"/>
+            <rect class="sv-box-warn" x="84" y="88" width="28" height="28" rx="7"/>
+            <text x="98" y="107" text-anchor="middle" font-size="13" font-weight="700" class="sv-mono sv-warn-txt">f</text>
+            <path class="sv-line" d="M112 102 L136 52 M112 102 L136 152"/>
+            ${[[0,30,"primary"],[1,130,"accent"]].map(([g,y,c])=>`<rect class="sv-box-${c}" x="136" y="${y}" width="150" height="44" rx="9"/><text x="211" y="${y+17}" text-anchor="middle" font-size="9.5" font-weight="700" class="sv-${c}-txt">${isEn?`GPU ${g}: columns A${"₀₁"[g]} of W₁`:`GPU ${g}: Spalten A${"₀₁"[g]} von W₁`}</text><text x="211" y="${y+34}" text-anchor="middle" font-size="11" class="sv-mono">Y${"₀₁"[g]} = φ(X · A${"₀₁"[g]})</text><path class="sv-line-${c}" d="M286 ${y+22} H312"/><rect class="sv-box-${c}" x="312" y="${y}" width="130" height="44" rx="9"/><text x="377" y="${y+17}" text-anchor="middle" font-size="9.5" font-weight="700" class="sv-${c}-txt">${isEn?`rows B${"₀₁"[g]} of W₂`:`Zeilen B${"₀₁"[g]} von W₂`}</text><text x="377" y="${y+34}" text-anchor="middle" font-size="11" class="sv-mono">Z${"₀₁"[g]} = Y${"₀₁"[g]} · B${"₀₁"[g]}</text>`).join("")}
+            <path class="sv-line" d="M442 52 L462 100 M442 152 L462 104"/>
+            <rect class="sv-box-warn" x="462" y="88" width="28" height="28" rx="7"/>
+            <text x="476" y="107" text-anchor="middle" font-size="13" font-weight="700" class="sv-mono sv-warn-txt">g</text>
+            <path class="sv-line" d="M490 102 H504"/>
+            <rect class="sv-box-accent" x="504" y="78" width="122" height="48" rx="10"/>
+            <text x="565" y="98" text-anchor="middle" font-size="11.5" font-weight="700" class="sv-mono">Z = Z₀ + Z₁</text>
+            <text x="565" y="115" text-anchor="middle" font-size="9.5" class="sv-muted">All-Reduce</text>
+            <text x="320" y="190" text-anchor="middle" font-size="9.5" class="sv-muted">${isEn?"φ acts locally on whole columns · f: forward identity, backward all-reduce · g: the other way round":"φ wirkt lokal auf ganzen Spalten · f: vorwärts Identität, rückwärts All-Reduce · g: umgekehrt"}</text>
+            <text x="320" y="205" text-anchor="middle" font-size="9.5" font-weight="700" class="sv-muted">${isEn?"70B model, TP = 8: per GPU 28,672 / 8 = 3,584 columns of W₁ and W₃, as many rows of W₂":"70B-Modell, TP = 8: je GPU 28.672 / 8 = 3.584 Spalten von W₁ und W₃, ebenso viele Zeilen von W₂"}</text>
+          </svg>`
+        },
+        "sc-serve":{
+          hook:isEn?"A decode step reads all weights once for the whole batch, but every sequence's cache on its own. At a large batch the cache therefore has its say in the time per token.":"Ein Decode-Schritt liest alle Gewichte einmal für den ganzen Batch, aber den Cache jeder Sequenz einzeln. Bei großem Batch entscheidet deshalb der Cache mit über die Zeit je Token.",
+          example:isEn?"At B = 64 and 4,096 tokens of context, each of the 4 GPUs reads 35.28 GB of weights and 21.47 GB of cache per step, together 56.75 GB / 3.35 TB/s ≈ 16.9 ms – far below 50 ms. FP8 weights halve only the first item (16.9 → 11.7 ms); the full half comes only with an FP8 cache as well (8.5 ms).":"Bei B = 64 und 4.096 Tokens Kontext liest jede der 4 GPUs je Schritt 35,28 GB Gewichte und 21,47 GB Cache, zusammen 56,75 GB / 3,35 TB/s ≈ 16,9 ms – weit unter 50 ms. FP8-Gewichte halbieren nur den ersten Posten (16,9 → 11,7 ms); die volle Hälfte bringt erst ein FP8-Cache dazu (8,5 ms).",
+          svg:`<svg class="shortcut-svg" viewBox="0 0 640 206" role="img" aria-label="${isEn?"Time per decode step, weights plus cache, in three precisions against the 50 ms target":"Zeit je Decode-Schritt, Gewichte plus Cache, in drei Präzisionen gegen die Vorgabe von 50 ms"}">
+            <text x="14" y="14" font-size="10.5" font-weight="700" class="sv-muted">${isEn?"One decode step at B = 64, 4,096 tokens of context, TP = 4, 3.35 TB/s per GPU":"Ein Decode-Schritt bei B = 64, 4.096 Tokens Kontext, TP = 4, 3,35 TB/s je GPU"}</text>
+            <text x="604" y="28" text-anchor="end" font-size="9.5" font-weight="700" class="sv-warn-txt">${isEn?"TPOT target 50 ms":"TPOT-Vorgabe 50 ms"}</text>
+            <path class="sv-line-warn" stroke-dasharray="4 3" d="M600 34 V142"/>
+            ${[[40,isEn?"weights BF16 · cache BF16":"Gewichte BF16 · Cache BF16","90.6","260.6","55.1","326",isEn?"10.5 + 6.4 = 16.9 ms":"10,5 + 6,4 = 16,9 ms"],[76,isEn?"weights FP8 · cache BF16":"Gewichte FP8 · Cache BF16","45.3","215.3","55.1","280",isEn?"5.3 + 6.4 = 11.7 ms":"5,3 + 6,4 = 11,7 ms"],[112,isEn?"weights FP8 · cache FP8":"Gewichte FP8 · Cache FP8","45.3","215.3","27.6","253",isEn?"5.3 + 3.2 = 8.5 ms":"5,3 + 3,2 = 8,5 ms"]].map(([y,label,w,cx,c,sx,sum])=>`<text x="14" y="${y+16}" font-size="10" class="sv-muted">${label}</text><rect class="sv-box-primary" x="170" y="${y}" width="${w}" height="24" rx="4"/><rect class="sv-box-accent" x="${cx}" y="${y}" width="${c}" height="24" rx="4"/><text x="${sx}" y="${y+16}" font-size="10.5" font-weight="700" class="sv-mono">${sum}</text>`).join("")}
+            <rect class="sv-box-primary" x="170" y="152" width="12" height="12" rx="2"/>
+            <text x="188" y="162" font-size="9.5" class="sv-muted">${isEn?"weights: read once per step for the whole batch":"Gewichte: einmal je Schritt für den ganzen Batch gelesen"}</text>
+            <rect class="sv-box-accent" x="170" y="170" width="12" height="12" rx="2"/>
+            <text x="188" y="180" font-size="9.5" class="sv-muted">${isEn?"cache: every sequence reads its own":"Cache: jede Sequenz liest ihren eigenen"}</text>
+            <text x="14" y="200" font-size="10" font-weight="700" class="sv-warn-txt">${isEn?"FP8 for the weights alone: −31 %, not −50 %":"FP8 nur für die Gewichte: −31 %, nicht −50 %"}</text>
+          </svg>`
+        }
+      };
+      const v=visuals[stage.id];
+      if(!v)return "";
+      return `<div class="shortcut-visual-card"><p class="shortcut-visual-hook"><span class="shortcut-visual-kicker">${isEn?"In short":"Kurz gesagt"}</span><span>${esc(v.hook)}</span></p><div class="shortcut-svg-wrap">${v.svg}</div><span class="shortcut-svg-hint" aria-hidden="true">${isEn?"↔ Swipe diagram horizontally":"↔ Grafik seitlich wischen"}</span><p class="shortcut-visual-example"><strong>${isEn?"Quick example:":"Mini-Beispiel:"}</strong> ${esc(v.example)}</p></div>`;
+    }
     function shortcutStageMarkup(stage,number,open){
       const en=currentLanguage==="en",record=quickRecord(stage.id);
       const chip=record.status==="known"?`<span class="badge accent">${en?"known":"kann ich"}</span>`:record.status==="learn"?`<span class="badge">${en?"learning":"in Arbeit"}</span>`:"";
@@ -9268,16 +9372,17 @@
       const solution=`<details class="answer-disclosure"><summary>${en?"Solution sketch to compare against":"Lösungsskizze zum Selbstvergleich"}</summary><ul class="shortcut-solution">${stage.solution.map(line=>`<li>${esc(localeValue(line))}</li>`).join("")}</ul></details>`;
       return `<details class="accordion-item quick-station" data-quick-station="${stage.id}"${open?" open":""}><summary><span class="accordion-summary-main"><span class="accordion-heading"><span class="badge primary">${en?"Stage":"Etappe"} ${number}</span><span class="accordion-title">${esc(localeValue(stage.title))}</span>${chip}<span class="muted small">${shortcutHours()}</span></span><span class="accordion-preview">${esc(localeValue(stage.gain))}</span></span><span class="accordion-chevron" aria-hidden="true">⌄</span></summary><div class="accordion-body">`
         +step(en?"1 · Quick check":"1 · Kurzcheck")+`<p class="muted small">${en?"Answer first, then read the explanations. The result is only for you; it unlocks nothing.":"Erst antworten, dann die Erklärungen lesen. Das Ergebnis ist nur für dich; es schaltet nichts frei."}</p>${quickCheckMarkup(stage,record)}${quickDecisionMarkup(stage,record)}`
-        +step(en?"2 · The core in sentences":"2 · Der Kern in Sätzen")+`<p>${esc(localeValue(stage.gain))}</p>${focus}`
-        +step(en?"3 · The one task":"3 · Die eine Aufgabe")+`<div class="callout accent"><strong>${en?"Task":"Aufgabe"}</strong><p>${esc(localeValue(stage.task))}</p></div>${solution}`
-        +step(en?"4 · Source and help":"4 · Quelle und Hilfe")+`<p><strong>${en?"One source:":"Eine Quelle:"}</strong> ${esc(localeValue(stage.source))}</p>${quickLinksMarkup(stage)}</div></details>`;
+        +step(en?"2 · How to picture it":"2 · So kannst du dir das vorstellen")+shortcutStageVisualMarkup(stage)
+        +step(en?"3 · The core in sentences":"3 · Der Kern in Sätzen")+`<p>${esc(localeValue(stage.gain))}</p>${focus}`
+        +step(en?"4 · The one task":"4 · Die eine Aufgabe")+`<div class="callout accent"><strong>${en?"Task":"Aufgabe"}</strong><p>${esc(localeValue(stage.task))}</p></div>${solution}`
+        +step(en?"5 · Source and help":"5 · Quelle und Hilfe")+`<p><strong>${en?"One source:":"Eine Quelle:"}</strong> ${esc(localeValue(stage.source))}</p>${quickLinksMarkup(stage)}</div></details>`;
     }
     function shortcutMarkup(){
       const en=currentLanguage==="en",stages=SHORTCUT_PATH.stages,known=stages.filter(stage=>quickRecord(stage.id).status==="known").length;
       if(!shortcutOpenInitialized){const next=stages.find(stage=>quickRecord(stage.id).status!=="known");if(next)quickOpenStations.add(next.id);shortcutOpenInitialized=true}
       const cut=`<details class="accordion-item quick-later"><summary><span class="accordion-summary-main"><span class="accordion-heading"><span class="accordion-title">${en?"Deliberately left out":"Bewusst gestrichen"}</span></span><span class="accordion-preview">${en?"What this way leaves out, each with its reason":"Was dieser Weg weglässt, jeweils mit Grund"}</span></span><span class="accordion-chevron" aria-hidden="true">⌄</span></summary><div class="accordion-body">${SHORTCUT_PATH.cut.map(item=>`<div class="accordion-fact"><span>${esc(localeValue(item.t))}</span><p>${esc(localeValue(item.d))}</p></div>`).join("")}</div></details>`;
       return viewHeader(en?`Shortcut · ${stages.length} stages`:`Shortcut · ${stages.length} Etappen`,en?"Modern LLM systems in four stages":"Moderne LLM-Systeme in vier Etappen",en?"The second half of the Shortcut Path, after the video and the ten foundation steps. It solves no assignments; it gets you to explain and compute modern LLM systems at the whiteboard – for interviews and practice. Four stages of about 6 to 8 hours each, one practical task per stage; you open lectures, formulas and labs only when the quick check shows a gap.":"Die zweite Hälfte des Shortcut-Wegs, nach Video und zehn Grundlagen-Steps. Sie löst keine Assignments, sondern bringt dich dahin, moderne LLM-Systeme am Whiteboard zu erklären und durchzurechnen – für Interviews und Praxis. Vier Etappen zu je etwa 6 bis 8 Stunden, je eine Praxisaufgabe; Lectures, Formeln und Labs öffnest du nur, wenn der Kurzcheck eine Lücke zeigt.")
-        +`<div class="callout accent"><strong>${en?"How it works.":"So funktioniert er."}</strong> ${en?"Every stage opens with three questions. Then you decide yourself: “I know this” moves on to the next stage, “Learning this now” leads through the core sentences to the task. Every task has a solution sketch with numbers to compare against – compute first, then open it. The hours are orientation, not a deadline.":"Jede Etappe beginnt mit drei Fragen. Danach entscheidest du selbst: „Kann ich“ springt zur nächsten Etappe, „Lerne ich jetzt“ führt über die Kernsätze zur Aufgabe. Zu jeder Aufgabe gibt es eine Lösungsskizze mit Zahlen zum Vergleichen – erst selbst rechnen, dann aufklappen. Die Stundenangaben sind Orientierung, kein Termin."}</div>`
+        +`<div class="callout accent"><strong>${en?"How it works.":"So funktioniert er."}</strong> ${en?"Every stage opens with three questions. Then you decide yourself: “I know this” moves on to the next stage, “Learning this now” leads through a picture and the core sentences to the task. Every task has a solution sketch with numbers to compare against – compute first, then open it. The hours are orientation, not a deadline.":"Jede Etappe beginnt mit drei Fragen. Danach entscheidest du selbst: „Kann ich“ springt zur nächsten Etappe, „Lerne ich jetzt“ führt über ein Bild und die Kernsätze zur Aufgabe. Zu jeder Aufgabe gibt es eine Lösungsskizze mit Zahlen zum Vergleichen – erst selbst rechnen, dann aufklappen. Die Stundenangaben sind Orientierung, kein Termin."}</div>`
         +`<div class="card-actions" style="margin:.8rem 0"><span class="muted">${en?`${known} of ${stages.length} stages marked “I know this”`:`${known} von ${stages.length} Etappen als „kann ich“ markiert`}</span></div>`
         +`<div class="accordion-list">${stages.map((stage,index)=>shortcutStageMarkup(stage,index+1,quickOpenStations.has(stage.id))).join("")}${cut}</div>`;
     }
