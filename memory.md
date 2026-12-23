@@ -2472,4 +2472,5 @@
   dieselbe sichtbare Seite und meldet 0. So dauert der Durchgang 8 s je Sprache; mit Wartezeiten je Seite drosselt
   der verdeckte Browser die Zeitgeber, und es werden Minuten. Die Gegenprobe ohne die Regeln gehoert immer dazu.
 - **Verteilte Suite:** Der volle Lauf dauert am Stueck rund 6 Minuten. In unabhaengige Teile zerlegt (jeder Block
-  mit genau den Anweisungen, die er braucht) sind es mit sechs Prozessen unter 3 Minuten bei gleichem Ergebnis.
+  mit genau den Anweisungen, die er braucht) sind es mit sechs Prozessen unter 3 Minuten bei gleichem Urteil. Die
+  gedruckten Zaehler gelten dann je Teil; vor einem Push zaehlt der Lauf am Stueck, denn ihn fuehrt auch GitHub aus.

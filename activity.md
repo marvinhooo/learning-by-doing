@@ -27,7 +27,9 @@ Iteration Counter: 82
 - Waechter: neuer Block `shortcut stages` (Beispiele, Bilder, Zeichnungen, Seiten, Knoepfe, deutsche Woerter auf
   englischen Seiten, Neuladen mit gespeichertem Stand); `shortcut path` und `precision-thresholds` lesen die
   Konfiguration aus der Tabelle statt aus dem Aufgabentext.
-- Pruefung: volle Suite in sechs parallelen Teilen, 2.311 von 2.311 Abschnitten, 173 OK-Zeilen, 0 Fehler.
+- Pruefung: volle Suite in sechs parallelen Teilen (2.311 von 2.311 Abschnitten) und einmal am Stueck (161 OK-Zeilen),
+  beide 0 Fehler. `build-site.mjs` baut. `check-reading-sync.mjs`: alle 13 Faelle PASS (Playwright per `NODE_PATH` aus
+  einem Nachbarprojekt, lokale Fake-Cloud, keine echten Konten).
   Gegentest mit 81 eingebauten Fehlern: 80 gefangen, 0 inert, beide Kontrollen gruen. Der eine nicht gefangene
   (200 statt 199 Token-Abstaende in der Summe) aendert keine gedruckte Zahl: 3,371 und 3,388 s runden beide auf 3,4.
 - Handy (375 px, alle `<details>` offen): 0 von 348 Seiten zu breit, Deutsch und Englisch; Gegenprobe ohne die
