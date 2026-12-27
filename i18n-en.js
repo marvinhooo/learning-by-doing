@@ -557,6 +557,7 @@ window.CS336_EN = Object.freeze({
       "pitfalls": [
         "Storing Merges as an unordered set: it is then undefined which of several applicable steps takes priority, and Encoding can differ from training.",
         "Treating Special Tokens like ordinary text: they may be split into bytes or create pair statistics across document boundaries, losing their fixed meaning.",
+        "Splitting off Special Tokens with re.split but without re.escape: <|endoftext|> contains |, and | means “or” in the pattern. The split then happens at <, endoftext and > separately, and the two | stay behind as text. The Assignment 1 handout therefore asks for re.escape on every Special Token in §2.5.",
         "Continuing to use all pair counts unchanged after a Merge: affected neighbors must be subtracted and recounted, or the very next most frequent pair will already be selected incorrectly.",
         "Breaking ties randomly: the same corpus can then produce different Vocabularies, which breaks tests, reproducibility, and stored Token IDs."
       ],
@@ -566,7 +567,7 @@ window.CS336_EN = Object.freeze({
       ],
       "answers": [
         "Merge rules can depend on one another because a later Token may be created only by an earlier Merge. The rank order also determines which applicable Merge runs first when pairs compete or overlap.",
-        "The old relationships (L,A), (A,B), and (B,R) disappear for this occurrence. The new relationships (L,AB) and (AB,R) are created, while pairs outside this local neighborhood remain unchanged; overlapping identical occurrences must be handled consistently."
+        "The old relationships (L,A), (A,B), and (B,R) disappear for this occurrence. The new relationships (L,AB) and (AB,R) are created, while pairs outside this local neighborhood remain unchanged; overlapping identical occurrences must be handled consistently. This becomes concrete as soon as the same pair stands twice directly in a row: in h,a,h,a,h,a the left neighbour of the second occurrence is already ha instead of a after the merge. The safe way is therefore to subtract all old pairs of every affected word and add all new ones; the lab “Making train_bpe fast” computes both rules side by side."
       ]
     },
     "tokenizer-tradeoffs": {
@@ -6739,7 +6740,7 @@ window.CS336_EN = Object.freeze({
           "evidence": "You can explain an adversarial Unicode case, determine non-overlapping merges, prove reversibility, and identify the runtime and streaming state.",
           "failure": "First lead: Check whether characters, bytes, merge ranks, or pre-tokenization boundaries are being confused; compare the smallest possible corpus step by step.",
           "concepts": ["python-engineering", "unicode", "bpe", "tokenizer-tradeoffs"],
-          "labs": ["bpe", "bpe-encode", "compression-ratio"]
+          "labs": ["bpe", "bpe-incremental", "bpe-encode", "compression-ratio"]
         },
         {
           "id": "tensor-primitives",
@@ -8661,6 +8662,39 @@ window.CS336_EN = Object.freeze({
       "misconception": "The first error is to treat the backward pass as expensive and opaque. It consists of the same matmuls as the forward pass, only twice as many; once you have counted them you derive C ≈ 6ND instead of quoting it — and that is precisely what A2 asks for in data_parallel_calcs (a). The second error is more dangerous: believing that a green gradient test covers the backward pass. The missing second path in dx leaves all three weight gradients exactly right, a test on W.grad is green, the model even trains — only the layers below receive wrong gradients. The third concerns the 6 itself: at the very first weight it counts a gradient nobody needs. That is a convention, not a measurement error, but anyone who takes it for exact will look for a later discrepancy in the wrong place.",
       "transferQuestion": "In tp_calcs (a) you are asked to write these same seven equations once more, this time with W₁ and W₂ column-parallel (shape D × D_FF/N_TP) and W₃ row-parallel (D_FF/N_TP × D). A classmate claims the backward pass then needs three collectives: one for dz, one for dx and one for the three dW. How many are there really, which equation carries it, and how large is the message?",
       "transferAnswer": "Exactly one, it sits on equation (27), and the message is B·D large — independent of D_FF and therefore of model size. Walk the seven lines one at a time with the shapes from the lab. dz = dy·W₃⁽ⁱ⁾ᵀ is (B, D)·(D, D_FF/N_TP): after the forward pass's all-reduce dy is complete on every device, so each computes its own column block without a collective. dx₂ = dz ∗ f(x₁) and dx₁ = dz ∗ f′(x₁) ∗ x₂ are elementwise on exactly that block. dW₃⁽ⁱ⁾ = z⁽ⁱ⁾ᵀ·dy, dW₂⁽ⁱ⁾ = xᵀ·dx₂⁽ⁱ⁾ and dW₁⁽ⁱ⁾ = xᵀ·dx₁⁽ⁱ⁾ each produce exactly the shape of the shard the device owns: (D_FF/N_TP, D) and (D, D_FF/N_TP) respectively. No device needs anything from the others — the proposal to communicate here confuses tensor parallelism with data parallelism, where conversely only the dW need a collective. That leaves equation (27): dx = dx₁·W₁⁽ⁱ⁾ᵀ + dx₂·W₂⁽ⁱ⁾ᵀ sums over D_FF, and each device owns only its D_FF/N_TP columns of it. What stands there is a partial sum over its own slice; only an all-reduce across the N_TP devices turns it into dx. The message has the shape of x, so B·D elements, at two bytes each 2·B·D. The whole answer to tp_calcs (c) and fsdp_tp_calcs hangs on this: TP's communication grows with the batch and not with the model, FSDP's the other way round — which is why the two together scale further than either alone. And the same sentence holds mirror-imaged in the forward pass for equation (51)."
+    },
+    "bpe-incremental": {
+      "title": "Making train_bpe fast: which counts a merge changes",
+      "time": "14 min",
+      "desc": "A1 §2.5 names the trick that makes train_bpe fast – index the pair counts and keep them up to date after each merge instead of counting again – but never works it through. The lab does, on three texts and four variants: the recount as reference, correct updating, and two plausible bugs, of which A1's own bpe_example sees only one.",
+      "mental": "A merge (A, B) changes only words that contain A, B. For each of them the pairs of the old word disappear and those of the new word appear, each weighted by the frequency of the word; everything else stays. Keeping counts up to date means: count once and afterwards book only these differences. The short form “subtract (L,A) and (B,R), add (L,AB) and (AB,R)” is the same difference for a single occurrence – for two directly adjacent occurrences it is wrong.",
+      "formula": "Δcount(p) = Σ_{w contains (A,B)} c(w) · [n_new(w, p) − n_old(w, p)]  ·  merges = vocab_size − 256 − |special_tokens|",
+      "symbols": [
+        [
+          "(A, B)",
+          "The merged pair: the most frequent one, and on a tie the lexicographically greater one."
+        ],
+        [
+          "c(w)",
+          "How often the pre-token w occurs in the corpus."
+        ],
+        [
+          "n_old(w, p), n_new(w, p)",
+          "How often the pair p occurs in the word before and after the merge."
+        ],
+        [
+          "Counter update",
+          "One change of a pair count by c(w); the measure of work in this lab."
+        ],
+        [
+          "Index",
+          "A mapping pair → words that contain it. It finds the affected words without searching all of them."
+        ]
+      ],
+      "observe": "Pick the handout example and the reference and read the merge list at merge 12: these are exactly the twelve merges from A1. Then switch to the neighbour variant – everything stays green. Move to “hahaha”: right after merge 1, (a, h) stands at −6, and merge 2 picks the wrong pair. Finally compare the row “recount ÷ keep up to date” at merge 12 on the handout example and on the story: 1.02 against 4.81.",
+      "misconception": "Green tests on the example from the handout do not prove that the updating is right. The neighbour rule from the concept page gets all twelve merges of A1's bpe_example right and still counts wrongly as soon as a pair stands twice directly in a row – in real text at every “....” or “!!!!”.",
+      "transferAnswer": "The neighbour rule reads L and R from the word before the merge. When two occurrences stand directly in a row, the neighbour of the second one is already the new token after the merge: in hahaha (3×), (a, h) ends at −6 instead of 0, (ha, ha) stays at 0 instead of 6, and (a, ha) grows to 8 instead of 2 and so wins the second merge. Subtracting all old pairs of the word and adding all new ones needs no neighbours and is therefore always right. A1's bpe_example hits no word at two adjacent places in any of its twelve merges, so the neighbour rule stays green there. The stale index, on the other hand, shows already at the third merge: (e, st) only arises from the first one, the index does not know it, merge 2 merges nothing, and merge 3 picks the same pair again. The saving depends on how many words contain the pair: on four words recounting costs 88 counter updates against 86, on the story with 24 distinct words 621 against 129. A1's TinyStories run needs 10,000 − 256 − 1 = 9,743 merges, so the recount counts the whole corpus 9,743 times.",
+      "transferQuestion": "Why is “subtract all old pairs of the word, add all new ones” right where the neighbour rule fails, why does A1's own example not see the difference, and when does keeping counts up to date save any work at all?"
     }
   },
   "diagnostic": {
@@ -17172,6 +17206,67 @@ window.CS336_EN = Object.freeze({
     "Bei keinem – deshalb fällt der Fehler sofort auf": "At none — which is why the bug shows up immediately",
     "Bei Δ = 0, weil R_0 die Einheitsmatrix ist – ein Selbsttest des aktuellen Tokens wird grün": "At Δ = 0, because R_0 is the identity matrix — a self-test of the current token turns green",
     "Bei allen geraden Abständen, weil R_Δ dort symmetrisch ist": "At every even offset, because R_Δ is symmetric there",
-    "Cache-Ledger, gemessene Tabellen und Absorptionsprobe": "Cache ledger, measured tables and absorption probe"
+    "Cache-Ledger, gemessene Tabellen und Absorptionsprobe": "Cache ledger, measured tables and absorption probe",
+    "A1 §2.5 · Paarzählungen nachführen": "A1 §2.5 · keeping pair counts up to date",
+    "Wie die Zählungen nach einem Merge aktualisiert werden": "How the counts are updated after a merge",
+    "Stand nach Merge": "State after merge",
+    "Sage vor jedem Wechsel voraus, ob die gewählte Variante auf diesem Text dieselben Merges liefert wie die Referenz. Rechne für Merge 1 auf „hahaha“ zuerst selbst: Welche Zählungen ändern sich, und um wie viel?": "Before every change, predict whether the selected variant gives the same merges as the reference on this text. For merge 1 on “hahaha”, work it out yourself first: which counts change, and by how much?",
+    "1. Text „hahaha“, Merge 1 ist (h, a). Was zeigt die Neuzählung für (a, h) und (ha, ha), und was die Nachbar-Variante?": "1. Text “hahaha”, merge 1 is (h, a). What does the recount show for (a, h) and (ha, ha), and what does the neighbour variant show?",
+    "Beide kommen auf (a, h) −6 und (ha, ha) 0 – eine Zählung darf nach einem Merge negativ werden": "Both arrive at (a, h) −6 and (ha, ha) 0 – a count may turn negative after a merge",
+    "Neu gezählt (a, h) 0 und (ha, ha) 6; die Nachbar-Variante kommt auf −6 und 0, weil sie die Nachbarn der zweiten und dritten Fundstelle aus dem alten Wort liest": "Recounted, (a, h) 0 and (ha, ha) 6; the neighbour variant arrives at −6 and 0, because it reads the neighbours of the second and third occurrence from the old word",
+    "Beide kommen auf (a, h) 8 und (ha, ha) 0, weil ein Merge nur die Zählung des gemergten Paars ändert": "Both arrive at (a, h) 8 and (ha, ha) 0, because a merge only changes the count of the merged pair",
+    "2. Warum bleibt die Nachbar-Variante auf A1s bpe_example grün?": "2. Why does the neighbour variant stay green on A1's bpe_example?",
+    "Weil vier Wörter für jeden Zählfehler zu wenige sind": "Because four words are too few for any counting error",
+    "Weil das Beispiel seine Gleichstände lexikografisch bricht": "Because the example breaks its ties lexicographically",
+    "Weil keiner seiner zwölf Merges ein Paar trifft, das zweimal direkt hintereinander in einem Wort steht – nur dann ist der Nachbar einer Fundstelle selbst Teil einer anderen": "Because none of its twelve merges hits a pair that stands twice directly in a row within one word – only then is the neighbour of one occurrence itself part of another",
+    "3. Bei Merge 12 steht „neu zählen ÷ nachführen“ auf dem Handout-Beispiel bei 1,02 und auf der Geschichte bei 4,81. Warum?": "3. At merge 12, “recount ÷ keep up to date” stands at 1.02 on the handout example and at 4.81 on the story. Why?",
+    "Weil Nachführen nur die Wörter bezahlt, die das gemergte Paar enthalten: von vier Wörtern trifft fast jeder Merge einen großen Teil, von 24 nur wenige": "Because keeping counts up to date pays only for the words that contain the merged pair: of four words almost every merge hits a large share, of 24 only a few",
+    "Weil die Geschichte mehr Merges bekommt": "Because the story gets more merges",
+    "Weil die Wörter der Geschichte kürzer sind und Neuzählen deshalb teurer wird": "Because the words of the story are shorter, which makes recounting more expensive",
+    "Interaktive Rechnung zum Nachführen der BPE-Paarzählungen": "Interactive calculation of keeping BPE pair counts up to date",
+    "A1s bpe_example · vier Wörter": "A1's bpe_example · four words",
+    "Das Beispiel aus dem Handout, getrennt nur an Leerzeichen wie dort. Die Referenz liefert genau die zwölf Merges, die A1 abdruckt, von s t bis lowe r. Kein Merge trifft ein Wort an zwei direkt benachbarten Stellen.": "The example from the handout, split only at spaces as it is there. The reference produces exactly the twelve merges A1 prints, from s t to lowe r. No merge hits a word at two directly adjacent places.",
+    "kleine Geschichte · 24 verschiedene Wörter": "short story · 24 distinct words",
+    "Ein selbst geschriebener Kindertext, auch hier nur an Leerzeichen getrennt. Die meisten Paare stehen in wenigen der 24 Wörter – genau davon lebt das Nachführen.": "A children's text written for this lab, again split only at spaces. Most pairs stand in few of the 24 words – that is exactly what keeping counts up to date lives on.",
+    "„hahaha“ · ein Paar dreimal direkt hintereinander": "“hahaha” · one pair three times directly in a row",
+    "Der erste Merge ist (h, a), und in hahaha steht dieses Paar dreimal direkt hintereinander. Dasselbe Muster liefern im echten Text Läufe gleicher Zeichen wie „....“ oder „!!!!“.": "The first merge is (h, a), and in hahaha this pair stands three times directly in a row. In real text the same pattern comes from runs of one character such as “....” or “!!!!”.",
+    "vor jedem Merge alles neu zählen · Referenz": "recount everything before each merge · reference",
+    "So rechnet das Beispiel im Handout: vor jedem Merge alle Paare aller Wörter zählen. Das ist immer richtig, aber jeder Merge bezahlt noch einmal den ganzen Korpus.": "This is how the example in the handout computes: count all pairs of all words before each merge. It is always right, but every merge pays for the whole corpus once more.",
+    "betroffene Wörter: alle alten Paare ab, alle neuen dazu": "affected words: subtract all old pairs, add all new ones",
+    "Ein Index Paar → Wörter nennt die Wörter, die das gemergte Paar enthalten. Für jedes davon werden alle Paare des alten Worts abgezogen und alle Paare des neuen addiert, jeweils mit der Häufigkeit des Worts. Neue Paare kommen in den Index. Das stimmt auch dann, wenn das Paar mehrmals im Wort steht.": "An index pair → words names the words that contain the merged pair. For each of them all pairs of the old word are subtracted and all pairs of the new word added, each weighted by the frequency of the word. New pairs go into the index. This is right even when the pair occurs several times in the word.",
+    "je Fundstelle nur die Nachbarn, aus dem alten Wort gelesen": "per occurrence only the neighbours, read from the old word",
+    "Die Regel der Konzeptseite für L, A, B, R: (A,B), (L,A) und (B,R) ab, (L,AB) und (AB,R) dazu – mit L und R aus dem Wort vor dem Merge. Steht dasselbe Paar zweimal direkt hintereinander, ist der Nachbar der zweiten Fundstelle nach dem Merge aber schon das neue Token.": "The concept page's rule for L, A, B, R: subtract (A,B), (L,A) and (B,R), add (L,AB) and (AB,R) – with L and R taken from the word before the merge. When the same pair stands twice directly in a row, however, the neighbour of the second occurrence is already the new token after the merge.",
+    "alte Paare ab, neue dazu, aber der Index wird nur am Anfang gebaut": "subtract old pairs, add new ones, but the index is built only at the start",
+    "Die Zählungen werden richtig nachgeführt, nur neue Paare kommen nie in den Index. Sobald ein Merge ein Paar wählt, das erst ein früherer Merge erzeugt hat, findet der Index kein Wort dazu: nichts wird verschmolzen, die Zählung bleibt stehen, und derselbe Merge wird wieder gewählt.": "The counts are kept up to date correctly, only new pairs never go into the index. As soon as a merge picks a pair that an earlier merge created, the index finds no word for it: nothing is merged, the count stays where it is, and the same merge is picked again.",
+    "neu gezählt": "recounted",
+    "Auf diesem Text sichtbar.": "Visible on this text.",
+    "Erste falsche Zählung nach Merge": "First wrong count after merge",
+    "Jede Zählung stimmt mit einer Neuzählung derselben Wörter überein – der Fehler steckt nicht in den Zahlen.": "Every count matches a recount of the same words – the fault is not in the numbers.",
+    "Erste falsche Merge-Wahl bei Merge": "First wrong merge choice at merge",
+    "Richtig auf diesem Text.": "Correct on this text.",
+    "Alle zwölf Merges gleichen der Referenz, und nach jedem Merge gleicht jede nachgeführte Zählung einer Neuzählung.": "All twelve merges match the reference, and after every merge each maintained count equals a recount.",
+    "Auf diesem Text unsichtbar.": "Invisible on this text.",
+    "Alle zwölf Merges gleichen der Referenz, und jede Zählung stimmt – der Fehler ist trotzdem im Code. Wechsle den Text.": "All twelve merges match the reference and every count is right – the fault is in the code all the same. Switch the text.",
+    "Danach gibt es kein Paar mehr; der gewählte Merge findet nicht statt. Gezeigt wird der letzte.": "After that no pair is left; the selected merge does not happen. The last one is shown.",
+    "Blauer Rand: Wörter, die diese Variante anfasst. Roter Rand: Wörter, die das Paar enthalten, aber nicht angefasst werden.": "Blue border: words this variant touches. Red border: words that contain the pair but are not touched.",
+    "Was sich an den Zählungen ändert": "What changes in the counts",
+    "vorher → nachher · zum Vergleich dieselben Wörter neu gezählt": "before → after · for comparison the same words recounted",
+    "keine Zählung geändert": "no count changed",
+    "Die Merge-Liste": "The merge list",
+    "Referenz · neu zählen": "reference · recount",
+    "diese Variante": "this variant",
+    "Wörter mit dem Paar · davon angefasst": "words containing the pair · of these touched",
+    "Was das Zählen kostet: neu zählen gegen richtig nachführen": "What counting costs: recounting against correct updating",
+    "Zähler-Updates: wie oft eine Paarzählung um die Häufigkeit eines Worts steigt oder fällt.": "Counter updates: how often a pair count rises or falls by the frequency of a word.",
+    "in diesem Merge · diese Variante": "in this merge · this variant",
+    "bis hier · vor jedem Merge alles neu zählen": "so far · recount everything before each merge",
+    "bis hier · nachführen: Startzählung + Merges": "so far · keep up to date: initial count + merges",
+    "neu zählen ÷ nachführen": "recount ÷ keep up to date",
+    "A1s TinyStories-Lauf · Merges bis 10.000 Einträge": "A1's TinyStories run · merges up to 10,000 entries",
+    "Warum Nachführen schnell ist": "Why keeping counts up to date is fast",
+    "Die Neuzählung wiederholt bei jedem Merge die Startzählung über alle Wörter. Nachführen zählt einmal und bezahlt danach nur die Wörter, die das gemergte Paar enthalten. Auf vier Wörtern ist das fast dasselbe, auf einem Korpus mit vielen verschiedenen Wörtern ein Bruchteil.": "The recount repeats the initial count over all words at every merge. Keeping counts up to date counts once and afterwards pays only for the words that contain the merged pair. On four words that is almost the same, on a corpus with many distinct words a fraction.",
+    "In hahaha ist der linke Nachbar der zweiten und dritten Fundstelle nach dem Merge schon ha. Neu gezählt steht (a, h) deshalb bei 0 und (ha, ha) bei 6; die Nachbar-Regel aus dem alten Wort landet bei −6 und 0 und bläht (a, ha) auf 8 statt 2 auf. A1s bpe_example sieht das nie, weil keiner seiner zwölf Merges ein Paar zweimal direkt hintereinander trifft. Und Nachführen spart nur dort viel, wo ein Paar in wenigen von vielen Wörtern steht.": "In hahaha the left neighbour of the second and third occurrence is already ha after the merge. Recounted, (a, h) therefore stands at 0 and (ha, ha) at 6; the neighbour rule from the old word ends at −6 and 0 and inflates (a, ha) to 8 instead of 2. A1's bpe_example never sees this, because none of its twelve merges hits a pair twice directly in a row. And keeping counts up to date saves a lot only where a pair stands in few of many words.",
+    "Beantworte alle drei Kurzchecks zur Zählung, zum blinden Beispiel und zu den Kosten.": "Answer all three short checks on the count, the blind example and the cost.",
+    "Stelle den Text „hahaha“ und Merge 1 ein und vergleiche die Varianten zwei und drei in der Tabelle „Was sich an den Zählungen ändert“. Für die zweite Frage wechsle mit der Nachbar-Variante zwischen den drei Texten; für die dritte lies „neu zählen ÷ nachführen“ bei Merge 12 auf dem Handout-Beispiel und auf der Geschichte.": "Set the text “hahaha” and merge 1 and compare variants two and three in the table “What changes in the counts”. For the second question switch between the three texts with the neighbour variant; for the third read “recount ÷ keep up to date” at merge 12 on the handout example and on the story."
   }
 });

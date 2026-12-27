@@ -9561,6 +9561,26 @@ const renderLabs = [
       [{ rwlMode: "density", rwlAnswer: "third", rwlEps: "0.1", rwlGroup: "10" }, 'data-rwl-census-trap-inclusion="16"',
         "the training prompt [1, 0, 2] has 16 traps under the partial-credit reward the lecture trains with"]
     ]
+  },
+  {
+    // bpe-incremental (v182): no mode selector -- text, rule and merge are live at once. The anchors
+    // pin the one case the lab exists for: after merge 1 on hahaha the neighbour rule books (a, h)
+    // at -6 where a recount finds 0, while the full-word rule lands on the recount; and A1's own
+    // example, where the same rule stays invisible for all twelve merges.
+    id: "bpe-incremental", entry: "bpiStageMarkup",
+    names: ["BPI_STORY", "BPI_CORPORA", "BPI_VARIANTS", "BPI_STEPS", "BPI_A1_VOCAB", "BPI_A1_BYTES",
+      "BPI_A1_SPECIAL", "bpiCorpusOf", "bpiVariantOf", "bpiStepOf", "bpiWords", "bpiPairs", "bpiAdd", "bpiCount",
+      "bpiGreater", "bpiBest", "bpiMergeWord", "bpiHas", "bpiRun", "bpiReport", "bpiRead", "bpiStageMarkup"],
+    options: { bpiCorpus: "BPI_CORPORA", bpiVariant: "BPI_VARIANTS", bpiStep: "BPI_STEPS" },
+    controls: { bpiCorpus: [null], bpiVariant: [null], bpiStep: [null] },
+    anchors: [
+      [{ bpiCorpus: "runs", bpiVariant: "local", bpiStep: "1" }, '<strong data-bpipair="a h">8 \u2192 -6',
+        "after merge 1 on hahaha the neighbour rule books (a, h) at -6"],
+      [{ bpiCorpus: "runs", bpiVariant: "diff", bpiStep: "1" }, '<strong data-bpipair="a h">8 \u2192 0',
+        "the full-word rule books it at 0, where a recount finds it"],
+      [{ bpiCorpus: "handout", bpiVariant: "local", bpiStep: "12" }, "Auf diesem Text unsichtbar.",
+        "on A1's own example the neighbour rule stays invisible for all twelve merges"]
+    ]
   }
 ];
 
@@ -21699,7 +21719,7 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   const qpText = (html, app) => html.replace(/<(script|style|svg)[\s\S]*?<\/\1>/g, " ").split(/<[^>]+>/).map(part => app.ui(part.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim())).filter(Boolean).join(" ");
   // For every question the phrase on its target page that answers it, [de, en].
   const QP_ANCHORS = {
-    "a1-bpe": [["gewinnt das lexikographisch größere Paar", "lexicographically greater pair"], ["nie über Pretoken- oder Special-Token-Grenzen", "never crosses pretoken or special-token boundaries"], ["nie Token für Token einzeln", "never token by token"]],
+    "a1-bpe": [["gewinnt das lexikographisch größere Paar", "lexicographically greater pair"], ["nie über Pretoken- oder Special-Token-Grenzen", "never crosses pretoken or special-token boundaries"], ["ist der Nachbar der zweiten nach dem Merge aber schon das neue Token", "the neighbour of the second one is already the new token after the merge"], ["nie Token für Token einzeln", "never token by token"]],
     "a1-blocks": [["Index des benachbarten Featurepaars", "adjacent feature pair"], ["In Assignment 1 (A1) heißt True „darf gesehen werden“", "In Assignment 1 (A1), True means “may be seen”"], ["aus [1000; 1000] wird dann ∞/∞ = NaN", "[1000, 1000] becomes ∞/∞ = NaN"], ["Normalisierung nach dem letzten Transformer-Block vor dem LM Head", "normalization applied after the L-th transformer block before the LM readout head"]],
     "a1-accounting": [["zusammen 16 Byte je Parameter", "16 bytes per parameter"], ["Matmuls als 2·m·n·p FLOPs", "2·m·n·p FLOPs"]],
     "a1-train": [["das Abziehen des Maximums verhindert den Überlauf großer Logits", "subtracting the maximum prevents"], ["die gemeinsame Länge aller Gradienten", "the joint length of all gradients"], ["als drittes Pflichtfeld des Checkpoints", "third mandatory field"], ["die kleinste Menge, deren Masse p erreicht", "smallest set whose mass reaches p"], ["Weight Decay darf nicht zusätzlich in g gemischt werden", "Do not also mix Weight Decay into g"]],
@@ -21721,7 +21741,7 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   // v200 the SFT question called "only the response tokens" right, although A5's supplement trains on
   // the whole token stream, and nothing here could notice: a key is a claim, not a shape.
   const QP_KEYS = {
-    "a1-bpe": ["lexikografisch größere", "nur innerhalb eines Pre-Tokens", "mehrere Bytes umfassen"],
+    "a1-bpe": ["lexikografisch größere", "nur innerhalb eines Pre-Tokens", "nach dem Merge: dort ist es schon ha", "mehrere Bytes umfassen"],
     "a1-blocks": ["Benachbarte Paare", "darf diesen Key sehen", "NaN", "x + MHA(RMSNorm(x))"],
     "a1-accounting": ["16", "2·m·n·p"],
     "a1-train": ["logsumexp(o − max o) + max o − o_y", "die Norm über alle Parameter zusammen", "sowie die Iterationszahl", "kleinsten Menge", "Direkt auf den Gewichten"],
@@ -43208,4 +43228,310 @@ function svAudit(id, markup, locale, calculate = svStations[id], block = "shortc
   for (const [where, rule, message] of rules) if (!rule.test(where)) fail(message);
   if (/\.(?:formula-learning-sequence|accordion-body-grid) \{[^}]*grid-template-columns: 1fr;/u.test(css)) fail("a bare 1fr column is back on one of the two grids");
   console.log(`phone width OK: ${rules.length + 1} rules -- the formula steps, the one-column accordion grid and the head of the regular path as minmax(0, 1fr), unbroken tokens wrap inside main, headings on a phone hyphenate`);
+}
+
+// ---- bpe incremental: train_bpe's merge step kept up to date, and the rule that fails (v182) ----------
+// A1 §2.5 ("Optimizing the merging step") says the only pair counts that change after a merge are
+// those that overlap the merged pair, so train_bpe gets fast by indexing the counts and updating
+// them instead of recounting. The app said so in half a sentence, and the concept page `bpe` drilled
+// the update on exactly one case, L, A, B, R with a single occurrence -- the case where the
+// neighbour rule "subtract (L,A) and (B,R), add (L,AB) and (AB,R)" is right. The lab sets it beside
+// the always-right rule (subtract every old pair of the word, add every new one), a stale index,
+// and the recount. This block holds it on routes that share nothing with the lab's code:
+//   (1) a reference trainer written here, held against A1's printed bpe_example -- the eleven
+//       initial pair counts and the twelve merges, typed from the handout -- and against the lab's
+//       recount on all three texts;
+//   (2) the blindness theorem in both directions: the neighbour rule's first wrong count is exactly
+//       the first merge whose affected word holds two occurrences back to back (j and j + 2 in the
+//       left-to-right scan), computed here from the reference -- so it is invisible on A1's example
+//       and on the story and shows at merge 1 on hahaha; the full-word rule never mismatches; the
+//       stale index never mismatches a count and repeats a merge at the first pair a merge created;
+//   (3) the cost figures from a second count of the work, and A1's 10,000 - 256 - 1 merges;
+//   (4) the screen, the prose and the keyed answers where they stand, in both languages, and the
+//       wiring that makes the lab reachable from the station, lecture 1, the module and A1's mission;
+//   (5) fixtures that must be caught: a min tie-break, and an adjacency detector fooled by "aaa".
+{
+  const biFail = message => { throw new Error(`bpe incremental: ${message}`); };
+  let biChecks = 0;
+  const biNames = ["BPI_STORY", "BPI_CORPORA", "BPI_VARIANTS", "BPI_STEPS", "BPI_A1_VOCAB", "BPI_A1_BYTES",
+    "BPI_A1_SPECIAL", "bpiCorpusOf", "bpiVariantOf", "bpiStepOf", "bpiWords", "bpiPairs", "bpiAdd", "bpiCount",
+    "bpiGreater", "bpiBest", "bpiMergeWord", "bpiHas", "bpiRun", "bpiReport", "bpiRead", "bpiStageMarkup"];
+  const bi = renderApi(biNames, {});
+
+  // ---- (1) a reference trainer, and the handout ------------------------------------------------
+  // Words as arrays of strings; a pair is compared as Python compares tuples of bytes. All tokens
+  // here are ASCII, so string order is byte order.
+  const refGreater = (x, y) => (x[0] !== y[0] ? x[0] > y[0] : x[1] > y[1]);
+  const refCount = words => {
+    const counts = new Map();
+    for (const [tokens, c] of words) for (let i = 0; i + 1 < tokens.length; i++) {
+      const k = JSON.stringify([tokens[i], tokens[i + 1]]);
+      counts.set(k, (counts.get(k) || 0) + c);
+    }
+    return counts;
+  };
+  const refApply = (tokens, a, b) => {
+    const out = [];
+    let i = 0;
+    while (i < tokens.length) {
+      if (i < tokens.length - 1 && tokens[i] === a && tokens[i + 1] === b) { out.push(a + b); i += 2; } else { out.push(tokens[i]); i += 1; }
+    }
+    return out;
+  };
+  const refTrain = (words, steps, greater = refGreater) => {
+    let state = words.map(([w, c]) => [[...w], c]);
+    const merges = [], states = [];
+    for (let s = 0; s < steps; s++) {
+      const counts = [...refCount(state)].map(([k, c]) => [JSON.parse(k), c]);
+      if (!counts.length) break;
+      let best = counts[0];
+      for (const entry of counts.slice(1)) if (entry[1] > best[1] || (entry[1] === best[1] && greater(entry[0], best[0]))) best = entry;
+      const [a, b] = best[0];
+      states.push(state.map(([t, c]) => [t, c]));
+      merges.push([a, b]);
+      state = state.map(([t, c]) => [refApply(t, a, b), c]);
+    }
+    return { merges, states, final: state };
+  };
+  const refWords = corpus => {
+    if (corpus.words) return corpus.words.map(([w, c]) => [w, c]);
+    const counts = new Map();
+    for (const w of corpus.text.split(" ")) counts.set(w, (counts.get(w) || 0) + 1);
+    return [...counts];
+  };
+  // A1 §2.5, Example (bpe_example), typed from the handout.
+  const A1_WORDS = [["low", 5], ["lower", 2], ["widest", 3], ["newest", 6]];
+  const A1_INITIAL = { lo: 7, ow: 7, we: 8, er: 2, wi: 3, id: 3, de: 3, es: 9, st: 9, ne: 6, ew: 6 };
+  const A1_MERGES = ["s t", "e st", "o w", "l ow", "w est", "n e", "ne west", "w i", "wi d", "wid est", "low e", "lowe r"];
+  const handoutCorpus = bi.BPI_CORPORA.find(corpus => corpus.key === "handout");
+  if (!handoutCorpus || JSON.stringify(handoutCorpus.words) !== JSON.stringify(A1_WORDS))
+    biFail("the handout text is no longer A1's bpe_example {low: 5, lower: 2, widest: 3, newest: 6}");
+  const refInitial = Object.fromEntries([...refCount(A1_WORDS.map(([w, c]) => [[...w], c]))].map(([k, c]) => [JSON.parse(k).join(""), c]));
+  if (JSON.stringify(refInitial) !== JSON.stringify(A1_INITIAL)) biFail(`the reference counts A1's example as ${JSON.stringify(refInitial)}, the handout prints ${JSON.stringify(A1_INITIAL)}`);
+  const labInitial = Object.fromEntries([...bi.bpiCount(bi.bpiWords(handoutCorpus)).counts].map(([k, c]) => [k.split(" ").join(""), c]));
+  if (JSON.stringify(labInitial) !== JSON.stringify(A1_INITIAL)) biFail(`the lab counts A1's example as ${JSON.stringify(labInitial)}, the handout prints ${JSON.stringify(A1_INITIAL)}`);
+  const sameMerges = (train, printed) => JSON.stringify(train.merges.map(pair => pair.join(" "))) === JSON.stringify(printed);
+  if (!sameMerges(refTrain(A1_WORDS, 12), A1_MERGES)) biFail("the reference trainer does not reproduce A1's twelve merges, so nothing below can lean on it");
+  biChecks += 3;
+  const STEPS = bi.BPI_STEPS.length;
+  if (STEPS !== 12) biFail(`the merge control offers ${STEPS} states; the lab's sentences speak of A1's twelve merges`);
+  const references = {};
+  for (const corpus of bi.BPI_CORPORA) {
+    const ref = refTrain(refWords(corpus), STEPS);
+    references[corpus.key] = ref;
+    const labRef = bi.bpiRun(corpus.key, "recount", STEPS).log.map(entry => entry.pair.join(" "));
+    if (JSON.stringify(labRef) !== JSON.stringify(ref.merges.map(pair => pair.join(" "))))
+      biFail(`${corpus.key}: the lab's recount merges ${labRef.join(", ")}, the reference ${ref.merges.map(pair => pair.join(" ")).join(", ")}`);
+    biChecks++;
+  }
+  if (!sameMerges(references.handout, A1_MERGES)) biFail("the lab's handout text no longer gives A1's twelve merges");
+  const storyWords = refWords(bi.BPI_CORPORA.find(corpus => corpus.key === "story"));
+  if (storyWords.length !== 24) biFail(`the story label says 24 distinct words, the text has ${storyWords.length}`);
+  biChecks += 2;
+
+  // ---- (2) the blindness theorem ----------------------------------------------------------------
+  // The neighbour rule reads L and R from the word before the merge. It is exact unless one word
+  // holds two occurrences of the merged pair back to back, j and j + 2 in the non-overlapping
+  // left-to-right scan: then the right neighbour of the first and the left neighbour of the second
+  // are the same position, booked twice, and the merged token next to it is never booked.
+  const adjacentRun = (tokens, a, b) => {
+    const hits = [];
+    for (let j = 0; j + 1 < tokens.length; j++) if (tokens[j] === a && tokens[j + 1] === b) { hits.push(j); j++; }
+    return hits.some((j, i) => i > 0 && j === hits[i - 1] + 2);
+  };
+  const firstAdjacent = ref => {
+    for (let m = 0; m < ref.merges.length; m++) {
+      const [a, b] = ref.merges[m];
+      if (ref.states[m].some(([tokens]) => adjacentRun(tokens, a, b))) return m + 1;
+    }
+    return 0;
+  };
+  // The first merge whose pair did not exist before any merge: the stale index has no word for it.
+  const firstCreated = ref => {
+    const initial = new Set([...refCount(ref.states[0])].map(([k]) => k));
+    for (let m = 0; m < ref.merges.length; m++) if (!initial.has(JSON.stringify(ref.merges[m]))) return m + 1;
+    return 0;
+  };
+  const expectFirst = {};
+  for (const corpus of bi.BPI_CORPORA) {
+    const ref = references[corpus.key];
+    expectFirst[corpus.key] = { adjacent: firstAdjacent(ref), created: firstCreated(ref) };
+    for (const variant of bi.BPI_VARIANTS) {
+      const report = bi.bpiReport(corpus.key, variant.key, String(STEPS));
+      const want = {
+        recount: { count: 0, merge: 0 },
+        diff: { count: 0, merge: 0 },
+        local: { count: expectFirst[corpus.key].adjacent, merge: expectFirst[corpus.key].adjacent ? expectFirst[corpus.key].adjacent + 1 : 0 },
+        // nothing merged at the created pair, so the next merge repeats it
+        stale: { count: 0, merge: expectFirst[corpus.key].created ? expectFirst[corpus.key].created + 1 : 0 }
+      }[variant.key];
+      if (!want) biFail(`the variant ${variant.key} is one this block does not model`);
+      if (report.firstCount !== want.count || report.firstMerge !== want.merge)
+        biFail(`${corpus.key}/${variant.key}: first wrong count ${report.firstCount}, first wrong merge ${report.firstMerge}; the theorem gives ${want.count} and ${want.merge}`);
+      if ((variant.ok === true) !== (variant.key === "recount" || variant.key === "diff")) biFail(`${variant.key} is marked ok = ${variant.ok}`);
+      biChecks++;
+    }
+  }
+  // Both directions on the data: the theorem has to bite on one text and stay silent on two.
+  if (expectFirst.handout.adjacent !== 0 || expectFirst.story.adjacent !== 0)
+    biFail("A1's example or the story now hits a back-to-back pair; the lab's claim that the neighbour rule stays green there is gone");
+  if (expectFirst.runs.adjacent !== 1) biFail(`hahaha shows the neighbour rule's fault at merge ${expectFirst.runs.adjacent}, the lab's sentences say merge 1`);
+  if (expectFirst.handout.created !== 2) biFail(`the first created pair on A1's example is merged at ${expectFirst.handout.created}, the lab says (e, st) at merge 2`);
+  biChecks += 3;
+  // The exact counts after merge 1 on hahaha, computed here twice: by recounting, and by the
+  // neighbour rule written from its definition.
+  const runsWords = refWords(bi.BPI_CORPORA.find(corpus => corpus.key === "runs")).map(([w, c]) => [[...w], c]);
+  const fresh = refCount(runsWords.map(([t, c]) => [refApply(t, "h", "a"), c]));
+  const neighbour = refCount(runsWords);
+  const book = (x, y, d) => { const k = JSON.stringify([x, y]); neighbour.set(k, (neighbour.get(k) || 0) + d); };
+  for (const [t, c] of runsWords) for (let j = 0; j + 1 < t.length; j++) {
+    if (t[j] !== "h" || t[j + 1] !== "a") continue;
+    book("h", "a", -c);
+    if (j > 0) { book(t[j - 1], "h", -c); book(t[j - 1], "ha", c); }
+    if (j + 2 < t.length) { book("a", t[j + 2], -c); book("ha", t[j + 2], c); }
+    j++;
+  }
+  const at = (map, x, y) => map.get(JSON.stringify([x, y])) || 0;
+  const expectRuns = { ah: [at(fresh, "a", "h"), at(neighbour, "a", "h")], haha: [at(fresh, "ha", "ha"), at(neighbour, "ha", "ha")], aha: [at(fresh, "a", "ha"), at(neighbour, "a", "ha")] };
+  if (JSON.stringify(expectRuns) !== JSON.stringify({ ah: [0, -6], haha: [6, 0], aha: [2, 8] }))
+    biFail(`merge 1 on hahaha gives ${JSON.stringify(expectRuns)}; the check question and the answers quote (a, h) 0 against -6, (ha, ha) 6 against 0, (a, ha) 2 against 8`);
+  const localOne = bi.bpiReport("runs", "local", "1").entry;
+  for (const [x, y, freshValue, labValue] of [["a", "h", 0, -6], ["ha", "ha", 6, 0], ["a", "ha", 2, 8]]) {
+    const key = `${x} ${y}`;
+    if ((localOne.fresh.get(key) || 0) !== freshValue || (localOne.after.get(key) || 0) !== labValue)
+      biFail(`the lab's neighbour variant shows (${x}, ${y}) at ${localOne.after.get(key) || 0} against a recount of ${localOne.fresh.get(key) || 0}; computed here ${labValue} against ${freshValue}`);
+    biChecks++;
+  }
+  // The neighbour variant's second merge is the inflated (a, ha), not a pair that does not exist.
+  const localRun = bi.bpiRun("runs", "local", 2).log.map(entry => entry.pair.join(" "));
+  if (localRun[1] !== "a ha") biFail(`the neighbour variant's second merge on hahaha is ${localRun[1]}; the answers say (a, ha) wins it`);
+  biChecks++;
+
+  // ---- (3) the cost, counted a second time -------------------------------------------------------
+  const pairsIn = state => state.reduce((sum, [t]) => sum + Math.max(0, t.length - 1), 0);
+  const cost = (key, k) => {
+    const ref = references[key], n = Math.min(k, ref.merges.length);
+    let recount = 0, update = pairsIn(ref.states[0]);
+    for (let m = 0; m < n; m++) {
+      recount += pairsIn(ref.states[m]);
+      const [a, b] = ref.merges[m];
+      for (const [t] of ref.states[m]) {
+        const merged = refApply(t, a, b);
+        if (merged.length !== t.length) update += (t.length - 1) + (merged.length - 1);
+      }
+    }
+    return { recount, update };
+  };
+  const costs = {};
+  for (const corpus of bi.BPI_CORPORA) for (const step of bi.BPI_STEPS) {
+    const want = cost(corpus.key, step.n), report = bi.bpiReport(corpus.key, "diff", step.key);
+    if (report.recountWork !== want.recount || report.diffWork !== want.update)
+      biFail(`${corpus.key} at merge ${step.n}: the lab counts ${report.recountWork} against ${report.diffWork}, counted here ${want.recount} against ${want.update}`);
+    costs[`${corpus.key}:${step.n}`] = want;
+    biChecks++;
+  }
+  const handoutCost = costs["handout:12"], storyCost = costs["story:12"];
+  if (JSON.stringify([handoutCost.recount, handoutCost.update, storyCost.recount, storyCost.update]) !== JSON.stringify([88, 86, 621, 129]))
+    biFail(`the cost at merge 12 is ${handoutCost.recount}/${handoutCost.update} and ${storyCost.recount}/${storyCost.update}; the prose quotes 88/86 and 621/129`);
+  const ratio = c => (c.recount / c.update).toFixed(2);
+  if (ratio(handoutCost) !== "1.02" || ratio(storyCost) !== "4.81") biFail(`the ratios are ${ratio(handoutCost)} and ${ratio(storyCost)}; check question 3 quotes 1.02 and 4.81`);
+  // A1 §2.5, problem (train_bpe_tinystories): vocabulary 10,000 with the special token <|endoftext|>,
+  // on top of the 256 byte values.
+  const a1Merges = 10000 - 256 - 1;
+  if (bi.BPI_A1_VOCAB - bi.BPI_A1_BYTES - bi.BPI_A1_SPECIAL !== a1Merges || a1Merges !== 9743)
+    biFail("A1's TinyStories run has 10,000 - 256 - 1 = 9,743 merges");
+  biChecks += 3;
+
+  // ---- (4) screen, prose, keys and wiring --------------------------------------------------------
+  const screen = state => bi.bpiStageMarkup(state);
+  const must = (state, needle, why) => { if (!screen(state).includes(needle)) biFail(`${why} -- "${needle}" is missing at ${JSON.stringify(state)}`); biChecks++; };
+  must({ bpiCorpus: "handout", bpiVariant: "recount", bpiStep: "12" }, `<strong data-bpiref="1">${A1_MERGES.join(" · ")}</strong>`, "the reference has to print A1's twelve merges");
+  must({ bpiCorpus: "handout", bpiVariant: "local", bpiStep: "12" }, "Auf diesem Text unsichtbar.", "the neighbour rule has to read as invisible on A1's example");
+  must({ bpiCorpus: "runs", bpiVariant: "local", bpiStep: "1" }, '<strong data-bpipair="a h">8 → -6 · neu gezählt 0 ✗</strong>', "merge 1 on hahaha has to show (a, h) at -6 against a recount of 0");
+  must({ bpiCorpus: "runs", bpiVariant: "local", bpiStep: "1" }, '<strong data-bpipair="ha ha">0 → 0 · neu gezählt 6 ✗</strong>', "and (ha, ha) at 0 against 6");
+  must({ bpiCorpus: "runs", bpiVariant: "local", bpiStep: "1" }, '<strong data-bpipair="a ha">0 → 8 · neu gezählt 2 ✗</strong>', "and (a, ha) at 8 against 2");
+  must({ bpiCorpus: "runs", bpiVariant: "diff", bpiStep: "1" }, '<strong data-bpipair="a h">8 → 0 · neu gezählt 0 ✓</strong>', "the full-word rule has to land on the recount");
+  must({ bpiCorpus: "handout", bpiVariant: "stale", bpiStep: "2" }, '<strong data-bpihit="1">2 · 0</strong>', "the stale index has to touch none of the two words that hold (e, st)");
+  must({ bpiCorpus: "handout", bpiVariant: "diff", bpiStep: "12" }, '<strong data-bpirecount="1">88</strong>', "the recount on A1's example costs 88");
+  must({ bpiCorpus: "handout", bpiVariant: "diff", bpiStep: "12" }, '<strong data-bpidiff="1">16 + 70 = 86</strong>', "the update on A1's example costs 16 + 70");
+  must({ bpiCorpus: "story", bpiVariant: "diff", bpiStep: "12" }, '<strong data-bpiratio="1">4.81</strong>', "the story's factor is 4.81");
+  must({ bpiCorpus: "handout", bpiVariant: "diff", bpiStep: "12" }, '<strong data-bpiratio="1">1.02</strong>', "A1's example's factor is 1.02");
+  must({ bpiCorpus: "story", bpiVariant: "recount", bpiStep: "12" }, '<strong data-bpia1="1">10,000 − 256 − 1 = 9,743</strong>', "the A1 merge count has to be on the screen");
+  must({ bpiCorpus: "runs", bpiVariant: "recount", bpiStep: "12" }, "Danach gibt es kein Paar mehr", "hahaha runs out after five merges, and the screen has to say so");
+  // The verdict box changes with the corpus and not only with the variant.
+  if (screen({ bpiCorpus: "story", bpiVariant: "local", bpiStep: "1" }).includes("Auf diesem Text sichtbar.")) biFail("the neighbour rule reads as visible on the story");
+  if (!screen({ bpiCorpus: "runs", bpiVariant: "local", bpiStep: "1" }).includes("Erste falsche Zählung nach Merge 1.")) biFail("the neighbour rule's first wrong count on hahaha is not on the screen");
+  biChecks += 2;
+  // Prose, German and English: every figure the sentences quote was computed above.
+  const deLab = base.labs.find(lab => lab.id === "bpe-incremental"), enLab = pack.labs["bpe-incremental"];
+  if (!deLab || !enLab) biFail("the lab card is missing in one language");
+  const deNum = text => text.replace(/(\d)\.(\d)/gu, "$1,$2");
+  const prosePins = [
+    ["transferAnswer", "88 Zähler-Updates gegen 86", "88 counter updates against 86"],
+    ["transferAnswer", "621 gegen 129", "621 against 129"],
+    ["transferAnswer", "(a, h) bei −6 statt 0", "(a, h) ends at −6 instead of 0"],
+    ["transferAnswer", "(ha, ha) bleibt bei 0 statt 6", "(ha, ha) stays at 0 instead of 6"],
+    ["transferAnswer", "(a, ha) wächst auf 8 statt 2", "(a, ha) grows to 8 instead of 2"],
+    ["transferAnswer", "10.000 − 256 − 1 = 9.743", "10,000 − 256 − 1 = 9,743"],
+    ["transferAnswer", "schon beim dritten Merge", "already at the third merge"],
+    ["observe", `${deNum(ratio(handoutCost))} gegen ${deNum(ratio(storyCost))}`, `${ratio(handoutCost)} against ${ratio(storyCost)}`]
+  ];
+  for (const [field, de, en] of prosePins) {
+    if (!String(deLab[field]).includes(de)) biFail(`the German ${field} no longer says "${de}"`);
+    if (!String(enLab[field]).includes(en)) biFail(`the English ${field} no longer says "${en}"`);
+    biChecks += 2;
+  }
+  // The keyed answers: the success branch, the restore presets and the panel's options agree.
+  const checkFn = sliceDeclaration(source, "checkBpeIncremental");
+  const keyed = checkFn.match(/delta==="(\w+)"&&blind==="(\w+)"&&cost==="(\w+)"/u);
+  if (!keyed) biFail("the success condition of the short check is gone");
+  const [, keyDelta, keyBlind, keyCost] = keyed;
+  if (keyDelta !== "diff" || keyBlind !== "noRun" || keyCost !== "share") biFail(`the keyed answers are ${keyDelta}/${keyBlind}/${keyCost}`);
+  if (!source.includes(`"bpe-incremental":{bpiCheckDelta:"${keyDelta}",bpiCheckBlind:"${keyBlind}",bpiCheckCost:"${keyCost}"}`)) biFail("the restore presets disagree with the success condition");
+  const panel = source.slice(source.indexOf('if(id==="bpe-incremental") return'), source.indexOf('if(id==="bpe-encode") return'));
+  const option = (value, text) => { if (!panel.includes(`<option value="${value}">${text}`)) biFail(`the keyed option ${value} no longer starts "${text}"`); biChecks++; };
+  option(keyDelta, "Neu gezählt (a, h) 0 und (ha, ha) 6; die Nachbar-Variante kommt auf −6 und 0");
+  option(keyBlind, "Weil keiner seiner zwölf Merges ein Paar trifft, das zweimal direkt hintereinander");
+  option(keyCost, "Weil Nachführen nur die Wörter bezahlt, die das gemergte Paar enthalten");
+  if (!panel.includes(`auf dem Handout-Beispiel bei ${deNum(ratio(handoutCost))} und auf der Geschichte bei ${deNum(ratio(storyCost))}`)) biFail("check question 3 no longer quotes the two computed factors");
+  const q3en = pack.ui["3. Bei Merge 12 steht „neu zählen ÷ nachführen“ auf dem Handout-Beispiel bei 1,02 und auf der Geschichte bei 4,81. Warum?"];
+  if (typeof q3en !== "string" || !q3en.includes(`${ratio(handoutCost)} on the handout example and at ${ratio(storyCost)} on the story`)) biFail("the English check question 3 lost its two factors");
+  if (!sliceDeclaration(source, "OBJECTIVE_LAB_IDS").includes('"bpe-incremental"')) biFail("the lab is not an objective lab, so its check never counts");
+  if (!source.includes('if(id==="bpe-incremental"){updateBpeIncremental();document.getElementById("bpiCheckResult").innerHTML=bpeIncrementalSuccessMarkup()}')) biFail("a passed check is not restored on the next visit");
+  biChecks += 4;
+  // Reachable from where the reader needs it: the station of train_bpe, lecture 1, the module,
+  // A1's tokenizer mission in both languages, and the concept page that drilled the single case.
+  const QP = readConstant("QUICK_PATH"), station = QP.stations.find(item => item.id === "a1-bpe");
+  if (!station.labs.includes("bpe-incremental")) biFail("the regular-path station a1-bpe does not offer the lab");
+  const question = station.checks.find(check => (check.go || [])[1] === "bpe-incremental");
+  if (!question || !(question.covers || []).includes("train_bpe")) biFail("no quick-check question of a1-bpe leads to the lab and covers train_bpe");
+  if (!/h,a,h,a,h,a/u.test(question.q.de) || !/h,a,h,a,h,a/u.test(question.q.en)) biFail("the quick-check question no longer names the word it is about");
+  if (!/schon ha/u.test(question.opts[question.a].de) || !/already ha/u.test(question.opts[question.a].en)) biFail("the keyed quick-check answer is not the one that reads the neighbour after the merge");
+  if (!(base.lectureGuides.l01.labs || []).includes("bpe-incremental")) biFail("lecture 1, which trains BPE, does not carry the lab");
+  if (!(base.modules.find(item => item.id === "tokenization")?.labs || []).includes("bpe-incremental")) biFail("the tokenization module does not carry the lab");
+  const mission = lang => (lang === "de" ? base.assignments : Object.values(pack.assignments)).flatMap(a => a.missions || []).find(m => m.id === "text-tokenizer");
+  for (const lang of ["de", "en"]) if (!(mission(lang)?.labs || []).includes("bpe-incremental")) biFail(`A1's text-tokenizer mission does not list the lab in ${lang}`);
+  const concept = base.concepts.find(item => item.id === "bpe"), enConcept = pack.concepts.bpe;
+  if (!concept.answers[1].includes("h,a,h,a,h,a") || !concept.answers[1].includes(`„${deLab.title.split(":")[0]}“`)) biFail("the concept's answer on L, A, B, R does not show the back-to-back case or name the lab");
+  if (!enConcept.answers[1].includes("h,a,h,a,h,a") || !enConcept.answers[1].includes(`“${enLab.title.split(":")[0]}”`)) biFail("the English concept answer does not show the back-to-back case or name the lab");
+  // The pitfall's claim, run here: an unescaped <|endoftext|> is the alternation <, endoftext, >,
+  // so the split cuts at each of the three and leaves both bars standing as text. JavaScript's
+  // alternation reads the pattern the way Python's re does.
+  if (JSON.stringify("a<|endoftext|>b".split(new RegExp("<|endoftext|>"))) !== JSON.stringify(["a", "|", "|", "b"]))
+    biFail("an unescaped <|endoftext|> no longer splits into a, |, |, b -- the pitfall's sentence about the two bars is unchecked");
+  const dePitfall = concept.pitfalls.find(item => item.includes("re.escape")) || "", enPitfall = enConcept.pitfalls.find(item => item.includes("re.escape")) || "";
+  for (const [text, pins, lang] of [
+    [dePitfall, ["<|endoftext|> enthält |", "die beiden | bleiben als Text stehen", "verlangt in §2.5 deshalb re.escape für jedes Sondertoken"], "German"],
+    [enPitfall, ["<|endoftext|> contains |", "the two | stay behind as text", "asks for re.escape on every Special Token in §2.5"], "English"]
+  ]) for (const pin of pins) if (!text.includes(pin)) biFail(`the ${lang} re.escape pitfall no longer says "${pin}"`);
+  biChecks += 15;
+
+  // ---- (5) fixtures that have to be caught -------------------------------------------------------
+  const minTie = (x, y) => (x[0] !== y[0] ? x[0] < y[0] : x[1] < y[1]);
+  if (sameMerges(refTrain(A1_WORDS, 12, minTie), A1_MERGES)) biFail("fixture: a min tie-break reproduces A1's merges, so the handout comparison cannot see a tie-break");
+  if (!adjacentRun([..."hahaha"], "h", "a")) biFail("fixture: the adjacency detector misses hahaha");
+  if (adjacentRun([..."aaa"], "a", "a")) biFail("fixture: the adjacency detector flags aaa, where the scan takes one occurrence and the neighbour rule is exact");
+  if (!adjacentRun([..."aaaa"], "a", "a")) biFail("fixture: the adjacency detector misses aaaa");
+  biChecks += 4;
+  console.log(`bpe incremental OK: ${biChecks} checks -- a reference trainer reproduces A1's eleven printed counts and twelve merges and the lab's recount on all three texts; the neighbour rule fails exactly at the first back-to-back pair (merge ${expectFirst.runs.adjacent} on hahaha, never on A1's example or the story), the stale index repeats the first created pair, the cost counted a second time (${handoutCost.recount}/${handoutCost.update} and ${storyCost.recount}/${storyCost.update}) and every quoted figure, key and link in place`);
 }
