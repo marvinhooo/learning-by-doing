@@ -2474,3 +2474,20 @@
 - **Verteilte Suite:** Der volle Lauf dauert am Stueck rund 6 Minuten. In unabhaengige Teile zerlegt (jeder Block
   mit genau den Anweisungen, die er braucht) sind es mit sechs Prozessen unter 3 Minuten bei gleichem Urteil. Die
   gedruckten Zaehler gelten dann je Teil; vor einem Push zaehlt der Lauf am Stueck, denn ihn fuehrt auch GitHub aus.
+
+## Die Nachbar-Regel beim BPE-Nachfuehren und A1s blindes Beispiel (v182)
+
+- A1 §2.5 nennt das Nachfuehren der Paarzaehlungen, rechnet es aber nicht vor. Die Kurzform „(L,A) und (B,R) ab,
+  (L,AB) und (AB,R) dazu“ mit L und R aus dem **alten** Wort ist genau dann falsch, wenn ein Wort das gemergte Paar
+  zweimal direkt hintereinander enthaelt (Fundstellen j und j + 2 im Scan von links): hahaha nach (h, a) gibt
+  (a, h) −6 statt 0, (ha, ha) 0 statt 6, (a, ha) 8 statt 2, und Merge 2 wird (a, ha). „aaa“ ist exakt, „aaaa“ nicht.
+  A1s bpe_example trifft in zwoelf Merges nie ein solches Wort, seine Tests bleiben also gruen. Sicher ist: fuer
+  jedes betroffene Wort alle alten Paare ab, alle neuen dazu. Ein Index, der neue Paare nie aufnimmt, wiederholt
+  auf A1s Beispiel Merge 3. Lab `bpe-incremental`, Waechter `bpe incremental`.
+- **Verdrahtung, die erst die Suite zeigt:** `declarationStart`/`sliceDeclaration` lesen nur eine Konstante je
+  `const` (`const A=1,B=2` ist fuer den Render-Sweep unsichtbar: „no declaration for B“). Eine neue Kurzcheck-Frage
+  einer Station braucht in `quick path` je einen Eintrag in `QP_KEYS` (Phrase nur in der richtigen Option) und
+  `QP_ANCHORS` (Satz auf der Zielseite, DE und EN) **an ihrem Index**, sonst meldet der Guard die Nachbarfrage.
+- Mutationstest-Lehre: Ein Stolperstein, der nur ueber ein Stichwort (`re.escape`) verankert ist, laesst seine
+  Begruendung und Quellenangabe frei; die tragenden Satzteile pinnen und die Behauptung selbst ausfuehren
+  (`"a<|endoftext|>b".split(/<|endoftext|>/)` gibt a, |, |, b).
