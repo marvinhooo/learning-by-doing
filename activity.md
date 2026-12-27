@@ -1,6 +1,40 @@
 # Activity
 
-Iteration Counter: 82
+Iteration Counter: 83
+
+## Inhalt - 2026-12-27 - train_bpe schnell machen: welche Zaehlungen ein Merge aendert (v182, geplanter Run)
+
+- Status: lokal auf Branch `claude/jolly-antonelli-ab7e23` (Fast-Forward von `claude/merge-lernkette`, v181),
+  **nicht gepusht**. Geplanter Lauf, Zaehler 82 -> 83.
+- Luecke: A1 §2.5 widmet dem schnellen Merge-Schritt („Optimizing the merging step“: Paarzaehlungen indexieren und
+  nachfuehren statt neu zaehlen) und dem Abtrennen der Special Tokens (`re.split` mit `re.escape`) je einen eigenen
+  Absatz. In der App stand dazu ein Halbsatz (`re.escape` 0 Treffer). Die Konzeptseite `bpe` uebte das Nachfuehren
+  nur am Einzelfall L, A, B, R - genau dort stimmt die Nachbar-Regel, die bei zwei direkt benachbarten Fundstellen
+  falsch zaehlt.
+- Neues Lab `bpe-incremental` („train_bpe schnell machen“, 77. Lab): drei Texte (A1s bpe_example, eine kleine
+  Geschichte mit 24 Woertern, „hahaha“), vier Varianten (Neuzaehlung, richtig nachfuehren, Nachbar-Regel aus dem
+  alten Wort, Index nur am Anfang gebaut), zwoelf Merges. Befunde: Die Referenz liefert genau A1s zwoelf Merges.
+  Die Nachbar-Regel bleibt auf A1s Beispiel und der Geschichte unsichtbar und zaehlt auf hahaha schon nach Merge 1
+  falsch ((a, h) bei −6 statt 0), Merge 2 waehlt dann (a, ha). Der veraltete Index wiederholt auf jedem Text einen
+  Merge, auf A1s Beispiel bei Merge 3. Kosten bei Merge 12: 88 gegen 16 + 70 = 86 auf A1s Beispiel (1,02),
+  621 gegen 129 auf der Geschichte (4,81); A1s TinyStories-Lauf braucht 10.000 − 256 − 1 = 9.743 Merges.
+  Drei Kurzcheck-Fragen, Wiederherstellung nach Neuladen.
+- Eingebunden: Station `a1-bpe` des regulaeren Pfads (Lab und neue dritte Kurzcheck-Frage zum linken Nachbarn),
+  Lecture 1, Modul Tokenisierung, A1-Mission `text-tokenizer` (DE/EN). Konzept `bpe`: Antwort zu L, A, B, R nennt
+  den Fall h,a,h,a,h,a und das Lab; neuer Stolperstein zu `re.split` ohne `re.escape` (`<|endoftext|>` wird an <,
+  endoftext und > getrennt, die beiden | bleiben stehen).
+- Waechter: neuer Block `bpe incremental` (123 Pruefungen) mit eigenem Referenz-Trainer gegen A1s gedruckte
+  Zaehlungen und Merges, dem Blindheitssatz in beiden Richtungen, einer zweiten Kostenzaehlung, Bildschirm, Prosa,
+  Schluesseln und Verdrahtung in beiden Sprachen, dazu ein Eintrag im Render-Sweep (144 Zustaende) und Schluessel
+  und Anker der neuen Kurzcheck-Frage in `quick path`. Mutationstest mit schlanker Suite: 40 von 40 gefangen,
+  0 entkommen, 0 inert, Kontrolle vorher und nachher gruen. Zwei Luecken fand erst der Mutationstest: der
+  Stolperstein war nur ueber das Wort `re.escape` verankert (jetzt drei Satzteile je Sprache und der Split selbst
+  als Fixture), und zwei Mutanten zielten auf Text, der so nicht dastand.
+- Gefixt unterwegs: „A1 §2.5“ im Konzepttext ohne Ausschreibung (Abkuerzungsvertrag), drei Konstanten in einer
+  `const`-Zeile (die Suite liest nur eine je Deklaration).
+- Browser (file://, Deutsch): Lab rendert, hahaha/Nachbar-Regel/Merge 1 zeigt die erwarteten Zeilen, Kurzcheck
+  falsch und richtig, Neuladen behaelt Ergebnis und Antworten; Speicher danach auf den Stand vor dem Test gesetzt.
+- Cache-Bump auf **v182** (sw.js zweimal, index.html, README).
 
 ## UI und Lerntexte - 2026-12-23 - Etappen und regulaerer Pfad einfach, mit Bild und Beispiel (v181)
 
