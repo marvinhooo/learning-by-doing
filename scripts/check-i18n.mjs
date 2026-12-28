@@ -21821,7 +21821,8 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
     if (stations.length !== QP.stations.length) qpFail(`${locale}: ${stations.length} stations rendered instead of ${QP.stations.length}`);
     for (const [index, station] of QP.stations.entries()) {
       // The task stands there as steps: put together again they are the whole task, in both languages.
-      const steps = [...cut(blank, index).split('<h3 class="quick-step">')[2].matchAll(/<li>([\s\S]*?)<\/li>/g)].map(hit => hit[1]), whole = station.task[locale].replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      // A hand exercise below the steps (v183, block `hand bpe key`) has lists of its own and is cut off.
+      const steps = [...cut(blank, index).split('<h3 class="quick-step">')[2].split('<div class="qp-hand"')[0].matchAll(/<li>([\s\S]*?)<\/li>/g)].map(hit => hit[1]), whole = station.task[locale].replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
       if (steps.length ? steps.join(" ") !== whole : !cut(blank, index).includes(`<p>${whole}</p>`)) qpFail(`${locale}: the steps of ${station.id} are not its whole task`);
       for (const field of ["title", "gain", "cut"]) {
         const own = station[field][locale].replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -43534,4 +43535,253 @@ function svAudit(id, markup, locale, calculate = svStations[id], block = "shortc
   if (!adjacentRun([..."aaaa"], "a", "a")) biFail("fixture: the adjacency detector misses aaaa");
   biChecks += 4;
   console.log(`bpe incremental OK: ${biChecks} checks -- a reference trainer reproduces A1's eleven printed counts and twelve merges and the lab's recount on all three texts; the neighbour rule fails exactly at the first back-to-back pair (merge ${expectFirst.runs.adjacent} on hahaha, never on A1's example or the story), the stale index repeats the first created pair, the cost counted a second time (${handoutCost.recount}/${handoutCost.update} and ${storyCost.recount}/${storyCost.update}) and every quoted figure, key and link in place`);
+}
+
+// ---- hand bpe key: the two merges station a1-bpe asks for on paper, and a key that names the mistake (v183) ----
+// The station's task said "compute two BPE merges on a tiny corpus by hand, including a tie and a
+// special-token boundary" and named no corpus and no answer, so nobody could check their paper. Since
+// v183 it prints a corpus and a key the page computes. The corpus is chosen so that each tied pair at
+// merge 1 belongs to a different reading of A1 §2.5, and the candidates for merge 2 to two more: a wrong
+// answer names its own mistake. This block holds that on routes that share nothing with the app's code:
+//   (1) a reference written here on real UTF-8 bytes and Python's tuple order, with A1's regex and its
+//       split on the special token typed from the handout, against the app's two merges and every
+//       mistake: each reading lands on its own pair, and the four tied pairs are exactly the key and
+//       the three merge-1 mistakes, so no tied pair goes unexplained;
+//   (2) every number and pair the prose states, from the reference;
+//   (3) the lab the page sends the reader to, run on the corpus: it must give the same two merges;
+//   (4) the page through the full app in both languages: both tables row by row, the winner marked
+//       once and on the right pair, the five diagnoses, the merges list, the lab button;
+//   (5) fixtures that must be caught: a winner marked on the wrong row, a non-ASCII corpus.
+{
+  const hbFail = message => { throw new Error(`hand bpe key: ${message}`); };
+  let hbChecks = 0;
+  const hb = renderApi(["QP_BPE_SPECIAL", "QP_BPE_TEXT", "QP_BPE_PATTERN", "QP_BPE_MISTAKES", "qpBpeWords", "qpBpeCounts", "qpBpeGreater", "qpBpeBest", "qpBpeApply", "qpBpeRun"], {});
+
+  // ---- (1) a reference on bytes ------------------------------------------------------------------
+  // A1 §2.4, PAT, and §2.5 "Removing special tokens before pre-tokenization", typed from the handout.
+  const A1_PAT = /'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu;
+  const SPECIAL = "<|endoftext|>";
+  if (hb.QP_BPE_SPECIAL !== SPECIAL) hbFail(`the special token is ${hb.QP_BPE_SPECIAL}, A1's is ${SPECIAL}`);
+  const text = hb.QP_BPE_TEXT;
+  const isAscii = value => [...value].every(c => c.charCodeAt(0) < 128);
+  if (!isAscii(text)) hbFail("the corpus is no longer ASCII, so the page's one character = one byte no longer holds");
+  if (text.split(SPECIAL).length !== 2) hbFail("the corpus should hold exactly one special token between two documents");
+  hbChecks += 3;
+  const enc = new TextEncoder();
+  const bytesKey = bytes => [...bytes].join(",");
+  const cmpBytes = (x, y) => { for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i] - y[i]; return x.length - y.length; };
+  const cmpPair = (p, q) => cmpBytes(p[0], q[0]) || cmpBytes(p[1], q[1]);
+  const refWords = mode => {
+    const docs = mode === "split" ? text.split(SPECIAL) : mode === "delete" ? [text.split(SPECIAL).join("")] : [text];
+    const out = [];
+    for (const doc of docs) for (const piece of doc.match(A1_PAT) || []) {
+      const hit = out.find(word => word.piece === piece);
+      if (hit) hit.n++; else out.push({ piece, n: 1, tokens: [...enc.encode(piece)].map(b => Uint8Array.of(b)) });
+    }
+    return out;
+  };
+  const refCount = words => {
+    const map = new Map();
+    for (const { tokens, n } of words) for (let i = 0; i + 1 < tokens.length; i++) {
+      const key = `${bytesKey(tokens[i])}|${bytesKey(tokens[i + 1])}`;
+      if (!map.has(key)) map.set(key, { pair: [tokens[i], tokens[i + 1]], n: 0 });
+      map.get(key).n += n;
+    }
+    return [...map.values()];
+  };
+  // Python: max(counts.items(), key=lambda kv: (kv[1], kv[0])) for A1, min over the pair for "min",
+  // and max(counts, key=counts.get) -- the first maximal key in insertion order -- for "first".
+  const refBest = (counts, rule) => {
+    const top = Math.max(...counts.map(c => c.n)), tied = counts.filter(c => c.n === top);
+    if (rule === "first") return tied[0];
+    return tied.reduce((best, c) => ((rule === "min" ? cmpPair(c.pair, best.pair) < 0 : cmpPair(c.pair, best.pair) > 0) ? c : best));
+  };
+  const refMerge = (tokens, [a, b]) => {
+    const out = [];
+    for (let i = 0; i < tokens.length; i++) {
+      if (i + 1 < tokens.length && cmpBytes(tokens[i], a) === 0 && cmpBytes(tokens[i + 1], b) === 0) { out.push(Uint8Array.of(...a, ...b)); i++; } else out.push(tokens[i]);
+    }
+    return out;
+  };
+  const refRun = (mode = "split", rule = "a1", stale = false) => {
+    const words = refWords(mode), before = refCount(words), first = refBest(before, rule);
+    const middle = words.map(w => ({ ...w, tokens: refMerge(w.tokens, first.pair) }));
+    const after = stale ? before.filter(c => c !== first) : refCount(middle), second = refBest(after, rule);
+    return { words, before, first, middle, after, second, end: middle.map(w => ({ ...w, tokens: refMerge(w.tokens, second.pair) })) };
+  };
+  const dec = bytes => new TextDecoder().decode(bytes);
+  const name = pair => `(${pair.map(t => (typeof t === "string" ? t : dec(t)).replaceAll(" ", "␠")).join(", ")})`;
+  const ref = refRun();
+  const app = hb.qpBpeRun();
+  if (name(app.first.pair) !== name(ref.first.pair) || name(app.second.pair) !== name(ref.second.pair))
+    hbFail(`the page's key merges ${name(app.first.pair)}, ${name(app.second.pair)}; A1's rule on bytes gives ${name(ref.first.pair)}, ${name(ref.second.pair)}`);
+  if (app.first.n !== ref.first.n || app.second.n !== ref.second.n) hbFail(`the winning counts are ${app.first.n}/${app.second.n}, the reference ${ref.first.n}/${ref.second.n}`);
+  hbChecks += 2;
+  const tied = ref.before.filter(c => c.n === ref.first.n);
+  if (tied.length < 3) hbFail(`only ${tied.length} pairs tie at merge 1; the exercise promises a tie that names three mistakes`);
+  const readings = { a1: ref };
+  const answers = { 1: new Map([[name(ref.first.pair), "key"]]), 2: new Map([[name(ref.second.pair), "key"]]) };
+  for (const item of hb.QP_BPE_MISTAKES) {
+    const [mode, rule, stale] = item.run;
+    const mine = refRun(mode, rule, Boolean(stale)), theirs = hb.qpBpeRun(mode, rule, Boolean(stale));
+    const label = item.run.join("/");
+    const pick = run => (item.merge === 1 ? run.first : run.second).pair;
+    if (name(pick(mine)) !== name(pick(theirs))) hbFail(`${label}: the page says merge ${item.merge} = ${name(pick(theirs))}, the reference ${name(pick(mine))}`);
+    if (item.merge === 2 && name(mine.first.pair) !== name(ref.first.pair)) hbFail(`${label}: a merge-2 diagnosis needs the right merge 1, this reading already makes ${name(mine.first.pair)}`);
+    if (item.merge === 1 && name(mine.first.pair) === name(ref.first.pair)) hbFail(`${label}: this reading makes the right merge 1, so it cannot be diagnosed there`);
+    const seen = answers[item.merge];
+    if (seen.has(name(pick(mine)))) hbFail(`${label}: merge ${item.merge} = ${name(pick(mine))} is already ${seen.get(name(pick(mine)))}, so the key cannot tell the two apart`);
+    seen.set(name(pick(mine)), label);
+    readings[label] = mine;
+    hbChecks += 4;
+  }
+  const tiedNames = new Set(tied.map(c => name(c.pair)));
+  if ([...answers[1].keys()].some(n => !tiedNames.has(n)) || answers[1].size !== tiedNames.size)
+    hbFail(`merge 1 explains ${[...answers[1].keys()].join(" ")} while the tied pairs are ${[...tiedNames].join(" ")}: every tied pair should be the key or a named mistake`);
+  if (answers[2].size !== 3) hbFail(`merge 2 should name the key and two mistakes, it names ${answers[2].size}`);
+  hbChecks += 2;
+
+  // ---- (2) the prose, number by number -----------------------------------------------------------
+  const firstBytes = new Set(tied.map(c => c.pair[0][0]));
+  if (firstBytes.size !== tied.length) hbFail("the page says A1 compares the tied pairs by their first byte, but two of them share it");
+  const after = (run, pair) => run.after.find(c => name(c.pair) === pair)?.n || 0, before = (run, pair) => run.before.find(c => name(c.pair) === pair)?.n || 0;
+  const top2 = ref.after.filter(c => c.n === ref.second.n);
+  if (top2.length !== 1) hbFail(`the page says ${name(ref.second.pair)} leads merge 2 alone, ${top2.length} pairs share the top`);
+  const del = readings["delete/a1"], keep = readings["keep/a1"], stale = readings["split/a1/true"], minRun = readings["split/min"];
+  if (!del || !keep || !stale || !minRun) hbFail("one of the five readings the prose names is no longer in QP_BPE_MISTAKES");
+  // Every number and word the five reasons state, built from the reference instead of typed.
+  const docs = text.split(SPECIAL).map(doc => doc.match(A1_PAT));
+  const lastWord = docs[0].at(-1).trim(), firstWord = docs[1][0].trim();
+  const glued = del.words.find(w => !ref.words.some(v => v.piece === w.piece) && w.piece.includes(lastWord + firstWord));
+  if (!glued) hbFail(`deleting the special token no longer glues ${lastWord} and ${firstWord} into one pre-token`);
+  const ORD = { 2: ["zweites", "second"], 3: ["drittes", "third"], 4: ["viertes", "fourth"] };
+  const teKeep = after(keep, "(t, e)"), teKey = after(ref, "(t, e)");
+  if (teKeep !== teKey + 1 || teKeep !== after(keep, "(a, t)") || name(keep.second.pair) !== "(t, e)" || !ORD[teKeep])
+    hbFail(`keeping the special token as text should add one (t, e) (${teKey} -> ${teKeep}), tie it with (a, t) (${after(keep, "(a, t)")}) and take it`);
+  const spaceByte = `0x${enc.encode(" ")[0].toString(16)}`;
+  if (!name(minRun.first.pair).startsWith("(␠,")) hbFail("the min reading no longer lands on the space pair the prose explains with the space byte");
+  const WHY = {
+    "split/first": [["max(counts, key=counts.get)"], ["max(counts, key=counts.get)"]],
+    "delete/a1": [[`kleben ${lastWord} und ${firstWord} zu einem Pre-Token ${glued.piece.replaceAll(" ", "␠")} zusammen`, `hebt (a, t) auf ${before(del, "(a, t)")}`],
+      [`${lastWord} and ${firstWord} stick together as one pre-token ${glued.piece.replaceAll(" ", "␠")}`, `lifts (a, t) to ${before(del, "(a, t)")}`]],
+    "split/min": [[`Byte ${spaceByte}`], [`byte ${spaceByte}`]],
+    "keep/a1": [[`ein ${ORD[teKeep][0]} (t, e)`, "im Gleichstand mit (a, t)"], [`a ${ORD[teKeep][1]} (t, e)`, "in the tie with (a, t)"]],
+    "split/a1/true": [[`Nach dem Merge von ${name(ref.first.pair)}`, `fällt ${name(stale.second.pair)} von ${before(ref, name(stale.second.pair))} auf ${after(ref, name(stale.second.pair))}`],
+      [`After merging ${name(ref.first.pair)}`, `${name(stale.second.pair)} drops from ${before(ref, name(stale.second.pair))} to ${after(ref, name(stale.second.pair))}`]]
+  };
+  for (const item of hb.QP_BPE_MISTAKES) {
+    const anchors = WHY[item.run.join("/")];
+    if (!anchors) hbFail(`${item.run.join("/")}: a reading without anchored reasons`);
+    anchors.forEach((list, i) => { for (const phrase of list) if (!item.why[["de", "en"][i]].includes(phrase)) hbFail(`${item.run.join("/")} (${["de", "en"][i]}): the reason no longer says "${phrase}"`); });
+    hbChecks += anchors[0].length + anchors[1].length;
+  }
+  // The pre-token sentence: the same word with and without its space, and one pre-token that counts twice.
+  const twice = ref.words.filter(w => w.n === 2);
+  if (!ref.words.some(w => w.piece === lastWord) || !ref.words.some(w => w.piece === ` ${lastWord}`)) hbFail(`the corpus no longer holds both ${lastWord} and ␠${lastWord}`);
+  if (twice.length !== 1 || ref.words.some(w => w.n > 2)) hbFail("the prose names exactly one pre-token that occurs twice");
+  hbChecks += 5;
+  // Only pairs that touched the merged pair change -- the sentence above table 2.
+  const touched = new Set();
+  for (const w of ref.words) for (let i = 0; i + 1 < w.tokens.length; i++)
+    if (cmpBytes(w.tokens[i], ref.first.pair[0]) === 0 && cmpBytes(w.tokens[i + 1], ref.first.pair[1]) === 0)
+      for (const j of [i - 1, i, i + 1]) if (j >= 0 && j + 1 < w.tokens.length) touched.add(name([w.tokens[j], w.tokens[j + 1]]));
+  for (const c of ref.before) if (after(ref, name(c.pair)) !== c.n && !touched.has(name(c.pair))) hbFail(`${name(c.pair)} changes at merge 1 without touching ${name(ref.first.pair)}`);
+  hbChecks++;
+
+  // ---- (3) the lab the page sends the reader to --------------------------------------------------
+  const labState = { bpeLabState: null };
+  const lab = renderApi(["bpePretokens", "bpePairs"], labState);
+  labState.bpeLabState = { words: lab.bpePretokens(text, true).map(item => ({ ...item, tokens: item.special ? [item.piece] : [...enc.encode(item.piece)].map(b => b.toString(16).padStart(2, "0")) })) };
+  const labMerges = [];
+  for (let step = 0; step < 2; step++) {
+    const [key] = lab.bpePairs()[0];
+    const [a, b] = key.split("¦");
+    labMerges.push(`(${[a, b].map(t => t.split("·").map(h => String.fromCharCode(parseInt(h, 16))).join("").replaceAll(" ", "␠")).join(", ")})`);
+    labState.bpeLabState.words = labState.bpeLabState.words.map(w => {
+      if (w.special) return w;
+      const out = [];
+      for (let i = 0; i < w.tokens.length; i++) { if (i + 1 < w.tokens.length && w.tokens[i] === a && w.tokens[i + 1] === b) { out.push(`${a}·${b}`); i++; } else out.push(w.tokens[i]); }
+      return { ...w, tokens: out };
+    });
+  }
+  if (labMerges.join(" ") !== `${name(ref.first.pair)} ${name(ref.second.pair)}`) hbFail(`the page tells the reader to check in the lab, which merges ${labMerges.join(", ")}`);
+  hbChecks++;
+
+  // The legend names two colours; they are the ones the stylesheet gives the two row classes.
+  const handCss = source.slice(source.indexOf("<style>"), source.indexOf("</style>"));
+  if (!/\.qp-hand-table \.is-win td \{ background: var\(--accent-soft\);/.test(handCss) || !/\.qp-hand-table \.is-changed td \{ background: var\(--primary-soft\);/.test(handCss))
+    hbFail("the legend says changed rows are blue and the winner teal, the stylesheet no longer shades them with --primary-soft and --accent-soft");
+  hbChecks++;
+
+  // ---- (4) the page, through the whole app ---------------------------------------------------------
+  const unescape = html => html.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+  const tables = html => [...html.matchAll(/<table class="qp-hand-table">([\s\S]*?)<\/table>/g)].map(m => [...m[1].matchAll(/<tr( class="([^"]*)")?>([\s\S]*?)<\/tr>/g)].slice(1).map(r => ({ cls: r[2] || "", cells: [...r[3].matchAll(/<td>([\s\S]*?)<\/td>/g)].map(c => unescape(c[1].replace(/<[^>]+>/g, ""))) })));
+  const checkTables = html => {
+    const [t1, t2] = tables(html);
+    if (!t1 || !t2) hbFail("the key no longer shows its two count tables");
+    const order1 = [...ref.before].sort((x, y) => y.n - x.n || cmpPair(y.pair, x.pair));
+    if (t1.length !== order1.length) hbFail(`table 1 has ${t1.length} rows, merge 1 sees ${order1.length} distinct pairs`);
+    order1.forEach((c, i) => {
+      const row = t1[i], hex = c.pair.map(t => [...t].map(b => b.toString(16).padStart(2, "0")).join(" ")).join(" | ");
+      if (row.cells[0] !== name(c.pair) || row.cells[1] !== hex || row.cells[2] !== String(c.n)) hbFail(`table 1 row ${i + 1} reads ${row.cells.join(" / ")}, the reference ${name(c.pair)} / ${hex} / ${c.n}`);
+      if ((row.cls === "is-win") !== (i === 0)) hbFail(`table 1 marks row ${i + 1} (${row.cells[0]}) ${row.cls || "plain"}; only the winner ${name(ref.first.pair)} is marked`);
+    });
+    const gone = ref.before.filter(c => !ref.after.some(d => name(d.pair) === name(c.pair)));
+    if (t2.length !== ref.after.length + gone.length) hbFail(`table 2 has ${t2.length} rows, merge 2 has ${ref.after.length} pairs and ${gone.length} gone`);
+    for (const row of t2) {
+      const p = row.cells[0], was = before(ref, p), now = after(ref, p);
+      if (row.cells[1] !== (was ? String(was) : "–") || row.cells[2] !== (now ? String(now) : "–")) hbFail(`table 2 row ${p} reads ${row.cells[1]} -> ${row.cells[2]}, the reference ${was} -> ${now}`);
+      const want = p === name(ref.second.pair) ? "is-win" : was !== now ? "is-changed" : "";
+      if (row.cls !== want) hbFail(`table 2 marks ${p} "${row.cls}", it should be "${want}"`);
+    }
+    return t1.length + t2.length;
+  };
+  const merges = `merges = [${[ref.first.pair, ref.second.pair].map(p => `(${p.map(t => `b'${dec(t)}'`).join(", ")})`).join(", ")}]`;
+  const endTokens = ref.end.map(w => w.tokens.map(t => dec(t).replaceAll(" ", "␠")).join("·"));
+  const twiceName = twice[0].piece.replaceAll(" ", "␠");
+  const PROSE = {
+    de: [`${tied.length} Paare stehen gleichauf bei ${ref.first.n}`, "A1 vergleicht sie nach ihrem ersten Byte", `das größte ist ${name(ref.first.pair)}`, `Es ändern sich nur Paare, die ${name(ref.first.pair)} berührten; ihre Zeilen sind blau hinterlegt`, `${name(ref.second.pair)} führt jetzt allein mit ${ref.second.n} und ist türkis hinterlegt`,
+      `${lastWord} und ␠${lastWord} sind zwei verschiedene Pre-Tokens, denn das erste Wort eines Dokuments trägt kein Leerzeichen`, `${twiceName} kommt zweimal vor, also zählt jedes seiner Paare doppelt`, `${twiceName} ×2`, "am Mini-Korpus unten",
+      `Trenne den Text an ${SPECIAL}`, "Ein Leerzeichen gehört zum folgenden Wort", "bei Gleichstand das lexikografisch größere, Byte für Byte verglichen"],
+    en: [`${tied.length} pairs are tied at ${ref.first.n}`, "A1 compares them by their first byte", `the greatest is ${name(ref.first.pair)}`, `Only pairs that touched ${name(ref.first.pair)} change; their rows are shaded blue`, `${name(ref.second.pair)} now leads alone with ${ref.second.n} and is shaded teal`,
+      `${lastWord} and ␠${lastWord} are two different pre-tokens, because the first word of a document carries no space`, `${twiceName} occurs twice, so each of its pairs counts twice`, `${twiceName} ×2`, "on the tiny corpus below",
+      `Split the text at ${SPECIAL}`, "A space belongs to the word after it", "in a tie the lexicographically greater one, compared byte by byte"]
+  };
+  let rows = 0;
+  for (const language of ["de", "en"]) {
+    const page = pbRealms[language].quick();
+    const start = page.indexOf('data-quick-station="a1-bpe"'), stop = page.indexOf("data-quick-station=", start + 30);
+    const station = page.slice(start, stop < 0 ? undefined : stop);
+    if (start < 0 || !station.includes('data-qp-hand="bpe"')) hbFail(`${language}: station a1-bpe shows no hand exercise`);
+    if ((page.match(/data-qp-hand=/g) || []).length !== 1) hbFail(`${language}: the hand exercise should stand on exactly one station`);
+    // The hand block alone: the station's help links below it offer the same lab and must not stand in for it.
+    const handStart = station.indexOf('data-qp-hand="bpe"'), handEnd = station.indexOf("</div></details></div>", handStart);
+    if (handEnd < 0) hbFail(`${language}: the hand exercise no longer ends with its key`);
+    const block = station.slice(handStart, handEnd);
+    const plain = unescape(block.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ");
+    if (!block.includes(`<pre class="qp-hand-corpus" data-no-i18n>${text.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</pre>`)) hbFail(`${language}: the corpus is not printed as it is trained`);
+    rows += checkTables(block);
+    for (const phrase of PROSE[language]) if (!unescape(station.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").includes(phrase)) hbFail(`${language}: the page no longer says "${phrase}"`);
+    if (!plain.includes(merges)) hbFail(`${language}: the result line no longer reads ${merges}`);
+    if (!plain.includes(endTokens.join(" · "))) hbFail(`${language}: the pre-tokens after two merges should read ${endTokens.join(" · ")}`);
+    for (const item of hb.QP_BPE_MISTAKES) {
+      const run = readings[item.run.join("/")], pair = name((item.merge === 1 ? run.first : run.second).pair);
+      const why = item.why[language];
+      if (!plain.includes(`Merge ${item.merge} = ${pair}? ${why}`)) hbFail(`${language}: the diagnosis "Merge ${item.merge} = ${pair}?" is not followed by its reason`);
+    }
+    if (!/data-open-lab="bpe"/.test(block)) hbFail(`${language}: the key no longer offers the lab it tells the reader to use`);
+    if (/undefined|NaN/.test(plain)) hbFail(`${language}: the hand exercise prints undefined or NaN`);
+    hbChecks += 9 + PROSE[language].length + hb.QP_BPE_MISTAKES.length;
+  }
+
+  // ---- (5) fixtures ----------------------------------------------------------------------------------
+  const sample = pbRealms.de.quick();
+  const good = sample.slice(sample.indexOf('data-qp-hand="bpe"'));
+  const moved = good.replace('<tr class="is-win">', "<tr>").replace(/(<tbody><tr>[\s\S]*?<\/tr>)<tr>/, '$1<tr class="is-win">');
+  let caught = false;
+  try { checkTables(moved); } catch { caught = true; }
+  if (!caught || moved === good) hbFail("fixture: a winner marked on the second row of table 1 passes the table check");
+  if (isAscii("café")) hbFail("fixture: the ASCII test passes café");
+  hbChecks += 2;
+  console.log(`hand bpe key OK: ${hbChecks} checks -- on bytes, A1's rule merges ${name(ref.first.pair)} then ${name(ref.second.pair)}; the ${tied.length} pairs tied at ${ref.first.n} are the key and ${answers[1].size - 1} named mistakes, merge 2 names ${answers[2].size - 1} more, each on its own pair; the lab gives the same two merges; both languages print ${rows / 2} table rows, the merges list and every diagnosis`);
 }

@@ -1271,6 +1271,14 @@
     .quick-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
     .quick-table th, .quick-table td { padding: .5rem .55rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
     .quick-table thead th { color: var(--muted); font-size: .76rem; font-weight: 600; }
+    .qp-hand { margin: 1rem 0 .4rem; padding: .9rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); }
+    .qp-hand h4 { margin: 0 0 .55rem; }
+    .qp-hand-corpus { margin: 0 0 .7rem; padding: .55rem .75rem; border-radius: 8px; background: var(--surface-2); font: 600 .95rem var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .qp-hand-table { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
+    .qp-hand-table th, .qp-hand-table td { padding: .34rem .5rem; border-bottom: 1px solid var(--border); text-align: left; }
+    .qp-hand-table thead th { color: var(--muted); font-size: .76rem; font-weight: 600; }
+    .qp-hand-table .is-win td { background: var(--accent-soft); font-weight: 700; }
+    .qp-hand-table .is-changed td { background: var(--primary-soft); }
     .problem-legend { margin: .4rem 0 .65rem; padding: .45rem .65rem; border-radius: 8px; background: color-mix(in srgb, var(--surface-2) 65%, transparent); border: 1px solid color-mix(in srgb, var(--border) 75%, transparent); color: var(--muted); font-size: .78rem; line-height: 1.48; }
     .problem-legend strong { color: var(--text); font-weight: 650; }
     .quick-assignment { margin-top: 1.6rem; }
@@ -1844,7 +1852,7 @@
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
   </style>
-  <script src="i18n-en.js?v=182"></script>
+  <script src="i18n-en.js?v=183"></script>
   <script src="config.js"></script>
   <script src="vendor/supabase.js"></script>
 </head>
@@ -5791,7 +5799,7 @@
     const QUICK_PATH = {
       reasons:{gpu:{"de": "Längerer GPU-Lauf", "en": "Long GPU run"},leaderboard:{"de": "Leaderboard-Optimierung", "en": "Leaderboard optimization"},measure:{"de": "Messung auf echter Hardware", "en": "Measurement on real hardware"},corpus:{"de": "Lauf über einen großen Korpus", "en": "Run over a large corpus"},explore:{"de": "Erkundung ohne neue Technik", "en": "Exploration without a new technique"},supplement:{"de": "Optionales Supplement", "en": "Optional supplement"}},
       stations:[
-        {id:"a1-bpe",a:"a1",title:{"de": "Bytes und BPE-Tokenizer", "en": "Bytes and the BPE tokenizer"},gain:{"de": "Du baust train_bpe und den Tokenizer so, dass ihre Tests grün sind, und kannst jeden Merge an einem Mini-Korpus von Hand nachrechnen.", "en": "You build train_bpe and the tokenizer so that their tests pass, and you can recompute every merge on a tiny corpus by hand."},task:{"de": "Rechne zwei BPE-Merges an einem Mini-Korpus von Hand, einschließlich eines Gleichstands und einer Special-Token-Grenze. Implementiere dann train_bpe und danach encode, decode und encode_iterable.", "en": "Compute two BPE merges on a tiny corpus by hand, including a tie and a special-token boundary. Then implement train_bpe, followed by encode, decode and encode_iterable."},cut:{"de": "Weggelassen: das Training auf TinyStories und OpenWebText und die Tokenizer-Experimente. Sie messen Laufzeit und Kompression auf großen Korpora, lehren aber keine neue Technik.", "en": "Left out: training on TinyStories and OpenWebText and the tokenizer experiments. They measure runtime and compression on large corpora but teach no new technique."},core:["unicode1", "unicode2", "train_bpe", "tokenizer"],lectures:["l01"],concepts:["unicode", "bpe"],formulas:["utf8-byte-width", "compression-ratio"],labs:["bpe", "bpe-incremental", "bpe-encode"],checks:[
+        {id:"a1-bpe",a:"a1",title:{"de": "Bytes und BPE-Tokenizer", "en": "Bytes and the BPE tokenizer"},gain:{"de": "Du baust train_bpe und den Tokenizer so, dass ihre Tests grün sind, und kannst jeden Merge an einem Mini-Korpus von Hand nachrechnen.", "en": "You build train_bpe and the tokenizer so that their tests pass, and you can recompute every merge on a tiny corpus by hand."},task:{"de": "Rechne zwei BPE-Merges am Mini-Korpus unten von Hand, einschließlich eines Gleichstands und einer Special-Token-Grenze. Implementiere dann train_bpe und danach encode, decode und encode_iterable.", "en": "Compute two BPE merges on the tiny corpus below by hand, including a tie and a special-token boundary. Then implement train_bpe, followed by encode, decode and encode_iterable."},hand:"bpe",cut:{"de": "Weggelassen: das Training auf TinyStories und OpenWebText und die Tokenizer-Experimente. Sie messen Laufzeit und Kompression auf großen Korpora, lehren aber keine neue Technik.", "en": "Left out: training on TinyStories and OpenWebText and the tokenizer experiments. They measure runtime and compression on large corpora but teach no new technique."},core:["unicode1", "unicode2", "train_bpe", "tokenizer"],lectures:["l01"],concepts:["unicode", "bpe"],formulas:["utf8-byte-width", "compression-ratio"],labs:["bpe", "bpe-incremental", "bpe-encode"],checks:[
           {q:{"de": "Zwei Bytepaare kommen beim BPE-Training gleich oft vor: ('A', 'B') und ('B', 'ZZ'). Welches wird nach A1 gemergt?", "en": "Two byte pairs occur equally often during BPE training: ('A', 'B') and ('B', 'ZZ'). Which one does A1 merge?"},opts:[{"de": "('B', 'ZZ'), das lexikografisch größere Paar", "en": "('B', 'ZZ'), the lexicographically greater pair"}, {"de": "('A', 'B'), das zuerst gezählte Paar", "en": "('A', 'B'), the pair counted first"}, {"de": "Beide im selben Schritt", "en": "Both in the same step"}],a:0,why:{"de": "A1 löst Gleichstände deterministisch zugunsten des lexikografisch größeren Paars auf; ('B', 'ZZ') gewinnt, weil 'B' > 'A'. Die Zählreihenfolge darf keine Rolle spielen, sonst hinge das Vokabular von der Iterationsreihenfolge ab.", "en": "A1 breaks ties deterministically in favour of the lexicographically greater pair; ('B', 'ZZ') wins because 'B' > 'A'. Counting order must not matter, otherwise the vocabulary would depend on iteration order."},covers:["train_bpe"],go:["lab","bpe"]},
           {q:{"de": "Werden Bytepaare gezählt, die über eine Pre-Token-Grenze reichen, etwa zwischen ' dog' und '!'?", "en": "Are byte pairs counted that span a pre-token boundary, for example between ' dog' and '!'?"},opts:[{"de": "Ja, aber mit halbem Gewicht", "en": "Yes, but with half weight"}, {"de": "Nein, Paare werden nur innerhalb eines Pre-Tokens gezählt", "en": "No, pairs are only counted within one pre-token"}, {"de": "Ja, sobald das Paar häufig genug ist", "en": "Yes, once the pair is frequent enough"}],a:1,why:{"de": "A1 zählt keine Paare über Pre-Token-Grenzen hinweg. Deshalb lässt sich jedes Pre-Token einmal zählen und mit seiner Häufigkeit gewichten – genau das macht das Training schnell.", "en": "A1 does not count pairs across pre-token boundaries. That is why each pre-token can be counted once and weighted by its frequency – exactly what makes training fast."},covers:["train_bpe","tokenizer"],go:["lab","bpe"]},
           {q:{"de": "Du führst die Paarzählungen nach dem Merge (h, a) im Wort h,a,h,a,h,a nach. Woher nimmst du den linken Nachbarn der zweiten Fundstelle?", "en": "You update the pair counts after the merge (h, a) in the word h,a,h,a,h,a. Where do you take the left neighbour of the second occurrence from?"},opts:[{"de": "Aus dem Wort vor dem Merge: dort ist es a, wie bei einem einzelnen Vorkommen L, A, B, R", "en": "From the word before the merge: there it is a, as with a single occurrence L, A, B, R"}, {"de": "Aus dem Wort nach dem Merge: dort ist es schon ha. Sicher ist, für jedes betroffene Wort alle alten Paare abzuziehen und alle neuen zu addieren", "en": "From the word after the merge: there it is already ha. The safe way is to subtract all old pairs of every affected word and add all new ones"}, {"de": "Gar nicht: ein Merge ändert nur die Zählung des gemergten Paars", "en": "Not at all: a merge only changes the count of the merged pair"}],a:1,why:{"de": "Stehen zwei Fundstellen direkt hintereinander, ist der Nachbar der zweiten nach dem Merge schon das neue Token. Wer ihn aus dem alten Wort liest, landet bei (a, h) auf −6 statt 0 und bläht (a, ha) so weit auf, dass es den zweiten Merge gewinnt. A1s bpe_example zeigt das nie, weil keiner seiner zwölf Merges ein solches Wort trifft.", "en": "When two occurrences stand directly next to each other, the neighbour of the second one is already the new token after the merge. Reading it from the old word leaves (a, h) at −6 instead of 0 and inflates (a, ha) until it wins the second merge. A1's bpe_example never shows this, because none of its twelve merges hits such a word."},covers:["train_bpe"],go:["lab","bpe-incremental"]},
@@ -9408,6 +9416,78 @@
       const more=lectures.length+concepts.length+formulas.length+labs.length;
       return group(en?"First: the pages behind the questions":"Zuerst: die Seiten hinter den Fragen",targets.map(target=>quickTargetButton(target)))+`<details class="answer-disclosure quick-more"><summary>${en?`Go deeper: ${more} more ${more===1?"page":"pages"}`:`Vertiefung: ${more} weitere ${more===1?"Seite":"Seiten"}`}</summary>${all}</details>`;
     }
+    // The hand exercise of station a1-bpe (v183). The task asked for two merges "on a tiny corpus" and
+    // named none, so nobody could check their paper. In this corpus the four pairs tied at merge 1 each
+    // belong to a different reading of A1 §2.5, and so do the candidates for merge 2: a wrong answer names
+    // its own mistake. Every count, pair and byte on the page is computed here from the text.
+    const QP_BPE_SPECIAL="<|endoftext|>";
+    const QP_BPE_TEXT="tea hat tea<|endoftext|>the that that";
+    const QP_BPE_PATTERN=/'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu;
+    // split is A1's rule (re.split on the special token); delete removes it and glues the documents;
+    // keep counts it as ordinary text. All characters are ASCII, so one character is one byte.
+    function qpBpeWords(mode){
+      const docs=mode==="split"?QP_BPE_TEXT.split(QP_BPE_SPECIAL):mode==="delete"?[QP_BPE_TEXT.split(QP_BPE_SPECIAL).join("")]:[QP_BPE_TEXT],counts=new Map();
+      for(const doc of docs)for(const piece of doc.match(QP_BPE_PATTERN)||[])counts.set(piece,(counts.get(piece)||0)+1);
+      return [...counts].map(([piece,n])=>({piece,n,tokens:[...piece]}));
+    }
+    // Counts in the order the pairs are first met, which is what a dict keeps in Python.
+    function qpBpeCounts(words){
+      const counts=new Map();
+      for(const word of words)for(let i=0;i+1<word.tokens.length;i++){const key=`${word.tokens[i]}\u0000${word.tokens[i+1]}`;counts.set(key,(counts.get(key)||0)+word.n)}
+      return [...counts].map(([key,n])=>({pair:key.split("\u0000"),n}));
+    }
+    // A pair compares like a Python tuple of bytes: first token, then second; a prefix is smaller.
+    function qpBpeGreater(x,y){return x[0]!==y[0]?x[0]>y[0]:x[1]>y[1]}
+    // a1: the greater pair wins a tie (A1's max over count and pair); first: the first pair counted among
+    // the most frequent, which is what max(counts, key=counts.get) returns; min: the smaller pair wins.
+    function qpBpeBest(counts,rule){
+      const top=Math.max(...counts.map(entry=>entry.n)),tied=counts.filter(entry=>entry.n===top);
+      if(rule==="first")return tied[0];
+      return tied.reduce((best,entry)=>(rule==="min"?qpBpeGreater(best.pair,entry.pair):qpBpeGreater(entry.pair,best.pair))?entry:best);
+    }
+    function qpBpeApply(tokens,[a,b]){const out=[];for(let i=0;i<tokens.length;i++){if(i+1<tokens.length&&tokens[i]===a&&tokens[i+1]===b){out.push(a+b);i++}else out.push(tokens[i])}return out}
+    // Two merges under one reading; stale keeps the counts from before merge 1 and only drops the merged pair.
+    function qpBpeRun(mode="split",rule="a1",stale=false){
+      const words=qpBpeWords(mode),before=qpBpeCounts(words),first=qpBpeBest(before,rule);
+      const middle=words.map(word=>({...word,tokens:qpBpeApply(word.tokens,first.pair)})),after=stale?before.filter(entry=>entry!==first):qpBpeCounts(middle),second=qpBpeBest(after,rule);
+      return {words,before,first,middle,after,second,end:middle.map(word=>({...word,tokens:qpBpeApply(word.tokens,second.pair)}))};
+    }
+    // The readings a learner is likely to fall into, the merge where each first shows, and why.
+    const QP_BPE_MISTAKES=[
+      {run:["split","first"],merge:1,why:{"de": "Du hast von den gleich häufigen Paaren das zuerst gezählte genommen, so wie max(counts, key=counts.get) es tut. A1 verlangt bei Gleichstand das lexikografisch größere Paar, also max über (Anzahl, Paar).", "en": "Of the equally frequent pairs you took the one counted first, as max(counts, key=counts.get) does. A1 asks for the lexicographically greater pair in a tie, that is max over (count, pair)."}},
+      {run:["delete","a1"],merge:1,why:{"de": "Du hast <|endoftext|> gelöscht, statt daran zu trennen. Dann kleben tea und the zu einem Pre-Token ␠teathe zusammen, und das Paar über die Dokumentgrenze hebt (a, t) auf 4. A1 trennt an jedem Special Token, damit kein Merge über die Grenze reicht.", "en": "You deleted <|endoftext|> instead of splitting on it. Then tea and the stick together as one pre-token ␠teathe, and the pair across the document boundary lifts (a, t) to 4. A1 splits on every special token so that no merge reaches across the boundary."}},
+      {run:["split","min"],merge:1,why:{"de": "Du hast den Gleichstand zugunsten des kleineren Paars aufgelöst. Das Leerzeichen ist Byte 0x20 und damit kleiner als jeder Buchstabe; A1 nimmt das größere Paar.", "en": "You broke the tie in favour of the smaller pair. The space is byte 0x20 and so smaller than any letter; A1 takes the greater pair."}},
+      {run:["keep","a1"],merge:2,why:{"de": "Du hast <|endoftext|> als gewöhnlichen Text gezählt. Seine Buchstaben endoftext liefern ein drittes (t, e), und im Gleichstand mit (a, t) gewinnt das größere Paar. A1: Special Tokens tragen nichts zu den Zählungen bei.", "en": "You counted <|endoftext|> as ordinary text. Its letters endoftext supply a third (t, e), and in the tie with (a, t) the greater pair wins. A1: special tokens contribute nothing to the counts."}},
+      {run:["split","a1",true],merge:2,why:{"de": "Du hast die Zählung von vor Merge 1 weiterverwendet. Nach dem Merge von (t, h) steht h in that nicht mehr neben a, also fällt (h, a) von 3 auf 1. Neu zählen oder alle Paare der betroffenen Wörter nachführen.", "en": "You kept the counts from before merge 1. After merging (t, h), the h in that no longer stands next to a, so (h, a) drops from 3 to 1. Recount, or update every pair of the affected words."}}
+    ];
+    const qpBpeShow=token=>token.replaceAll(" ","␠");
+    const qpBpePairText=pair=>`(${pair.map(qpBpeShow).join(", ")})`;
+    const qpBpeBytes=pair=>pair.map(token=>[...token].map(c=>c.charCodeAt(0).toString(16).padStart(2,"0")).join(" ")).join(" | ");
+    const qpBpeSorted=counts=>[...counts].sort((x,y)=>y.n-x.n||(qpBpeGreater(x.pair,y.pair)?-1:1));
+    function qpHandMarkup(station){
+      if(station.hand!=="bpe")return"";
+      const en=currentLanguage==="en",run=qpBpeRun(),code=text=>`<code data-no-i18n>${esc(text)}</code>`,same=(x,y)=>x[0]===y[0]&&x[1]===y[1];
+      const pieces=docs=>docs.map(word=>`${code(qpBpeShow(word.piece))}${word.n>1?` ×${word.n}`:""}`).join(" · ");
+      const tied=run.before.filter(entry=>entry.n===run.first.n).length;
+      const head=`<thead><tr><th>${en?"Pair":"Paar"}</th><th>${en?"Bytes (hex)":"Bytes (hex)"}</th><th>${en?"Count":"Anzahl"}</th></tr></thead>`;
+      const table1=`<div class="quick-table-wrap"><table class="qp-hand-table">${head}<tbody>${qpBpeSorted(run.before).map(entry=>`<tr${same(entry.pair,run.first.pair)?' class="is-win"':""}><td>${code(qpBpePairText(entry.pair))}</td><td>${code(qpBpeBytes(entry.pair))}</td><td>${entry.n}</td></tr>`).join("")}</tbody></table></div>`;
+      const was=pair=>run.before.find(entry=>same(entry.pair,pair))?.n||0,gone=run.before.filter(entry=>!run.after.some(other=>same(other.pair,entry.pair)));
+      const rows2=[...qpBpeSorted(run.after),...gone.map(entry=>({pair:entry.pair,n:0}))];
+      const table2=`<div class="quick-table-wrap"><table class="qp-hand-table"><thead><tr><th>${en?"Pair":"Paar"}</th><th>${en?"Before merge 1":"Vor Merge 1"}</th><th>${en?"Now":"Jetzt"}</th></tr></thead><tbody>${rows2.map(entry=>{const old=was(entry.pair);return `<tr${same(entry.pair,run.second.pair)?' class="is-win"':old!==entry.n?' class="is-changed"':""}><td>${code(qpBpePairText(entry.pair))}</td><td>${old||"–"}</td><td>${entry.n||"–"}</td></tr>`}).join("")}</tbody></table></div>`;
+      const mistakes=QP_BPE_MISTAKES.map(item=>{const result=qpBpeRun(...item.run),pair=(item.merge===1?result.first:result.second).pair;return `<li><strong>${en?`Merge ${item.merge} = `:`Merge ${item.merge} = `}${code(qpBpePairText(pair))}?</strong> ${esc(localeValue(item.why))}</li>`}).join("");
+      const merges=[run.first.pair,run.second.pair].map(pair=>`(${pair.map(token=>`b'${token}'`).join(", ")})`).join(", ");
+      const lab=byId(LABS,"bpe");
+      const steps=en?[`Split the text at ${QP_BPE_SPECIAL}; the special token itself does not train.`,"Cut each piece into pre-tokens with A1's regex. A space belongs to the word after it; the first word of a document has none.","Count every adjacent byte pair inside the pre-tokens.","Merge 1: the most frequent pair; in a tie the lexicographically greater one, compared byte by byte.","Replace the pair everywhere, count again, and find merge 2."]:[`Trenne den Text an ${QP_BPE_SPECIAL}; das Special Token selbst trainiert nicht mit.`,"Zerlege jedes Stück mit A1s Regex in Pre-Tokens. Ein Leerzeichen gehört zum folgenden Wort; das erste Wort eines Dokuments hat keins.","Zähle alle benachbarten Bytepaare innerhalb der Pre-Tokens.","Merge 1: das häufigste Paar; bei Gleichstand das lexikografisch größere, Byte für Byte verglichen.","Ersetze das Paar überall, zähle neu und bestimme Merge 2."];
+      return `<div class="qp-hand" data-qp-hand="bpe"><h4>${en?"By hand first: your corpus":"Zuerst von Hand: dein Korpus"}</h4><pre class="qp-hand-corpus" data-no-i18n>${esc(QP_BPE_TEXT)}</pre><ol class="stage-steps">${steps.map(step=>`<li>${esc(step)}</li>`).join("")}</ol>`
+        +`<details class="shortcut-deep-dive"><summary><span>${en?"Done? Compare with the key":"Fertig? Mit dem Lösungsschlüssel vergleichen"}</span><span class="shortcut-deep-dive-chev" aria-hidden="true">⌄</span></summary><div class="shortcut-deep-dive-body">`
+        +`<p><strong>${en?"Pre-tokens.":"Pre-Tokens."}</strong> ${pieces(run.words)}. ${en?`${code("tea")} and ${code("␠tea")} are two different pre-tokens, because the first word of a document carries no space. ${code("␠that")} occurs twice, so each of its pairs counts twice.`:`${code("tea")} und ${code("␠tea")} sind zwei verschiedene Pre-Tokens, denn das erste Wort eines Dokuments trägt kein Leerzeichen. ${code("␠that")} kommt zweimal vor, also zählt jedes seiner Paare doppelt.`}</p>`
+        +`<p><strong>${en?"Merge 1.":"Merge 1."}</strong> ${en?`${tied} pairs are tied at ${run.first.n}. A1 compares them by their first byte, and the greatest is ${code(qpBpePairText(run.first.pair))}.`:`${tied} Paare stehen gleichauf bei ${run.first.n}. A1 vergleicht sie nach ihrem ersten Byte, und das größte ist ${code(qpBpePairText(run.first.pair))}.`}</p>${table1}`
+        +`<p><strong>${en?"Merge 2.":"Merge 2."}</strong> ${en?`Only pairs that touched ${code(qpBpePairText(run.first.pair))} change; their rows are shaded blue. ${code(qpBpePairText(run.second.pair))} now leads alone with ${run.second.n} and is shaded teal.`:`Es ändern sich nur Paare, die ${code(qpBpePairText(run.first.pair))} berührten; ihre Zeilen sind blau hinterlegt. ${code(qpBpePairText(run.second.pair))} führt jetzt allein mit ${run.second.n} und ist türkis hinterlegt.`}</p>${table2}`
+        +`<p><strong>${en?"Result.":"Ergebnis."}</strong> ${code(`merges = [${merges}]`)}; ${en?"the pre-tokens now read":"die Pre-Tokens lauten jetzt"} ${run.end.map(word=>code(word.tokens.map(qpBpeShow).join("·"))).join(" · ")}.</p>`
+        +`<p><strong>${en?"A different result? This is the cause.":"Anderes Ergebnis? Daran liegt es."}</strong></p><ul class="stage-solution">${mistakes}</ul>`
+        +(lab?`<p class="muted small">${en?"Check it yourself: paste the corpus into the lab, keep UTF-8 bytes and the protected special token, and merge twice.":"Selbst nachprüfen: Korpus ins Lab einfügen, UTF-8-Bytes und das geschützte Special Token lassen, zweimal mergen."}</p><div class="accordion-actions"><button class="button ghost small" type="button" data-open-lab="bpe">${esc(lab.title)}</button></div>`:"")
+        +`</div></details></div>`;
+    }
     // The task reads as steps, one per sentence: nothing is reworded, only put in a list.
     function quickTaskMarkup(station){
       const steps=localeValue(station.task).split(/(?<=[.!?])\s+(?=\p{Lu})/u);
@@ -9419,7 +9499,7 @@
       const step=text=>`<h3 class="quick-step">${text}</h3>`;
       return `<details class="accordion-item quick-station" data-quick-station="${station.id}"${open?" open":""}><summary><span class="accordion-summary-main"><span class="accordion-heading"><span class="badge primary">${esc(label)} · ${number}</span><span class="accordion-title">${esc(localeValue(station.title))}</span>${chip}<span class="muted small">${quickNum(points)} ${points===1?(en?"point":"Punkt"):(en?"points":"Punkte")}</span></span><span class="accordion-preview">${esc(localeValue(station.gain))}</span></span><span class="accordion-chevron" aria-hidden="true">⌄</span></summary><div class="accordion-body">`
         +step(en?"1 · Quick check":"1 · Kurzcheck")+`<p class="muted small">${en?"Answer first, then read the explanations. The result is only for you; it unlocks nothing.":"Erst antworten, dann die Erklärungen lesen. Das Ergebnis ist nur für dich; es schaltet nichts frei."}</p>${quickCheckMarkup(station,record)}${quickDecisionMarkup(station,record)}`
-        +step(en?"2 · Your task":"2 · Deine Aufgabe")+`<p>${esc(localeValue(station.gain))}</p>${quickTaskMarkup(station)}`
+        +step(en?"2 · Your task":"2 · Deine Aufgabe")+`<p>${esc(localeValue(station.gain))}</p>${quickTaskMarkup(station)}${qpHandMarkup(station)}`
         +step(en?"3 · Help when something is missing":"3 · Hilfe, wenn etwas fehlt")+quickLinksMarkup(station)
         +`<details class="shortcut-deep-dive quick-problems"><summary><span>${en?"4 · The problems in the handout":"4 · Die Probleme im Handout"}</span><span class="shortcut-deep-dive-meta">${station.core.length} ${station.core.length===1?"Problem":en?"problems":"Probleme"}</span><span class="shortcut-deep-dive-chev" aria-hidden="true">⌄</span></summary><div class="shortcut-deep-dive-body">${problemMapMarkup(station.a,station.core.join(" · "))}<p class="muted small quick-cut">${esc(localeValue(station.cut))}</p></div></details></div></details>`;
     }
