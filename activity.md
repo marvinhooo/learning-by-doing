@@ -1,6 +1,45 @@
 # Activity
 
-Iteration Counter: 83
+Iteration Counter: 84
+
+## Inhalt - 2026-12-28 - Handaufgabe der Station a1-bpe mit Korpus und Schluessel, der den Fehler benennt (v183, geplanter Run)
+
+- Status: lokal auf Branch `claude/funny-lederberg-732f2e` (Fast-Forward von `claude/jolly-antonelli-ab7e23`, v182),
+  **nicht gepusht**. Geplanter Lauf, Zaehler 83 -> 84.
+- Luecke (offen seit v182): Die Aufgabe der Station `a1-bpe` verlangte zwei BPE-Merges „an einem Mini-Korpus von Hand,
+  einschliesslich eines Gleichstands und einer Special-Token-Grenze“ und nannte weder Korpus noch Loesung. Wer sie
+  abarbeitete, konnte sein Papier nicht pruefen. Die anderen Stationen mit Rechenaufgaben (a1-accounting, a2-calcs,
+  a5-variants) haben Labs, die den Schluessel auf den Handout-Daten rechnen; a1-bpe war der Ausreisser.
+- Neu: Unter der Aufgabe steht der Korpus `tea hat tea<|endoftext|>the that that`, fuenf Arbeitsschritte und
+  eingeklappt ein Loesungsschluessel, den die Seite selbst rechnet: Pre-Tokens (`tea` und `␠tea` sind zwei
+  verschiedene, `␠that` zaehlt doppelt), Zaehltabelle vor Merge 1 mit Bytes in Hex, Tabelle vor Merge 2 (vorher/jetzt,
+  veraenderte Zeilen blau, Sieger tuerkis, mit Legende), `merges = [(b't', b'h'), (b'a', b't')]`.
+  Der Korpus ist so gewaehlt, dass vier Paare bei Merge 1 gleichauf liegen (je 3) und jedes zu einer anderen Lesart
+  von A1 §2.5 gehoert: (t, h) ist A1s Regel, (h, a) das zuerst gezaehlte Paar (`max(counts, key=counts.get)`),
+  (a, t) das geloeschte statt abgetrennte Special Token (tea und the kleben zu ␠teathe, (a, t) zaehlt 4), (␠, t) das
+  kleinere Paar. Bei Merge 2 kommen zwei hinzu: (t, e), wenn `<|endoftext|>` als Text mitzaehlt (sein endoftext
+  liefert ein drittes (t, e)), und (h, a), wenn die Zaehlung nach Merge 1 nicht nachgefuehrt wird (sie faellt von 3
+  auf 1). Ein falsches Ergebnis nennt damit seine Ursache. Die zwei Haelften von A1s Absatz „Removing special tokens
+  before pre-tokenization“ (nicht ueber die Grenze mergen; selbst nichts zaehlen) sind je ein eigener Fehler.
+- Erster Korpus `hat tea<|endoftext|>that the` hatte dieselben fuenf Diagnosen, aber kein Pre-Token kam zweimal vor:
+  die Mutation „Gewicht ignoriert“ war inert, die Aufgabe pruefte A1s Gewichtung nie. Ersetzt.
+- Waechter: neuer Block `hand bpe key` (105 Pruefungen) mit eigener Referenz auf echten UTF-8-Bytes und Pythons
+  Tupelordnung, A1s Regex und Split aus dem Handout getippt: beide Merges, jede der fuenf Lesarten auf ihrem eigenen
+  Paar, die vier gleichauf liegenden Paare sind genau Schluessel plus drei Fehler; jede Zahl der fuenf Begruendungen aus
+  der Referenz gebaut statt getippt; das Lab `bpe`, auf das die Seite verweist, liefert auf dem Korpus dieselben zwei
+  Merges; beide Tabellen Zeile fuer Zeile in beiden Sprachen; die Legendenfarben gegen das Stylesheet. Fixtures:
+  Sieger auf falscher Zeile, Korpus mit é. Block `quick path` liest die Aufgabenschritte jetzt nur bis zur Handaufgabe
+  (deren Listen fand er sonst als Schritte).
+- Volle Suite gruen: 163 OK-Zeilen am Stueck (v182: 162), 5:22 min. Der erste volle Lauf fand den Konflikt mit
+  `quick path` (siehe oben).
+- Mutationstest mit schlanker Suite: 37 von 37 gefangen, 0 entkommen, 0 inert, Kontrolle vorher und nachher gruen.
+  Eine Luecke fand erst er: der Lab-Button-Check las die ganze Station, deren Hilfe-Links dasselbe Lab anbieten.
+- Browser (file://, EN und DE): Handaufgabe, Schluessel, Tabellen, Diagnosen; 375 px ohne Ueberbreite; der Button
+  oeffnet das Lab, das auf dem Korpus 0x74 0x68 und 0x61 0x74 mergt (je Anzahl 3). Speicher danach auf den Stand vor
+  dem Test gesetzt.
+- Offen: Die A1-Mission `text-tokenizer` (Lecture-Weg) verlangt dieselbe Handrechnung ohne Korpus; sie koennte auf
+  die Station verweisen.
+- Cache-Bump auf **v183** (sw.js zweimal, index.html, README).
 
 ## Inhalt - 2026-12-27 - train_bpe schnell machen: welche Zaehlungen ein Merge aendert (v182, geplanter Run)
 

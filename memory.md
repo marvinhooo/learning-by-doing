@@ -2491,3 +2491,20 @@
 - Mutationstest-Lehre: Ein Stolperstein, der nur ueber ein Stichwort (`re.escape`) verankert ist, laesst seine
   Begruendung und Quellenangabe frei; die tragenden Satzteile pinnen und die Behauptung selbst ausfuehren
   (`"a<|endoftext|>b".split(/<|endoftext|>/)` gibt a, |, |, b).
+
+## Eine Handaufgabe braucht einen Korpus, in dem jeder Fehler sein eigenes Ergebnis hat (v183)
+
+- Die Station `a1-bpe` verlangte zwei BPE-Merges von Hand ohne Korpus und ohne Loesung. Ein Schluessel, der nur die
+  richtige Antwort zeigt, laesst den Lerner mit „falsch“ allein. Der Korpus `tea hat tea<|endoftext|>the that that`
+  ist so gesucht, dass bei Merge 1 vier Paare gleichauf liegen (je 3) und jedes einer anderen Lesart von A1 §2.5
+  gehoert: (t, h) A1s Regel (max ueber Anzahl und Paar), (h, a) das zuerst gezaehlte (`max(counts, key=counts.get)`),
+  (a, t) das geloeschte statt abgetrennte Special Token (Dokumente kleben zu ␠teathe), (␠, t) das kleinere Paar; bei
+  Merge 2 (t, e) fuer das als Text gezaehlte `<|endoftext|>` und (h, a) fuer nicht nachgefuehrte Zaehlungen. Der
+  Waechter `hand bpe key` verlangt, dass die gleichauf liegenden Paare **genau** Schluessel plus benannte Fehler sind.
+- Lehre fuer jeden kuenftigen Aufgaben-Korpus: Erst pruefen, dass **jede Regel, die die Aufgabe lehrt, im Korpus eine
+  Wirkung hat**. Der erste Kandidat (`hat tea<|endoftext|>that the`) hatte alle fuenf Diagnosen, aber kein Pre-Token
+  kam zweimal vor; die Mutation „Pre-Token-Gewicht ignoriert“ war inert, also pruefte die Aufgabe A1s Gewichtung nie.
+  Suche per Skript ueber kleine Wortlisten (Trainer mit Modi split/delete/keep und Regeln a1/first/min) findet solche
+  Korpora in Sekunden; drei Woerter je Dokument genuegen.
+- Verdrahtung: Block `quick path` setzte die Aufgabenschritte aus **allen** `<li>` des Abschnitts 2 zusammen; ein
+  Zusatzblock mit eigenen Listen in Abschnitt 2 braucht dort einen Schnitt (`split('<div class="qp-hand"')[0]`).
