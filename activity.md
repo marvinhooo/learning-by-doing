@@ -22,6 +22,22 @@ Iteration Counter: 85
   (9,3770); einzelne Batches wackeln um das Ziel-Logit, deshalb entscheidet die Tabelle nach logits.std().
 - Aufgabe der Station um einen Satz ergaenzt („Sage zuerst die zwei Zahlen deines ersten Schritts unten voraus“).
 - Cache-Bump auf **v184** (sw.js zweimal, index.html, README).
+- Waechter: neuer Block `start loss key` (102 Pruefungen). (1) Abschneidefaktor per Simpson statt erf-Reihe, die sechs
+  Faelle aus A1 §3.3.1/§7.2.1 getippt; (2) ein gezogener LM-Head [10.000, 512] fuer drei Faelle landet auf s (Abweichung
+  ≤ 0,12 %, Toleranz 0,4 %) und auf ln V + s²/2 (≤ 0,0011, Toleranz 0,005); (3) jede Behauptung als Eigenschaft: eigenes
+  logits.std() je sichtbarem Fehler, genau ein blinder Fall, der Loss mischt genau std=σ² und Gain null; (4) die Seite in
+  beiden Sprachen: Tabelle Zeile fuer Zeile, Rechenbuch als Paare, Ursachen in Reihenfolge, Lab-Knopf; (5) Fixtures.
+  `hand bpe key` zaehlt jetzt nur `data-qp-hand="bpe"` (vorher jede Handaufgabe).
+- Volle Suite gruen auf dem committeten Stand: 164 OK-Zeilen am Stueck (v183: 163), 5:23 min.
+- Mutationstest mit schlanker Suite in einer Kopie: 31 von 31 gefangen, 0 entkommen, 0 inert, Kontrolle vorher und
+  nachher gruen. Im ersten Anlauf 29/31: ein deutsches Label im Englischen (Labels gegen `QP_START_CASES` selbst
+  geprueft) und ein falsches ln V im Rechenbuch (9,2103 stand auch in der Summe der naechsten Zeile). Labels jetzt im
+  Waechter getippt, Rechenbuch als Zeilenpaare.
+- Browser (file://, EN und DE): Aufgabe in drei Schritten, Rechnung, Tabelle, sechs Ursachen; 375 px ohne Ueberbreite
+  (Tabelle 257 px). Ein Ursachensatz danach geschaerft („die letzte RMSNorm setzt jeden Vektor auf √d_model“ statt „die
+  erste gibt dem Embedding seine Laenge zurueck“). Speicher auf den Stand vor dem Test gesetzt, nach Neuladen verglichen.
+- Offen: A1-Mission `text-tokenizer` (BPE-Handrechnung ohne Korpus, seit v183); Station 10 → A1·1 (Nutzerentscheidung);
+  drei Explainer-Saetze neu vertonen; Push der Kette (braucht Nutzer-Ja).
 
 ## Inhalt - 2026-12-28 - Handaufgabe der Station a1-bpe mit Korpus und Schluessel, der den Fehler benennt (v183, geplanter Run)
 

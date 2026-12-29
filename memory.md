@@ -2508,3 +2508,20 @@
   Korpora in Sekunden; drei Woerter je Dokument genuegen.
 - Verdrahtung: Block `quick path` setzte die Aufgabenschritte aus **allen** `<li>` des Abschnitts 2 zusammen; ein
   Zusatzblock mit eigenen Listen in Abschnitt 2 braucht dort einen Schnitt (`split('<div class="qp-hand"')[0]`).
+
+## Die erste Zahl eines Laufs sieht nur den LM-Head (v184)
+
+- Nach der letzten RMSNorm (Gain 1) hat jeder Vektor exakt die Laenge √d_model, unabhaengig von allem davor. Jedes Logit
+  w·x streut deshalb mit s = √d_model · std(W_head), und der erwartete Loss bei Schritt 0 ist ln V + s²/2 (Log des
+  Mittels von e^z bei normalverteilten Logits; der Abbruch der Reihe kostet bei V = 10.000 weniger als 1e-4). Mit
+  PyTorch 2.11 an einem echten Pre-Norm-Modell in A1s Breite nachgemessen: mittleres logsumexp 9,2579 gegen 9,2577,
+  PyTorch-Standard 9,3769 gegen 9,3770.
+- Der Loss eines Batches wackelt um das Ziel-Logit (Streuung s je Token), nicht um logsumexp; logits.std() wackelt kaum.
+  Deshalb trennt logits.std() alle sichtbaren Init-Fehler (0,308 richtig, 0,312 Grenzen ±3, 0,004 std=σ², 0,000 Gain
+  null, 0,577 nn.Linear-Standard), der Loss allein nicht: std=σ² und Gain null liegen beide auf ln V = 9,210.
+- Strukturell blind: die Breitenregel auf dem Embedding (dieselben Zahlen wie richtig). Allgemein: eine Pruefung hinter
+  einer Normierung sieht nichts, was nur Laengen davor aendert.
+- Waechter-Lehren aus dem Mutationstest (29/31 im ersten Anlauf): Labels, die gegen `QP_START_CASES` selbst geprueft
+  wurden, liessen ein deutsches Label im Englischen durch (Referenz aus derselben Quelle); und ein Wert im Rechenbuch, als
+  Fragment gesucht, fand sich in der Summe der naechsten Zeile wieder (9,2103 in „9,2103 + 0,0474“). Beides behoben:
+  Labels im Waechter getippt, Rechenbuch Zeile fuer Zeile als Paare verglichen; danach 31/31.
