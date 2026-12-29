@@ -43753,7 +43753,8 @@ function svAudit(id, markup, locale, calculate = svStations[id], block = "shortc
     const start = page.indexOf('data-quick-station="a1-bpe"'), stop = page.indexOf("data-quick-station=", start + 30);
     const station = page.slice(start, stop < 0 ? undefined : stop);
     if (start < 0 || !station.includes('data-qp-hand="bpe"')) hbFail(`${language}: station a1-bpe shows no hand exercise`);
-    if ((page.match(/data-qp-hand=/g) || []).length !== 1) hbFail(`${language}: the hand exercise should stand on exactly one station`);
+    // Since v184 station a1-train has a hand exercise of its own (block `start loss key`); this one counts only its own.
+    if ((page.match(/data-qp-hand="bpe"/g) || []).length !== 1) hbFail(`${language}: the hand exercise should stand on exactly one station`);
     // The hand block alone: the station's help links below it offer the same lab and must not stand in for it.
     const handStart = station.indexOf('data-qp-hand="bpe"'), handEnd = station.indexOf("</div></details></div>", handStart);
     if (handEnd < 0) hbFail(`${language}: the hand exercise no longer ends with its key`);
@@ -43784,4 +43785,170 @@ function svAudit(id, markup, locale, calculate = svStations[id], block = "shortc
   if (isAscii("café")) hbFail("fixture: the ASCII test passes café");
   hbChecks += 2;
   console.log(`hand bpe key OK: ${hbChecks} checks -- on bytes, A1's rule merges ${name(ref.first.pair)} then ${name(ref.second.pair)}; the ${tied.length} pairs tied at ${ref.first.n} are the key and ${answers[1].size - 1} named mistakes, merge 2 names ${answers[2].size - 1} more, each on its own pair; the lab gives the same two merges; both languages print ${rows / 2} table rows, the merges list and every diagnosis`);
+}
+
+// ---- start loss key: the two numbers station a1-train asks the reader to predict before the first step (v184) ----
+// The station said "overfit a tiny batch first" and named no number to expect before it. Since v184 it asks
+// for loss.item() and logits.std().item() before the first optimizer step and prints a key: after the last
+// RMSNorm every vector has length √d_model, so each logit w·x scatters with s = √d_model·std(W_head), and the
+// expected loss is ln V + s²/2. The key takes std(W_head) from the init-scale lab's own model of the table.
+// This block holds it on routes that share nothing with the app's code:
+//   (1) the truncation factor by Simpson integration of x²φ(x) on [−3, 3] instead of the app's erf series,
+//       the six cases' s and loss from A1 §3.3.1 and §7.2.1 typed here;
+//   (2) a seeded draw of a real LM head [10000, 512] for three of the cases, multiplied with RMS-normed
+//       vectors: the empirical logit spread and mean logsumexp must sit on s and ln V + s²/2;
+//   (3) the claims the prose makes, as properties: every visible mistake has its own logits.std() at three
+//       decimals, the blind case is exactly the correct one, the loss alone merges exactly two mistakes,
+//       and every number the prose prints, from the reference;
+//   (4) the page through the full app in both languages: on station a1-train and nowhere else, the table
+//       row by row, the winner marked once, the causes in order, the lab button;
+//   (5) fixtures that must be caught: a winner on the wrong row, two mistakes on one logits.std().
+{
+  const slFail = message => { throw new Error(`start loss key: ${message}`); };
+  let slChecks = 0;
+  const sl = renderApi(["IS_K", "isErf", "isNormalPdf", "isNormalCdf", "IS_MASS", "IS_M2", "IS_M4", "IS_FACTOR", "IS_OUTSIDE", "IS_VOCAB", "IS_DMODEL", "IS_DFF", "IS_TABLES", "IS_VARIANTS", "isSigma", "isBound", "isVariantRow", "QP_START_CASES", "qpStartLossCases"], {});
+
+  // ---- (1) the reference -----------------------------------------------------------------------------
+  const V = 10000, D = 512; // A1 §7.2.1
+  if (sl.IS_VOCAB !== V || sl.IS_DMODEL !== D) slFail(`the model is V = ${sl.IS_VOCAB}, d_model = ${sl.IS_DMODEL}; A1 §7.2.1 trains V = ${V}, d_model = ${D}`);
+  const phi = x => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI);
+  const simpson = (f, a, b, steps = 20000) => { const h = (b - a) / steps; let sum = f(a) + f(b); for (let i = 1; i < steps; i++) sum += (i % 2 ? 4 : 2) * f(a + i * h); return sum * h / 3; };
+  const m2 = simpson(x => x * x * phi(x), -3, 3) / simpson(phi, -3, 3);
+  if (Math.abs(m2 - sl.IS_FACTOR ** 2) > 1e-9) slFail(`the truncation factor squared is ${sl.IS_FACTOR ** 2}, Simpson gives ${m2}`);
+  const sigma = Math.sqrt(2 / (D + V)), root = Math.sqrt(D), lnV = Math.log(V);
+  const headStd = { correct: sigma * Math.sqrt(m2), linearEverywhere: sigma * Math.sqrt(m2), plainBounds: sigma, varAsStd: sigma * sigma * Math.sqrt(m2), zeroGain: 0, torchDefault: 1 / Math.sqrt(3 * D) };
+  const ref = Object.fromEntries(Object.entries(headStd).map(([key, std]) => { const s = key === "zeroGain" ? 0 : root * std; return [key, { s, loss: lnV + s * s / 2 }]; }));
+  const app = sl.qpStartLossCases();
+  if (app.map(c => c.key).join() !== "correct,linearEverywhere,plainBounds,varAsStd,zeroGain,torchDefault") slFail(`the cases are ${app.map(c => c.key).join()}`);
+  for (const c of app) {
+    if (Math.abs(c.s - ref[c.key].s) > 1e-9 || Math.abs(c.loss - ref[c.key].loss) > 1e-9) slFail(`${c.key}: the page has s = ${c.s}, loss = ${c.loss}; the reference ${ref[c.key].s}, ${ref[c.key].loss}`);
+    if (c.key !== "zeroGain" && c.key !== "correct" && !sl.IS_VARIANTS.some(v => v.key === c.key)) slFail(`${c.key} is not one of the lab's variants, so the lab button promises what the lab does not show`);
+    slChecks += 2;
+  }
+  if (Math.abs(ref.torchDefault.s - 1 / Math.sqrt(3)) > 1e-12) slFail("PyTorch's default on the head should give s = 1/√3 exactly");
+  slChecks += 3;
+
+  // ---- (2) a real head, drawn ------------------------------------------------------------------------------
+  // mulberry32 and Box-Muller with rejection at ±3σ; uniform on ±1/√d_in for PyTorch's default.
+  let seed = 184;
+  const rand = () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
+  const draw = key => {
+    const w = new Float64Array(V * D);
+    for (let i = 0; i < w.length; i++) {
+      if (key === "torchDefault") { w[i] = (2 * rand() - 1) / Math.sqrt(D); continue; }
+      let g; do g = gauss(); while (key !== "plainBounds" && Math.abs(g) > 3);
+      w[i] = g * sigma;
+    }
+    return w;
+  };
+  const positions = 24, measured = {};
+  for (const key of ["correct", "plainBounds", "torchDefault"]) {
+    const w = draw(key);
+    let sumSq = 0, count = 0, lse = 0;
+    for (let p = 0; p < positions; p++) {
+      const x = Float64Array.from({ length: D }, () => gauss());
+      const rms = Math.sqrt(x.reduce((a, v) => a + v * v, 0) / D + 1e-5);
+      for (let j = 0; j < D; j++) x[j] /= rms;
+      const z = new Float64Array(V);
+      for (let v = 0; v < V; v++) { let acc = 0; const row = v * D; for (let j = 0; j < D; j++) acc += w[row + j] * x[j]; z[v] = acc; sumSq += acc * acc; count++; }
+      const top = Math.max(...z); let e = 0; for (const value of z) e += Math.exp(value - top); lse += top + Math.log(e);
+    }
+    measured[key] = { s: Math.sqrt(sumSq / count), lse: lse / positions };
+  }
+  for (const [key, got] of Object.entries(measured)) {
+    // relative spread of an empirical std over V·positions logits is about 1/√(2·V·positions), the head's own draw adds as much again
+    if (Math.abs(got.s / ref[key].s - 1) > 0.004) slFail(`${key}: a drawn head gives logits.std() ${got.s}, the key says ${ref[key].s}`);
+    if (Math.abs(got.lse - ref[key].loss) > 0.005) slFail(`${key}: a drawn head gives a mean logsumexp of ${got.lse}, the key's ln V + s²/2 is ${ref[key].loss}`);
+    slChecks += 2;
+  }
+  if (!(measured.plainBounds.s - measured.correct.s > 0.002)) slFail(`the drawn heads do not separate the missing cut in logits.std(): ${measured.plainBounds.s} against ${measured.correct.s}`);
+  slChecks++;
+
+  // ---- (3) the claims as properties ------------------------------------------------------------------------
+  const r3 = v => v.toFixed(3);
+  const visible = app.filter(c => c.key !== "linearEverywhere");
+  if (new Set(visible.map(c => r3(c.s))).size !== visible.length) slFail(`two visible cases share logits.std() at three decimals: ${visible.map(c => `${c.key} ${r3(c.s)}`).join(", ")}`);
+  const blind = app.find(c => c.key === "linearEverywhere"), correct = app.find(c => c.key === "correct");
+  if (blind.s !== correct.s || blind.loss !== correct.loss) slFail("the width rule on the embedding should leave both numbers exactly as the correct run's");
+  const merged = new Map();
+  for (const c of visible.filter(c => c.key !== "correct")) merged.set(r3(c.loss), [...(merged.get(r3(c.loss)) || []), c.key]);
+  const shared = [...merged.values()].filter(keys => keys.length > 1);
+  if (shared.length !== 1 || shared[0].join() !== "varAsStd,zeroGain") slFail(`the page says the loss alone merges exactly two mistakes; at three decimals it merges ${JSON.stringify(shared)}`);
+  if (!(ref.plainBounds.loss - ref.correct.loss < 0.005 && r3(ref.plainBounds.s) !== r3(ref.correct.s))) slFail("the missing cut should drown in the loss and show in the third decimal of logits.std()");
+  slChecks += 4;
+  const fmt = (locale, value, digits) => new Intl.NumberFormat(locale === "de" ? "de-DE" : "en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+  const factor = Math.sqrt(m2);
+  const PROSE = {
+    de: l => [`ln V = ln ${fmt(l, V, 0)}`, fmt(l, lnV, 4), `σ des LM-Heads = √(2/(${fmt(l, D, 0)} + ${fmt(l, V, 0)}))`, fmt(l, sigma, 6), `nach dem Abschneiden bei ±3σ: × ${fmt(l, factor, 5)}`, fmt(l, sigma * factor, 6),
+      `s = √${fmt(l, D, 0)} · ${fmt(l, sigma * factor, 6)}`, fmt(l, ref.correct.s, 4), `Loss = ln V + s²/2 = ${fmt(l, lnV, 4)} + ${fmt(l, ref.correct.s ** 2 / 2, 4)}`, fmt(l, ref.correct.loss, 4),
+      `also streut er um ${fmt(l, (1 / factor - 1) * 100, 2)} % stärker`, `Im Loss geht das unter (+${fmt(l, ref.plainBounds.loss - ref.correct.loss, 4)})`, `Im LM-Head ist jedes Gewicht dann ${fmt(l, 1 / sigma, 1)}-mal zu klein`,
+      `Vom Fehler darüber trennt ihn nur logits.std(): ${fmt(l, 0, 3)} statt ${fmt(l, ref.varAsStd.s, 3)}`, `Der Loss liegt um ${fmt(l, ref.torchDefault.loss - ref.correct.loss, 3)} zu hoch`, "A1s Tests laden fertige Gewichte", "Sage zuerst die zwei Zahlen deines ersten Schritts unten voraus",
+      "zwei Zahlen aus: loss.item() und logits.std().item()", "also streut jedes Logit w·x mit s = √d_model · std(W_head)", "Der Loss ist dann ln V + s²/2", "A1 §7.2.3: der Loss muss schnell nahe null fallen",
+      "der Loss allein trennt zwei der Fehler nicht", "die letzte RMSNorm setzt jeden Vektor auf die Länge √d_model zurück", "Diesen Fehler findet nur ein Test auf die Embeddingtabelle selbst", "Die Breitenregel auf dem Embedding sehen beide Zahlen nicht"],
+    en: l => [`ln V = ln ${fmt(l, V, 0)}`, fmt(l, lnV, 4), `σ of the LM head = √(2/(${fmt(l, D, 0)} + ${fmt(l, V, 0)}))`, fmt(l, sigma, 6), `after cutting at ±3σ: × ${fmt(l, factor, 5)}`, fmt(l, sigma * factor, 6),
+      `s = √${fmt(l, D, 0)} · ${fmt(l, sigma * factor, 6)}`, fmt(l, ref.correct.s, 4), `loss = ln V + s²/2 = ${fmt(l, lnV, 4)} + ${fmt(l, ref.correct.s ** 2 / 2, 4)}`, fmt(l, ref.correct.loss, 4),
+      `so it scatters ${fmt(l, (1 / factor - 1) * 100, 2)} % more`, `In the loss it drowns (+${fmt(l, ref.plainBounds.loss - ref.correct.loss, 4)})`, `In the LM head every weight is then ${fmt(l, 1 / sigma, 1)} times too small`,
+      `Only logits.std() tells it from the mistake above: ${fmt(l, 0, 3)} instead of ${fmt(l, ref.varAsStd.s, 3)}`, `The loss sits ${fmt(l, ref.torchDefault.loss - ref.correct.loss, 3)} too high`, "A1's tests load fixed weights", "First predict the two numbers of your first step below",
+      "print two numbers: loss.item() and logits.std().item()", "so each logit w·x scatters with s = √d_model · std(W_head)", "The loss is then ln V + s²/2", "A1 §7.2.3: the loss must quickly fall to near zero",
+      "the loss alone does not separate two of the mistakes", "the last RMSNorm resets every vector to length √d_model", "Only a test on the embedding table itself finds this mistake", "Neither number sees the width rule on the embedding"]
+  };
+
+  // ---- (4) the page, through the whole app -----------------------------------------------------------------
+  const unescape = html => html.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+  // Typed here, not read from QP_START_CASES: a label checked against itself passes a German one in English.
+  const LABELS = {
+    de: ["A1s drei Regeln", "Breitenregel auch fürs Embedding", "Grenzen ±3 statt ±3σ", "Wurzel vergessen · std=σ²", "RMSNorm-Gain mit Nullen", "PyTorch-Standard stehen gelassen"],
+    en: ["A1's three rules", "Width rule on the embedding too", "Bounds ±3 instead of ±3σ", "Root forgotten · std=σ²", "RMSNorm gain of zeros", "PyTorch default left in place"]
+  };
+  // The ledger row by row: a value checked as a fragment is found in the next row's sum as well.
+  const LEDGER = {
+    de: l => [[`ln V = ln ${fmt(l, V, 0)}`, fmt(l, lnV, 4)], [`σ des LM-Heads = √(2/(${fmt(l, D, 0)} + ${fmt(l, V, 0)}))`, fmt(l, sigma, 6)], [`nach dem Abschneiden bei ±3σ: × ${fmt(l, factor, 5)}`, fmt(l, sigma * factor, 6)],
+      [`s = √${fmt(l, D, 0)} · ${fmt(l, sigma * factor, 6)}`, fmt(l, ref.correct.s, 4)], [`Loss = ln V + s²/2 = ${fmt(l, lnV, 4)} + ${fmt(l, ref.correct.s ** 2 / 2, 4)}`, fmt(l, ref.correct.loss, 4)]],
+    en: l => [[`ln V = ln ${fmt(l, V, 0)}`, fmt(l, lnV, 4)], [`σ of the LM head = √(2/(${fmt(l, D, 0)} + ${fmt(l, V, 0)}))`, fmt(l, sigma, 6)], [`after cutting at ±3σ: × ${fmt(l, factor, 5)}`, fmt(l, sigma * factor, 6)],
+      [`s = √${fmt(l, D, 0)} · ${fmt(l, sigma * factor, 6)}`, fmt(l, ref.correct.s, 4)], [`loss = ln V + s²/2 = ${fmt(l, lnV, 4)} + ${fmt(l, ref.correct.s ** 2 / 2, 4)}`, fmt(l, ref.correct.loss, 4)]]
+  };
+  const rowsOf = html => { const t = html.match(/<table class="qp-hand-table">([\s\S]*?)<\/table>/); return t ? [...t[1].matchAll(/<tr( class="([^"]*)")?>([\s\S]*?)<\/tr>/g)].slice(1).map(r => ({ cls: r[2] || "", cells: [...r[3].matchAll(/<td>([\s\S]*?)<\/td>/g)].map(c => unescape(c[1].replace(/<[^>]+>/g, ""))) })) : null; };
+  const checkTable = (html, language) => {
+    const rows = rowsOf(html);
+    if (!rows) slFail(`${language}: the key no longer shows its table`);
+    if (rows.length !== app.length) slFail(`${language}: the table has ${rows.length} rows for ${app.length} cases`);
+    app.forEach((c, i) => {
+      const want = [LABELS[language][i], fmt(language, ref[c.key].s, 3), fmt(language, ref[c.key].loss, 3)];
+      if (rows[i].cells.join(" / ") !== want.join(" / ")) slFail(`${language}: table row ${i + 1} reads ${rows[i].cells.join(" / ")}, the reference ${want.join(" / ")}`);
+      if ((rows[i].cls === "is-win") !== (c.key === "correct")) slFail(`${language}: table row ${i + 1} (${c.key}) is marked "${rows[i].cls}"; only A1's rules are`);
+    });
+    return rows.length;
+  };
+  let tableRows = 0;
+  for (const language of ["de", "en"]) {
+    const page = pbRealms[language].quick();
+    if ((page.match(/data-qp-hand="start-loss"/g) || []).length !== 1) slFail(`${language}: the exercise should stand on exactly one station`);
+    const start = page.indexOf('data-quick-station="a1-train"'), stop = page.indexOf("data-quick-station=", start + 30);
+    const station = page.slice(start, stop < 0 ? undefined : stop);
+    const handStart = station.indexOf('data-qp-hand="start-loss"'), handEnd = station.indexOf("</div></details></div>", handStart);
+    if (start < 0 || handStart < 0) slFail(`${language}: station a1-train shows no first-step exercise`);
+    if (handEnd < 0) slFail(`${language}: the exercise no longer ends with its key`);
+    const block = station.slice(handStart, handEnd), plain = unescape(station.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ");
+    tableRows += checkTable(block, language);
+    for (const phrase of PROSE[language](language)) if (!plain.includes(phrase)) slFail(`${language}: the page no longer says "${phrase}"`);
+    const causes = [...block.matchAll(/<li><strong>([\s\S]*?)\.<\/strong>/g)].map(hit => unescape(hit[1]));
+    if (causes.join(" | ") !== LABELS[language].join(" | ")) slFail(`${language}: the causes read ${causes.join(" | ")}`);
+    const ledger = [...block.matchAll(/<div class="calculation-row"><span>([\s\S]*?)<\/span><strong>([\s\S]*?)<\/strong><\/div>/g)].map(hit => [unescape(hit[1]), unescape(hit[2])]);
+    if (JSON.stringify(ledger) !== JSON.stringify(LEDGER[language](language))) slFail(`${language}: the ledger reads ${JSON.stringify(ledger)}, the reference ${JSON.stringify(LEDGER[language](language))}`);
+    if (!/data-open-lab="init-scale"/.test(block)) slFail(`${language}: the key no longer offers the lab it sends the reader to`);
+    if (/undefined|NaN/.test(unescape(block.replace(/<[^>]+>/g, "")))) slFail(`${language}: the exercise prints undefined or NaN`);
+    slChecks += 7 + LEDGER[language](language).length + PROSE[language](language).length;
+  }
+
+  // ---- (5) fixtures ----------------------------------------------------------------------------------------
+  const sample = pbRealms.de.quick(), good = sample.slice(sample.indexOf('data-qp-hand="start-loss"'));
+  const moved = good.replace('<tr class="is-win">', "<tr>").replace(/(<tbody><tr>[\s\S]*?<\/tr>)<tr>/, '$1<tr class="is-win">');
+  let caught = false;
+  try { checkTable(moved, "de"); } catch { caught = true; }
+  if (!caught || moved === good) slFail("fixture: a winner marked on the second row passes the table check");
+  const collided = visible.map(c => (c.key === "plainBounds" ? { ...c, s: correct.s } : c));
+  if (new Set(collided.map(c => r3(c.s))).size === collided.length) slFail("fixture: two cases on one logits.std() pass the distinctness check");
+  slChecks += 2;
+  console.log(`start loss key OK: ${slChecks} checks -- A1's head gives logits.std() ${r3(ref.correct.s)} and a first loss of ${ref.correct.loss.toFixed(4)} = ln V + s²/2; a drawn head [${V}, ${D}] lands on s and on ln V + s²/2 for three cases; ${visible.length - 1} visible mistakes each on their own logits.std(), the loss alone merges two, the embedding rule is blind; ${tableRows} table rows in both languages`);
 }

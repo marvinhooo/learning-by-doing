@@ -1,6 +1,27 @@
 # Activity
 
-Iteration Counter: 84
+Iteration Counter: 85
+
+## Inhalt - 2026-12-29 - Station a1-train: die zwei Zahlen des ersten Schritts mit Schluessel, der den Init-Fehler benennt (v184, geplanter Run)
+
+- Status: lokal auf Branch `claude/zealous-bhabha-c6167c` (Fast-Forward von `claude/funny-lederberg-732f2e`, v183),
+  **nicht gepusht**. Geplanter Lauf, Zaehler 84 -> 85.
+- Luecke: Die Station `a1-train` verlangte „Ueberfitte zuerst einen winzigen Batch“ und nannte keine Zahl, die man
+  davor erwarten muss. A1s Adapter laden fertige Gewichte (Lab `init-scale`), also prueft kein Test die
+  Initialisierung; der erste geloggte Loss ist die erste Stelle, an der ein Lauf sie zeigt.
+- Neu: Unter der Aufgabe steht „Zuerst vorhersagen: die zwei Zahlen deines ersten Schritts“ (`loss.item()` und
+  `logits.std().item()` vor dem ersten `optimizer.step()`), vier Schritte und eingeklappt ein Schluessel: nach der
+  letzten RMSNorm hat jeder Vektor die Laenge √d_model, also s = √d_model · std(W_head) und Loss = ln V + s²/2.
+  Fuer A1s TinyStories-Modell: ln 10.000 = 9,2103, σ = 0,013793, nach dem Abschneiden 0,013608, s = 0,3079,
+  Loss 9,2577. Die Tabelle nimmt die fuenf Varianten des Labs `init-scale` plus RMSNorm-Gain mit Nullen (A1s dritte
+  Regel): jeder sichtbare Fehler hat sein eigenes logits.std() (0,312 Grenzen ±3; 0,004 std=σ²; 0,000 Gain null;
+  0,577 PyTorch-Standard), der Loss allein mischt zwei (beide 9,210), die Breitenregel aufs Embedding ist blind
+  (dieselben Zahlen wie richtig, weil die letzte RMSNorm jede Laenge auf √d_model setzt) und verweist aufs Lab.
+- Die Zahlen rechnet die Seite aus `isVariantRow` des Labs, nichts ist getippt. Mit PyTorch 2.11 auf einem echten
+  Pre-Norm-Modell in A1s Breite nachgemessen: mittleres logsumexp 9,2579 (Formel 9,2577), PyTorch-Standard 9,3769
+  (9,3770); einzelne Batches wackeln um das Ziel-Logit, deshalb entscheidet die Tabelle nach logits.std().
+- Aufgabe der Station um einen Satz ergaenzt („Sage zuerst die zwei Zahlen deines ersten Schritts unten voraus“).
+- Cache-Bump auf **v184** (sw.js zweimal, index.html, README).
 
 ## Inhalt - 2026-12-28 - Handaufgabe der Station a1-bpe mit Korpus und Schluessel, der den Fehler benennt (v183, geplanter Run)
 
