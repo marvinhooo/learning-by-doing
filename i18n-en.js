@@ -6736,7 +6736,7 @@ window.CS336_EN = Object.freeze({
           "id": "text-tokenizer",
           "title": "Text Representation & Tokenizer",
           "scope": "unicode1 · unicode2 · train_bpe · train_bpe_tinystories · train_bpe_expts_owt · tokenizer · tokenizer_experiments",
-          "derive": "Draw the complete round-trip chain str → UTF-8 bytes → token IDs → bytes → str. Then simulate two BPE merges by hand, including the tie-break rule and a Special-Token boundary.",
+          "derive": "Draw the complete round-trip chain str → UTF-8 bytes → token IDs → bytes → str. Then simulate two BPE merges by hand, including the tie-break rule and a Special-Token boundary – on the tiny corpus below, with a key.",
           "evidence": "You can explain an adversarial Unicode case, determine non-overlapping merges, prove reversibility, and identify the runtime and streaming state.",
           "failure": "First lead: Check whether characters, bytes, merge ranks, or pre-tokenization boundaries are being confused; compare the smallest possible corpus step by step.",
           "concepts": ["python-engineering", "unicode", "bpe", "tokenizer-tradeoffs"],

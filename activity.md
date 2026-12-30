@@ -1,6 +1,20 @@
 # Activity
 
-Iteration Counter: 85
+Iteration Counter: 86
+
+## Inhalt - 2026-12-30 - A1-Thema text-tokenizer zeigt Korpus und Schluessel der Station a1-bpe (v185, geplanter Run)
+
+- Status: lokal auf Branch `claude/infallible-taussig-1e0eef` (Fast-Forward von `claude/zealous-bhabha-c6167c`, v184),
+  **nicht gepusht**. Geplanter Lauf, Zaehler 85 -> 86.
+- Luecke (offen seit v183): Das Thema `text-tokenizer` im Assignment-Guide A1 (Lecture-Weg) verlangte „Simuliere danach
+  zwei BPE-Merges inklusive Tie-Break und Special-Token-Grenze von Hand" und nannte weder Korpus noch Loesung. Die Station
+  a1-bpe des regulaeren Pfads hat beides seit v183; wer den Lecture-Weg ging, sah es nie.
+- Neu: `ASSIGNMENT_MISSION_GUIDES["text-tokenizer"].hand = "bpe"`; `assignmentMissionMarkup` rendert darunter
+  `qpHandMarkup({hand})`, also denselben Block aus derselben Funktion (Korpus `tea hat tea<|endoftext|>the that that`,
+  fuenf Schritte, eingeklappt Zaehltabellen, `merges`-Liste, fuenf benannte Fehllesungen, Lab-Knopf). Er steht unter dem
+  „Exakten technischen Auftrag" und vor der Problemliste; der Auftrag sagt jetzt „– am Mini-Korpus unten, mit
+  Loesungsschluessel" / „– on the tiny corpus below, with a key".
+- Cache-Bump auf **v185** (sw.js zweimal, index.html, README).
 
 ## Inhalt - 2026-12-29 - Station a1-train: die zwei Zahlen des ersten Schritts mit Schluessel, der den Init-Fehler benennt (v184, geplanter Run)
 

@@ -43952,3 +43952,89 @@ function svAudit(id, markup, locale, calculate = svStations[id], block = "shortc
   slChecks += 2;
   console.log(`start loss key OK: ${slChecks} checks -- A1's head gives logits.std() ${r3(ref.correct.s)} and a first loss of ${ref.correct.loss.toFixed(4)} = ln V + s²/2; a drawn head [${V}, ${D}] lands on s and on ln V + s²/2 for three cases; ${visible.length - 1} visible mistakes each on their own logits.std(), the loss alone merges two, the embedding rule is blind; ${tableRows} table rows in both languages`);
 }
+
+// ---- mission hand bpe: the lecture path's A1 topic gets the same corpus and key as station a1-bpe (v185) ----
+// The A1 topic "text-tokenizer" asked the reader to "simulate two BPE merges by hand, including the tie-break
+// rule and a special-token boundary" and, like station a1-bpe before v183, named no corpus and no answer. The
+// station has had both since v183 (block `hand bpe key`). The topic now renders the very same block from the
+// same function, so the key is computed once and checked once. This block holds the parts `hand bpe key`
+// cannot see, because it only reads the regular path:
+//   (1) on the A1 page, in both languages, the topic shows the hand block exactly once, and no other topic of
+//       any assignment shows it;
+//   (2) the block is byte-identical to the one on station a1-bpe, so every check of `hand bpe key` holds here;
+//   (3) it stands below the technical task, whose text now says "below", and above the raw handout problems;
+//   (4) the correspondence is read from the content, not typed: every topic whose task asks for BPE merges by
+//       hand shows the block, and every topic that shows it asks for them;
+//   (5) fixtures that must be caught: a key with a moved winner, a topic that asks by hand and shows nothing.
+{
+  const mhFail = message => { throw new Error(`mission hand bpe: ${message}`); };
+  let mhChecks = 0;
+  const unescape = html => html.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+  const HAND = 'data-qp-hand="bpe"', END = "</div></details></div>";
+  const handBlock = page => {
+    const at = page.indexOf(HAND);
+    if (at < 0) return null;
+    const start = page.lastIndexOf("<div", at), stop = page.indexOf(END, at);
+    return stop < 0 ? null : page.slice(start, stop + END.length);
+  };
+  const ASKS = { de: /BPE-Merges[^.]*von Hand/, en: /BPE merges by hand/ };
+  const BELOW = { de: "am Mini-Korpus unten, mit Lösungsschlüssel", en: "on the tiny corpus below, with a key" };
+  const topicsOf = page => {
+    const marks = [...page.matchAll(/data-assignment-mission="([^"]+)"/g)];
+    return marks.map((mark, i) => ({ key: mark[1], html: page.slice(mark.index, i + 1 < marks.length ? marks[i + 1].index : undefined) }));
+  };
+  // (4) as a function, so the fixtures can run it on altered pages
+  const mismatches = (topics, language) => topics.filter(topic => {
+    const task = unescape(topic.html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
+    return ASKS[language].test(task) !== topic.html.includes(HAND);
+  }).map(topic => topic.key);
+  let shown = 0, asked = 0;
+  for (const language of ["de", "en"]) {
+    const realm = pbRealms[language];
+    const station = handBlock(realm.quick());
+    if (!station) mhFail(`${language}: station a1-bpe shows no hand block to compare against`);
+    for (const id of realm.assignments) {
+      const page = realm.html("view-detail", "detail", { type: "assignment", id }, "detail");
+      const topics = topicsOf(page);
+      if (!topics.length) mhFail(`${language}: assignment ${id} renders no topics, so nothing here is checked`);
+      const wrong = mismatches(topics, language);
+      if (wrong.length) mhFail(`${language}: ${wrong.join(", ")} -- a topic asks for BPE merges by hand without the corpus, or shows the corpus without asking`);
+      const count = (page.match(new RegExp(HAND, "g")) || []).length;
+      if (id !== "a1" && count) mhFail(`${language}: assignment ${id} shows the BPE hand block`);
+      mhChecks += 1 + topics.length;
+      if (id !== "a1") continue;
+      // (1)
+      const topic = topics.find(entry => entry.key === "a1:text-tokenizer");
+      if (!topic) mhFail(`${language}: the A1 page lost the topic text-tokenizer`);
+      if (count !== 1 || (topic.html.match(new RegExp(HAND, "g")) || []).length !== 1) mhFail(`${language}: the A1 page should show the hand block once, inside text-tokenizer (found ${count})`);
+      // (2)
+      const block = handBlock(topic.html);
+      if (block !== station) mhFail(`${language}: the topic's hand block differs from the one on station a1-bpe, so the key checked there is not the one shown here`);
+      // (3)
+      const task = topic.html.indexOf(language === "en" ? "Exact technical task from the Handout" : "Exakter technischer Auftrag aus dem Handout");
+      const at = topic.html.indexOf(HAND);
+      const problems = topic.html.indexOf(language === "en" ? "Problems in this block" : "Probleme in diesem Block");
+      if (!(task >= 0 && task < at && at < problems)) mhFail(`${language}: the hand block should stand below the technical task and above the handout problems`);
+      const taskText = unescape(topic.html.slice(task, at).replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
+      if (!taskText.includes(BELOW[language])) mhFail(`${language}: the technical task no longer says "${BELOW[language]}"`);
+      if (!/data-open-lab="bpe"/.test(block)) mhFail(`${language}: the key no longer offers the lab bpe`);
+      shown++; asked++;
+      mhChecks += 6;
+    }
+  }
+  if (shown !== 2 || asked !== 2) mhFail(`the hand block was found on ${shown} of two A1 pages`);
+
+  // ---- (5) fixtures ----------------------------------------------------------------------------------
+  {
+    const page = pbRealms.de.html("view-detail", "detail", { type: "assignment", id: "a1" }, "detail");
+    const station = handBlock(pbRealms.de.quick());
+    const moved = station.replace('<tr class="is-win">', "<tr>").replace(/(<tbody><tr>[\s\S]*?<\/tr>)<tr>/, '$1<tr class="is-win">');
+    if (moved === station || handBlock(page.replace(station, moved)) === station) mhFail("fixture: a key with a moved winner is still identical to the station's");
+    const bare = topicsOf(page.replace(station, ""));
+    if (!mismatches(bare, "de").includes("a1:text-tokenizer")) mhFail("fixture: a topic that asks for merges by hand and shows no corpus passes");
+    const asksNothing = topicsOf(page.replace(/BPE-Merges([^.]*)von Hand/, "BPE-Merges$1im Kopf"));
+    if (!mismatches(asksNothing, "de").includes("a1:text-tokenizer")) mhFail("fixture: a topic that shows the corpus without asking for it passes");
+    mhChecks += 3;
+  }
+  console.log(`mission hand bpe OK: ${mhChecks} checks -- the A1 topic text-tokenizer shows station a1-bpe's corpus and key byte for byte in both languages, below its task and above the handout problems; every topic over all ${pbRealms.de.assignments.length} assignments shows it exactly when its task asks for BPE merges by hand`);
+}
