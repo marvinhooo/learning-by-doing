@@ -2525,3 +2525,15 @@
   wurden, liessen ein deutsches Label im Englischen durch (Referenz aus derselben Quelle); und ein Wert im Rechenbuch, als
   Fragment gesucht, fand sich in der Summe der naechsten Zeile wieder (9,2103 in „9,2103 + 0,0474“). Beides behoben:
   Labels im Waechter getippt, Rechenbuch Zeile fuer Zeile als Paare verglichen; danach 31/31.
+
+## Eine Handaufgabe gehoert an jede Stelle, die dieselbe Rechnung verlangt (v185)
+
+- Der Lecture-Weg (Assignment-Guide, Themen = `missions`) und der regulaere Pfad (Stationen) formulieren teils
+  dieselbe Aufgabe in eigenen Worten. Bekommt eine Station einen Korpus mit Schluessel, bleibt der Zwilling im anderen
+  Weg sonst ohne: A1-Thema `text-tokenizer` verlangte die BPE-Handrechnung noch einen Lauf nach v183 ohne Korpus.
+- Mechanik: `ASSIGNMENT_MISSION_GUIDES[<thema>].hand = "<id>"`, und `assignmentMissionMarkup` rendert
+  `qpHandMarkup({hand})` zwischen Auftrag und Problemliste. Derselbe Block aus derselben Funktion, kein Duplikat; der
+  Waechter `mission hand bpe` verlangt Bytegleichheit mit der Station, damit `hand bpe key` fuer beide Orte gilt.
+- Die Zuordnung Thema ↔ Handaufgabe wird aus dem Auftragstext gelesen (`BPE-Merges … von Hand` / `BPE merges by
+  hand`), nicht als Liste getippt: ein neues Thema mit derselben Forderung faellt ohne Block auf. Fuer die naechste
+  Handaufgabe (etwa `start-loss` an einem Thema) denselben Weg nehmen und das Lesemuster erweitern.

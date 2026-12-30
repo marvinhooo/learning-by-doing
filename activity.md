@@ -15,6 +15,20 @@ Iteration Counter: 86
   „Exakten technischen Auftrag" und vor der Problemliste; der Auftrag sagt jetzt „– am Mini-Korpus unten, mit
   Loesungsschluessel" / „– on the tiny corpus below, with a key".
 - Cache-Bump auf **v185** (sw.js zweimal, index.html, README).
+- Waechter: neuer Block `mission hand bpe` (83 Pruefungen). (1) Auf der A1-Seite steht der Block in beiden Sprachen genau
+  einmal, im Thema text-tokenizer, auf keiner anderen Assignment-Seite; (2) bytegleich mit dem Block der Station, also
+  gilt `hand bpe key` auch hier; (3) unter dem Auftrag (der „unten" sagt) und ueber der Problemliste; (4) die Zuordnung
+  aus dem Inhalt gelesen: ueber alle fuenf Assignments zeigt jedes Thema den Block genau dann, wenn sein Auftrag
+  BPE-Merges von Hand verlangt; (5) Fixtures.
+- Volle Suite gruen: 165 OK-Zeilen am Stueck (v184: 164), 5:25 min.
+- Mutationstest mit schlanker Suite in einer Kopie: 23 von 23 gefangen, 0 entkommen, 0 inert, Kontrolle vorher und
+  nachher gruen; jede Pruefung des Blocks hat mindestens eine eigene ausloesende Mutation. Im ersten Anlauf standen sechs
+  reine Abschaltungen (`if (false)`) in der Liste, die auf korrektem Inhalt nie auffallen koennen; ersetzt durch
+  Inhaltsmutationen (Block verschoben, Block auf A2, Lab-Knopf an der Quelle) und zwei Totmann-Mutationen am Waechter.
+- Browser (file://): Thema zeigt Korpus, Schritte, Schluessel; 375 px ohne Ueberbreite (Block 325 px, Tabellen 257 px).
+  Die Seite schrieb beim Test eine Leseposition; Speicher auf den Stand davor gesetzt (readingPosition null) und nach
+  Neuladen per Laenge und Hash verglichen: gleich.
+- Offen: Station 10 → A1·1 (Nutzerentscheidung); drei Explainer-Saetze neu vertonen; Push der Kette (braucht Nutzer-Ja).
 
 ## Inhalt - 2026-12-29 - Station a1-train: die zwei Zahlen des ersten Schritts mit Schluessel, der den Init-Fehler benennt (v184, geplanter Run)
 
