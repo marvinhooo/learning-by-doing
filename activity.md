@@ -2,6 +2,18 @@
 
 Iteration Counter: 86
 
+## Veroeffentlichung - 2026-12-30 - Kette bis v185 auf `origin/main` (manuell)
+
+- Auf das Ja des Nutzers („Ja, pushen“ auf die Frage nach der Kette bis v183) Fast-Forward `aba706d..683d057` nach
+  `origin/main`. Geprueft vorher: `origin/main` Vorfahre von v183, 155 Commits, nur App-Dateien und Lauf-Reports
+  (keine Secrets, keine PDFs). Manueller Lauf, Zaehler unveraendert (86).
+- Eine Minute spaeter schob eine andere Sitzung v185 (`054415f`) nach, ebenfalls Fast-Forward. `origin/main` steht
+  damit auf v185.
+- Deploy (GitHub Pages, Guards laufen im Build): der v183-Lauf wurde wegen `cancel-in-progress` zugunsten des
+  v185-Laufs abgebrochen (kein Code-Fehler); der v185-Lauf stand ueber 20 Minuten als „queued“ ohne Runner, ohne
+  offene Umgebungsfreigabe. Ergebnis ungeprueft: `gh run list --repo marvinhooo/learning-by-doing --limit 3`.
+- Der Haupt-Checkout (`main`, lokal `aba706d`) wurde nicht angefasst; dort zieht `git pull --ff-only` nach.
+
 ## Inhalt - 2026-12-30 - A1-Thema text-tokenizer zeigt Korpus und Schluessel der Station a1-bpe (v185, geplanter Run)
 
 - Status: lokal auf Branch `claude/infallible-taussig-1e0eef` (Fast-Forward von `claude/zealous-bhabha-c6167c`, v184),
