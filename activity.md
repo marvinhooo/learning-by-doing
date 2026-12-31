@@ -1,6 +1,36 @@
 # Activity
 
-Iteration Counter: 86
+Iteration Counter: 87
+
+## Inhalt - 2026-12-31 - Station a5-pg und A5-Thema on-policy-grpo: ein GRPO-Loss von Hand, mit Schluessel, der den Fehler benennt (v186, geplanter Run)
+
+- Status: lokal auf Branch `claude/dreamy-mcclintock-c9a71e` (Fast-Forward von `claude/funny-lederberg-732f2e`, v185 +
+  Docs), **nicht gepusht**. Geplanter Lauf, Zaehler 86 -> 87.
+- Luecke: Die Station `a5-pg` (acht Kernprobleme) verlangte „Verfolge einen Rollout als Tensor", das A5-Thema
+  `on-policy-grpo` „Rechne eine Promptgruppe vollstaendig"; beide nannten keine Zahl. Die Labs decken
+  je ein Glied ab (`policy-loss-tracer` nimmt die Advantages als ±1 gegeben, `grpo` die Std-Konvention,
+  `microbatch-denominator` das Gewicht), keines die ganze Kette und keines die Gruppenachse.
+- Neu: ein Mini-Batch aus zwei Prompts mit je zwei Antworten (Rewards 1, 0, 1, 1), fuenf Schritte und eingeklappt der
+  Schluessel: Advantages 0,7071 / -0,7071 / 0 / 0, Masken, Mittel je Antwort, Loss -0,1591, derselbe Wert in zwei
+  Mikrobatches, dazu was der Gradient bewirkt. Elf typische Fehler landen je auf einem eigenen Loss; fuenf davon sieht man
+  schon an den Advantages (eps vergessen = nan, falsche Achse, ganzer Batch, np.std, ohne std), sechs erst am Loss.
+  B = G = 2 ist Absicht: ein vertauschtes view meldet dann keinen Shape-Fehler, die Zahl schon.
+- Der Block steht einmal im Code (`qpGrpoMarkup`, `hand:"grpo-step"`) und erscheint an beiden Stellen bytegleich.
+  Alle Werte rechnet die Seite; mit PyTorch 2.8 nachgerechnet, auch die Gradienten (-0,0884 / +0,1768 je log p).
+- Cache-Bump auf **v186** (sw.js zweimal, index.html, README).
+- Waechter: neuer Block `grpo step key` (171 Pruefungen). Referenz aus A5 Gl. (32) plus die zwoelf mit PyTorch gemessenen
+  Ergebnisse getippt; Eigenschaften (zwoelf verschiedene Losses, Stufe 1/2, gleicher Praefix = gleiche Logwahrscheinlichkeit,
+  Gradient per Differenz); Seite in beiden Sprachen, jeder Fehler mit eigener Zahl und Ursache; Thema bytegleich mit der
+  Station und sonst nirgends; vier Fixtures.
+- Volle Suite gruen: 166 OK-Namen (v185: 165), einmal am Stueck (5:30 min) vor der letzten CSS- und Kommentaraenderung,
+  auf dem committeten Stand nach Bloecken auf vier Prozesse verteilt (4:58 min, Vereinigung wieder alle 166 Namen).
+- Mutationstest mit schlanker Suite in Kopien: 39 von 39 gefangen, 0 entkommen, 0 inert, Kontrolle vorher und nachher
+  gruen; die Meldungen gelesen, jede Mutation faellt aus ihrem eigenen Grund auf.
+- Browser (file://, 375 px, DE und EN): Tabelle zuerst 279 px in 257, dann nur passend, weil die Masken umbrachen; jetzt
+  257/257 mit einzeiligen Zeilen (`.is-tight`). Keine Konsolenfehler, Speicher unveraendert (Schreiben gesperrt, Hash gleich).
+- Offen: `a5s-core` (optional) verlangt „drei kurze Dokumente" und „vier Logwahrscheinlichkeiten", ohne sie zu nennen;
+  Lab `policy-loss-tracer` gibt demselben Praefix [7] zwei Logwahrscheinlichkeiten fuer Label 8 (-0,1 und -0,3), maskiert,
+  also ohne Folge fuer den Loss; Station 10 → A1·1 (Nutzerentscheidung); drei Explainer-Saetze; Push (braucht Nutzer-Ja).
 
 ## Veroeffentlichung - 2026-12-30 - Kette bis v185 auf `origin/main` (manuell)
 

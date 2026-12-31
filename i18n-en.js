@@ -7228,7 +7228,7 @@ window.CS336_EN = Object.freeze({
           "id": "on-policy-grpo",
           "title": "On-Policy GRPO Core",
           "scope": "compute_group_normalized_rewards_grpo · compute_policy_gradient_loss_on_policy · aggregate_loss_across_microbatch_sequence · grpo_train_step_standard_on_policy · grpo_experiments_standard_on_policy · grpo_learning_rate · grpo_prompt_ablation",
-          "derive": "Work through one Prompt group completely: Rewards → mean/standard deviation → Advantages → masked token Log-Probabilities → aggregation → Loss sign → expected Log-Probability change.",
+          "derive": "Work through the mini-batch below completely, with a key: Rewards → mean/standard deviation → Advantages → masked token Log-Probabilities → aggregation → Loss sign → expected Log-Probability change.",
           "evidence": "You can verify identical Rewards, variable response lengths, the Microbatch denominator, and the gradient direction for correct and incorrect responses with a tiny test.",
           "failure": "First lead: If Reward does not increase, check before tuning hyperparameters whether positive Advantages affect the Loss in a way that raises their Log-Probabilities.",
           "concepts": ["grpo", "policy-gradient", "pytorch-state", "benchmark-validity"],
