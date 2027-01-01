@@ -2545,6 +2545,9 @@
   Loeschen auch bei vollem Speicher gelingt, ein Schreiben nicht.
 - Nutzerwunsch zur Oberflaeche: keine Widgets. Listen bestehen aus Nummer, Titel, Zeile und Trennlinie; Plaketten sind
   Text; ein Rahmen steht nur um Knoepfe, Felder, die aktive Zeile und echte Zeichnungen. Zwei Trennlinien treffen sich nie.
+- Ein Abschnitt mit eigener Trennlinie braucht im CSS eine Regel fuer seinen Vorgaenger (`+` oder `:has(+ …)`), sonst klebt
+  der letzte Knopf an der Linie oder zwei Linien liegen uebereinander. Kontrast-, Rahmen- und Ueberlaufpruefung sehen das
+  nicht; erst der Abstand jedes Nachbarpaars ueber alle Routen zeigte es (v187: 13 Muster, schon in v186).
 - Ein Audit, das nur den Ruhezustand misst, sieht das geoeffnete Handymenue nicht (38 bis 42 px statt 44). Geoeffnete
   Zustaende (Menue, Kapitelauswahl, Videoende, aufgeklappte Bereiche) brauchen einen eigenen Durchgang.
 - Ein Zaehler muss am Element haengen, das der Code wirklich beschreibt: Der Waechter zaehlte `playPauseIcon`, geschrieben

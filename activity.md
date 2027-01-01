@@ -4,21 +4,28 @@ Iteration Counter: 87
 
 ## Merge - 2027-01-01 - GRPO-Handaufgabe und neue Oberflaeche auf einer Linie (v187)
 
-- Status: lokal auf `main`, **nicht gepusht**. Auf das Ja des Nutzers den Branch `claude/dreamy-mcclintock-c9a71e`
-  (GRPO-Handaufgabe) in `main` (v186, `cca37d3`) gemergt. Interaktiver Lauf, der Zaehler wird nicht erhoeht; die 87 stammt
-  vom geplanten Lauf des Branches.
+- Status: am 2027-01-01 mit dem Ja des Nutzers nach `origin/main` gepusht, mit der Vorgabe, dass Optik und
+  Uebersichtlichkeit dabei nicht schlechter werden. Inhalt: der Branch `claude/dreamy-mcclintock-c9a71e` (GRPO-Handaufgabe),
+  gemergt in `main` (v186, `cca37d3`), und die Abstaende unten. Interaktiver Lauf, der Zaehler wird nicht erhoeht; die 87
+  stammt vom geplanten Lauf des Branches.
 - Cache-Bump auf **v187** (`sw.js` zweimal, `index.html`, `README.md`). Beide Seiten hatten 185 auf 186 gesetzt; gleiche
   Aenderungen meldet git nicht als Konflikt. Gegenprobe im Browser: Ohne neue Nummer behaelt ein Geraet mit v186 den
   alten englischen Auftragstext neben der neuen Aufgabe.
 - Drei Zeilen dazu: Unter den Tabellen der Handaufgaben sind 14 statt 6 px Platz; ihre Eingabe ist auf dem Handy etwas
   kleiner, damit keine Zeile umbricht; die Videoseite verlinkt dasselbe Icon wie die App (Chrome meldete dort auf der
   Live-Seite einen 404 fuer `favicon.ico`, schon in v185).
+- Abstaende: Der neue Block haette im A5-Thema zwei Trennlinien uebereinander gebracht. Eine Suche ueber alle 336 Routen
+  fand dazu 13 Muster, die schon v186 hatte: Knoepfe und farbige Hinweise ohne Abstand auf einer Trennlinie
+  (Assignments, Konzept- und Etappenseiten, regulaerer Pfad, rund 30 Labs) und doppelte Linien in 8 Labs. Drei neue und
+  eine erweiterte CSS-Regel beheben sie, danach 0 Befunde in DE/EN, hell/dunkel, vier Groessen und in WebKit. Gegen v186
+  verglichen aendert sich sonst nichts: je Stelle 14 px mehr Luft oder eine Linie weniger. Die eingeklappte
+  Loesungszeile der Handaufgaben sitzt jetzt mittig zwischen ihren Linien.
 - Inhalt nachgeprueft: alle zwoelf Loss-Werte unabhaengig von der App nachgerechnet, die Regeln im A5-Handout nachgelesen.
 - Volle Suite gruen: 167 OK-Zeilen (v186: 166). Mutationstest: 25 Fehler an GRPO-Block, Handaufgaben und Versionsnummer
   und die 38 aus v186 alle gefangen, Kontrollen gruen.
 - Browser: 3.536 Seitenaufbauten (221 Routen) ohne Befund; der GRPO-Block an beiden Stellen in DE/EN, hell/dunkel und vier
   Groessen; Update von v186 und Offline 23, Farbschema 27, Login/Import 29, Video 204, Handymenue 48, WebKit 38 Pruefungen.
-- Offen: Push (braucht das Ja des Nutzers). Fachlich offen bleibt, was im GRPO-Eintrag unter „Offen“ steht.
+- Offen bleibt, was im GRPO-Eintrag unter „Offen“ steht; ein echtes iPhone ist nicht getestet.
 
 ## UX - 2027-01-01 - Hell als fester Standard, ruhige Struktur ohne Kaesten, Endabnahme (v186)
 
