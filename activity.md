@@ -1,11 +1,29 @@
 # Activity
 
-Iteration Counter: 86
+Iteration Counter: 87
+
+## Merge - 2027-01-01 - GRPO-Handaufgabe und neue Oberflaeche auf einer Linie (v187)
+
+- Status: lokal auf `main`, **nicht gepusht**. Auf das Ja des Nutzers den Branch `claude/dreamy-mcclintock-c9a71e`
+  (GRPO-Handaufgabe) in `main` (v186, `cca37d3`) gemergt. Interaktiver Lauf, der Zaehler wird nicht erhoeht; die 87 stammt
+  vom geplanten Lauf des Branches.
+- Cache-Bump auf **v187** (`sw.js` zweimal, `index.html`, `README.md`). Beide Seiten hatten 185 auf 186 gesetzt; gleiche
+  Aenderungen meldet git nicht als Konflikt. Gegenprobe im Browser: Ohne neue Nummer behaelt ein Geraet mit v186 den
+  alten englischen Auftragstext neben der neuen Aufgabe.
+- Drei Zeilen dazu: Unter den Tabellen der Handaufgaben sind 14 statt 6 px Platz; ihre Eingabe ist auf dem Handy etwas
+  kleiner, damit keine Zeile umbricht; die Videoseite verlinkt dasselbe Icon wie die App (Chrome meldete dort auf der
+  Live-Seite einen 404 fuer `favicon.ico`, schon in v185).
+- Inhalt nachgeprueft: alle zwoelf Loss-Werte unabhaengig von der App nachgerechnet, die Regeln im A5-Handout nachgelesen.
+- Volle Suite gruen: 167 OK-Zeilen (v186: 166). Mutationstest: 25 Fehler an GRPO-Block, Handaufgaben und Versionsnummer
+  und die 38 aus v186 alle gefangen, Kontrollen gruen.
+- Browser: 3.536 Seitenaufbauten (221 Routen) ohne Befund; der GRPO-Block an beiden Stellen in DE/EN, hell/dunkel und vier
+  Groessen; Update von v186 und Offline 23, Farbschema 27, Login/Import 29, Video 204, Handymenue 48, WebKit 38 Pruefungen.
+- Offen: Push (braucht das Ja des Nutzers). Fachlich offen bleibt, was im GRPO-Eintrag unter „Offen“ steht.
 
 ## UX - 2027-01-01 - Hell als fester Standard, ruhige Struktur ohne Kaesten, Endabnahme (v186)
 
-- Status: Endabnahme GO, mit dem Ja des Nutzers am 2027-01-01 auf `main` committet und nach `origin/main` gepusht (baut auf
-  v185 auf). Interaktiver Lauf, der Iteration Counter bleibt bei 86.
+- Status: Endabnahme GO, mit dem Ja des Nutzers am 2027-01-01 auf `main` committet und nach `origin/main` gepusht
+  (`cca37d3`, baut auf v185 auf); Deploy gruen, live geprueft. Interaktiver Lauf, der Iteration Counter bleibt bei 86.
 - Farbschema:
   - Ein Schluessel `cs336-theme-v1`, gespeichert wird nur `"dark"`; kein Eintrag heisst hell. `theme` ist kein Teil des
     Lernstands mehr: Login, Logout, Import und ein voller oder gesperrter Speicher koennen das Schema nicht mehr aendern.
@@ -33,8 +51,49 @@ Iteration Counter: 86
   Befund bei Kontrast, Ueberbreite, abgeschnittenem Text, Touch-Zielen und Konsole; Farbschema 27, Login/Import 29, Offline
   und Update von v185 20, Video 204 Pruefungen; kein falsch gefaerbtes Bild in 255 gezeichneten Frames (v185: 185 von
   267). Apples WebKit (privat, Speicher gesperrt, Speicher voll) 38 Pruefungen.
-- Offen: Der Branch `claude/dreamy-mcclintock-c9a71e` (GRPO-Handaufgabe, nicht gepusht) traegt ebenfalls v186 und Zaehler
-  87; er braucht jetzt v187 und einen Merge.
+- Der zweite Stand mit derselben Nummer (GRPO-Handaufgabe) ist mit v187 zusammengefuehrt.
+
+## Inhalt - 2026-12-31 - Station a5-pg und A5-Thema on-policy-grpo: ein GRPO-Loss von Hand, mit Schluessel, der den Fehler benennt (v186, geplanter Run)
+
+- Status: gebaut auf Branch `claude/dreamy-mcclintock-c9a71e` (Fast-Forward von `claude/funny-lederberg-732f2e`, v185 +
+  Docs), dort als v186; seit 2027-01-01 als **v187** auf `main` (Eintrag oben). Geplanter Lauf, Zaehler 86 -> 87.
+- Luecke: Die Station `a5-pg` (acht Kernprobleme) verlangte „Verfolge einen Rollout als Tensor", das A5-Thema
+  `on-policy-grpo` „Rechne eine Promptgruppe vollstaendig"; beide nannten keine Zahl. Die Labs decken
+  je ein Glied ab (`policy-loss-tracer` nimmt die Advantages als ±1 gegeben, `grpo` die Std-Konvention,
+  `microbatch-denominator` das Gewicht), keines die ganze Kette und keines die Gruppenachse.
+- Neu: ein Mini-Batch aus zwei Prompts mit je zwei Antworten (Rewards 1, 0, 1, 1), fuenf Schritte und eingeklappt der
+  Schluessel: Advantages 0,7071 / -0,7071 / 0 / 0, Masken, Mittel je Antwort, Loss -0,1591, derselbe Wert in zwei
+  Mikrobatches, dazu was der Gradient bewirkt. Elf typische Fehler landen je auf einem eigenen Loss; fuenf davon sieht man
+  schon an den Advantages (eps vergessen = nan, falsche Achse, ganzer Batch, np.std, ohne std), sechs erst am Loss.
+  B = G = 2 ist Absicht: ein vertauschtes view meldet dann keinen Shape-Fehler, die Zahl schon.
+- Der Block steht einmal im Code (`qpGrpoMarkup`, `hand:"grpo-step"`) und erscheint an beiden Stellen bytegleich.
+  Alle Werte rechnet die Seite; mit PyTorch 2.8 nachgerechnet, auch die Gradienten (-0,0884 / +0,1768 je log p).
+- Cache-Bump auf **v186** (sw.js zweimal, index.html, README).
+- Waechter: neuer Block `grpo step key` (171 Pruefungen). Referenz aus A5 Gl. (32) plus die zwoelf mit PyTorch gemessenen
+  Ergebnisse getippt; Eigenschaften (zwoelf verschiedene Losses, Stufe 1/2, gleicher Praefix = gleiche Logwahrscheinlichkeit,
+  Gradient per Differenz); Seite in beiden Sprachen, jeder Fehler mit eigener Zahl und Ursache; Thema bytegleich mit der
+  Station und sonst nirgends; vier Fixtures.
+- Volle Suite gruen: 166 OK-Namen (v185: 165), einmal am Stueck (5:30 min) vor der letzten CSS- und Kommentaraenderung,
+  auf dem committeten Stand nach Bloecken auf vier Prozesse verteilt (4:58 min, Vereinigung wieder alle 166 Namen).
+- Mutationstest mit schlanker Suite in Kopien: 39 von 39 gefangen, 0 entkommen, 0 inert, Kontrolle vorher und nachher
+  gruen; die Meldungen gelesen, jede Mutation faellt aus ihrem eigenen Grund auf.
+- Browser (file://, 375 px, DE und EN): Tabelle zuerst 279 px in 257, dann nur passend, weil die Masken umbrachen; jetzt
+  257/257 mit einzeiligen Zeilen (`.is-tight`). Keine Konsolenfehler, Speicher unveraendert (Schreiben gesperrt, Hash gleich).
+- Offen: `a5s-core` (optional) verlangt „drei kurze Dokumente" und „vier Logwahrscheinlichkeiten", ohne sie zu nennen;
+  Lab `policy-loss-tracer` gibt demselben Praefix [7] zwei Logwahrscheinlichkeiten fuer Label 8 (-0,1 und -0,3), maskiert,
+  also ohne Folge fuer den Loss; Station 10 → A1·1 (Nutzerentscheidung); drei Explainer-Saetze; Push (braucht Nutzer-Ja).
+
+## Veroeffentlichung - 2026-12-30 - Kette bis v185 auf `origin/main` (manuell)
+
+- Auf das Ja des Nutzers („Ja, pushen“ auf die Frage nach der Kette bis v183) Fast-Forward `aba706d..683d057` nach
+  `origin/main`. Geprueft vorher: `origin/main` Vorfahre von v183, 155 Commits, nur App-Dateien und Lauf-Reports
+  (keine Secrets, keine PDFs). Manueller Lauf, Zaehler unveraendert (86).
+- Eine Minute spaeter schob eine andere Sitzung v185 (`054415f`) nach, ebenfalls Fast-Forward. `origin/main` steht
+  damit auf v185.
+- Deploy (GitHub Pages, Guards laufen im Build): der v183-Lauf wurde wegen `cancel-in-progress` zugunsten des
+  v185-Laufs abgebrochen (kein Code-Fehler); der v185-Lauf stand ueber 20 Minuten als „queued“ ohne Runner, ohne
+  offene Umgebungsfreigabe. Ergebnis ungeprueft: `gh run list --repo marvinhooo/learning-by-doing --limit 3`.
+- Der Haupt-Checkout (`main`, lokal `aba706d`) wurde nicht angefasst; dort zieht `git pull --ff-only` nach.
 
 ## Inhalt - 2026-12-30 - A1-Thema text-tokenizer zeigt Korpus und Schluessel der Station a1-bpe (v185, geplanter Run)
 

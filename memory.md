@@ -2549,3 +2549,18 @@
   Zustaende (Menue, Kapitelauswahl, Videoende, aufgeklappte Bereiche) brauchen einen eigenen Durchgang.
 - Ein Zaehler muss am Element haengen, das der Code wirklich beschreibt: Der Waechter zaehlte `playPauseIcon`, geschrieben
   wurde `playPausePath`, und der Stillstand-Test blieb gruen.
+
+## Ein GRPO-Loss, an dem jeder Fehler seine eigene Zahl hat (v187)
+
+- Mini-Batch: Rewards 1, 0, 1, 1 bei group_size 2, Tokens [7,8,21,22], [7,8,31,0], [9,41,42,43], [9,51,0,0], Promptlaengen
+  2, 2, 1, 1. Richtig: Advantages ±0,7071 und 0, Loss -0,1591 (PyTorch 2.8, `torch.std` mit G−1). Elf Fehllesungen von A5
+  §4.2 liegen alle auf anderen Losses; die vollstaendige Tabelle steht getippt im Waechter `grpo step key`.
+- Zwei Eigenschaften machen den Batch diagnostisch: B = G, damit ein vertauschtes `view` keinen Shape-Fehler meldet, und eine
+  Gruppe ohne Streuung, damit ein fehlendes advantage_eps als nan erscheint und ihre Zeilen den Nenner mitzaehlen.
+- Logwahrscheinlichkeiten einer Handaufgabe muessen von einem Modell stammen koennen: gleicher Praefix, gleicher Wert, Summe
+  der Wahrscheinlichkeiten hoechstens 1. Der Waechter prueft das; das Lab `policy-loss-tracer` erfuellt es nicht (maskiert).
+- „Keine Ueberbreite" belegt kein sauberes Layout: eine Tabelle passte erst, weil ihre Masken umbrachen. Zeilenhoehen mitmessen.
+- Die Suite laesst sich nach Bloecken auf vier Prozesse verteilen (Blockenden per Parser, alles vor Zeile 620 in jedem Teil),
+  Beleg ist die Vereinigung der OK-Namen. Das allein lohnt nicht: 4:58 statt 5:30 min bei dreifacher Rechenzeit, weil der
+  gemeinsame Render-Durchlauf in jedem Teil laeuft. Verteilt man auch die drei Schleifen ueber die Labs auf zwoelf
+  Prozesse, sind es 72 bis 138 s bei denselben 166 OK-Zeilen.

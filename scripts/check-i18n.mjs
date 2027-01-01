@@ -44114,3 +44114,142 @@ function svAudit(id, markup, locale, calculate = svStations[id], block = "shortc
   }
   console.log(`mission hand bpe OK: ${mhChecks} checks -- the A1 topic text-tokenizer shows station a1-bpe's corpus and key byte for byte in both languages, below its task and above the handout problems; every topic over all ${pbRealms.de.assignments.length} assignments shows it exactly when its task asks for BPE merges by hand`);
 }
+
+// ---- grpo step key: the hand-worked GRPO loss of station a5-pg and of the A5 topic on-policy-grpo (v187) ----
+// Station a5-pg said "follow one rollout as a tensor", the A5 topic "work through one prompt group completely",
+// and neither named a number; the labs each cover one link (policy-loss-tracer takes the advantages
+// as given ±1, grpo the std, microbatch-denominator the weight), none the chain or the group axis. Both places now show one
+// mini-batch and a key in which every misreading has a loss of its own. This block holds:
+//   (1) the correct chain, rebuilt here from A5 §4.2 eq. (32) on typed masks and typed groups, and all twelve
+//       results as PyTorch 2.8 printed them (typed), so the app's run function is not checked against itself;
+//   (2) the claims as properties: twelve distinct losses, stage 1 visible in the advantages and stage 2 not,
+//       log-probs that one model could have produced, the gradient sentence by finite differences;
+//   (3) the page in both languages: inputs, table, result, every mistake with its own number and cause;
+//   (4) the same block, byte for byte, on the topic and nowhere else, below the task that says "below";
+//   (5) fixtures that must be caught.
+{
+  const gkFail = message => { throw new Error(`grpo step key: ${message}`); };
+  let gkChecks = 0;
+  const gk = renderApi(["QP_GRPO", "qpGrpoRun", "QP_GRPO_MISTAKES"], {});
+  const near = (a, b, tol = 5e-5) => (Number.isNaN(a) && Number.isNaN(b)) || Math.abs(a - b) <= tol;
+
+  // ---- (1) ---------------------------------------------------------------------------------------------
+  const TOKENS = [[7, 8, 21, 22], [7, 8, 31, 0], [9, 41, 42, 43], [9, 51, 0, 0]], PROMPTS = [2, 2, 1, 1], REWARDS = [1, 0, 1, 1];
+  const LOGP = [[-2, -0.4, -0.8], [-2, -1.5, -6], [-0.5, -0.2, -0.8], [-1, -5, -7]];
+  const MASK = [[0, 1, 1], [0, 1, 0], [1, 1, 1], [1, 0, 0]];
+  const { G, eps, micro, rewards, prompts, tokens, logp } = gk.QP_GRPO;
+  if (JSON.stringify([G, eps, micro, rewards, prompts, tokens, logp]) !== JSON.stringify([2, 1e-6, 2, REWARDS, PROMPTS, TOKENS, LOGP])) gkFail("the mini-batch changed; recompute the typed PyTorch values below");
+  // two values a, b: mean (a+b)/2, sample std |a−b|/√2
+  const refAdv = [[0, 1], [2, 3]].flatMap(([i, j]) => { const mu = (REWARDS[i] + REWARDS[j]) / 2, sd = Math.abs(REWARDS[i] - REWARDS[j]) / Math.SQRT2; return [i, j].map(k => (REWARDS[k] - mu) / (sd + 1e-6)); });
+  const refLoss = lp => lp.reduce((sum, row, i) => { const used = row.filter((_, t) => MASK[i][t]); return sum - refAdv[i] * used.reduce((a, b) => a + b, 0) / used.length; }, 0) / 4;
+  const run = gk.qpGrpoRun();
+  if (JSON.stringify(run.mask) !== JSON.stringify(MASK)) gkFail(`the response mask is ${JSON.stringify(run.mask)}`);
+  if (!run.adv.every((a, i) => near(a, refAdv[i], 1e-12))) gkFail(`the advantages are ${run.adv}, the reference ${refAdv}`);
+  if (!near(run.result, refLoss(LOGP), 1e-12)) gkFail(`the loss is ${run.result}, eq. (32) gives ${refLoss(LOGP)}`);
+  const RIGHT = [0.7071, -0.7071, 0, 0];
+  const TORCH = {
+    "": [RIGHT, -0.1591],
+    noeps: [[0.7071, -0.7071, NaN, NaN], NaN], cols: [[0, -0.7071, 0, 0.7071], -0.0884], all: [[0.5, -1.5, 0.5, 0.5], -0.3], population: [[1, -1, 0, 0], -0.225], nostd: [[0.5, -0.5, 0, 0], -0.1125],
+    input: [RIGHT, -0.9192], prompt: [RIGHT, -0.1208], sign: [RIGHT, 0.1591], tokens: [RIGHT, -0.0303], length: [RIGHT, -0.0177], micro: [RIGHT, -0.3182]
+  };
+  const keys = gk.QP_GRPO_MISTAKES.map(item => item.key);
+  if (keys.join() !== Object.keys(TORCH).slice(1).join()) gkFail(`the mistakes are ${keys.join()}`);
+  for (const [key, [adv, loss]] of Object.entries(TORCH)) {
+    const got = gk.qpGrpoRun(key);
+    if (!got.adv.every((a, i) => near(a, adv[i], 6e-5)) || !near(got.result, loss, 6e-5)) gkFail(`${key || "correct"}: the page computes A = ${got.adv}, loss = ${got.result}; PyTorch gave ${adv}, ${loss}`);
+  }
+  gkChecks += 4 + Object.keys(TORCH).length;
+
+  // ---- (2) ---------------------------------------------------------------------------------------------
+  const r4 = v => (Number.isNaN(v) ? "nan" : (Math.abs(v) < 5e-5 ? 0 : v).toFixed(4));
+  const distinct = list => new Set(list.map(r4)).size === list.length;
+  if (!distinct(Object.keys(TORCH).map(key => gk.qpGrpoRun(key).result))) gkFail("two readings share a loss at four decimals, so the key no longer names the cause");
+  for (const item of gk.QP_GRPO_MISTAKES) {
+    const same = gk.qpGrpoRun(item.key).adv.map(r4).join() === run.adv.map(r4).join();
+    if (same !== (item.stage === 2)) gkFail(`${item.key} is listed under stage ${item.stage}, but its advantages are ${same ? "" : "not "}the correct ones`);
+  }
+  const byPrefix = new Map(); // one model: the same prefix gives one distribution over the next token
+  TOKENS.forEach((row, i) => LOGP[i].forEach((lp, t) => {
+    if (row[t] === 0 || row[t + 1] === 0) return;
+    const prefix = row.slice(0, t + 1).join(), next = byPrefix.get(prefix) || new Map();
+    if (next.has(row[t + 1]) && next.get(row[t + 1]) !== lp) gkFail(`prefix [${prefix}] gives label ${row[t + 1]} two log-probs`);
+    next.set(row[t + 1], lp); byPrefix.set(prefix, next);
+  }));
+  for (const [prefix, next] of byPrefix) if ([...next.values()].reduce((sum, lp) => sum + Math.exp(lp), 0) > 1) gkFail(`the probabilities after [${prefix}] sum to more than 1`);
+  const grad = (i, t) => { const moved = LOGP.map(row => [...row]); moved[i][t] += 1e-3; return (refLoss(moved) - refLoss(LOGP)) / 1e-3; };
+  if (!near(grad(0, 1), -0.0884) || !near(grad(0, 2), -0.0884) || !near(grad(1, 1), 0.1768)) gkFail(`the gradients per log p are ${grad(0, 1)}, ${grad(0, 2)}, ${grad(1, 1)}`);
+  gkChecks += 1 + keys.length + 2 + 3;
+
+  // ---- (3) ---------------------------------------------------------------------------------------------
+  const unescape = html => html.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+  const textOf = html => unescape(html.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
+  const HAND = 'data-qp-hand="grpo-step"', END = "</div></details></div>";
+  const handBlock = page => { const at = page.indexOf(HAND); if (at < 0) return null; const start = page.lastIndexOf("<div", at), stop = page.indexOf(END, at); return stop < 0 ? null : page.slice(start, stop + END.length); };
+  const num = (language, value) => (Number.isNaN(value) ? "nan" : new Intl.NumberFormat(language === "de" ? "de-DE" : "en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(Math.abs(value) < 5e-5 ? 0 : value));
+  const CORPUS = "group_size = 2\nraw_rewards = [1.0, 0.0, 1.0, 1.0]\nprompt_lens = [2, 2, 1, 1]\ntokens =\n[[7, 8, 21, 22],\n [7, 8, 31, 0],\n [9, 41, 42, 43],\n [9, 51, 0, 0]]\nlog_probs =\n[[-2.0, -0.4, -0.8],\n [-2.0, -1.5, -6.0],\n [-0.5, -0.2, -0.8],\n [-1.0, -5.0, -7.0]]";
+  // one telling phrase per cause, typed: it ties each number to its own explanation
+  const CAUSE = {
+    de: ["also rechnest du 0/0", "über die falsche Achse gruppiert", "über den ganzen Batch normalisiert", "durch G statt durch G−1", "nur das Gruppenmittel abgezogen", "gehört zu den Eingaben", "schließt nur das Padding aus", "Das Minus fehlt", "über alle Antworttokens des Batches auf einmal", "(ℓ · mask).mean()", "ohne sie zu gewichten"],
+    en: ["so you compute 0/0", "grouped along the wrong axis", "normalized over the whole batch", "by G instead of G−1", "only subtracted the group mean", "belongs to the inputs", "excludes only the padding", "The minus is missing", "over all answer tokens of the batch at once", "(ℓ · mask).mean()", "without weighting them"]
+  };
+  const PROSE = {
+    de: ["(0,4243 − 1,0607 + 0,0000 + 0,0000) / 4", "-0,3182 · 2/4 + 0,0000 · 2/4, dieselbe Zahl", "mit Stärke 0,0884 nach oben", "mit 0,1768 nach unten", "Token 0 ist Padding", "torch.std, also mit G−1", "in zwei Mikrobatches zu zwei Zeilen", "Rechne den Mini-Batch unten von Hand"],
+    en: ["(0.4243 − 1.0607 + 0.0000 + 0.0000) / 4", "-0.3182 · 2/4 + 0.0000 · 2/4, the same number", "up with strength 0.0884", "down with 0.1768", "Token 0 is padding", "torch.std, so with G−1", "in two microbatches of two rows", "Work the mini-batch below by hand"]
+  };
+  const MEANS = [0.4243, -1.0607, 0, 0];
+  const checkKey = (block, language) => {
+    const corpus = block.match(/<pre class="qp-hand-corpus" data-no-i18n>([\s\S]*?)<\/pre>/);
+    if (!corpus || unescape(corpus[1]) !== CORPUS) gkFail(`${language}: the printed mini-batch is not the one the key computes`);
+    const rows = [...block.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].slice(1).map(r => [...r[1].matchAll(/<td>([\s\S]*?)<\/td>/g)].map(c => textOf(c[1])));
+    const want = TOKENS.map((row, i) => [String(i + 1), num(language, RIGHT[i]), row.slice(1).join(" "), MASK[i].join(" "), num(language, MEANS[i])]);
+    if (JSON.stringify(rows) !== JSON.stringify(want)) gkFail(`${language}: the table reads ${JSON.stringify(rows)}, the reference ${JSON.stringify(want)}`);
+    if (!textOf(block).includes(`Loss = ${num(language, -0.1591)}. (`)) gkFail(`${language}: the key does not state the loss ${num(language, -0.1591)}`);
+    const items = [...block.slice(block.indexOf("<table")).matchAll(/<li><strong>([\s\S]*?)<\/strong>([\s\S]*?)<\/li>/g)].map(hit => [textOf(hit[1]), textOf(hit[2])]);
+    if (items.length !== keys.length) gkFail(`${language}: ${items.length} causes for ${keys.length} mistakes`);
+    keys.forEach((key, i) => {
+      const [adv, loss] = TORCH[key], head = `${i < 5 ? `A = ${adv.map(a => num(language, a)).join(" · ")}, ` : ""}Loss = ${num(language, loss)}?`;
+      if (items[i][0] !== head) gkFail(`${language}: ${key} is headed "${items[i][0]}", PyTorch gives "${head}"`);
+      if (!items[i][1].includes(CAUSE[language][i])) gkFail(`${language}: ${key} no longer says "${CAUSE[language][i]}"`);
+    });
+    if (!block.includes('data-open-lab="policy-loss-tracer"')) gkFail(`${language}: the key no longer offers the lab policy-loss-tracer`);
+    if (/undefined|NaN/.test(textOf(block))) gkFail(`${language}: the key prints undefined or NaN`);
+    return 5 + 2 * keys.length;
+  };
+  const ASKS = { de: /Mini-Batch unten vollständig, mit Lösungsschlüssel/, en: /mini-batch below completely, with a key/ };
+  for (const language of ["de", "en"]) {
+    const realm = pbRealms[language], page = realm.quick();
+    if (page.split(HAND).length !== 2) gkFail(`${language}: the exercise should stand on exactly one station`);
+    const start = page.indexOf('data-quick-station="a5-pg"'), stop = page.indexOf("data-quick-station=", start + 30), station = page.slice(start, stop < 0 ? undefined : stop), block = handBlock(station);
+    if (start < 0 || !block) gkFail(`${language}: station a5-pg shows no hand-worked loss`);
+    gkChecks += 1 + checkKey(block, language);
+    const plain = textOf(station);
+    for (const phrase of PROSE[language]) { if (!plain.includes(phrase)) gkFail(`${language}: the station no longer says "${phrase}"`); gkChecks++; }
+    // ---- (4) ---------------------------------------------------------------------------------------------
+    for (const id of realm.assignments) {
+      const html = realm.html("view-detail", "detail", { type: "assignment", id }, "detail"), marks = [...html.matchAll(/data-assignment-mission="([^"]+)"/g)];
+      if (!marks.length) gkFail(`${language}: assignment ${id} renders no topics`);
+      marks.forEach((mark, i) => {
+        const topic = html.slice(mark.index, marks[i + 1]?.index), shows = topic.includes(HAND);
+        if (shows !== (mark[1] === "a5:on-policy-grpo")) gkFail(`${language}: topic ${mark[1]} ${shows ? "shows" : "lost"} the GRPO exercise`);
+        gkChecks++;
+        if (!shows) return;
+        if (handBlock(topic) !== block) gkFail(`${language}: the topic's exercise differs from the station's`);
+        const task = topic.search(ASKS[language]);
+        if (task < 0 || task > topic.indexOf(HAND)) gkFail(`${language}: the topic's task no longer points to the mini-batch below it`);
+        gkChecks += 2;
+      });
+    }
+  }
+
+  // ---- (5) ---------------------------------------------------------------------------------------------
+  const good = handBlock(pbRealms.de.quick());
+  const caught = altered => { if (altered === good) gkFail("fixture: the alteration did nothing"); try { checkKey(altered, "de"); } catch { return true; } return false; };
+  for (const [what, altered] of [["a wrong loss", good.replace("Loss = -0,1591.", "Loss = -0,1691.")], ["a shifted mask", good.replace(">0 1 1<", ">0 0 1<")],
+    ["two mistakes with swapped numbers", good.replace("Loss = -0,0303?", "Loss = #?").replace("Loss = -0,0177?", "Loss = -0,0303?").replace("Loss = #?", "Loss = -0,0177?")]]) {
+    if (!caught(altered)) gkFail(`fixture: ${what} passes`);
+    gkChecks++;
+  }
+  if (distinct([0.1, 0.10001])) gkFail("fixture: two equal losses pass the distinctness check");
+  gkChecks++;
+  console.log(`grpo step key OK: ${gkChecks} checks -- the four-answer batch gives a loss of ${run.result.toFixed(4)}; ${keys.length} misreadings each on a loss of their own, matching PyTorch; the block is the same on station a5-pg and topic on-policy-grpo in both languages`);
+}
