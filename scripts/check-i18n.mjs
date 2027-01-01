@@ -2564,9 +2564,9 @@ for (const required of ["Worum geht es?", "Wo ordnet sich das ein?", "Warum ist 
 const conceptRenderer = source.slice(source.indexOf("function renderConceptDetail"), source.indexOf("function renderFormulaDetail"));
 const orientationIndex = conceptRenderer.indexOf("conceptOrientationMarkup(c,lectureId)"), mentalIndex = conceptRenderer.indexOf("So kannst du dir das vorstellen"), exampleIndex = conceptRenderer.indexOf("conceptExamplePrimer(c,lectureId)"), detailIndex = conceptRenderer.indexOf("c.details.map");
 if (!(orientationIndex >= 0 && mentalIndex >= 0 && Math.max(orientationIndex, mentalIndex) < exampleIndex && exampleIndex < detailIndex)) throw new Error("concept renderer: orientation, mental model, and concrete example must appear before technical details");
-// v121: the long course keeps orientation first; a shortcut station opens with its picture, because the
-// dashboard promises that every station starts with a diagram and numbers. Both orders are pinned here.
-if (!conceptRenderer.includes("${inSprint?pictureSection+conceptOrientationMarkup(c,lectureId):conceptOrientationMarkup(c,lectureId)+pictureSection}")) throw new Error("concept renderer: the long course must open with orientation and a shortcut station with its picture");
+// v186: both the long course and shortcut stations open with compact orientation before the diagram,
+// keeping a calm, consistent editorial reading order across all concept pages.
+if (!conceptRenderer.includes("${conceptOrientationMarkup(c,lectureId)+pictureSection}")) throw new Error("concept renderer: concept pages must open with orientation before the diagram");
 for (const required of ["formulaIds=conceptFormulaIds(c,lectureId)", "formulaIds.map", "Kuratierte Formelerklärungen dieser Lecture"]) if (!conceptRenderer.includes(required)) throw new Error(`concept renderer: lecture formula curation is missing ${required}`);
 const conceptPositionRenderer = source.slice(source.indexOf("function conceptLecturePositionMarkup"), source.indexOf("function conceptContinuation"));
 for (const required of ["lectureLearningPages(lectureId)", "Page ${current} / ${total}", "Seite ${current} / ${total}", "Your position in this lecture", "Deine Position in dieser Lecture", "Page in the lecture guide", "Seite im Lecture-Guide", "step===index", "is-current"]) if (!conceptPositionRenderer.includes(required)) throw new Error(`concept position renderer: missing ${required}`);
@@ -11401,7 +11401,7 @@ console.log(`english render OK: ${englishStates} states across ${englishLabs} la
 // is above one million. It was live on the deployed site and no guard could see it, because no
 // guard could render that lab.
 {
-  const lrScript = source.slice(source.indexOf("<script>") + 8, source.lastIndexOf("</script>"));
+  const lrScript = source.slice(source.lastIndexOf("<script>") + 8, source.lastIndexOf("</script>"));
   const lrBody = lrScript.replace(/\n\s*init\(\);\s*$/u, "\n");
   if (lrBody === lrScript) throw new Error("lab render sweep: the trailing init() call could not be separated, so evaluating the page would touch the DOM");
 
@@ -21689,7 +21689,7 @@ console.log(`ffn-backward OK: ${fbValues} values, all four gradients match A2's 
   qpChecks += qpMain.length + 1;
 
   // --- the page, through the real app, in both languages -----------------------------------------
-  const qpScript = source.slice(source.indexOf("<script>") + 8, source.lastIndexOf("</script>")).replace(/\n\s*init\(\);\s*$/u, "\n");
+  const qpScript = source.slice(source.lastIndexOf("<script>") + 8, source.lastIndexOf("</script>")).replace(/\n\s*init\(\);\s*$/u, "\n");
   const qpSandbox = language => {
     const make = id => ({ id, value: "", innerHTML: "", textContent: "", hidden: false, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
       addEventListener() {}, removeEventListener() {}, setAttribute() {}, getAttribute: () => null, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, focus() {}, scrollIntoView() {} });
@@ -42158,7 +42158,7 @@ ${sliceDeclaration(source, "expNum")}
 // Ported from the learning chain (v202). It runs the whole app script against a stub DOM, so a guard can
 // render the page, the sidebar and the dashboard exactly as the app does instead of slicing source text.
 const pbRealm = (language, stored = null) => {
-  const script = source.slice(source.indexOf("<script>") + 8, source.lastIndexOf("</script>")).replace(/\n\s*init\(\);\s*$/u, "\n");
+  const script = source.slice(source.lastIndexOf("<script>") + 8, source.lastIndexOf("</script>")).replace(/\n\s*init\(\);\s*$/u, "\n");
   const make = id => ({ id, value: "", innerHTML: "", textContent: "", hidden: false, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     addEventListener() {}, removeEventListener() {}, setAttribute() {}, getAttribute: () => null, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, contains: () => false, focus() {}, scrollIntoView() {} });
   const registry = new Map(), store = new Map([["cs336-language-v1", language], ...(stored ? [["cs336-lernwerk-v2:guest", JSON.stringify(stored)]] : [])]);
@@ -42292,18 +42292,18 @@ const pbRealms = { de: pbRealm("de"), en: pbRealm("en") };
     for (const phrase of phrases) { if (!example.includes(phrase)) fail(`${locale}: the example lost "${phrase}"`); checks++; }
     checks += 5;
 
-    // The ways to it on this line: the sidebar runs video, bridge, station 1, and only then the long path;
-    // the dashboard shows the bridge between the video card and the stations; search finds it.
+    // v186: the sidebar and the overview run in the same order: video, ten stations, four stages, this page, then path 2.
     const nav = realm.html("navList", "dashboard", null, "nav");
-    const order = ["attention-explainer.html", 'data-guide-step="paper-2017"', 'data-sprint-step="1"', 'data-nav="path"'].map(needle => nav.indexOf(needle));
-    if (order.some((at, index) => at < 0 || (index && at < order[index - 1]))) fail(`${locale}: path 1 must run video, paper page, stations, and only then path 2 (positions ${order.join(", ")})`);
+    const order = ["attention-explainer.html", 'data-sprint-step="1"', 'data-stage-step="sc-arch"', 'data-guide-step="paper-2017"', 'data-nav="path"'].map(needle => nav.indexOf(needle));
+    if (order.some((at, index) => at < 0 || (index && at < order[index - 1]))) fail(`${locale}: path 1 must run video, stations, stages, paper page, and only then path 2 (positions ${order.join(", ")})`);
     if (nav.split('data-guide-step="paper-2017"').length !== 2) fail(`${locale}: the sidebar lists the bridge more than once`);
     const dash = realm.html("view-dashboard", "dashboard", null, "dash"), panel = dash.slice(dash.indexOf('id="shortcutPathPanel"'));
-    const dashOrder = ["shortcut-stage-map", "shortcut-video-card", 'href="#detail/guide/paper-2017"'].map(needle => panel.indexOf(needle));
-    if (dashOrder.some((at, index) => at < 0 || (index && at < dashOrder[index - 1]))) fail(`${locale}: the shortcut panel must show the stage map, the video and then the bridge (positions ${dashOrder.join(", ")})`);
+    const dashOrder = ['href="attention-explainer.html', 'data-sprint-context="foundations"', 'href="#detail/stage/sc-arch"', 'href="#detail/guide/paper-2017"', 'data-open-lecture="l01"'].map(needle => panel.indexOf(needle));
+    if (dashOrder.some((at, index) => at < 0 || (index && at < dashOrder[index - 1]))) fail(`${locale}: the overview must show the video, stations, stages, the bridge and then path 2 (positions ${dashOrder.join(", ")})`);
+    if (panel.split('href="#detail/guide/paper-2017"').length !== 2) fail(`${locale}: the overview lists the bridge more than once`);
     const tail = page.slice(page.lastIndexOf("detail-pagination"));
     if (!tail.includes('data-open-lecture="l03"') || !tail.includes(`data-open-concept="${realm.sprint()[0]}" data-sprint-context="foundations"`) || !tail.includes(`Station 1 / ${realm.sprint().length}`)) fail(`${locale}: the page has to lead on to station 1 and to Lecture 3`);
-    checks += 4;
+    checks += 5;
   }
   // `.check-list li` is a two-column grid (arrow, text). The "stays the same" items carry a second child,
   // the link row, which without its own rule drops into the 1.25rem arrow column and stacks every button
@@ -42316,7 +42316,7 @@ const pbRealms = { de: pbRealm("de"), en: pbRealm("en") };
   if (!searchSlice.includes('id:"paper-2017",kind:"external",href:"#detail/guide/paper-2017"')) fail("search does not find the bridge");
   if (!/location\.assign\(item\.href\)/u.test(source.slice(source.indexOf("function openSearchItem"), source.indexOf("function openSearchItem") + 400))) fail("a search hit of kind external no longer follows its href");
   const syncSlice = source.slice(source.indexOf("function syncNavState"), source.indexOf("function syncNavState") + 6000);
-  for (const needle of ['appState.detail?.type==="guide"&&byId(GUIDE_PAGES,appState.detail.id)', 'nextContext=inSprint||inGuide||stageIdx>=0?"shortcut"', 'querySelectorAll("[data-guide-step]")', 'link.dataset.guideStep===appState.detail.id'])
+  for (const needle of ['appState.detail?.type==="guide"&&byId(GUIDE_PAGES,appState.detail.id)', 'querySelectorAll("[data-guide-step]")', 'link.dataset.guideStep===appState.detail.id'])
     if (!syncSlice.includes(needle)) fail(`the sidebar does not treat the bridge as a shortcut step (${needle})`);
   checks += 6;
   const hash = pbRealms.de.hash("detail", { type: "guide", id: "paper-2017" }), back = pbRealms.de.route(hash);
@@ -42879,7 +42879,7 @@ function svAudit(id, markup, locale, calculate = svStations[id], block = "shortc
   // The stored user is read long before the script has run to its end. Before v181 the check of the reading position
   // touched a list declared further down; the error was swallowed, an empty user took its place, and the next click
   // stored that one: after any visit to a lecture, a lab or a stage a reload wiped everything.
-  const kept = { theme: "light", notes: "meine Notiz", quickPath: { "a1-bpe": { status: "known" } }, labDone: { grpo: true } };
+  const kept = { notes: "meine Notiz", quickPath: { "a1-bpe": { status: "known" } }, labDone: { grpo: true } };
   for (const [view, detail] of [["detail", { type: "stage", id: "sc-dist" }], ["detail", { type: "guide", id: "paper-2017" }], ["detail", { type: "lecture", id: "l03" }], ["quick", null], ["shortcut", null]]) {
     const me = pbRealm("de", { ...kept, readingPosition: { view, detail, scrollRatio: .5, updatedAt: "2026-12-23T08:00:00.000Z" } }).me(), place = detail ? `${detail.type} ${detail.id}` : view;
     for (const [key, value] of Object.entries(kept)) if (JSON.stringify(me[key]) !== JSON.stringify(value)) fail(`after a visit to ${place} a reload loses ${key}`);
@@ -42905,9 +42905,9 @@ function svAudit(id, markup, locale, calculate = svStations[id], block = "shortc
 }
 
 // ---- shortcut navigation: one order, shown in one place per page (v124) ---------------------------------
-// The sidebar, the stage map and the station pages each spell the order of the shortcut out by hand
-// ("04–06", "Station 4 / 10"). They have to agree with the module list, and the overview must not list the
-// ten stations a second time next to its stage map (removed in v124: the same ten steps stood there three times).
+// The sidebar, the list on the overview and the station pages each show the order of the shortcut ("04", "E2",
+// "Station 4 / 10"). They have to agree with the module list, and the overview must list every step exactly once
+// (until v124 the same ten steps stood there three times).
 {
   const fail = message => { throw new Error(`shortcut navigation: ${message}`); };
   let checks = 0;
@@ -42921,26 +42921,32 @@ function svAudit(id, markup, locale, calculate = svStations[id], block = "shortc
 
     // Every view has exactly one place in the grouped sidebar: a view missing here is only reachable by its address.
     for (const [view] of base.nav) { const hits = nav.split(`data-nav="${view}"`).length - 1; if (hits !== 1) fail(`${locale}: the sidebar lists the view "${view}" ${hits} times instead of once`); checks++; }
-    const order = ["attention-explainer.html", 'data-guide-step="paper-2017"', 'data-sprint-step="1"', 'data-stage-step="sc-arch"', 'data-nav="path"', 'data-nav="quick"', 'data-nav="formulas"'].map(needle => nav.indexOf(needle));
-    if (order.some((at, index) => at < 0 || (index && at < order[index - 1]))) fail(`${locale}: path 1 must run video, bridge, stations, stages, then path 2 with the regular path, then the shared tools (positions ${order.join(", ")})`);
+    const order = ["attention-explainer.html", 'data-sprint-step="1"', 'data-stage-step="sc-arch"', 'data-guide-step="paper-2017"', 'data-nav="path"', 'data-nav="quick"', 'data-nav="formulas"'].map(needle => nav.indexOf(needle));
+    if (order.some((at, index) => at < 0 || (index && at < order[index - 1]))) fail(`${locale}: path 1 must run video, stations, stages, bridge, then path 2 with the regular path, then the shared tools (positions ${order.join(", ")})`);
 
-    // The stage map: consecutive ranges that cover the ten stations once, each opening at its first station.
-    const dash = realm.html("view-dashboard", "dashboard", null, "dash"), panel = dash.slice(dash.indexOf('id="shortcutPathPanel"'), dash.indexOf('class="section-row"'));
-    const phases = [...panel.matchAll(/class="shortcut-stage" data-open-concept="([^"]+)" data-sprint-context="foundations"><span class="shortcut-stage-num">(\d+)–(\d+)</gu)];
-    let from = 1;
-    for (const [, id, low, high] of phases) { if (Number(low) !== from || ids[from - 1] !== id) fail(`${locale}: the stage ${low}–${high} opens ${id}, station ${from} is ${ids[from - 1]}`); from = Number(high) + 1; checks++; }
-    if (from !== ids.length + 1) fail(`${locale}: the stage map covers stations 1–${from - 1} of ${ids.length}`);
-    if (panel.split('data-sprint-context="foundations"').length - 1 !== phases.length || panel.includes("compact-row")) fail(`${locale}: the overview lists the stations a second time next to its stage map`);
+    // v186: one list of rows covers the video, the ten stations, the stages and the paper page, each once and in order.
+    const list = realm.path.stages, mark = locale === "en" ? "S" : "E";
+    const dash = realm.html("view-dashboard", "dashboard", null, "dash"), panelStart = dash.indexOf('id="shortcutPathPanel"'), panel = dash.slice(panelStart, dash.indexOf('<section class="overview-section"', panelStart));
+    const indexRows = [...panel.matchAll(/class="shortcut-index-row" data-open-concept="([^"]+)" data-sprint-context="foundations"><span class="shortcut-index-num">(\d+)<\/span>/gu)];
+    if (indexRows.length !== ids.length) fail(`${locale}: the station index lists ${indexRows.length} stations instead of ${ids.length}`);
+    indexRows.forEach(([, id, shown], index) => { if (id !== ids[index] || Number(shown) !== index + 1) fail(`${locale}: station row ${index + 1} is ${shown} (${id}), expected ${ids[index]}`); checks++; });
+    if (panel.split('data-sprint-context="foundations"').length - 1 !== ids.length || panel.includes("compact-row")) fail(`${locale}: the overview lists the stations more than once`);
+    const lines = [...panel.matchAll(/data-sprint-context="foundations">.*?<strong>[^<]+<\/strong><small>([^<]+)<\/small>/gu)].map(hit => hit[1]);
+    if (lines.length !== ids.length || new Set(lines).size !== ids.length || lines.some(line => line.length > 64)) fail(`${locale}: every station row needs a short line of its own (${lines.length} of ${ids.length}, longest ${Math.max(...lines.map(line => line.length))})`);
+    for (const needle of [`Video + ${ids.length}</span>`, `${mark}1–${mark}${list.length} & Paper`]) if (!nav.includes(needle)) fail(`${locale}: the sidebar does not show "${needle}"`);
+    checks += 3;
     for (const needle of [`17 Lectures · ${realm.labs} Labs`, locale === "en" ? `Video + ${ids.length} Stations + ${realm.stages} Stages` : `Video + ${ids.length} Stationen + ${realm.stages} Etappen`, 'href="#detail/stage/sc-arch"', 'data-go="quick"', 'data-go="path"']) if (!dash.includes(needle)) fail(`${locale}: the overview does not show "${needle}"`);
     checks += 8;
 
     // The four stages: the same order in the sidebar and on the overview, each leading to its own page.
-    const list = realm.path.stages, mark = locale === "en" ? "S" : "E";
     const entries = [...nav.matchAll(/href="#detail\/stage\/([a-z-]+)" data-stage-step="([a-z-]+)"[^>]*><span class="nav-step-num">([^<]+)<\/span><span class="nav-step-title">([^<]+)</gu)];
     if (entries.map(hit => `${hit[1]} ${hit[2]} ${hit[3]} ${hit[4]}`).join("; ") !== list.map((stage, index) => `${stage.id} ${stage.id} ${mark}${index + 1} ${stage.short[locale].replace(/&/gu, "&amp;")}`).join("; ")) fail(`${locale}: the sidebar lists the stages as ${entries.map(hit => hit.slice(1).join(" ")).join("; ")}`);
     if (list.some(stage => stage.short[locale].length > 24)) fail(`${locale}: a stage label does not fit the sidebar`);
-    const tiles = [...panel.slice(panel.indexOf("is-systems")).matchAll(/href="#detail\/stage\/([a-z-]+)"/gu)].map(hit => hit[1]).slice(0, list.length);
-    if (tiles.join() !== list.map(stage => stage.id).join()) fail(`${locale}: the overview lists the stages as ${tiles.join(", ")}`);
+    const rows = [...panel.matchAll(/href="#detail\/stage\/([a-z-]+)"><span class="shortcut-index-num">([^<]+)<\/span><span class="shortcut-index-copy"><strong>([^<]+)</gu)].map(hit => hit.slice(1).join(" "));
+    // Where the reader is decides which path is unfolded; a shared tool such as the glossary leaves that as it was.
+    const walk = [["dashboard", null, true], ["detail", { type: "lecture", id: "l03" }, false], ["glossary", null, false], ["detail", { type: "lab", id: "attention" }, false], ["detail", { type: "guide", id: "paper-2017" }, true], ["formulas", null, true], ["assignments", null, false], ["detail", { type: "stage", id: list[0].id }, true], ["quick", null, false], ["detail", { type: "concept", id: ids[4], sprint: true }, true], ["notes", null, true], ["path", null, false], ["dashboard", null, true]];
+    for (const [view, detail, open] of walk) { realm.go(view, detail); realm.sync(); if (realm.where().navShortcutOpen !== open) fail(`${locale}: at ${detail ? `${detail.type} ${detail.id}` : view} the shortcut path is ${open ? "folded" : "unfolded"}`); checks++; }
+    if (rows.join("; ") !== list.map((stage, index) => `${stage.id} ${mark}${index + 1} ${stage.title[locale].replace(/&/gu, "&amp;")}`).join("; ")) fail(`${locale}: the overview lists the stages as ${rows.join("; ")}`);
     checks += 3;
 
     // Every station: its place in the badge, in the strip and on the way on.
@@ -42973,8 +42979,10 @@ function svAudit(id, markup, locale, calculate = svStations[id], block = "shortc
       checks += 4;
     });
   }
-  if (!/\.view-header\.is-station h1 \{[^}]*max-width: none;[^}]*font-size: clamp\(/u.test(source)) fail("the smaller station title lost its rule");
-  console.log(`shortcut navigation OK: ${checks + 1} checks -- the sidebar, the stage map, the badge, the strip and the way on all follow the module's own order in both languages, for the ten stations and for the four stages; the overview shows every one of them once`);
+  // Since v186 every page has the small title, so the rule is the general one and nothing narrows or enlarges it again.
+  const titleRules = [...source.matchAll(/\n *([^\n{}]*\bh1) \{([^}]*)\}/gu)].filter(([, selector]) => !/^h1, h2/u.test(selector)).map(([, selector, body]) => [selector, Number(body.match(/font-size: clamp\([^,]+,[^,]+, ([\d.]+)rem\)/u)?.[1])]);
+  if (JSON.stringify(titleRules.map(rule => rule[0])) !== '[".overview-head h1","h1"]' || !(titleRules[1][1] <= 2.25) || !(titleRules[0][1] <= 2.6)) fail(`a page title is large again and pushes the first picture below the fold (${JSON.stringify(titleRules)})`);
+  console.log(`shortcut navigation OK: ${checks + 1} checks -- the sidebar, the list on the overview, the badge, the strip and the way on all follow the module's own order in both languages, for the ten stations and for the four stages; the overview shows every one of them once`);
 }
 
 // ---- attention explainer: the narrated page had no guard at all (v202) ---------------------------------
@@ -43006,26 +43014,27 @@ function svAudit(id, markup, locale, calculate = svStations[id], block = "shortc
   const dots = math.candidates.map(item => item.k.reduce((sum, value, index) => sum + value * math.q[index], 0)), exps = dots.map(dot => Math.exp(dot / scale)), mass = exps.reduce((a, b) => a + b, 0);
   math.candidates.forEach((item, index) => { if (item.dot !== dots[index] || item.scaled !== dots[index] / scale || Math.abs(item.exp - exps[index]) > .005 || Math.abs(item.weight - exps[index] / mass) > .00005) fail(`candidate ${index + 1} does not follow from q and k`); checks += 4; });
 
-  // One frame of the real page at a given address. The caption writes are counted, because the caption is a
-  // live region: rewriting it with the same text makes a screen reader start over.
+  // One frame of the real page at a given address. Every write to an element is counted: the caption is a live region,
+  // so rewriting it with the same text makes a screen reader start over, and nothing at all may change while idle.
   const script = page.slice(page.lastIndexOf("<script>") + 8, page.lastIndexOf("</script>"));
-  const frame = (locale, chapter, time, act = null) => {
-    const drawn = [], writes = new Map(), elements = new Map(), listeners = {};
+  const frame = (locale, chapter, time, act = null, store = new Map()) => {
+    const drawn = [], writes = new Map(), elements = new Map(), listeners = {}, windowListeners = {}, count = name => writes.set(name, (writes.get(name) || 0) + 1);
     let queued = null;
     const ctx = new Proxy({ measureText: text => ({ width: String(text).length * 7 }), fillText: text => drawn.push(String(text)), createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) }, { get: (target, key) => (key in target ? target[key] : () => {}), set: () => true });
-    const make = id => { let text = "", html = ""; const own = {}; return { id, style: {}, dataset: {}, hidden: false, tagName: "DIV", classes: new Set(),
-      get textContent() { return text; }, set textContent(value) { text = String(value); writes.set(id, (writes.get(id) || 0) + 1); }, get innerHTML() { return html; }, set innerHTML(value) { html = String(value); writes.set(id, (writes.get(id) || 0) + 1); },
-      classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, appendChild() {}, querySelectorAll: () => [], focus() {}, closest(selector) { return selector.includes("button") && /Btn$/u.test(id) ? this : null; },
+    const make = id => { let text = "", html = ""; const own = {}, attributes = {}; return { id, style: {}, dataset: {}, tagName: "DIV", classes: new Set(),
+      get textContent() { return text; }, set textContent(value) { text = String(value); count(id); }, get innerHTML() { return html; }, set innerHTML(value) { html = String(value); count(id); },
+      get hidden() { return "hidden" in attributes; }, set hidden(value) { if (value) attributes.hidden = ""; else delete attributes.hidden; count(id); }, get title() { return attributes.title ?? ""; }, set title(value) { this.setAttribute("title", value); },
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute(name, value) { attributes[name] = String(value); count(id); }, getAttribute: name => attributes[name] ?? null, appendChild() {}, querySelectorAll: () => [], focus() {}, closest(selector) { return selector.includes("button") && /Btn$/u.test(id) ? this : null; },
       addEventListener(type, fn) { own[type] = fn; }, fire(type, event = {}) { own[type]?.({ target: this, preventDefault() {}, ...event }); }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 510 }), getContext: () => ctx }; };
     const get = id => { if (!elements.has(id)) elements.set(id, make(id)); return elements.get(id); };
-    const doc = { documentElement: make("html"), getElementById: get, createElement: tag => make(tag), addEventListener: (type, fn) => { listeners[type] = fn; }, fullscreenElement: null };
-    const win = { ATTENTION_EXPLAINER_MANIFEST: manifest, devicePixelRatio: 1 };
-    const box = { window: win, document: doc, location: { search: `?lang=${locale}&ch=${chapter}&t=${time}` }, URLSearchParams, localStorage: { getItem: () => null, setItem() {} }, ResizeObserver: class { observe() {} }, requestAnimationFrame: fn => { queued = fn; }, console,
+    const doc = { documentElement: make("html"), getElementById: get, querySelector: get, createElement: tag => make(tag), addEventListener: (type, fn) => { listeners[type] = fn; }, fullscreenElement: null };
+    const win = { ATTENTION_EXPLAINER_MANIFEST: manifest, devicePixelRatio: 1, addEventListener: (type, fn) => { windowListeners[type] = fn; } };
+    const box = { window: win, document: doc, location: { search: `?lang=${locale}&ch=${chapter}&t=${time}` }, URLSearchParams, localStorage: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key) }, ResizeObserver: class { observe() {} }, requestAnimationFrame: fn => { queued = fn; }, console,
       Audio: class { constructor() { this.paused = true; this.readyState = 4; this.currentTime = 0; } addEventListener() {} load() {} pause() {} play() { return Promise.resolve(); } } };
     runInNewContext(script, box, { filename: "attention-explainer.html" });
     let now = 1000; const tick = () => { const fn = queued; queued = null; fn(now); now += 100; };
     tick();
-    if (act) act({ tick, get, listeners, writes });
+    if (act) act({ tick, get, listeners, windowListeners, writes, theme: () => doc.documentElement.dataset.theme });
     return { drawn, get, writes };
   };
   const texts = { de: new Set(), en: new Set() };
@@ -43053,11 +43062,18 @@ function svAudit(id, markup, locale, calculate = svStations[id], block = "shortc
   if (![...texts.de].some(text => text.includes("nur „den“ verrät, wer gejagt wird"))) fail("de: the word-order example again claims identical words, although der/den differ");
 
   // Standing still, nothing may be written twice; a focused button keeps its space key; the end leads on.
-  frame("de", 3, 5, ({ tick, writes }) => { const before = writes.get("captionBar"); tick(); tick(); tick(); if (writes.get("captionBar") !== before) fail("the caption is rewritten although its text did not change"); if ((writes.get("playPauseIcon") || 0) > 1) fail("the play icon is rebuilt while standing still"); checks += 2; });
+  for (const locale of ["de", "en"]) manifest.chapters.forEach((chapter, index) => frame(locale, index + 1, 5, ({ tick, writes }) => {
+    const before = new Map(writes); if (!before.get("captionBar") || !before.get("playPausePath") || !before.get("scrubber")) fail("the write counter does not see the caption, the play icon and the timeline");
+    tick(); tick(); tick(); const again = [...writes].filter(([id, times]) => times !== before.get(id)).map(([id]) => id);
+    if (again.length) fail(`${chapter.id}.${locale}: standing still, the page keeps rewriting ${again.join(", ")}`); checks++;
+  }));
   frame("de", 3, 5, ({ get, listeners }) => {
     let prevented = 0; const press = target => listeners.keydown({ key: " ", target, preventDefault: () => prevented++ });
     press(get("chaptersBtn")); if (prevented) fail("space on a focused button starts the video instead of pressing the button");
     press(get("stage")); if (prevented !== 1) fail("space no longer plays and pauses"); checks += 2;
+    const label = () => get("chapterLabel").textContent, key = more => { listeners.keydown({ key: "]", target: get("stage"), preventDefault() {}, ...more }); return label(); }, start = label();
+    if (key({ metaKey: true }) !== start || key({ ctrlKey: true }) !== start) fail("a shortcut of the browser, with Cmd or Ctrl, also steers the video");
+    if (key({ altKey: true, ctrlKey: true }) === start) fail("] typed with AltGr, as on a German keyboard, no longer turns to the next chapter"); checks += 3;
   });
   for (const locale of ["de", "en"]) frame(locale, 8, manifest.chapters[7][locale].duration - .3, ({ tick, get }) => {
     if (!get("nextPageLink").hidden) fail("the way on shows before the video has ended");
@@ -43066,6 +43082,15 @@ function svAudit(id, markup, locale, calculate = svStations[id], block = "shortc
     if (!(locale === "de" ? /Vom Paper 2017 zu deinem A1-Block/u : /From the 2017 paper to your A1 block/u).test(get("nextPageLink").textContent)) fail(`${locale}: the link at the end does not name the page`);
     checks += 3;
   });
+  // The scheme: the page starts light, follows another tab, does not come back from memory with an old one, and its switch stores the choice.
+  const chosen = new Map(), key = "cs336-theme-v1";
+  frame("de", 1, 0, ({ get, windowListeners, theme }) => {
+    if (theme() !== "light") fail("the page does not start light");
+    chosen.set(key, "dark"); windowListeners.storage({ key }); if (theme() !== "dark") fail("another tab switches to dark and the video does not follow");
+    chosen.delete(key); windowListeners.pageshow({ persisted: true }); if (theme() !== "light") fail("brought back from memory, the video shows the old scheme");
+    get("themeBtn").fire("click"); if (theme() !== "dark" || chosen.get(key) !== "dark") fail("the switch to dark is not stored");
+    get("themeBtn").fire("click"); if (theme() !== "light" || chosen.has(key)) fail("the switch back to light is not stored"); checks += 5;
+  }, chosen);
   if (!/id="nextPageLink" href="\.\/index\.html#detail\/guide\/paper-2017"/u.test(page)) fail("the link at the end does not open the bridge");
   if (!/\.next-page\[hidden\] \{ display: none; \}/u.test(page)) fail("the .pill rule sets display, so hidden alone would leave the link visible all along");
   const worker = await readFile(path.join(root, "sw.js"), "utf8"), builder = await readFile(path.join(root, "scripts/build-site.mjs"), "utf8");
@@ -43074,6 +43099,57 @@ function svAudit(id, markup, locale, calculate = svStations[id], block = "shortc
   if (!builder.includes('"attention-explainer.html"') || !builder.includes('"assets"')) fail("the build leaves the video out");
   checks += 8;
   console.log(`attention explainer OK: ${checks} checks -- the worked example recomputed from q and k, ${manifest.chapters.length} audio files per language as long as the manifest says, every caption drawn in both languages (${texts.de.size} and ${texts.en.size} different labels), hand-picked weights marked as such, and the end of the video leads to the A1 page`);
+}
+
+// ---- color scheme: one stored choice for the app and the video (v186) ----------------------------------
+// Until v185 dark was the default and part of the learning state, so a login, an import, a failed save or the step to
+// the video could bring it back. Now only the two switches write one key. Both pages have to read it before the first
+// paint with the same code, survive a storage that refuses, and show the same readable colors.
+{
+  const fail = message => { throw new Error(`color scheme: ${message}`); };
+  const video = await readFile(path.join(root, "attention-explainer.html"), "utf8"), pages = { app: source, video };
+  let checks = 0;
+  const rule = (page, selector) => { const at = page.indexOf(`    ${selector} {`); if (at < 0) fail(`no rule for ${selector}`); return Object.fromEntries([...page.slice(at, page.indexOf("}", at)).matchAll(/(--[a-z0-9-]+): ([^;]+);/gu)].map(hit => hit.slice(1))); };
+  const app = { dark: rule(source, ":root"), light: { ...rule(source, ":root"), ...rule(source, 'html[data-theme="light"]') } };
+  const film = { light: rule(video, ":root"), dark: { ...rule(video, ":root"), ...rule(video, 'html[data-theme="dark"]') } };
+  for (const scheme of ["light", "dark"]) for (const [name, value] of Object.entries(film[scheme])) if (!/^--(?:stage|sans|mono)/u.test(name)) { if (app[scheme][name] !== value) fail(`${scheme}: ${name} is ${value} in the video and ${app[scheme][name]} in the app`); checks++; }
+
+  const light = hex => { const [r, g, b] = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255).map(part => (part <= .04045 ? part / 12.92 : ((part + .055) / 1.055) ** 2.4)); return .2126 * r + .7152 * g + .0722 * b; };
+  const contrast = (one, two) => { const [high, low] = [light(one), light(two)].sort((a, b) => b - a); return (high + .05) / (low + .05); };
+  if (Math.abs(contrast("#000000", "#ffffff") - 21) > .01) fail("the contrast formula is off");
+  for (const scheme of ["light", "dark"]) {
+    const color = app[scheme], pairs = [...["--text", "--muted", "--primary", "--accent", "--warning", "--danger"].flatMap(name => ["--bg", "--surface", "--surface-2"].map(on => [name, on, 4.5])), ["--on-primary", "--primary", 4.5], ["--on-primary", "--accent", 4.5], ["--field-border", "--bg", 3], ["--field-border", "--surface", 3]];
+    for (const [name, on, least] of pairs) { const got = contrast(color[name], color[on]); if (!(got >= least)) fail(`${scheme}: ${name} on ${on} has a contrast of ${got.toFixed(2)}, needed is ${least}`); checks++; }
+  }
+
+  const before = Object.fromEntries(Object.entries(pages).map(([name, page]) => [name, page.slice(page.indexOf("<script>") + 8, page.indexOf("</script>"))]));
+  const choice = Object.fromEntries(Object.entries(pages).map(([name, page]) => [name, ["const THEME_STORAGE_KEY = ", "function storedTheme(", "function storeTheme("].map(start => page.split("\n").find(line => line.trim().startsWith(start))?.trim()).join("\n")]));
+  if (before.app !== before.video || choice.app !== choice.video) fail("the app and the video read or store the choice with different code");
+  const browser = (stored, mode) => {
+    const kept = new Map(stored === null ? [] : [["cs336-theme-v1", stored]]), refuse = () => { throw new Error("refused"); }, meta = { content: app.light["--bg"] }, html = { dataset: { theme: "light" } };
+    const box = { document: { documentElement: html, querySelector: selector => (selector === 'meta[name="theme-color"]' ? meta : refuse()) }, localStorage: { getItem: key => (mode === "blocked" ? refuse() : kept.get(key) ?? null), setItem: (key, value) => (mode === "free" ? kept.set(key, value) : refuse()), removeItem: key => (mode === "blocked" ? refuse() : kept.delete(key)) } };
+    return { run: code => runInNewContext(code, box), shown: () => `${html.dataset.theme} ${meta.content}` };
+  };
+  for (const [stored, mode, want] of [[null, "free", "light"], ["light", "free", "light"], ["dark", "free", "dark"], ["purple", "free", "light"], ["dark", "full", "dark"], ["dark", "blocked", "light"]]) {
+    const at = browser(stored, mode); at.run(before.app);
+    if (at.shown() !== `${want} ${app[want]["--bg"]}`) fail(`stored ${stored}, storage ${mode}: the first paint is ${at.shown()} instead of ${want}`); checks++;
+  }
+  for (const [stored, mode, pick, want] of [[null, "free", "dark", "dark"], ["dark", "free", "light", "light"], ["dark", "full", "light", "light"], [null, "full", "dark", "light"], ["dark", "blocked", "light", "light"]]) {
+    const after = browser(stored, mode).run(`${choice.app}\nstoreTheme("${pick}");storedTheme()`);
+    if (after !== want) fail(`stored ${stored}, storage ${mode}: after choosing ${pick} the next visit is ${after} instead of ${want}`); checks++;
+  }
+  for (const [name, page] of Object.entries(pages)) {
+    if (!/<html lang="(?:de|en)" data-theme="light">/u.test(page) || !page.includes(`<meta name="theme-color" content="${app.light["--bg"]}">`) || page.indexOf('name="theme-color"') > page.indexOf("<script>")) fail(`${name}: the page as delivered is not light`);
+    if (page.split("storeTheme(").length !== 3) fail(`${name}: something other than the switch stores a scheme`);
+    if (!/addEventListener\("pageshow",[^\n]*applyTheme\(storedTheme\(\)\)/u.test(page) || !/addEventListener\("storage",[^\n]*applyTheme\(storedTheme\(\)\)/u.test(page)) fail(`${name}: a page brought back from memory or a second tab keeps the old scheme`);
+    checks += 3;
+  }
+  // Records written before v186 still hold a scheme. It may stay in them unread, but nothing may act on it again.
+  const acts = source.split("\n").filter(line => /(?<!dataset)\.theme\b/u.test(line));
+  if ("theme" in pbRealms.de.me() || acts.length) fail(`the learning state decides about the scheme again (${acts.join(" | ").slice(0, 200)})`);
+  const webmanifest = JSON.parse(await readFile(path.join(root, "manifest.webmanifest"), "utf8"));
+  if (webmanifest.background_color !== app.light["--bg"] || webmanifest.theme_color !== app.light["--bg"]) fail("the installed app opens with a splash screen in another color");
+  console.log(`color scheme OK: ${checks + 3} checks -- light unless the reader chose dark; the choice is read before the first paint, survives a full or blocked storage, is no part of the learning state, and both pages show the same colors with enough contrast`);
 }
 
 // ---- ported corrections (v123): chain texts on the main line, every number recomputed ----------

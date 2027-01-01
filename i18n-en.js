@@ -15062,7 +15062,6 @@ window.CS336_EN = Object.freeze({
     "CS336 Lernwerk": "CS336 Learning Lab",
     "Verstehen durch Bauen": "Understand by building",
     "Kursumfang": "Course scope",
-    "Keine künstliche Kompetenzwertung.": "No artificial competence score.",
     "Navigation schließen": "Close navigation",
     "Gesamtfortschritt": "Overall progress",
     "Navigation öffnen": "Open navigation",

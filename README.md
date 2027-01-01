@@ -24,7 +24,7 @@ Der reguläre Pfad (bis Version 170 „Schnellpfad“) gehört zum langen Weg un
 
 Die Seitenleiste trennt seit Version 202 zwei Wege: den Shortcut-Weg und den langen Weg. Formeln, Glossar, Abrufkarten und Notizen stehen darunter für beide.
 
-Der Shortcut-Weg beginnt mit einem vertonten Video zu „Attention Is All You Need“ (`attention-explainer.html`, acht Kapitel, knapp fünf Minuten, Deutsch und Englisch). Die Seite „Vom Paper 2017 zu deinem A1-Block“ sagt danach, was davon in Assignment 1 gleich bleibt und welche acht Teile dort anders gebaut werden, jeweils mit Konzept, Handout-Problem und Testbefehl. Es folgen die zehn Grundlagen-Steps in fester Reihenfolge und vier Etappen zu LLM-Systemen.
+Der Shortcut-Weg beginnt mit einem vertonten Video zu „Attention Is All You Need“ (`attention-explainer.html`, acht Kapitel, knapp fünf Minuten, Deutsch und Englisch). Es folgen die zehn Grundlagen-Steps in fester Reihenfolge und vier Etappen zu LLM-Systemen. Die Seite „Vom Paper 2017 zu deinem A1-Block“ – am Ende des Videos verlinkt, in der Liste hinter den Etappen – sagt, was vom Paper in Assignment 1 gleich bleibt und welche acht Teile dort anders gebaut werden, jeweils mit Konzept, Handout-Problem und Testbefehl.
 
 Die vier Etappen zielen nicht auf die Assignments, sondern darauf, moderne LLM-Systeme am Whiteboard zu erklären und durchzurechnen – für Interviews und Praxis. Vier Etappen zu je etwa 6 bis 8 Stunden: moderner Transformer-Block mit KV-Cache, Speicher- und Roofline-Mathematik an einem 70B-Modell, verteiltes Training und MoE, Serving und Debugging. Jede Etappe hat drei Kurzcheck-Fragen mit demselben „Kann ich“-Knopf wie der reguläre Pfad, die Kernideen in je einem Satz, genau eine Praxisaufgabe mit aufklappbarer Lösungsskizze, eine externe Quelle und Links in die passenden Lectures, Formeln und Labs. Was der Weg bewusst weglässt, steht mit Grund am Ende. Die Zahlen der Lösungsskizzen folgen aus der Llama-3-70B-Konfiguration und den H100-Daten der Aufgabe; der Guard `shortcut path` rechnet sie unabhängig nach.
 
@@ -35,9 +35,9 @@ Die Plattform spart Lecture-Nacharbeit und Suchzeit, ersetzt aber nicht das eige
 - GitHub Pages veröffentlicht ausschließlich die statische Lernhilfe.
 - Supabase Auth schützt den persönlichen Lernstand und die privaten Kurs-PDFs.
 - `localStorage` speichert Änderungen sofort auf dem Gerät; Supabase synchronisiert sie nach dem Login.
-- Auch die zuletzt gelesene Seite mit Lecture-Kontext und relativer Scrollposition wird synchronisiert. Anmeldung, Rückkehr zum Tab und Wiederverbindung übernehmen den jüngeren Lesestand; ausdrücklich geöffnete Direktlinks haben Vorrang. Sprache und Farbschema bleiben auf dem Gerät. Die relative Scrollposition ist bei unterschiedlichen Bildschirmgrößen eine Annäherung, kein exakter Absatzanker.
+- Auch die zuletzt gelesene Seite mit Lecture-Kontext und relativer Scrollposition wird synchronisiert. Anmeldung, Rückkehr zum Tab und Wiederverbindung übernehmen den jüngeren Lesestand; ausdrücklich geöffnete Direktlinks haben Vorrang. Sprache und Farbschema bleiben auf dem Gerät; Hell ist der Standard, Dunkel gilt erst nach eigener Wahl. Die relative Scrollposition ist bei unterschiedlichen Bildschirmgrößen eine Annäherung, kein exakter Absatzanker.
 - Eine Progressive Web App (PWA) ermöglicht die Installation auf iPhone und iPad.
-- Service-Worker-Cache und Sprachbundle verwenden aktuell Version 185.
+- Service-Worker-Cache und Sprachbundle verwenden aktuell Version 186.
 - Die PDFs werden durch `.gitignore` vom öffentlichen Repository ausgeschlossen.
 - Auf iPhone und iPad besitzen zentrale Controls mindestens 44 Pixel große Touch-Ziele; Labs stapeln im Portrait-Modus für lesbare Erklärungen und Antwortoptionen.
 

@@ -2537,3 +2537,15 @@
 - Die Zuordnung Thema ↔ Handaufgabe wird aus dem Auftragstext gelesen (`BPE-Merges … von Hand` / `BPE merges by
   hand`), nicht als Liste getippt: ein neues Thema mit derselben Forderung faellt ohne Block auf. Fuer die naechste
   Handaufgabe (etwa `start-loss` an einem Thema) denselben Weg nehmen und das Lesemuster erweitern.
+
+## Farbschema gehoert dem Browser, Rahmen gehoeren dem Bedienbaren (v186)
+
+- Das Farbschema steht allein unter `cs336-theme-v1` und nur als `"dark"`. Solange es im Nutzerobjekt lag, konnte jeder Login,
+  Import und fehlgeschlagene Speichervorgang einen alten Dunkel-Wert zurueckbringen. Hell hat keinen Eintrag, weil ein
+  Loeschen auch bei vollem Speicher gelingt, ein Schreiben nicht.
+- Nutzerwunsch zur Oberflaeche: keine Widgets. Listen bestehen aus Nummer, Titel, Zeile und Trennlinie; Plaketten sind
+  Text; ein Rahmen steht nur um Knoepfe, Felder, die aktive Zeile und echte Zeichnungen. Zwei Trennlinien treffen sich nie.
+- Ein Audit, das nur den Ruhezustand misst, sieht das geoeffnete Handymenue nicht (38 bis 42 px statt 44). Geoeffnete
+  Zustaende (Menue, Kapitelauswahl, Videoende, aufgeklappte Bereiche) brauchen einen eigenen Durchgang.
+- Ein Zaehler muss am Element haengen, das der Code wirklich beschreibt: Der Waechter zaehlte `playPauseIcon`, geschrieben
+  wurde `playPausePath`, und der Stillstand-Test blieb gruen.

@@ -2,6 +2,40 @@
 
 Iteration Counter: 86
 
+## UX - 2027-01-01 - Hell als fester Standard, ruhige Struktur ohne Kaesten, Endabnahme (v186)
+
+- Status: Endabnahme GO, mit dem Ja des Nutzers am 2027-01-01 auf `main` committet und nach `origin/main` gepusht (baut auf
+  v185 auf). Interaktiver Lauf, der Iteration Counter bleibt bei 86.
+- Farbschema:
+  - Ein Schluessel `cs336-theme-v1`, gespeichert wird nur `"dark"`; kein Eintrag heisst hell. `theme` ist kein Teil des
+    Lernstands mehr: Login, Logout, Import und ein voller oder gesperrter Speicher koennen das Schema nicht mehr aendern.
+  - Dasselbe Vorab-Script im `<head>` von `index.html` und `attention-explainer.html` setzt es vor dem ersten Paint;
+    `pageshow` (Zurueck/Vor aus dem Seitenspeicher) und `storage` (zweiter Tab) ziehen nach. `manifest.webmanifest` ist hell.
+- Struktur der App: ein Listenmuster (Nummer in der Farbe des Wegs, Titel, eine Zeile, Trennlinie) fuer Uebersicht,
+  Seitenleiste und Lecture-Liste; eine Titelgroesse (36 px, nur die Uebersicht 41; vorher auf rund 180 Seiten 58 px);
+  Plaketten und Zahlenkaesten sind Text. Gerahmte Kaesten ueber alle 221 Seiten: 1.051 -> 7 (die GPU-Zeichnungen in den
+  Labs `parallelism` und `triton-tile`), verschachtelt 188 -> 0.
+- Seitenleiste: Weg 1 mit Video, 10 Stationen und `Weiteres: E1–E4 & Paper` (oeffnet sich auf diesen Seiten, merkt sich nur
+  den eigenen Klick); gemeinsame Werkzeuge (Formeln, Glossar, Notizen, Abruf) lassen sie, wie sie war. Uebersicht und
+  Stationen passen bis 1280x720 ohne Scrollen; Etappen (bis 116 px) und lange Lecture-Listen scrollen, die aktive Zeile
+  bleibt sichtbar. Im Handymenue ist jede Zeile mindestens 44 px hoch (vorher 38 bis 42) und der Grund deckend.
+- Video-Seite: dieselben Farben wie die App, Zeichenflaeche bleibt dunkel; Steuerung liegt in sechs Groessen ganz im Fenster;
+  keine wiederholten DOM-Schreibzugriffe im Stillstand; Texte und Tooltips vollstaendig in beiden Sprachen; Cmd- und
+  Strg-Kuerzel des Browsers steuern das Video nicht mehr mit (Cmd+F schaltete Vollbild, Cmd+M den Ton).
+- Lesbarkeit: 13 zu schwache Textkontraste, zu blasse Feldraender und 37 gekuerzte Erklaerungen ohne Weg zum Rest behoben.
+- Cache-Bump auf **v186** (`sw.js` zweimal, `index.html`, `README.md`).
+- Waechter: neuer Block `color scheme` (88 Pruefungen); `shortcut navigation`, `paper bridge` und `attention explainer` an
+  die neue Struktur angepasst. Die Zahl der Etappen auf der Uebersicht hatte der v186-Entwurf aus der Pruefung genommen,
+  sie gilt wieder. Die Stillstand-Pruefung des Play-Symbols war schon in v185 blind (sie zaehlte ein Element, das niemand
+  beschreibt); jetzt zaehlt jeder Schreibzugriff in allen acht Kapiteln und beiden Sprachen.
+- Volle Suite gruen: 166 OK-Zeilen (v185: 165). Mutationstest mit schlanker Suite: 38 von 38 gefangen, Kontrolle gruen.
+- Browser: Chrome mit 3.536 Seitenaufbauten (221 Routen, DE/EN, hell/dunkel, 1440x900, 1280x720, 390x844, 375x812) ohne
+  Befund bei Kontrast, Ueberbreite, abgeschnittenem Text, Touch-Zielen und Konsole; Farbschema 27, Login/Import 29, Offline
+  und Update von v185 20, Video 204 Pruefungen; kein falsch gefaerbtes Bild in 255 gezeichneten Frames (v185: 185 von
+  267). Apples WebKit (privat, Speicher gesperrt, Speicher voll) 38 Pruefungen.
+- Offen: Der Branch `claude/dreamy-mcclintock-c9a71e` (GRPO-Handaufgabe, nicht gepusht) traegt ebenfalls v186 und Zaehler
+  87; er braucht jetzt v187 und einen Merge.
+
 ## Inhalt - 2026-12-30 - A1-Thema text-tokenizer zeigt Korpus und Schluessel der Station a1-bpe (v185, geplanter Run)
 
 - Status: lokal auf Branch `claude/infallible-taussig-1e0eef` (Fast-Forward von `claude/zealous-bhabha-c6167c`, v184),
