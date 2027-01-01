@@ -2,6 +2,27 @@
 
 Iteration Counter: 87
 
+## UX - 2027-01-01 - Eine Linie je Uebergang, Luft zu jedem Text (v188)
+
+- Status: lokal, **nicht committet und nicht gepusht**, wartet auf das Ja des Nutzers. Interaktiver Lauf, der Zaehler
+  bleibt.
+- Anlass: Die Suche aus v187 mass nur Knoepfe, Farbflaechen und Linienpaare unter 14 px. Beim Ansehen der Handybilder
+  fielen Ueberschriften auf, die direkt unter einer Linie sassen. Alle Punkte unten waren schon vor v187 live.
+- Text an einer Linie behoben: unter Rechenlisten und Shape-Zeilen (50 Labs und regulaerer Pfad), letzte Zeile der
+  Begriffslisten (167 Seiten), Hinweis ueber der Blaettern-Leiste in Tablet-Breite (57 Seiten).
+- Leere Doppellinien behoben: nach der Zeichenliste der Formeln (128 Seiten), zwischen Shape-Bloecken (11 Labs, in
+  `scaling-fit` sogar drei Linien), nach dem Paper-Link (2 Seiten), am Handy vor der Seitenspalte (138 Seiten).
+- Umfang: CSS und vier kleine Feinschliff-Punkte in `index.html`: `.detail-aside` auf Desktop innerhalb des Viewports
+  scrollbar (`max-height: calc(100dvh - 104px); overflow-y: auto`), auf Stationen mit Grafik kein doppelter
+  tuerkiser Callout vor `KURZ GESAGT` (`<p class="muted">` statt `.callout.accent`), direkter Link zum Abruftraining
+  unter der Uebersichts-Zeile zu den Abrufkarten, englischer `<html lang="en">`-Fallback in `#sidebarContext`.
+  Cache-Bump auf **v188** (`sw.js` zweimal, `index.html`, `README.md`).
+- Neue Suche ohne Grenzwert fuer Linienpaare (zwei Linien, zwischen denen nichts steht), dazu Text und Flaechen naeher
+  als 7,5 px. Gegenprobe v187: 16 Muster, alle echt. Jetzt 0 auf 336 Routen, zu- und aufgeklappt, in neun Breiten von
+  390 bis 1440 px, in allen 1.687 Auswahl-Zustaenden der 77 Labs und in WebKit.
+- Geprueft: volle Suite gruen (167 OK-Zeilen), 3.536 Aufrufe in vier Groessen ohne Kontrast-, Ueberlauf-, Tippflaechen-
+  oder Konsolenbefund, WebKit 38 von 38, Update von v186 und offline 23 von 23. Nicht geprueft: ein echtes iPhone.
+
 ## Merge - 2027-01-01 - GRPO-Handaufgabe und neue Oberflaeche auf einer Linie (v187)
 
 - Status: am 2027-01-01 mit dem Ja des Nutzers nach `origin/main` gepusht, mit der Vorgabe, dass Optik und

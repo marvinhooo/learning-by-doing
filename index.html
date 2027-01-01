@@ -458,7 +458,8 @@
     .path-card-step { color: var(--primary); font-weight: 800; }
     .path-card.is-shortcut .path-card-step { color: var(--warning); }
     .path-card .hero-actions { margin-top: .65rem; }
-    .path-card .path-card-alt { display: flex; flex-wrap: wrap; gap: 0 1.4rem; font-size: .84rem; }
+    .path-card-alt { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem 1.1rem; margin-bottom: 0; }
+    .path-card .path-card-alt { gap: 0 1.4rem; font-size: .84rem; }
     .path-card-alt button {
       padding: .2rem 0;
       border: 0;
@@ -714,9 +715,13 @@
     .detail-aside {
       position: sticky;
       top: 86px;
+      max-height: calc(100dvh - 104px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
       display: grid;
       gap: 1.1rem;
       padding-left: 1.25rem;
+      padding-right: .35rem;
       border-left: 1px solid var(--border);
       font-size: .84rem;
     }
@@ -800,12 +805,13 @@
     }
     .detail-section { margin-bottom: 0; }
     .detail-section h3 { margin-top: 1.2rem; padding-bottom: .38rem; border-bottom: 1px solid color-mix(in srgb, var(--border) 68%, transparent); }
-    .callout + h3 { margin-top: 1.3rem; }
+    :is(.callout, .calculation-ledger, .shape-change) + h3 { margin-top: 1.3rem; }
+    :where(.calculation-ledger, .shape-change) + p { margin-top: .9rem; }
     .reading-section { padding-block: .35rem 1.65rem; border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent); }
     .reading-section + .reading-section { padding-top: 1.65rem; }
     .reading-section:last-child { border-bottom: 0; }
     /* A list already ends with a line of its own. */
-    .reading-section:has(> :is(.collection-list, .accordion-list, .prereq-list, .problem-map, .concept-terms):last-child) { border-bottom: 0; }
+    .reading-section:has(> :is(.collection-list, .accordion-list, .prereq-list, .problem-map, .concept-terms, .paper-bridge-link):last-child) { border-bottom: 0; }
     .concept-orientation-grid { display: grid; gap: .55rem; }
     .concept-orientation-card {
       display: grid;
@@ -891,6 +897,8 @@
     }
     .lecture-position-note { margin: .45rem 0 0; color: var(--muted); font-size: .75rem; }
     .concept-terms { margin-top: .9rem; border-bottom: 1px solid var(--border); }
+    div.concept-terms { padding-bottom: .9rem; }
+    .concept-terms.formula-notation { padding-bottom: 0; border-bottom: 0; }
     .concept-terms > summary {
       list-style: none;
       display: grid;
@@ -1356,7 +1364,7 @@
     .shape-change strong { display: block; margin-bottom: .25rem; }
     .calculation-ledger { margin-top: .8rem; border-top: 1px solid var(--border); }
     .calculation-row { display: grid; grid-template-columns: minmax(7rem, .35fr) minmax(0, 1fr); gap: .75rem; padding: .55rem 0; border-bottom: 1px solid var(--border); }
-    .calculation-ledger:has(+ .shape-change, + .calculation-ledger) > .calculation-row:last-child, .shape-change:has(+ .calculation-ledger) { border-bottom: 0; }
+    .calculation-ledger:has(+ .shape-change, + .calculation-ledger) > .calculation-row:last-child, .shape-change > .calculation-ledger:last-child > .calculation-row:last-child, .shape-change:has(+ .shape-change, + .calculation-ledger) { border-bottom: 0; }
     .calculation-row > *, .bar-row > * { min-width: 0; }
     .calculation-row span:first-child { color: var(--muted); font-size: .78rem; }
     .calculation-row strong { font-family: var(--mono); overflow-wrap: anywhere; }
@@ -1472,12 +1480,16 @@
       .detail-layout { grid-template-columns: 1fr; gap: 1.5rem; }
       .detail-aside {
         position: static;
+        max-height: none;
+        overflow-y: visible;
         padding-left: 0;
-        padding-top: 1.25rem;
+        padding-right: 0;
+        padding-block: 1.25rem .9rem;
         border-left: 0;
         border-top: 1px solid var(--border);
         grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       }
+      .detail-body:has(> .reading-section:last-child > .collection-list:last-child) + .detail-aside { padding-top: 0; border-top: 0; }
       .aside-toc-group { display: none; }
       .aside-group + .aside-group { padding-top: 0; border-top: 0; }
       .button, .chip, .seg-button, button.source-link, .aside-link, .detail-topbar button, .concept-terms > summary, .path-card-alt button, .qt-doc summary { min-height: 44px; }
@@ -1567,7 +1579,7 @@
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
   </style>
-  <script src="i18n-en.js?v=187"></script>
+  <script src="i18n-en.js?v=188"></script>
   <script src="config.js"></script>
   <script src="vendor/supabase.js"></script>
 </head>
@@ -1582,7 +1594,7 @@
       </div>
       <nav class="nav-list" id="navList"></nav>
       <div class="sidebar-progress" id="sidebarContext">
-        <span>Kursumfang · 10 Stationen · 17 Lectures</span>
+        <span>Course scope · 10 stations · 17 lectures</span>
       </div>
     </aside>
     <div class="nav-scrim" id="navScrim" hidden aria-hidden="true"></div>
@@ -8989,7 +9001,7 @@
       // The method is worth reading once, so it stays folded below the first lectures.
       const method=`<details class="shortcut-deep-dive"><summary><span>${isEn?"How to work through a lecture":"So arbeitest du eine Lecture durch"}</span><span class="shortcut-deep-dive-meta">${isEn?"5 steps":"5 Schritte"}</span><span class="shortcut-deep-dive-chev" aria-hidden="true">⌄</span></summary><div class="shortcut-deep-dive-body"><p>${isEn?"The five steps below are the whole method for the full course. You repeat them seventeen times, once per lecture. Everything else here is reference material and only gets opened when something is actually missing.":"Die fünf Schritte unten sind die ganze Methode für den langen Weg. Du wiederholst sie siebzehnmal, einmal pro Lecture. Alles andere hier ist Nachschlagewerk und wird nur geöffnet, wenn dir wirklich etwas fehlt."}</p><ol><li>${isEn?"<strong>Read the lecture.</strong> Open a prerequisite card only when a symbol or an assumed idea is genuinely unclear — not as a precaution.":"<strong>Lecture lesen.</strong> Eine Voraussetzungskarte nur aufklappen, wenn ein Symbol oder eine vorausgesetzte Idee wirklich unklar ist – nicht vorsorglich."}</li><li>${isEn?"<strong>Do that lecture's lab.</strong> Every one of the seventeen has at least one. A lab is not an animation: it really computes the lecture's formula and is built so that a plausible-looking wrong version gets exposed on some inputs and stays invisible on others. State your expectation first, then change a single parameter. This is where “I read it” separates from “I can do it”.":"<strong>Das Lab der Lecture machen.</strong> Jede der siebzehn hat mindestens eines. Ein Lab ist keine Animation: es rechnet die Formel der Lecture wirklich aus und ist so gebaut, dass eine plausibel aussehende falsche Variante bei manchen Eingaben auffliegt und bei anderen unsichtbar bleibt. Erst die eigene Erwartung formulieren, dann genau einen Parameter ändern. Hier trennt sich „gelesen“ von „kann ich“."}</li><li>${isEn?"<strong>At the end of the lecture, read “Which assignment problems this opens up”.</strong> It names the handout problems you can attempt now. That is your way into the assignment — not after Lecture 17.":"<strong>Am Ende der Lecture „Welche Assignment-Probleme das jetzt öffnet“ lesen.</strong> Dort stehen die Handout-Probleme namentlich, die du jetzt angehen kannst. Das ist dein Einstieg ins Assignment – nicht erst nach Lecture 17."}</li><li>${isEn?"<strong>Inside a problem, work top down: concept → adapter → test.</strong> Each problem names its deciding concepts, the adapter function you have to write, and the exact pytest command. 50 of the 124 problems carry those handles.":"<strong>Im Problem von oben nach unten arbeiten: Konzept → Adapter → Test.</strong> Jedes Problem nennt seine entscheidenden Konzepte, die zu schreibende Adapterfunktion und den exakten pytest-Befehl. 50 der 124 Probleme tragen diese Handles."}</li><li>${isEn?"<strong>Do not skip “What this assignment needs but no lecture hands you”.</strong> Those concepts appear in no lecture at all, so otherwise they surface for the first time while you implement.":"<strong>„Was dieses Assignment braucht, aber keine Lecture liefert“ nicht überspringen.</strong> Diese Konzepte kommen in keiner Vorlesung vor und fallen dir sonst zum ersten Mal beim Implementieren auf."}</li></ol><p class="muted small">${isEn?"Formulas and review cards are reference, not a programme: open a formula when a symbol is missing, pull review cards when you want to consolidate something. There are no deadlines here and nothing that has to be unlocked.":"Tafelwerk und Abrufkarten sind Nachschlagewerk, kein Pflichtprogramm: Formel öffnen, wenn ein Symbol fehlt; Abrufkarten ziehen, wenn du etwas festigen willst. Es gibt hier keine Termine und nichts, was freigeschaltet werden muss."}</p></div></details>`;
       const tool=(view,icon,title,line)=>`<button class="quick-action" data-go="${view}"><span class="quick-action-icon" aria-hidden="true">${icon}</span><strong>${title}</strong><small>${line}</small></button>`;
-      el.innerHTML=`<header class="overview-head"><p class="eyebrow">${isEn?"Your guide to CS336":"Dein Guide für CS336"}</p><h1>${isEn?"Two paths through CS336":"Zwei Wege durch CS336"}</h1><p class="lede">${isEn?"Start with the visual shortcut or follow Stanford CS336 lecture by lecture.":"Starte mit dem visuellen Shortcut oder folge Stanford CS336 Lecture für Lecture."}</p></header><div class="path-chooser-grid">${shortcut}${course}</div>${foundationSprintMarkup()}${diagnosed?`<section class="overview-section">${diagnosticSummaryHtml()}</section>`:""}<section class="overview-section"><div class="section-row"><div><p class="eyebrow">${isEn?"Path 2 · Full course":"Weg 2 · Langer Weg"}</p><h2>${isEn?"The first three lectures":"Die ersten drei Lectures"}</h2></div><button class="button small" data-go="path">${isEn?"Full course":"Gesamter Kurs"}</button></div><div class="collection-list">${lectures}</div>${method}</section><section class="overview-section"><div class="section-row"><div><p class="eyebrow">${isEn?"General · Needed in both paths":"Allgemein · Für beide Wege"}</p><h2>${isEn?"Formulas, labs & assignments":"Formeln, Labs & Assignments"}</h2></div></div><div class="quick-actions">${tool("formulas","Σ",isEn?"Formulas & symbols in context":"Formeln & Symbole im Kontext",isEn?"Meaning, dimensions, and worked examples for both paths":"Bedeutung, Dimensionen und Beispiele für beide Wege")}${tool("labs","⚗",isEn?"Interactive labs":"Interaktive Labs",isEn?"Observe mechanisms with useful checks":"Mechanismen mit sinnvollen Checks beobachten")}${tool("assignments","✓","Assignment Coach",isEn?"Plain requirements and common failures":"Einfache Anforderungen und typische Fehler")}</div><p class="small muted">${isEn?`${review.reviewed} review cards used so far; this is practice history, not a competence score.`:`${review.reviewed} Abrufkarten bisher genutzt; das ist Übungshistorie, keine Kompetenzwertung.`}</p></section>`;
+      el.innerHTML=`<header class="overview-head"><p class="eyebrow">${isEn?"Your guide to CS336":"Dein Guide für CS336"}</p><h1>${isEn?"Two paths through CS336":"Zwei Wege durch CS336"}</h1><p class="lede">${isEn?"Start with the visual shortcut or follow Stanford CS336 lecture by lecture.":"Starte mit dem visuellen Shortcut oder folge Stanford CS336 Lecture für Lecture."}</p></header><div class="path-chooser-grid">${shortcut}${course}</div>${foundationSprintMarkup()}${diagnosed?`<section class="overview-section">${diagnosticSummaryHtml()}</section>`:""}<section class="overview-section"><div class="section-row"><div><p class="eyebrow">${isEn?"Path 2 · Full course":"Weg 2 · Langer Weg"}</p><h2>${isEn?"The first three lectures":"Die ersten drei Lectures"}</h2></div><button class="button small" data-go="path">${isEn?"Full course":"Gesamter Kurs"}</button></div><div class="collection-list">${lectures}</div>${method}</section><section class="overview-section"><div class="section-row"><div><p class="eyebrow">${isEn?"General · Needed in both paths":"Allgemein · Für beide Wege"}</p><h2>${isEn?"Formulas, labs & assignments":"Formeln, Labs & Assignments"}</h2></div></div><div class="quick-actions">${tool("formulas","Σ",isEn?"Formulas & symbols in context":"Formeln & Symbole im Kontext",isEn?"Meaning, dimensions, and worked examples for both paths":"Bedeutung, Dimensionen und Beispiele für beide Wege")}${tool("labs","⚗",isEn?"Interactive labs":"Interaktive Labs",isEn?"Observe mechanisms with useful checks":"Mechanismen mit sinnvollen Checks beobachten")}${tool("assignments","✓","Assignment Coach",isEn?"Plain requirements and common failures":"Einfache Anforderungen und typische Fehler")}</div><p class="small muted path-card-alt"><span>${isEn?`${review.reviewed} review cards used so far; this is practice history, not a competence score.`:`${review.reviewed} Abrufkarten bisher genutzt; das ist Übungshistorie, keine Kompetenzwertung.`}</span><button type="button" data-go="quiz">${isEn?"Open retrieval training →":"Abruftraining öffnen →"}</button></p></section>`;
       bindOpeners(el);el.querySelectorAll("[data-go]").forEach(button=>button.onclick=()=>navigate(button.dataset.go));document.getElementById("diagnosticButton")?.addEventListener("click",openDiagnostic);document.getElementById("diagnosticAgain")?.addEventListener("click",openDiagnostic);updateRouteMetadata();
     }
     // The optional basics check exists to answer one question: which foundations can I skip?
@@ -9730,7 +9742,8 @@
       const positionStrip=inSprint?conceptSprintPositionMarkup(c):conceptLecturePositionMarkup(c,lectureId);
       const formulaHeading=inSprint?(currentLanguage==="en"?"Linked formula lessons for this foundation":"Verknüpfte Formelerklärungen dieser Grundlage"):(currentLanguage==="en"?"Curated formula lessons for this lecture":"Kuratierte Formelerklärungen dieser Lecture");
       const continuationMarkup=inSprint?conceptSprintContinuation(c):conceptContinuation(c,lectureId);
-      const pictureSection=`<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"How to picture it":"So kannst du dir das vorstellen"}</h2><div class="callout accent">${esc(c.mental)}</div>${foundationVisualMarkup(c)}</section>`;
+      const visual=foundationVisualMarkup(c);
+      const pictureSection=`<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"How to picture it":"So kannst du dir das vorstellen"}</h2>${visual?`<p class="muted">${esc(c.mental)}</p>${visual}`:`<div class="callout accent">${esc(c.mental)}</div>`}</section>`;
       const savedConcept=isBookmarked("concept",c.id);
       const saveConceptLabel=savedConcept?(currentLanguage==="en"?"★ Saved":"★ Gespeichert"):(currentLanguage==="en"?"☆ Save":"☆ Speichern");
       const detailWords=c.details.reduce((sum,p)=>sum+countWords(p),0),detailMin=Math.max(1,Math.round(detailWords/150)),deepDiveOpen=appState.openDeepDiveIds?.has(c.id)?" open":"";

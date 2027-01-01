@@ -2548,6 +2548,8 @@
 - Ein Abschnitt mit eigener Trennlinie braucht im CSS eine Regel fuer seinen Vorgaenger (`+` oder `:has(+ …)`), sonst klebt
   der letzte Knopf an der Linie oder zwei Linien liegen uebereinander. Kontrast-, Rahmen- und Ueberlaufpruefung sehen das
   nicht; erst der Abstand jedes Nachbarpaars ueber alle Routen zeigte es (v187: 13 Muster, schon in v186).
+  Ohne Grenzwert suchen: zwei Linien, zwischen denen nichts steht, und Text direkt an einer Linie, in jeder Breite
+  zwischen zwei Umbruechen und in jedem Lab-Zustand. Die Grenze 14 px uebersah Doppellinien auf 128 Seiten (v188).
 - Ein Audit, das nur den Ruhezustand misst, sieht das geoeffnete Handymenue nicht (38 bis 42 px statt 44). Geoeffnete
   Zustaende (Menue, Kapitelauswahl, Videoende, aufgeklappte Bereiche) brauchen einen eigenen Durchgang.
 - Ein Zaehler muss am Element haengen, das der Code wirklich beschreibt: Der Waechter zaehlte `playPauseIcon`, geschrieben
