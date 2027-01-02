@@ -2,6 +2,18 @@
 
 Iteration Counter: 87
 
+## UX - 2027-01-02 - Shortcut einfacher: 3-Zeilen-Code, eingeklappte Referenzlisten & Zurueck-Button (v189)
+
+- Status: lokal auf `main`, **noch nicht gepusht**.
+- **Shortcut-Stationen (`01–10`, nur `inSprint` — langer Weg unveraendert):**
+  - `foundationCodeMarkup(c)`: unter jeder Grafik 2–4 exakte Python-/PyTorch-Zeilen (`data-no-i18n`, DE/EN-Kommentare,
+    flache `border-top`-Zeile ohne Extra-Box), passend zum Zahlenbeispiel der jeweiligen Station.
+  - Verknuepfte **Formelkarten** und **Assignment-Probleme** klappen auf den Shortcut-Stationen jetzt standardmaessig
+    zu (`<details class="shortcut-deep-dive">` samt Anzahl/Punkten) — deutlich kuerzerer Lesefluss auf dichten
+    Stationen wie `10 · Ressourcenrechnung`.
+  - `conceptSprintContinuation(c)`: zusaetzlicher **← Zurück**-Button ab Station 02 neben **Nächste Station →**.
+- Cache-Bump auf **v189** (`sw.js` zweimal, `index.html`, `README.md`).
+
 ## UX - 2027-01-01 - Eine Linie je Uebergang, Luft zu jedem Text (v188)
 
 - Status: lokal, **nicht committet und nicht gepusht**, wartet auf das Ja des Nutzers. Interaktiver Lauf, der Zaehler

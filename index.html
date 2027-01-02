@@ -965,7 +965,11 @@
     .answer-disclosure[open] > summary { margin-bottom: .35rem; }
     .answer-disclosure > p { max-width: 78ch; margin-bottom: .35rem; }
     .answer-disclosure + .button { margin-top: .65rem; }
-    .detail-pagination { display: flex; justify-content: flex-end; padding-top: 1rem; border-top: 1px solid var(--border); }
+    .detail-pagination { display: flex; justify-content: flex-end; gap: .75rem; flex-wrap: wrap; padding-top: 1rem; border-top: 1px solid var(--border); }
+    .detail-pagination.is-pair { justify-content: space-between; }
+    .detail-pagination.is-pair .detail-next { width: min(100%, 24rem); }
+    .detail-pagination.is-triple { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .75rem; }
+    .detail-pagination.is-triple .detail-next { width: 100%; }
     .detail-next {
       display: grid;
       gap: .15rem;
@@ -1240,6 +1244,7 @@
     }
     .shortcut-visual-example strong { color: var(--accent); }
     .shortcut-deep-dive { border-block: 1px solid var(--border); }
+    .shortcut-deep-dive + .shortcut-deep-dive { border-top: 0; }
     .shortcut-deep-dive:last-child { border-bottom: 0; }
     .shortcut-deep-dive > summary {
       list-style: none;
@@ -1292,6 +1297,31 @@
     .stage-steps { margin-bottom: 1.1rem; }
     .stage-solution > .is-point { margin-left: -1.3rem; list-style: none; }
     .shortcut-deep-dive-body > .shortcut-visual-card { margin: 0 0 1.1rem; }
+    .shortcut-deep-dive-body > .reading-section { padding-block: .15rem .45rem; border-bottom: 0; }
+    .shortcut-deep-dive-body > .reading-section > :is(.eyebrow, h2) { display: none; }
+    .shortcut-code {
+      margin-top: .95rem;
+      padding-top: .8rem;
+      border-top: 1px solid var(--border);
+    }
+    .shortcut-code-label {
+      margin: 0 0 .4rem;
+      font: 800 .67rem var(--mono);
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .shortcut-code pre {
+      margin: 0;
+      padding: .75rem .9rem;
+      border-radius: 9px;
+      background: var(--surface-2);
+      font: 500 .8rem/1.55 var(--mono);
+      color: var(--text);
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .shortcut-code pre code { display: block; padding: 0; border-radius: 0; background: none; font: inherit; color: inherit; }
     .stage-more, .quick-intro { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
     .quick-intro { max-width: 860px; }
     .quick-intro > * { margin: 0; }
@@ -1579,7 +1609,7 @@
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
   </style>
-  <script src="i18n-en.js?v=188"></script>
+  <script src="i18n-en.js?v=189"></script>
   <script src="config.js"></script>
   <script src="vendor/supabase.js"></script>
 </head>
@@ -8207,6 +8237,44 @@
       if(lectureUsesConcept(preferredLectureId,id))return preferredLectureId;
       return LECTURE_IDS.find(lectureId=>LECTURE_GUIDES[lectureId].concepts.includes(id))||byId(CONCEPTS,id)?.sources.find(sourceId=>LECTURE_GUIDES[sourceId])||"";
     }
+    function foundationCodeMarkup(c){
+      const isEn=currentLanguage==="en";
+      const snippets={
+        "python-engineering":isEn
+          ?`b = "café".encode("utf-8")   # [99, 97, 102, 195, 169] (5 bytes)\nlen("café"), len(b)          # (4, 5) — "é" is 2 bytes together\nb.decode("utf-8")            # "café"`
+          :`b = "café".encode("utf-8")   # [99, 97, 102, 195, 169] (5 Bytes)\nlen("café"), len(b)          # (4, 5) — „é“ = 2 Bytes zusammen\nb.decode("utf-8")            # "café"`,
+        "pytorch-tensors":isEn
+          ?`x = torch.arange(1, 7).mul(10).view(2, 3)  # [[10,20,30],[40,50,60]]\nx.stride(), x.T.stride()                   # (3, 1), (1, 3) — no copy\nx[1, 2].item(), x.T[2, 1].item()           # (60, 60)`
+          :`x = torch.arange(1, 7).mul(10).view(2, 3)  # [[10,20,30],[40,50,60]]\nx.stride(), x.T.stride()                   # (3, 1), (1, 3) — keine Kopie\nx[1, 2].item(), x.T[2, 1].item()           # (60, 60)`,
+        "pytorch-state":isEn
+          ?`self.bad = [nn.Linear(4, 4)]               # missing from parameters()!\nself.good = nn.ModuleList([nn.Linear(4, 4)])\nlist(self.good.parameters())               # trained & moved by .to(device)`
+          :`self.bad = [nn.Linear(4, 4)]               # fehlt in parameters()!\nself.good = nn.ModuleList([nn.Linear(4, 4)])\nlist(self.good.parameters())               # trainiert & per .to(device) bewegt`,
+        "shapes":isEn
+          ?`x = torch.randn(2, 4, 512)                 # [B, T, D]\nx = x.view(2, 4, 8, 64).transpose(1, 2)    # [B, H, T, d_k] = [2, 8, 4, 64]`
+          :`x = torch.randn(2, 4, 512)                 # [B, T, D]\nx = x.view(2, 4, 8, 64).transpose(1, 2)    # [B, H, T, d_k] = [2, 8, 4, 64]`,
+        "matmul":isEn
+          ?`a = torch.tensor([2., -1., 0.])\nb = torch.tensor([1., 3., 5.])\na @ b                                      # -1.0  (2·1 + (-1)·3 + 0·5)`
+          :`a = torch.tensor([2., -1., 0.])\nb = torch.tensor([1., 3., 5.])\na @ b                                      # -1.0  (2·1 + (-1)·3 + 0·5)`,
+        "einsum-notation":isEn
+          ?`# Linear, attention scores (Q·Kᵀ), weighted values (A·V):\ny = einsum(x, W, "... d_in, d_out d_in -> ... d_out")\ns = einsum(q, k, "... q d, ... k d -> ... q k")\no = einsum(a, v, "... q k, ... k d -> ... q d")`
+          :`# Linear, Attention-Scores (Q·Kᵀ), gewichtete Values (A·V):\ny = einsum(x, W, "... d_in, d_out d_in -> ... d_out")\ns = einsum(q, k, "... q d, ... k d -> ... q k")\no = einsum(a, v, "... q k, ... k d -> ... q d")`,
+        "probability":isEn
+          ?`z = torch.tensor([2., 1., 0.])\np = torch.softmax(z, dim=-1)               # [0.665, 0.245, 0.090]\np.argmax(), torch.multinomial(p, 1)        # greedy vs. sampling`
+          :`z = torch.tensor([2., 1., 0.])\np = torch.softmax(z, dim=-1)               # [0.665, 0.245, 0.090]\np.argmax(), torch.multinomial(p, 1)        # Greedy vs. Sampling`,
+        "logs":isEn
+          ?`z = torch.tensor([1000., 1001., 1002.])\nm = z.max()                                # 1002.0\nlse = m + (z - m).exp().sum().log()        # 1002.4076 (no inf!)`
+          :`z = torch.tensor([1000., 1001., 1002.])\nm = z.max()                                # 1002.0\nlse = m + (z - m).exp().sum().log()        # 1002.4076 (statt inf!)`,
+        "gradients":isEn
+          ?`w = torch.tensor(3., requires_grad=True)\nL = (w * 2. + 1.) ** 2                     # L = 49.0\nL.backward(); w.grad                       # 28.0  (Δw=0.001 → ΔL≈0.028)`
+          :`w = torch.tensor(3., requires_grad=True)\nL = (w * 2. + 1.) ** 2                     # L = 49.0\nL.backward(); w.grad                       # 28.0  (Δw=0.001 → ΔL≈0.028)`,
+        "resource-accounting":isEn
+          ?`N = 1e9                                    # 1B parameters\nbf16_weights_gb = N * 2 / 1e9              # 2.0 GB\nadamw_static_gb = N * 16 / 1e9             # 16.0 GB (+ activations)`
+          :`N = 1e9                                    # 1 Mrd. Parameter\nbf16_weights_gb = N * 2 / 1e9              # 2.0 GB\nadamw_static_gb = N * 16 / 1e9             # 16.0 GB (+ Aktivierungen)`
+      };
+      const code=snippets[c.id];
+      if(!code)return "";
+      return `<div class="shortcut-code"><p class="shortcut-code-label">${isEn?"What this looks like in code":"So sieht das im Code aus"}</p><pre data-no-i18n><code>${esc(code)}</code></pre></div>`;
+    }
     function foundationVisualMarkup(c){
       const isEn=currentLanguage==="en";
       const visuals={
@@ -8852,10 +8920,12 @@
       return `<div class="lecture-position is-shortcut" role="group" aria-label="${esc(currentLanguage==="en"?`Position in Shortcut Path: ${label}`:`Position im Shortcut-Weg: ${label}`)}"><div class="lecture-position-head"><span class="lecture-position-label">${currentLanguage==="en"?"Path 1 · Shortcut Path":"Weg 1 · Shortcut-Weg"}</span><strong class="lecture-position-value">${esc(label)}</strong></div><div class="lecture-position-steps" style="--lecture-steps:${total}" aria-hidden="true">${pages.map((_,step)=>`<span class="lecture-position-step${step===index?" is-current":""}"></span>`).join("")}</div><p class="lecture-position-note">${currentLanguage==="en"?"Ordered foundation station — orientation only, not a completion score.":"Geordnete Grundlagen-Station – nur Orientierung, keine Abschlusswertung."}</p></div>`;
     }
     function conceptSprintContinuation(c){
-      const pages=foundationSprintIds(),index=pages.indexOf(c.id),next=byId(CONCEPTS,index>=0?pages[index+1]:"");
-      if(next)return `<nav class="detail-pagination" aria-label="Grundlagen-Navigation"><button class="button primary detail-next" data-open-concept="${next.id}" data-sprint-context="foundations"><span class="detail-next-label">${currentLanguage==="en"?`Next station · Station ${index+2} / ${pages.length}`:`Nächste Station · Station ${index+2} / ${pages.length}`}</span><span class="detail-next-title">${esc(next.title)} →</span></button></nav>`;
-      const en=currentLanguage==="en",stages=SHORTCUT_PATH.stages,first=stages[0];
-      return `<nav class="detail-pagination" style="gap:.7rem;flex-wrap:wrap" aria-label="Grundlagen-Navigation"><button class="button detail-next" data-open-lecture="l01"><span class="detail-next-label">${en?"Or switch to Path 2":"Oder zu Weg 2 wechseln"}</span><span class="detail-next-title">Lecture 1 · ${esc(SOURCES.l01.label.replace(/^Lecture \d+ - /,""))} →</span></button><a class="button primary detail-next" style="text-decoration:none" href="#detail/stage/${first.id}"><span class="detail-next-label">${en?`Shortcut goes on · Stage 1 / ${stages.length}`:`Shortcut geht weiter · Etappe 1 / ${stages.length}`}</span><span class="detail-next-title">${esc(localeValue(first.title))} →</span></a></nav>`;
+      const pages=foundationSprintIds(),index=pages.indexOf(c.id),prev=byId(CONCEPTS,index>0?pages[index-1]:""),next=byId(CONCEPTS,index>=0?pages[index+1]:"");
+      const en=currentLanguage==="en";
+      const prevBtn=prev?`<button class="button ghost detail-next" data-open-concept="${prev.id}" data-sprint-context="foundations"><span class="detail-next-label">${en?`← Previous · Station ${index} / ${pages.length}`:`← Zurück · Station ${index} / ${pages.length}`}</span><span class="detail-next-title">${esc(prev.title)}</span></button>`:"";
+      if(next)return `<nav class="detail-pagination${prevBtn?" is-pair":""}" aria-label="Grundlagen-Navigation">${prevBtn}<button class="button primary detail-next" data-open-concept="${next.id}" data-sprint-context="foundations"><span class="detail-next-label">${en?`Next station · Station ${index+2} / ${pages.length}`:`Nächste Station · Station ${index+2} / ${pages.length}`}</span><span class="detail-next-title">${esc(next.title)} →</span></button></nav>`;
+      const stages=SHORTCUT_PATH.stages,first=stages[0];
+      return `<nav class="detail-pagination is-triple" aria-label="Grundlagen-Navigation">${prevBtn}<button class="button detail-next" data-open-lecture="l01"><span class="detail-next-label">${en?"Or switch to Path 2":"Oder zu Weg 2 wechseln"}</span><span class="detail-next-title">Lecture 1 · ${esc(SOURCES.l01.label.replace(/^Lecture \d+ - /,""))} →</span></button><a class="button primary detail-next" style="text-decoration:none" href="#detail/stage/${first.id}"><span class="detail-next-label">${en?`Shortcut goes on · Stage 1 / ${stages.length}`:`Shortcut geht weiter · Etappe 1 / ${stages.length}`}</span><span class="detail-next-title">${esc(localeValue(first.title))} →</span></a></nav>`;
     }
     // ---- from the 2017 paper to the A1 block (2026-12-19) -----------------------------------------
     // The video explains the 2017 model; Lecture 3 opens with that model and the variant A1 builds, and
@@ -9742,12 +9812,18 @@
       const positionStrip=inSprint?conceptSprintPositionMarkup(c):conceptLecturePositionMarkup(c,lectureId);
       const formulaHeading=inSprint?(currentLanguage==="en"?"Linked formula lessons for this foundation":"Verknüpfte Formelerklärungen dieser Grundlage"):(currentLanguage==="en"?"Curated formula lessons for this lecture":"Kuratierte Formelerklärungen dieser Lecture");
       const continuationMarkup=inSprint?conceptSprintContinuation(c):conceptContinuation(c,lectureId);
-      const visual=foundationVisualMarkup(c);
-      const pictureSection=`<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"How to picture it":"So kannst du dir das vorstellen"}</h2>${visual?`<p class="muted">${esc(c.mental)}</p>${visual}`:`<div class="callout accent">${esc(c.mental)}</div>`}</section>`;
+      const visual=foundationVisualMarkup(c),sprintCode=inSprint?foundationCodeMarkup(c):"";
+      const pictureSection=`<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"How to picture it":"So kannst du dir das vorstellen"}</h2>${visual?`<p class="muted">${esc(c.mental)}</p>${visual}${sprintCode}`:`<div class="callout accent">${esc(c.mental)}</div>`}</section>`;
       const savedConcept=isBookmarked("concept",c.id);
       const saveConceptLabel=savedConcept?(currentLanguage==="en"?"★ Saved":"★ Gespeichert"):(currentLanguage==="en"?"☆ Save":"☆ Speichern");
       const detailWords=c.details.reduce((sum,p)=>sum+countWords(p),0),detailMin=Math.max(1,Math.round(detailWords/150)),deepDiveOpen=appState.openDeepDiveIds?.has(c.id)?" open":"";
-      el.innerHTML=`<div class="detail-topbar">${backButton("path",currentLanguage==="en"?"Lectures":"Lectures")}<div class="detail-topbar-actions"><button class="button small ${savedConcept?"primary":"ghost"}" id="bookmarkConcept">${saveConceptLabel}</button><button class="button ghost small" id="openNotes">✎ ${currentLanguage==="en"?"Notes":"Notizen"}</button></div></div><div class="view-header${inSprint?" is-station":""}" style="margin-top:1rem"><p class="eyebrow">${eyebrowPrefix}${esc(c.level)}</p><h1>${esc(c.title)}</h1>${positionStrip}</div><div class="detail-layout"><div class="detail-body">${conceptOrientationMarkup(c,lectureId)+pictureSection}${conceptExamplePrimer(c,lectureId)}<section class="reading-section detail-section"><p class="eyebrow">${hasWorkedPrimer?(currentLanguage==="en"?"After the worked example":"Nach dem gerechneten Beispiel"):(currentLanguage==="en"?"Step by step":"Schritt für Schritt")}</p><h2>${hasWorkedPrimer?(currentLanguage==="en"?"The exact rules":"Die genauen Regeln"):(currentLanguage==="en"?"How it works, step by step":"So funktioniert es, Schritt für Schritt")}</h2>${inSprint?`<details class="shortcut-deep-dive" data-deep-dive-disclosure="${esc(c.id)}"${deepDiveOpen}><summary><span>${currentLanguage==="en"?"Read full technical rules":"Alle exakten Regeln aufklappen"}</span><span class="shortcut-deep-dive-meta">${c.details.length} ${currentLanguage==="en"?"paragraphs":"Absätze"} · ≈ ${detailMin} min</span><span class="shortcut-deep-dive-chev" aria-hidden="true">⌄</span></summary><div class="shortcut-deep-dive-body">${c.details.map(paragraph=>`<p>${esc(paragraph)}</p>`).join("")}</div></details>`:c.details.map(paragraph=>`<p>${esc(paragraph)}</p>`).join("")}${c.id==="transformer-block"||c.id==="pre-post-norm"?paperBridgeLinkMarkup():""}</section><section class="reading-section detail-section"><h2>${currentLanguage==="en"?"Common misconceptions":"Typische Fehlannahmen"}</h2><ul class="check-list">${c.pitfalls.map(pitfall=>`<li>${esc(pitfall)}</li>`).join("")}</ul></section>${conceptLabsMarkup(c)}<section class="reading-section detail-section"><h2>${currentLanguage==="en"?"Self-check with model answers":"Selbstcheck mit Musterantworten"}</h2><p class="muted">${currentLanguage==="en"?"Think first, then reveal the explanation. Nothing needs to be typed and no answer changes a readiness score.":"Denke zuerst selbst nach und öffne dann die Erklärung. Du musst nichts eintippen, und keine Antwort verändert eine Readiness-Wertung."}</p>${selfCheckMarkup(c.checks,c.answers)}</section>${formulaIds.length?`<section class="reading-section detail-section"><h2>${formulaHeading}</h2><p class="muted">${currentLanguage==="en"?"Each card begins with the question, names, and a worked small case. The equation comes last.":"Jede Karte beginnt mit Frage, Namen und einem gerechneten kleinen Fall. Die Gleichung kommt zuletzt."}</p><div class="accordion-list">${formulaIds.map(id=>byId(FORMULAS,id)).filter(Boolean).map(f=>formulaAccordion(f,c.id)).join("")}</div></section>`:""}${conceptProblemMarkup(c)}</div><aside class="detail-aside"><div class="aside-group aside-toc-group" data-page-toc></div>${inSprint?`<div class="aside-group"><p class="aside-heading is-shortcut">${currentLanguage==="en"?"Shortcut Path":"Shortcut-Weg"}</p><div class="aside-links"><a class="aside-link is-accent" href="attention-explainer.html?lang=${currentLanguage}"><span>▶ ${currentLanguage==="en"?"Attention Video":"Attention-Video"}</span><span aria-hidden="true">↗</span></a>${nextSprintId?`<button class="aside-link" data-open-concept="${nextSprintId}" data-sprint-context="foundations"><span>${currentLanguage==="en"?"Next station":"Nächste Station"} (${sprintIndex+2}/${sprintPages.length})</span><span aria-hidden="true">→</span></button>`:""}<button class="aside-link" data-back="dashboard"><span>← ${currentLanguage==="en"?"Overview":"Übersicht"}</span></button></div></div>`:""}${lectureId?`<div class="aside-group"><p class="aside-heading">${currentLanguage==="en"?"Used in":"Verwendet in"}</p><div class="aside-links"><button class="aside-link" data-open-lecture="${lectureId}"><span>Lecture ${lectureNumber(lectureId)} · ${esc(stripLecturePrefix(source.label))}</span><span aria-hidden="true">→</span></button></div><p class="aside-note">${esc(localeValue(lecture.why))}</p></div>`:""}<div class="aside-group"><p class="aside-heading">${currentLanguage==="en"?"Sources":"Quellen"}</p><div style="display:grid;gap:.35rem">${c.sources.map(id=>sourceAnchor(id)).join("")}</div></div></aside></div>${continuationMarkup}`;
+      const isEn=currentLanguage==="en";
+      const sprintGroups=inSprint?conceptProblems(c.id):[];
+      const sprintProbCount=sprintGroups.reduce((s,g)=>s+g.items.length,0);
+      const sprintPointTotal=sprintGroups.reduce((s,g)=>s+g.items.reduce((inner,p)=>inner+p.points,0),0);
+      const formulasBody=`<p class="muted">${isEn?"Each card begins with the question, names, and a worked small case. The equation comes last.":"Jede Karte beginnt mit Frage, Namen und einem gerechneten kleinen Fall. Die Gleichung kommt zuletzt."}</p><div class="accordion-list">${formulaIds.map(id=>byId(FORMULAS,id)).filter(Boolean).map(f=>formulaAccordion(f,c.id)).join("")}</div>`;
+      const formulasSection=formulaIds.length?`<section class="reading-section detail-section"><h2>${formulaHeading}</h2>${inSprint?`<details class="shortcut-deep-dive"><summary><span>${isEn?"Open formula cards when needed":"Formelkarten bei Bedarf aufklappen"}</span><span class="shortcut-deep-dive-meta">${formulaIds.length} ${formulaIds.length===1?(isEn?"formula":"Formel"):(isEn?"formulas":"Formeln")}</span><span class="shortcut-deep-dive-chev" aria-hidden="true">⌄</span></summary><div class="shortcut-deep-dive-body">${formulasBody}</div></details>`:formulasBody}</section>`:"";
+      el.innerHTML=`<div class="detail-topbar">${backButton("path",isEn?"Lectures":"Lectures")}<div class="detail-topbar-actions"><button class="button small ${savedConcept?"primary":"ghost"}" id="bookmarkConcept">${saveConceptLabel}</button><button class="button ghost small" id="openNotes">✎ ${isEn?"Notes":"Notizen"}</button></div></div><div class="view-header${inSprint?" is-station":""}" style="margin-top:1rem"><p class="eyebrow">${eyebrowPrefix}${esc(c.level)}</p><h1>${esc(c.title)}</h1>${positionStrip}</div><div class="detail-layout"><div class="detail-body">${conceptOrientationMarkup(c,lectureId)+pictureSection}${conceptExamplePrimer(c,lectureId)}<section class="reading-section detail-section"><p class="eyebrow">${hasWorkedPrimer?(isEn?"After the worked example":"Nach dem gerechneten Beispiel"):(isEn?"Step by step":"Schritt für Schritt")}</p><h2>${hasWorkedPrimer?(isEn?"The exact rules":"Die genauen Regeln"):(isEn?"How it works, step by step":"So funktioniert es, Schritt für Schritt")}</h2>${inSprint?`<details class="shortcut-deep-dive" data-deep-dive-disclosure="${esc(c.id)}"${deepDiveOpen}><summary><span>${isEn?"Read full technical rules":"Alle exakten Regeln aufklappen"}</span><span class="shortcut-deep-dive-meta">${c.details.length} ${isEn?"paragraphs":"Absätze"} · ≈ ${detailMin} min</span><span class="shortcut-deep-dive-chev" aria-hidden="true">⌄</span></summary><div class="shortcut-deep-dive-body">${c.details.map(paragraph=>`<p>${esc(paragraph)}</p>`).join("")}</div></details>`:c.details.map(paragraph=>`<p>${esc(paragraph)}</p>`).join("")}${c.id==="transformer-block"||c.id==="pre-post-norm"?paperBridgeLinkMarkup():""}</section><section class="reading-section detail-section"><h2>${isEn?"Common misconceptions":"Typische Fehlannahmen"}</h2><ul class="check-list">${c.pitfalls.map(pitfall=>`<li>${esc(pitfall)}</li>`).join("")}</ul></section>${conceptLabsMarkup(c)}<section class="reading-section detail-section"><h2>${isEn?"Self-check with model answers":"Selbstcheck mit Musterantworten"}</h2><p class="muted">${isEn?"Think first, then reveal the explanation. Nothing needs to be typed and no answer changes a readiness score.":"Denke zuerst selbst nach und öffne dann die Erklärung. Du musst nichts eintippen, und keine Antwort verändert eine Readiness-Wertung."}</p>${selfCheckMarkup(c.checks,c.answers)}</section>${formulasSection}${inSprint&&sprintProbCount?`<section class="reading-section detail-section"><h2>${isEn?"Assignment problems using this":"Assignment-Probleme dazu"}</h2><details class="shortcut-deep-dive"><summary><span>${isEn?"Show problems, adapters & pytest commands":"Probleme, Adapter & Testbefehle aufklappen"}</span><span class="shortcut-deep-dive-meta">${sprintProbCount} ${sprintProbCount===1?(isEn?"problem":"Problem"):(isEn?"problems":"Probleme")} · ${sprintPointTotal} ${isEn?"pts":"Pkt."}</span><span class="shortcut-deep-dive-chev" aria-hidden="true">⌄</span></summary><div class="shortcut-deep-dive-body">${conceptProblemMarkup(c)}</div></details></section>`:conceptProblemMarkup(c)}</div><aside class="detail-aside"><div class="aside-group aside-toc-group" data-page-toc></div>${inSprint?`<div class="aside-group"><p class="aside-heading is-shortcut">${isEn?"Shortcut Path":"Shortcut-Weg"}</p><div class="aside-links"><a class="aside-link is-accent" href="attention-explainer.html?lang=${currentLanguage}"><span>▶ ${isEn?"Attention Video":"Attention-Video"}</span><span aria-hidden="true">↗</span></a>${nextSprintId?`<button class="aside-link" data-open-concept="${nextSprintId}" data-sprint-context="foundations"><span>${isEn?"Next station":"Nächste Station"} (${sprintIndex+2}/${sprintPages.length})</span><span aria-hidden="true">→</span></button>`:""}<button class="aside-link" data-back="dashboard"><span>← ${isEn?"Overview":"Übersicht"}</span></button></div></div>`:""}${lectureId?`<div class="aside-group"><p class="aside-heading">${isEn?"Used in":"Verwendet in"}</p><div class="aside-links"><button class="aside-link" data-open-lecture="${lectureId}"><span>Lecture ${lectureNumber(lectureId)} · ${esc(stripLecturePrefix(source.label))}</span><span aria-hidden="true">→</span></button></div><p class="aside-note">${esc(localeValue(lecture.why))}</p></div>`:""}<div class="aside-group"><p class="aside-heading">${isEn?"Sources":"Quellen"}</p><div style="display:grid;gap:.35rem">${c.sources.map(id=>sourceAnchor(id)).join("")}</div></div></aside></div>${continuationMarkup}`;
       bindBack(el);bindDisclosureState(el,"[data-formula-disclosure]",appState.openFormulaIds,"formulaDisclosure");bindDisclosureState(el,"[data-terms-disclosure]",appState.openConceptTermsIds,"termsDisclosure");bindDisclosureState(el,"[data-deep-dive-disclosure]",appState.openDeepDiveIds,"deepDiveDisclosure");bindOpeners(el);el.querySelector("[data-path-overview]")?.addEventListener("click",()=>navigate("path"));document.getElementById("bookmarkConcept").onclick=()=>toggleBookmark("concept",c.id,"#bookmarkConcept");document.getElementById("openNotes").onclick=()=>navigate("notes")
     }
     function renderFormulaDetail(el,f){
